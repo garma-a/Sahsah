@@ -16,7 +16,7 @@ const links = [
 
 // Numbers and addresses keep their own left-to-right order inside the right-to-left line.
 const ltr = "whitespace-nowrap [unicode-bidi:isolate]";
-const linkClass = "rounded-md underline-offset-4 hover:text-sun hover:underline";
+const linkClass = "inline-flex min-h-11 items-center rounded-md underline-offset-4 hover:text-yellow hover:underline";
 
 /** The site footer: fixed page links, plus the contact details and social addresses staff configured. */
 export default function SiteFooter() {
@@ -30,18 +30,15 @@ export default function SiteFooter() {
   const whatsapp = settings?.whatsapp ? whatsappLink(settings.whatsapp) : null;
   const tel = settings?.supportPhone ? telLink(settings.supportPhone) : null;
   return (
-    <footer className="relative z-10 bg-night text-cream">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-start justify-between gap-8 px-5 py-8 sm:px-8 lg:px-12">
-        <div className="flex items-center gap-4">
-          {settings?.logoUrl && settings.logoWidth && settings.logoHeight ? (
-            <Image src={settings.logoUrl} width={settings.logoWidth} height={settings.logoHeight} alt="صحصح" unoptimized className="h-14 w-auto max-w-40 object-contain" />
-          ) : (
-            <Logo variant="mono" className="w-14 text-sun" />
-          )}
-          <p className="font-heading text-2xl">ذكريات .. أسئلة .. متعة</p>
-        </div>
+    <footer className="relative z-10 border-t-[5px] border-cyan bg-navy text-cream">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-center gap-x-6 gap-y-2 px-5 py-4 sm:justify-between sm:px-8">
+        {settings?.logoUrl && settings.logoWidth && settings.logoHeight ? (
+          <Image src={settings.logoUrl} width={settings.logoWidth} height={settings.logoHeight} alt="صحصح" unoptimized className="h-14 w-auto max-w-40 object-contain" />
+        ) : (
+          <Logo className="w-14 sm:w-18" />
+        )}
         <nav aria-label="صفحات الموقع">
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-lg font-medium">
+          <ul className="flex flex-wrap justify-center gap-x-4 gap-y-0 text-sm font-extrabold underline">
             {links.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className={linkClass}>
@@ -51,6 +48,7 @@ export default function SiteFooter() {
             ))}
           </ul>
         </nav>
+        <p className="font-heading text-2xl text-yellow">ذكريات.. أسئلة.. متعة</p>
         {(tel || whatsapp || settings?.supportEmail || social.length > 0) && (
           <ul className="flex w-full flex-wrap gap-x-6 gap-y-2 border-t border-cream/20 pt-5 text-base font-medium" aria-label="طرق التواصل">
             {tel && settings?.supportPhone && (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
+import Button from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { listAnnouncements } from "@/lib/api/endpoints";
 import type { Announcement } from "@/lib/api/types";
@@ -49,8 +49,8 @@ export default function AnnouncementBanner() {
     setAnnouncement(null);
   };
   return (
-    <aside aria-label="إعلان" className="relative z-30 border-b-[3px] border-ink bg-sun text-ink">
-      <div className="mx-auto flex max-w-[1200px] items-start gap-3 px-4 py-2.5 sm:px-8 lg:px-12">
+    <aside aria-label="إعلان" className="relative z-30 border-b-[3px] border-navy bg-yellow text-navy">
+      <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-4 py-2.5 sm:px-8 lg:px-12">
         <div className="min-w-0 flex-1 text-base font-medium leading-snug">
           <strong className="font-heading text-xl">{announcement.title}</strong>
           <span className="mx-2 hidden sm:inline" aria-hidden>
@@ -72,9 +72,9 @@ export default function AnnouncementBanner() {
             </>
           )}
         </div>
-        <button type="button" onClick={dismiss} aria-label="إخفاء الإعلان" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-ink/10">
-          <X className="size-5" aria-hidden />
-        </button>
+        <Button size="icon" variant="outline" onClick={dismiss} aria-label="إخفاء الإعلان" className="shrink-0 shadow-none">
+          <span aria-hidden>×</span>
+        </Button>
       </div>
     </aside>
   );

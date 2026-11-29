@@ -5,14 +5,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Hero from "@/components/home/hero";
 import SelectionBar from "@/components/home/selection-bar";
-import { DisplayLedge, GutterDecor } from "@/components/home/shelf-decor";
-import CinemaWall from "@/components/room/cinema-wall";
+import Backdrop from "@/components/brand/backdrop";
+import PromotionPopup from "@/components/home/promotion-popup";
 import Shelves from "@/components/home/shelves";
 import AnnouncementBanner from "@/components/site/announcement-banner";
 import SiteFooter from "@/components/site/site-footer";
 import SessionDialog from "@/components/setup/session-dialog";
 import Button from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/client";
 import { currentOwnedRoom } from "@/lib/api/endpoints";
 import { isIdentityRejected } from "@/lib/api/problems";
@@ -21,6 +20,13 @@ import { formatDigits } from "@/lib/format";
 import { useCategories } from "@/lib/use-categories";
 import { useDraft, useDraftApi, useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 import { BOARD_SIZE } from "@/stores/draft-store";
+
+const lamps = Array.from({ length: 37 }, (_, index) => {
+  const horizontal = index / 36;
+  // The arch extends 7% past both edges. Place the bulbs along the top half of its ellipse.
+  const x = (horizontal - 0.5) / 0.57;
+  return { left: `${horizontal * 100}%`, rise: 1 - Math.sqrt(1 - x * x) };
+});
 
 export default function HomeView() {
   const router = useRouter();
@@ -100,44 +106,52 @@ export default function HomeView() {
   }, [dialog, router, scrollToShelves]);
 
   return (
-    <div className="min-h-dvh bg-cream">
+    <div className="relative isolate min-h-dvh">
+      <Backdrop page="home" />
       <AnnouncementBanner />
       <Hero categories={categories} onPlay={play} />
 
-      <main
-        id="shelves"
-        ref={shelvesRef}
-        tabIndex={-1}
-        className={cn("arch paper relative z-10 scroll-mt-4 outline-none lg:-mt-32", selected.length > 0 ? "pb-56 sm:pb-40" : "pb-24")}
-      >
-        <CinemaWall variant="home" shift={7} />
-        <GutterDecor />
-        <div className="absolute inset-x-0 top-0 z-20 hidden justify-center lg:flex">
-          <Button onClick={play} size="xl" className="h-[4.75rem] min-w-[19rem] -translate-y-[58%] text-5xl ring-[5px] active:translate-y-[calc(-58%+3px)]">
-            العب!
+      <div className="relative -mt-6 [--arch-rise:62px] lg:-mt-8 lg:[--arch-rise:135px]">
+        <div aria-hidden className="pointer-events-none absolute inset-x-[-7%] top-0 h-[calc(var(--arch-rise)+38px)] border-t-[5px] border-cyan [border-top-left-radius:50%_var(--arch-rise)] [border-top-right-radius:50%_var(--arch-rise)] shadow-[0_-34px_0_34px_var(--color-navy)]">
+          <div className="h-full border-t-[28px] border-red [border-top-left-radius:inherit] [border-top-right-radius:inherit] lg:border-t-[36px]" />
+        </div>
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0">
+          {lamps.map(({ left, rise }, index) => (
+            <span
+              key={left}
+              className="lamp absolute top-[calc(9px+var(--arch-rise)*var(--lamp-rise))] size-4 -translate-x-1/2 motion-reduce:animate-none odd:max-sm:hidden lg:size-6"
+              style={{ left, "--lamp-rise": rise, "--lamp-delay": index % 2 === 0 ? "0s" : "-0.6s" } as React.CSSProperties}
+            />
+          ))}
+        </div>
+        <div className="relative z-10 flex justify-center px-4 pt-8 lg:pt-10">
+          <Button asChild variant="dark" size="sm" className="rounded-panel border-cyan px-7">
+            <Link href="/join">عندك كود؟ انضم للعبة</Link>
           </Button>
         </div>
 
-        <div className="relative mx-auto max-w-[1200px] px-3 pt-10 sm:px-8 lg:px-12 lg:pt-28">
-          {/* The shelves sit on a sheet of cream paper pinned to the poster wall: a chunky ink outline and a bright offset shadow, like the game's cards. */}
-          <div className="relative rounded-[2rem] border-4 border-ink bg-[#f3e6c8] px-4 pt-8 pb-0 shadow-[10px_12px_0_var(--color-cyan),0_24px_50px_rgb(0_0_0/0.45)] [background-image:var(--grain)] sm:px-6 md:px-10 md:pt-12">
+        <main id="shelves" ref={shelvesRef} tabIndex={-1} aria-labelledby="categories-title" className="relative mx-auto mt-5 w-[calc(100%-1.5rem)] max-w-[1280px] scroll-mt-4 pb-14 sm:w-[calc(100%-4rem)] lg:pb-20">
+          <div className="card-sa7 p-4 sm:p-7 lg:p-9 [&_section_:is(h3,button)]:scroll-mt-[calc(11rem+env(safe-area-inset-top))]">
+            <h2 id="categories-title" className="font-heading text-4xl leading-tight text-red-dark sm:text-5xl">
+              اختار {formatDigits(BOARD_SIZE)} فئات
+            </h2>
+            <p className="mb-5 mt-1">دوس على البوستر عشان تختاره.</p>
             {openRoom && (
-              <div className="mb-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border-[3px] border-ink bg-sun px-5 py-4 shadow-[0_5px_0_var(--color-ink)]">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-panel border-[3px] border-navy bg-yellow px-5 py-3 shadow-chip">
                 <p className="font-heading text-2xl">عندك غرفة مفتوحة</p>
                 <Button asChild variant="dark" size="sm">
                   <Link href={`/room/${openRoom.roomId}`}>كمّل الغرفة</Link>
                 </Button>
               </div>
             )}
+            <SelectionBar selected={selected} categories={categories} notice={notice} onStart={start} />
             <Shelves state={state} selected={selected} onToggle={toggle} onRetry={retry} />
-            <DisplayLedge />
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
 
       <SiteFooter />
-
-      <SelectionBar count={selected.length} notice={notice} onStart={start} />
+      <PromotionPopup />
       <SessionDialog open={dialog !== null} onClose={closeDialog} onDone={dialogDone} />
     </div>
   );

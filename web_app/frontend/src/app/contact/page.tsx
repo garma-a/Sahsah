@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "تواصل معانا | صحصح" };
 
 export default function ContactPage() {
   return (
-    <InfoShell>
+    <InfoShell page="contact">
       <ContactForm />
     </InfoShell>
   );

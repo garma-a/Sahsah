@@ -136,14 +136,14 @@ export default function JoinView({ code }: { code: string }) {
     <JoinShell>
       <form onSubmit={submit} noValidate className="space-y-6" aria-describedby={problem ? ids.error : undefined}>
         <div className="text-center">
-          <h1 className="font-heading text-4xl leading-tight">يلا ندخل اللعبة</h1>
+          <h1 className="font-heading text-4xl leading-tight">ادخل اللعبة</h1>
           <p className="mt-1 text-base font-medium text-ink">
             في {formatDigits(room.availableSeats)} أماكن فاضية.
           </p>
         </div>
 
         <div className="space-y-2">
-          <label htmlFor={ids.name} className="block font-heading text-2xl">
+          <label htmlFor={ids.name} className="block text-lg font-extrabold">
             اسمك
           </label>
           <Input
@@ -152,13 +152,13 @@ export default function JoinView({ code }: { code: string }) {
             onChange={(event) => setName(event.target.value)}
             maxLength={80}
             autoComplete="nickname"
-            placeholder="اسمك اللي هيظهر للكل"
+            placeholder="الاسم اللي هيظهر لصحابك"
             aria-invalid={problem && !shownName.trim() ? true : undefined}
           />
         </div>
 
         <fieldset className="space-y-3">
-          <legend className="mb-1 font-heading text-2xl">اختار فريقك</legend>
+          <legend className="mb-1 text-lg font-extrabold">اختار فريقك</legend>
           <div className="grid grid-cols-2 gap-3">
             {teams.map((option) => {
               const selected = shownTeam === option.number;
@@ -169,9 +169,9 @@ export default function JoinView({ code }: { code: string }) {
                   aria-pressed={selected}
                   onClick={() => setTeam(option.number)}
                   className={cn(
-                    "flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-4 border-ink px-2 py-3 font-heading text-2xl leading-tight transition-[transform,box-shadow]",
+                    "flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border-4 border-navy px-2 py-3 font-heading text-2xl leading-tight transition-[transform,box-shadow]",
                     teamTone(option.number).fill,
-                    selected ? "-translate-y-1 shadow-[0_8px_0_var(--color-ink)]" : "opacity-85 shadow-[0_4px_0_var(--color-ink)]",
+                    selected ? "-translate-y-1 shadow-[0_8px_0_var(--color-navy)]" : "opacity-85 shadow-[0_4px_0_var(--color-navy)]",
                   )}
                 >
                   <span className="max-w-full truncate">{option.name}</span>
@@ -194,8 +194,8 @@ export default function JoinView({ code }: { code: string }) {
           <ErrorBanner id={ids.error}>{problem}</ErrorBanner>
         )}
 
-        <Button type="submit" size="xl" className="w-full" disabled={busy}>
-          {busy ? "ثانية…" : "ادخل الغرفة"}
+        <Button type="submit" size="xl" className="w-full rounded-[24px] px-2" disabled={busy}>
+          {busy ? "ثانية…" : "ادخل اللعبة"}
         </Button>
       </form>
     </JoinShell>

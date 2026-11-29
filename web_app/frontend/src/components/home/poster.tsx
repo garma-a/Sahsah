@@ -1,8 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Lock } from "lucide-react";
 import Cover from "@/components/brand/cover";
-import { toneAt } from "@/components/brand/tones";
 import type { Category } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -10,17 +9,13 @@ type PosterProps = {
   category: Category;
   toneIndex: number;
   selected: boolean;
-  /** Six are already chosen: unselected posters rest until one is removed. */
   full: boolean;
   eager?: boolean;
   onToggle: (category: Category) => void;
 };
 
-/** A category poster on the shelf: a printed card with a coloured border and the "؟" badge. The name is lettered on the poster. */
 export default function Poster({ category, toneIndex, selected, full, eager, onToggle }: PosterProps) {
-  const tone = toneAt(toneIndex);
   const unavailable = category.publishedPackCount < 1;
-  const resting = !selected && (full || unavailable);
 
   return (
     <button
@@ -30,40 +25,32 @@ export default function Poster({ category, toneIndex, selected, full, eager, onT
       disabled={unavailable}
       onClick={() => onToggle(category)}
       className={cn(
-        "group relative block w-full rounded-sm text-start transition-[transform,opacity,filter] duration-200",
-        !unavailable && "cursor-pointer hover:-translate-y-1",
-        selected && "-translate-y-2 -rotate-1 hover:-translate-y-2",
-        resting && "opacity-70",
-        unavailable && "cursor-not-allowed grayscale",
+        "relative block w-full text-start",
+        unavailable ? "cursor-not-allowed" : "cursor-pointer motion-safe:transition-transform motion-safe:hover:-translate-y-1",
+        selected && "ring-4 ring-yellow",
+        full && !selected && !unavailable && "opacity-70",
       )}
     >
-      <span
-        className={cn(
-          "relative block border-[5px] bg-[#fff8ea] shadow-poster transition-shadow duration-200",
-          tone.border,
-          selected && "shadow-[7px_7px_0_var(--color-ink)]",
-        )}
-      >
-        <Cover src={category.coverUrl} name={category.name} tone={toneIndex} eager={eager} />
-        {selected && <span aria-hidden className="pointer-events-none absolute inset-0 border-[3px] border-ink/80" />}
-        {unavailable && (
-          <span aria-hidden className="absolute inset-0 grid place-items-center bg-ink/55">
-            <span className="-rotate-6 rounded-md border-[3px] border-cream px-3 py-1 font-heading text-2xl text-cream">قريبًا</span>
-          </span>
-        )}
-      </span>
+      {unavailable ? (
+        <span className="flex aspect-[2/3] flex-col items-center justify-center gap-2 rounded-sm border-[3px] border-dashed border-red-dark bg-cream px-2 text-center">
+          <Lock aria-hidden className="size-5 text-red-dark" />
+          <span className="font-extrabold text-red-dark">قريباً</span>
+          <span className="text-sm font-extrabold sm:text-base">{category.name}</span>
+        </span>
+      ) : (
+        <Cover src={category.coverUrl} name={category.name} tone={toneIndex} eager={eager} className="shadow-chip" />
+      )}
 
-      <span
-        aria-hidden
-        className={cn(
-          "absolute -bottom-3 -end-3 grid size-11 place-items-center rounded-full border-[3px] border-ink font-heading text-2xl leading-none shadow-[0_3px_0_var(--color-ink)] transition-colors duration-200",
-          selected ? "animate-pop bg-green text-ink" : "bg-sun text-ink",
-        )}
-      >
-        {selected ? <Check strokeWidth={4} className="size-6" /> : "؟"}
-      </span>
-
-      {unavailable && <span className="sr-only"> (قريبًا)</span>}
+      {selected && (
+        <span aria-hidden className="absolute -top-2 -start-2 grid min-h-11 min-w-11 -rotate-12 place-items-center rounded-full border-2 border-cream bg-red px-1 text-xs font-extrabold text-cream shadow-chip">
+          اختار
+        </span>
+      )}
+      {!unavailable && (
+        <span aria-hidden className="absolute -bottom-2 -end-2 grid size-8 place-items-center rounded-full border-[3px] border-navy bg-yellow font-heading text-lg text-navy shadow-chip">
+          ؟
+        </span>
+      )}
       {category.description && <span className="sr-only">{category.description}</span>}
     </button>
   );

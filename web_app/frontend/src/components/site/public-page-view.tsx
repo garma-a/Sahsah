@@ -17,7 +17,7 @@ export default async function PublicPageView({ slug }: { slug: PublicPageSlug })
   if (result.status === "unavailable")
     return (
       <InfoShell>
-        <StatusCard title="الصفحة مش متاحة دلوقتي" text="حصلت مشكلة وإحنا بنحمّل الصفحة. جرّب تاني بعد شوية.">
+        <StatusCard className="border-0 p-0 shadow-none" title="الصفحة مش متاحة دلوقتي" text="حصلت مشكلة وإحنا بنحمّل الصفحة. جرّب تاني بعد شوية.">
           <Button asChild variant="dark" size="sm">
             <Link href="/">الصفحة الرئيسية</Link>
           </Button>
@@ -32,9 +32,12 @@ export default async function PublicPageView({ slug }: { slug: PublicPageSlug })
         {page.items ? (
           <div className="space-y-3">
             {page.items.map((item, index) => (
-              <details key={index} className="rounded-2xl border-[3px] border-ink bg-white px-5 py-3 shadow-[0_3px_0_var(--color-ink)]">
-                <summary className="cursor-pointer list-none font-heading text-2xl leading-snug">{item.question}</summary>
-                <p className="mt-3 whitespace-pre-line text-lg font-medium leading-loose">{item.answer}</p>
+              <details key={index} className="group rounded-2xl border-[3px] border-navy bg-white px-5 shadow-chip open:bg-yellow">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-2 font-heading text-2xl leading-snug">
+                  {item.question}
+                  <span aria-hidden className="font-sans text-lg font-extrabold before:content-['+'] group-open:before:content-['−']" />
+                </summary>
+                <p className="pb-4 whitespace-pre-line text-base font-semibold leading-loose sm:text-lg">{item.answer}</p>
               </details>
             ))}
           </div>
