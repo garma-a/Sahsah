@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 export default function HintStages({ stageIndex, suggestions }: { stageIndex: number; suggestions: number[] }) {
   return (
-    <ol aria-label="مراحل التلميح" className="flex flex-wrap items-center justify-center gap-3">
+    <ol aria-label="مراحل التلميح" className="flex flex-wrap items-center justify-center gap-2 short:gap-1">
       {suggestions.map((points, index) => {
         const current = index === stageIndex;
         const passed = index < stageIndex;
@@ -16,11 +16,11 @@ export default function HintStages({ stageIndex, suggestions }: { stageIndex: nu
             key={index}
             aria-current={current ? "step" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-full border-[3px] border-ink px-4 py-1 font-heading text-2xl leading-tight",
-              current ? "bg-sun shadow-[0_4px_0_var(--color-ink)]" : passed ? "border-dashed bg-transparent text-charcoal/55 line-through decoration-2" : "bg-white",
+              "flex items-center gap-2 rounded-pill border-[3px] border-navy px-3 py-1 text-lg leading-tight font-extrabold short:gap-1 short:px-2 short:py-0.5 short:text-sm",
+              current ? "bg-cyan shadow-chip" : passed ? "border-dashed bg-transparent text-charcoal/55 line-through decoration-2" : "bg-white",
             )}
           >
-            <span className="grid size-7 place-items-center rounded-full bg-ink font-sans text-sm font-extrabold text-cream">{formatDigits(index + 1)}</span>
+            <span className="grid size-6 place-items-center rounded-full bg-navy text-sm font-extrabold text-cream short:size-5 short:text-xs">{formatDigits(index + 1)}</span>
             <span className="tabular">{formatNumber(points)}</span>
             <span className="sr-only">{current ? "المرحلة الحالية" : passed ? "عدّت" : "لسه"}</span>
           </li>

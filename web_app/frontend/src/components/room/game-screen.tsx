@@ -155,7 +155,7 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
         setPending(null);
       }
     };
-    return <ResultScreen view={view} roster={roster} isHost={hostView} busy={pending !== null} error={problem} onPlayAgain={playAgain} />;
+    return <ResultScreen view={view} catalog={categories} roster={roster} isHost={hostView} busy={pending !== null} error={problem} onPlayAgain={playAgain} />;
   }
 
   const scoreboard = (teams: BoardView["teams"]) => (
@@ -179,20 +179,20 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
 
   if (view.phase === "board") {
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
-        <div className="flex min-h-0 flex-1 flex-col">
-        {problem && <ErrorBanner className="mb-3">{problem}</ErrorBanner>}
-        <Board
-          view={view}
-          categories={categories}
-          canOpen={hostView}
-          pending={pending}
-          onOpen={(boardPosition, questionPosition) =>
-            run(`${boardPosition}:${questionPosition}`, { name: "open_question", expectedGameVersion: gameVersion, boardPosition, questionPosition })
-          }
-        />
+      <div className="board-layout flex min-h-0 flex-1 flex-col justify-center gap-5 short:gap-2">
+        <div className="flex min-h-0 flex-col">
+          {problem && <ErrorBanner className="mb-3">{problem}</ErrorBanner>}
+          <Board
+            view={view}
+            categories={categories}
+            canOpen={hostView}
+            pending={pending}
+            onOpen={(boardPosition, questionPosition) =>
+              run(`${boardPosition}:${questionPosition}`, { name: "open_question", expectedGameVersion: gameVersion, boardPosition, questionPosition })
+            }
+          />
         </div>
-        <div className="flex shrink-0 flex-col justify-end sm:w-72 lg:w-80 short:w-52 short:max-[760px]:w-40">{scoreboard(view.teams)}</div>
+        <div className="flex shrink-0 flex-col">{scoreboard(view.teams)}</div>
       </div>
     );
   }

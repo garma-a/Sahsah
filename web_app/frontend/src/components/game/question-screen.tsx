@@ -115,14 +115,14 @@ export default function QuestionScreen({
   const short = prompt.length <= 40 && !shown && !hasSound && !cardUrl;
 
   return (
-    <section aria-labelledby="question-title" className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
-      <div className="paper-card flex flex-1 flex-col rounded-[2rem] border-4 border-ink p-4 shadow-[0_10px_0_var(--color-ink)] sm:px-6 lg:px-8 lg:py-5 short:rounded-2xl short:px-4 short:py-2 short:shadow-[0_6px_0_var(--color-ink)]">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
+    <section aria-labelledby="question-title" className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row short:gap-2">
+      <div className="card-sa7 flex min-w-0 flex-1 flex-col p-5 ring-2 ring-cyan short:rounded-panel short:p-3 short:shadow-chip">
+        <header className="flex flex-wrap items-start justify-between gap-3 short:gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-3 short:gap-1.5">
             {categoryName && (
-              <p className={cn("max-w-full truncate rounded-xl border-[3px] border-ink px-4 py-1 font-heading text-2xl leading-tight lg:text-3xl short:text-xl", tone.ribbon)}>{categoryName}</p>
+              <p className={cn("max-w-full truncate rounded-pill border-[3px] bg-yellow px-4 py-1 font-heading text-2xl leading-tight text-navy short:px-2 short:text-lg", tone.border.replace("border-logo-blue", "border-navy"))}>{categoryName}</p>
             )}
-            <p className="tabular flex items-center gap-2 rounded-full border-[3px] border-ink bg-sun px-4 py-1 font-heading text-2xl leading-tight shadow-[0_3px_0_var(--color-ink)] lg:text-3xl short:text-xl">
+            <p className="tabular flex items-center gap-2 rounded-pill border-[3px] border-navy bg-cream px-4 py-1 text-2xl leading-tight font-extrabold shadow-chip short:px-2 short:text-lg">
               <span className="sr-only">قيمة السؤال</span>
               {formatNumber(view.suggestedPoints)}
               <span className="text-base font-bold">نقطة</span>
@@ -134,9 +134,13 @@ export default function QuestionScreen({
             </p>
           </div>
           {answering && (
-            // On a short screen (a phone held sideways) the clock sits here instead of in the rail. Only one copy is ever displayed, so assistive tech sees one timer.
-            <div className="hidden short:block">
-              <TimerDial timer={view.timer} clockOffsetMs={clockOffsetMs} note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined} />
+            <div className="ms-auto">
+              <div className="short:hidden">
+                <TimerDial timer={view.timer} clockOffsetMs={clockOffsetMs} note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined} />
+              </div>
+              <div className="hidden short:block">
+                <TimerDial timer={view.timer} clockOffsetMs={clockOffsetMs} note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined} />
+              </div>
             </div>
           )}
         </header>
@@ -149,24 +153,24 @@ export default function QuestionScreen({
               id="question-title"
               tabIndex={-1}
               className={cn(
-                "text-balance break-words font-heading focus:outline-none",
+                "text-balance break-words font-sans font-extrabold text-navy focus:outline-none",
                 answering
                   ? short
                     ? "text-5xl leading-[1.35] lg:text-7xl short:text-4xl"
                     : "text-3xl leading-[1.35] lg:text-5xl short:text-2xl"
-                  : "text-2xl leading-snug text-charcoal/70 lg:text-3xl short:text-xl",
+                  : "text-2xl leading-snug lg:text-3xl short:text-xl",
                 // Beside a picture on a phone, smaller type keeps the question to two wide lines.
-                shown && "short:text-lg short:leading-snug",
+                shown && "short:text-xl short:leading-snug",
               )}
             >
               {prompt}
             </h1>
             {composedLabel && <p className="rounded-full border-[3px] border-ink bg-white px-5 py-1 font-heading text-xl">{composedLabel}</p>}
-            {hint && answering && <p className="rounded-full border-[3px] border-ink bg-white px-5 py-1 font-heading text-2xl">تلميح: {hint}</p>}
+            {hint && answering && <p className="rounded-pill border-[3px] border-navy bg-cyan px-5 py-1 font-heading text-2xl short:text-base">تلميح: {hint}</p>}
             {stages && answering && <HintStages stageIndex={stages.stageIndex} suggestions={stages.stageSuggestions} />}
             {answer && (
               <div
-                className="w-full max-w-4xl origin-top animate-[reveal_0.65s_ease-out_both] rounded-[1.6rem] border-4 border-ink bg-sun px-6 py-4 shadow-[0_8px_0_var(--color-ink)] short:rounded-2xl short:py-2"
+                className="w-full max-w-4xl origin-top animate-[reveal_0.65s_ease-out_both] rounded-panel border-4 border-navy bg-green px-6 py-4 shadow-chip short:px-3 short:py-1.5"
                 role="status"
               >
                 <p className="font-heading text-xl leading-none text-ink/70">الإجابة</p>
@@ -189,7 +193,7 @@ export default function QuestionScreen({
                 failed={media.failed}
                 onRetry={media.retry}
                 alt={answerImage ? "صورة الإجابة" : "صورة السؤال"}
-                className={cn(clue ? "w-full" : "w-fit max-w-full", !clue && "lg:rotate-[-1.5deg]")}
+                className={cn(clue ? "w-full" : "w-fit max-w-full")}
               />
               {clue && (
                 <MediaImage
@@ -197,15 +201,15 @@ export default function QuestionScreen({
                   failed={media.failed}
                   onRetry={media.retry}
                   alt="كارت التلميحات"
-                  className="w-full lg:rotate-[1.5deg]"
+                  className="w-full"
                 />
               )}
             </div>
           )}
           {cardUrl && (
-            <div className="flex max-w-xl shrink-0 items-center gap-5 rounded-[1.6rem] border-4 border-ink bg-white p-4 shadow-[0_8px_0_var(--color-ink)] short:gap-3 short:rounded-2xl short:p-2">
+            <div className="flex max-w-xl shrink-0 items-center gap-5 rounded-card border-[3px] border-navy bg-cream p-4 shadow-chip short:gap-3 short:rounded-2xl short:p-2">
               <div className="w-40 shrink-0 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full lg:w-44 short:w-24">
-                <QRCodeSVG value={cardUrl} size={176} level="M" marginSize={1} fgColor="#1d2321" bgColor="#ffffff" role="img" title="كود كارت التمثيل" />
+                <QRCodeSVG value={cardUrl} size={176} level="M" marginSize={1} fgColor="#02011E" bgColor="#FFFFFF" role="img" title="كود كارت التمثيل" />
               </div>
               <div className="flex flex-col items-center gap-3 short:gap-2">
               <p className="text-center font-heading text-2xl leading-snug text-balance short:text-base">اللي هيمثّل يمسح الكود ويشوف الكارت لوحده</p>
@@ -214,7 +218,7 @@ export default function QuestionScreen({
                   href={cardUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border-[3px] border-ink bg-sun px-5 py-1 font-heading text-xl shadow-[0_3px_0_var(--color-ink)] hover:bg-cream short:px-3 short:text-base"
+                  className="inline-flex min-h-11 items-center rounded-pill border-[3px] border-navy bg-yellow px-5 font-extrabold shadow-chip hover:bg-white short:px-3 short:text-sm"
                 >
                   افتح الكارت هنا
                 </a>
@@ -245,34 +249,29 @@ export default function QuestionScreen({
         </div>
       </div>
 
-      {/* The side rail: the clock, the host's controls or award step, and the scores. */}
-      <aside className="flex shrink-0 flex-col gap-3 sm:w-72 lg:w-80 short:w-60 short:gap-2">
-      {answering && (
-        <div className="flex justify-center rounded-[1.4rem] border-4 border-ink bg-cream p-2 shadow-[0_6px_0_var(--color-ink)] short:hidden">
-          <TimerDial timer={view.timer} clockOffsetMs={clockOffsetMs} note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined} />
-        </div>
-      )}
-      {problem && <ErrorBanner>{problem}</ErrorBanner>}
-      {hostView ? (
-        answering ? (
-          <HostBar controls={controls} pending={pending} onAct={onAct} />
+      {/* The side rail: the host's controls or award step, and the scores. */}
+      <aside className="flex shrink-0 flex-col gap-3 sm:w-72 lg:w-[21rem] short:w-[18.25rem] short:gap-2">
+        {problem && <ErrorBanner>{problem}</ErrorBanner>}
+        {hostView ? (
+          answering ? (
+            <HostBar controls={controls} pending={pending} onAct={onAct} />
+          ) : (
+            <AwardPanel
+              key={`${view.boardPosition}:${view.questionPosition}`}
+              teams={view.teams}
+              basePoints={view.basePoints}
+              suggestedPoints={view.suggestedPoints}
+              stageSuggestions={stages?.stageSuggestions}
+              busy={pending !== null}
+              canReturn={controls.includes("return_to_board")}
+              onResolve={onResolve}
+              onReturn={() => onAct("return_to_board")}
+            />
+          )
         ) : (
-          <AwardPanel
-            key={`${view.boardPosition}:${view.questionPosition}`}
-            teams={view.teams}
-            basePoints={view.basePoints}
-            suggestedPoints={view.suggestedPoints}
-            stageSuggestions={stages?.stageSuggestions}
-            busy={pending !== null}
-            canReturn={controls.includes("return_to_board")}
-            onResolve={onResolve}
-            onReturn={() => onAct("return_to_board")}
-          />
-        )
-      ) : (
-        !answering && <p className="text-center font-heading text-2xl text-cream">المضيف بيختار مين كسب السؤال…</p>
-      )}
-      <div className={cn("mt-auto", !answering && hostView && "short:hidden")}>{side}</div>
+          !answering && <p className="text-center font-heading text-2xl text-cream">المضيف بيختار مين كسب السؤال…</p>
+        )}
+        <div className={cn("mt-auto", !answering && hostView && "short:hidden")}>{side}</div>
       </aside>
     </section>
   );

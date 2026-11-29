@@ -51,7 +51,7 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
 
   if (!me) {
     return (
-      <div role="status" className="paper-card m-auto rounded-3xl border-4 border-ink p-8 text-center font-heading text-3xl shadow-[0_8px_0_var(--color-ink)]">
+      <div role="status" className="card-sa7 m-auto p-8 text-center font-heading text-3xl">
         بنجهّز مكانك…
       </div>
     );
@@ -80,13 +80,13 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
   return (
     // A phone held sideways has ~300px of height: the lobby turns into two columns (teams | greeting and ready)
     // with compact sizes, so everything fits one screen without scrolling.
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 short:grid short:max-w-4xl short:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] short:grid-rows-[auto_1fr] short:gap-x-4 short:gap-y-2">
-      <section className="paper-card rounded-[1.6rem] border-4 border-ink p-5 shadow-[0_8px_0_var(--color-ink)] short:col-start-2 short:row-start-1 short:rounded-xl short:border-[3px] short:p-2.5 short:shadow-[0_4px_0_var(--color-ink)]">
+    <div className="mx-auto grid w-full max-w-5xl flex-1 content-center items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] sm:grid-rows-[auto_auto] short:gap-2 short:sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
+      <section className="card-sa7 p-5 sm:col-start-2 sm:row-start-1 short:rounded-panel short:p-3">
         <h1 className="truncate font-heading text-4xl leading-tight short:text-2xl">أهلًا يا {me.displayName}</h1>
         <p className="mt-1 text-base font-medium short:mt-0 short:text-sm">اختار فريقك وبعدين اضغط جاهز.</p>
       </section>
 
-      <section aria-label="الفريقين" className="grid grid-cols-2 gap-3 short:col-start-1 short:row-span-2 short:row-start-1 short:content-start">
+      <section aria-label="الفريقين" className="grid grid-cols-2 gap-3 sm:col-start-1 sm:row-span-2 sm:row-start-1 short:gap-2">
         {[
           { number: 1 as const, name: view.teamOneName },
           { number: 2 as const, name: view.teamTwoName },
@@ -94,17 +94,17 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
           const mine = me.teamNumber === team.number;
           const members = players.filter((m) => m.teamNumber === team.number);
           return (
-            <div key={team.number} className="min-w-0">
+            <div key={team.number} className={cn("min-w-0 rounded-card border-[3px] border-navy p-3 shadow-chip short:rounded-panel short:p-2", teamTone(team.number).fill)}>
               <button
                 type="button"
                 aria-pressed={mine}
                 disabled={busy !== null}
                 onClick={() => !mine && pickTeam(team.number)}
                 className={cn(
-                  "flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-2xl border-4 border-ink px-2 py-3 font-heading text-2xl leading-tight transition-[transform,box-shadow] disabled:opacity-70 short:min-h-14 short:gap-0 short:rounded-xl short:border-[3px] short:py-1.5 short:text-xl",
+                  "flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-panel border-[3px] border-navy px-2 py-3 font-heading text-2xl leading-tight transition-[transform,box-shadow] disabled:opacity-70 short:min-h-14 short:gap-0 short:rounded-xl short:border-[3px] short:py-1.5 short:text-xl",
                   mine
-                    ? cn(teamTone(team.number).fill, "-translate-y-1 shadow-[0_8px_0_var(--color-ink)]")
-                    : "bg-white shadow-[0_4px_0_var(--color-ink)] active:translate-y-0.5",
+                    ? "bg-navy text-cream shadow-chip"
+                    : "bg-white text-navy shadow-chip active:translate-y-0.5",
                 )}
               >
                 <span className="max-w-full truncate">{team.name}</span>
@@ -132,20 +132,20 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
         })}
       </section>
 
-      <div className="sticky bottom-3 mt-auto space-y-2 pt-2 short:static short:col-start-2 short:row-start-2 short:mt-0 short:self-start short:pt-0">
+      <div className="card-sa7 relative space-y-3 p-4 sm:col-start-2 sm:row-start-2 short:space-y-2 short:rounded-panel short:p-2.5">
         {problem && <ErrorBanner>{problem}</ErrorBanner>}
-        {me.teamNumber === null && <p className="text-center text-sm font-bold text-cream">اختار فريق الأول.</p>}
+        {me.teamNumber === null && <p className="text-center text-sm font-bold text-navy">اختار فريق الأول.</p>}
         <Button
           size="xl"
           variant={me.ready ? "cyan" : "default"}
           disabled={busy !== null || me.teamNumber === null}
           onClick={toggleReady}
           aria-pressed={me.ready}
-          className="w-full short:h-12 short:px-4 short:text-2xl"
+          className="w-full whitespace-normal px-4 text-xl short:h-12 short:text-lg"
         >
           {me.ready ? "جاهز ✓ (اضغط عشان تلغي)" : "أنا جاهز"}
         </Button>
-        <p role="status" className="flex flex-wrap items-center justify-center gap-x-2 text-center text-base font-bold text-cream short:text-sm">
+        <p role="status" className="flex flex-wrap items-center justify-center gap-x-2 text-center text-base font-bold text-navy short:text-sm">
           <NumberChip value={readyCount} />
           <span>من</span>
           <NumberChip value={players.length} />

@@ -25,13 +25,13 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
   if (latest && latest !== url) setUrl(latest);
   const broken = failed || (url !== undefined && brokenUrl === url);
   return (
-    <figure className={cn("relative rounded-2xl border-4 border-ink bg-white p-2 shadow-[0_8px_0_var(--color-ink)]", className)}>
+    <figure className={cn("relative rounded-panel border-[3px] border-navy bg-white p-1.5 shadow-chip", className)}>
       {broken ? (
         <div className="grid aspect-[4/3] w-full place-items-center gap-2 rounded-lg bg-charcoal/10 p-4 text-center">
           <ImageOff aria-hidden className="size-10 text-charcoal/60" />
           <p className="text-base font-semibold">الصورة مش راضية تظهر</p>
           {onRetry && (
-            <button type="button" onClick={onRetry} className="rounded-full border-[3px] border-ink bg-cream px-4 py-1 font-heading text-lg hover:bg-sun">
+            <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center rounded-pill border-[3px] border-navy bg-cream px-4 font-extrabold shadow-chip hover:bg-yellow">
               جرّب تاني
             </button>
           )}

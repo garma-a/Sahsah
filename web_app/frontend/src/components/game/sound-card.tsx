@@ -10,7 +10,7 @@ const BARS = [0.5, 0.9, 0.65, 1, 0.55, 0.8, 0.45];
 
 function Equalizer({ playing, tint }: { playing: boolean; tint: string }) {
   return (
-    <div aria-hidden className="flex h-16 items-end justify-center gap-1.5">
+    <div aria-hidden className="flex h-16 items-end justify-center gap-1.5 short:h-8">
       {BARS.map((height, i) => (
         <span
           key={i}
@@ -30,7 +30,7 @@ type FrameProps = { children?: React.ReactNode; durationMs: number; caption: str
 
 function Frame({ children, durationMs, caption }: FrameProps) {
   return (
-    <figure className="flex w-full max-w-sm shrink-0 flex-col items-center gap-4 rounded-[1.6rem] border-4 border-ink bg-white p-6 shadow-[0_8px_0_var(--color-ink)] lg:w-[24rem]">
+    <figure className="flex w-full max-w-sm shrink-0 flex-col items-center gap-4 rounded-card border-[3px] border-navy bg-cream p-6 shadow-chip lg:w-[24rem] short:gap-2 short:rounded-panel short:p-2">
       <div className="flex items-center gap-2 font-heading text-2xl leading-none">
         <Music2 aria-hidden className="size-6" strokeWidth={2.5} />
         {caption}
@@ -178,7 +178,7 @@ export function HostSound({ url, failed, onRetry, durationMs, caption, live, onR
           onClick={toggle}
           disabled={!src}
           aria-busy={!src || undefined}
-          className="flex h-16 cursor-pointer items-center gap-3 rounded-full bg-press px-8 font-heading text-3xl leading-none text-white shadow-chunk ring-4 ring-cyan transition-transform active:translate-y-[3px] disabled:opacity-60"
+          className="flex h-14 cursor-pointer items-center gap-3 rounded-pill border-4 border-cyan bg-red px-7 text-xl leading-none font-extrabold text-cream shadow-cta-sm transition-transform active:translate-y-[3px] disabled:opacity-60 short:h-11"
         >
           {playing ? <Pause aria-hidden className="size-7" /> : ended ? <RotateCcw aria-hidden className="size-7" /> : <Play aria-hidden className="size-7" />}
           {!src ? "بنجهّز الصوت…" : playing ? "وقّف الصوت" : ended ? "شغّله تاني" : "شغّل الصوت"}

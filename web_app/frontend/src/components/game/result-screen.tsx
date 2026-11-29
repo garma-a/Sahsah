@@ -1,16 +1,19 @@
 "use client";
 
 import { Crown, Handshake } from "lucide-react";
+import Bulbs from "@/components/brand/bulbs";
+import Cover from "@/components/brand/cover";
 import { teamTone } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
-import type { CategoryResult, ResultTeam, ResultView } from "@/lib/api/types";
+import type { Category, CategoryResult, ResultTeam, ResultView } from "@/lib/api/types";
 import { formatDigits, formatNumber } from "@/lib/format";
 import { teamPlayers, type RosterEntry } from "@/lib/roster";
 import { cn } from "@/lib/utils";
 
 type ResultScreenProps = {
   view: ResultView;
+  catalog: ReadonlyMap<string, { category: Category; index: number }>;
   /** Lobby roster, used only when the result carries no team players (an older API). */
   roster: RosterEntry[];
   isHost: boolean;
@@ -28,112 +31,133 @@ const endNote: Record<string, string> = {
 };
 
 /** The finished game: who won, both teams with their players, how each category went, and the way back to the lobby. */
-export default function ResultScreen({ view, roster, isHost, busy, error, onPlayAgain }: ResultScreenProps) {
+export default function ResultScreen({ view, catalog, roster, isHost, busy, error, onPlayAgain }: ResultScreenProps) {
   const { result } = view;
   const teams = [...result.teams].sort((a, b) => a.number - b.number);
   const winner = teams.find((t) => t.number === result.winningTeamNumber);
   const categories = [...result.categories].sort((a, b) => a.boardPosition - b.boardPosition);
 
   return (
-    <section aria-labelledby="result-title" className="flex flex-1 flex-col gap-4 short:gap-2">
-      <div className="paper-card rounded-[2rem] border-4 border-ink p-4 shadow-[0_12px_0_var(--color-ink)] sm:p-6 lg:px-10 lg:py-8 short:rounded-2xl short:p-3 short:shadow-[0_6px_0_var(--color-ink)]">
-        <header className="flex flex-col items-center gap-3 text-center short:gap-1.5">
-          <p className="rounded-full border-[3px] border-ink bg-cream px-4 py-0.5 text-base font-bold">{endNote[result.endReason] ?? "اللعبة خلصت"}</p>
-          <h1 id="result-title" tabIndex={-1} className="sr-only focus:outline-none">
-            نتيجة اللعبة
-          </h1>
-          <div
-            className={cn(
-              "relative -rotate-1 rounded-[1.6rem] border-4 border-ink px-8 py-3 shadow-[0_8px_0_var(--color-ink)]",
-              winner ? teamTone(winner.number).fill : "bg-cream",
-            )}
-          >
-            <p className="flex items-center justify-center gap-3 font-heading text-4xl leading-tight sm:text-5xl lg:text-7xl short:text-3xl">
-              {winner ? (
-                <>
-                  <Crown aria-hidden className="size-9 lg:size-14" strokeWidth={2.5} />
-                  <span>الفايز: {winner.name}</span>
-                </>
-              ) : (
-                <>
-                  <Handshake aria-hidden className="size-9 lg:size-14" strokeWidth={2.5} />
-                  <span>تعادل</span>
-                </>
-              )}
-            </p>
+    <section aria-labelledby="result-title" className="flex flex-1 flex-col justify-center pb-2">
+      <div className="relative isolate grid gap-5 overflow-hidden rounded-card border-4 border-navy bg-red px-10 pt-9 pb-10 text-cream shadow-card short:gap-1.5 short:rounded-panel short:px-6 short:pt-4 short:pb-4 short:shadow-chip">
+        <Bulbs className="absolute inset-x-0 top-0 h-[22px] [background-position:center] short:h-3" />
+        <Bulbs orientation="vertical" className="absolute inset-y-0 start-0 w-[22px] [background-position:center] short:w-3" />
+        <Bulbs orientation="vertical" className="absolute inset-y-0 end-0 w-[22px] [background-position:center] short:w-3" />
+        <Bulbs className="absolute inset-x-0 bottom-0 h-[22px] [background-position:center] short:h-3" />
+
+        <div className="grid items-center gap-6 sm:grid-cols-2 lg:gap-12 short:gap-4">
+          <div className="min-w-0">
+            <header className="flex flex-col items-center gap-2 text-center short:gap-0.5">
+              <h1 id="result-title" tabIndex={-1} className="sr-only focus:outline-none">
+                نتيجة اللعبة
+              </h1>
+              {winner && <p className="font-sans text-xl leading-tight font-extrabold short:text-sm">الفايز هو</p>}
+              <p className="flex max-w-full items-center justify-center gap-2 font-heading text-5xl leading-tight text-cream [overflow-wrap:anywhere] [text-shadow:0_3px_0_var(--color-navy)] lg:text-7xl short:text-3xl">
+                {winner ? (
+                  <>
+                    <Crown aria-hidden className="size-10 shrink-0 fill-yellow text-navy lg:size-14 short:size-7" strokeWidth={2.5} />
+                    <span className="min-w-0">{winner.name}</span>
+                  </>
+                ) : (
+                  <>
+                    <Handshake aria-hidden className="size-9 shrink-0 short:size-6" strokeWidth={2.5} />
+                    <span>تعادل</span>
+                  </>
+                )}
+              </p>
+            </header>
+
+            <ul className="mt-4 grid grid-cols-2 items-end gap-3 border-b-[5px] border-navy short:mt-2 short:gap-2 short:border-b-[3px]">
+              {teams.map((team) => (
+                <TeamCard key={team.number} team={team} won={team.number === result.winningTeamNumber} ranked={winner !== undefined} roster={roster} />
+              ))}
+            </ul>
           </div>
-        </header>
-
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 short:mt-3 short:gap-2">
-          {teams.map((team) => (
-            <TeamCard key={team.number} team={team} won={team.number === result.winningTeamNumber} roster={roster} />
-          ))}
-        </ul>
-
-        <h2 className="mt-8 mb-3 font-heading text-3xl leading-none short:sr-only">الفئات</h2>
-        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-6 short:mt-3 short:grid-cols-6 short:gap-1.5">
-          {categories.map((category) => (
-            <CategoryRow key={category.boardPosition} category={category} teams={teams} />
-          ))}
-        </ul>
-      </div>
-
-      {error && <ErrorBanner>{error}</ErrorBanner>}
-      {isHost ? (
-        <div className="flex justify-center">
-          <Button size="xl" disabled={busy} aria-busy={busy || undefined} onClick={onPlayAgain} className="short:h-11 short:text-lg">
-            {busy ? "ثانية…" : "نلعب تاني"}
-          </Button>
+          <div className="card-sa7 min-w-0 p-4 short:rounded-panel short:border-[3px] short:p-2 short:shadow-chip">
+            <h2 className="mb-3 text-center font-heading text-3xl leading-tight short:mb-1 short:text-xl">نتيجة الفئات</h2>
+            <ul className="grid grid-cols-3 justify-items-center gap-x-2 gap-y-3 short:gap-y-1.5">
+              {categories.map((category) => (
+                <CategoryRow key={category.boardPosition} category={category} teams={teams} cover={catalog.get(category.categoryId)} />
+              ))}
+            </ul>
+          </div>
         </div>
-      ) : (
-        <p className="text-center font-heading text-2xl text-cream">المضيف هيرجّعكم للوبي لما يحب يلعب تاني</p>
-      )}
+
+        {error && <ErrorBanner>{error}</ErrorBanner>}
+        <div className="relative flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:grid sm:grid-cols-[1fr_auto_1fr] short:gap-x-2">
+          <p className="rounded-pill border-2 border-cream px-3 py-0.5 text-center text-sm leading-snug font-extrabold text-cream sm:justify-self-start short:px-2 short:text-xs">{endNote[result.endReason] ?? "اللعبة خلصت"}</p>
+          {isHost ? (
+            <Button variant="yellow" size="xl" disabled={busy} aria-busy={busy || undefined} onClick={onPlayAgain} className="border-[5px] px-12 text-3xl shadow-card short:h-12 short:border-[3px] short:px-7 short:text-xl short:shadow-chip">
+              {busy ? "ثانية…" : "نلعب تاني"}
+            </Button>
+          ) : (
+            <p className="rounded-pill border-2 border-cream bg-navy px-4 py-1 text-center font-heading text-xl text-cream short:text-base">المضيف هيرجّعكم للوبي لما يحب يلعب تاني</p>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
 
-function TeamCard({ team, won, roster }: { team: ResultTeam; won: boolean; roster: RosterEntry[] }) {
+function TeamCard({ team, won, ranked, roster }: { team: ResultTeam; won: boolean; ranked: boolean; roster: RosterEntry[] }) {
   const tone = teamTone(team.number);
   const players = teamPlayers(team, roster);
   const adjustment = Number(team.manualAdjustmentTotal);
   return (
-    <li className={cn("rounded-[1.4rem] border-4 border-ink bg-cream p-4 shadow-[0_6px_0_var(--color-ink)] short:rounded-2xl short:px-3 short:py-2 short:shadow-[0_4px_0_var(--color-ink)]", won && "ring-4 ring-sun ring-offset-2 ring-offset-cream")}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className={cn("max-w-full truncate rounded-lg px-3 py-0.5 font-heading text-2xl sm:text-3xl short:text-xl", tone.fill)}>{team.name}</h2>
-        <p className="tabular font-heading text-6xl leading-none lg:text-7xl short:text-4xl">
-          <span className="sr-only">{formatNumber(team.score)} نقطة</span>
-          <span aria-hidden>{formatNumber(team.score)}</span>
-        </p>
-      </div>
-      {adjustment !== 0 && Number.isFinite(adjustment) && (
-        <p className="tabular mt-1 text-sm font-semibold text-charcoal/80">
-          من الأسئلة {formatNumber(team.questionAwardTotal)}، وتصحيح من المضيف: {adjustment > 0 ? "زيادة" : "نقص"}{" "}
-          {formatNumber(Math.abs(adjustment))}
-        </p>
-      )}
-      <ul aria-label={`لاعبين ${team.name}`} className="mt-2 flex flex-wrap gap-1.5 short:mt-1">
-        {players.length === 0 && <li className="text-sm font-semibold">مفيش لاعبين</li>}
+    <li className={cn("flex min-w-0 flex-col", won && "order-first")}>
+      <ul aria-label={`لاعبين ${team.name}`} className="mb-2 flex flex-wrap justify-center gap-1 short:mb-1.5">
+        {players.length === 0 && <li className="text-sm font-semibold short:text-xs">مفيش لاعبين</li>}
         {players.map((player) => (
-          <li key={player.id} className="max-w-full truncate rounded-full border-2 border-ink bg-white px-3 py-0.5 text-sm font-bold">
+          <li key={player.id} className="max-w-full break-words rounded-pill border-2 border-navy bg-white px-2 py-0.5 text-sm font-bold text-navy short:px-1.5 short:py-0 short:text-xs">
             {player.displayName}
           </li>
         ))}
       </ul>
+      <div className={cn("grid content-center justify-items-center gap-1.5 rounded-t-panel border-[3px] border-b-0 border-navy p-3 text-center text-navy short:gap-1 short:p-2", ranked ? won ? "min-h-48 bg-cyan short:min-h-36" : "min-h-36 bg-yellow short:min-h-22" : cn("min-h-36 short:min-h-22", tone.fill))}>
+        <h2 className="max-w-full rounded-pill border-[3px] border-navy px-2.5 py-0.5 font-heading text-xl leading-tight [overflow-wrap:anywhere] short:text-base">{team.name}</h2>
+        <p className="tabular flex flex-col items-center gap-1 font-sans font-extrabold short:gap-0.5">
+          <span className="sr-only">{formatNumber(team.score)} نقطة</span>
+          <span aria-hidden className="text-6xl leading-none short:text-3xl">{formatNumber(team.score)}</span>
+          <span aria-hidden className="text-xs leading-none">نقطة</span>
+        </p>
+        {ranked && (
+          <p className="rounded-pill bg-navy px-2.5 py-0.5 text-sm leading-tight font-extrabold text-cream short:text-xs">
+            المركز {formatDigits(won ? 1 : 2)}
+          </p>
+        )}
+        {adjustment !== 0 && Number.isFinite(adjustment) && (
+          <p className="tabular text-sm leading-snug font-semibold text-navy short:text-xs">
+            من الأسئلة {formatNumber(team.questionAwardTotal)}، وتصحيح من المضيف: {adjustment > 0 ? "زيادة" : "نقص"}{" "}
+            {formatNumber(Math.abs(adjustment))}
+          </p>
+        )}
+      </div>
     </li>
   );
 }
 
-function CategoryRow({ category, teams }: { category: CategoryResult; teams: ResultTeam[] }) {
+function CategoryRow({ category, teams, cover }: { category: CategoryResult; teams: ResultTeam[]; cover?: { category: Category; index: number } }) {
   const winner = teams.find((t) => t.number === category.winningTeamNumber);
   return (
-    <li className="flex min-w-0 flex-col gap-1 rounded-2xl border-[3px] border-ink bg-white p-3 short:gap-0.5 short:rounded-xl short:p-1.5">
-      <p className="truncate font-heading text-xl leading-tight short:text-sm">{category.name}</p>
-      <p className="tabular flex items-center gap-2 text-sm font-bold" dir="rtl">
-        <span className={cn("rounded px-1.5", teamTone(1).fill)}>{formatNumber(category.teamOneAwardPoints)}</span>
-        <span className={cn("rounded px-1.5", teamTone(2).fill)}>{formatNumber(category.teamTwoAwardPoints)}</span>
+    <li className="flex w-full min-w-0 flex-col items-center gap-1 text-center short:gap-0.5">
+      <Cover
+        src={cover?.category.coverUrl}
+        name={category.name}
+        tone={cover?.index ?? category.boardPosition}
+        className="max-w-24 shadow-chip short:max-w-12"
+        sizes="(max-height: 560px) 48px, 96px"
+        eager
+      />
+      <p className={cn("max-w-full rounded-pill border-2 border-navy px-2 py-0.5 text-sm leading-tight font-extrabold [overflow-wrap:anywhere] short:px-1.5 short:py-0 short:text-xs", winner ? teamTone(winner.number).fill : "bg-cream text-navy")}>
+        {winner ? `كسبها ${winner.name}` : category.resolvedCount === 0 ? "محدش لعب فيها" : "تعادل"}
       </p>
-      <p className="text-xs font-semibold text-charcoal/80">اتلعب {formatDigits(category.resolvedCount)} من ٦</p>
-      <p className="line-clamp-2 text-sm font-bold short:text-xs">{winner ? `كسبها ${winner.name}` : category.resolvedCount === 0 ? "محدش لعب فيها" : "تعادل"}</p>
+      <div className="flex flex-col items-center gap-1 short:flex-row short:flex-wrap short:justify-center short:gap-x-1 short:gap-y-0.5">
+        <p className="tabular flex items-center justify-center gap-1 text-sm leading-tight font-extrabold short:gap-0.5 short:text-xs" dir="rtl">
+          <span className={cn("rounded-pill border border-navy px-1.5 short:px-1", teamTone(1).fill)}>{formatNumber(category.teamOneAwardPoints)}</span>
+          <span className={cn("rounded-pill border border-navy px-1.5 short:px-1", teamTone(2).fill)}>{formatNumber(category.teamTwoAwardPoints)}</span>
+        </p>
+        <p className="text-xs leading-tight font-extrabold text-navy">اتلعب {formatDigits(category.resolvedCount)} من ٦</p>
+      </div>
     </li>
   );
 }

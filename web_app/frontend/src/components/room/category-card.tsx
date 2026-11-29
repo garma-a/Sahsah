@@ -1,7 +1,8 @@
 "use client";
 
-import { Minus, Undo2 } from "lucide-react";
+import { Minus } from "lucide-react";
 import { useRef } from "react";
+import Icon from "@/components/brand/icon";
 import Cover from "@/components/brand/cover";
 import { teamTone, toneAt } from "@/components/brand/tones";
 import type { BoardCategory, Category, Tile } from "@/lib/api/types";
@@ -87,7 +88,6 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
         if (event.key === "Escape" && flipped) flip(false, event);
       }}
     >
-      <span aria-hidden className="flip-shadow" />
       <div className="flip-lift">
         <div className="flip-inner">
           <button
@@ -97,8 +97,8 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
             aria-label={`${column.name}، ${finished ? "خلصت" : `${formatDigits(left)} من ${formatDigits(tiles.length)} باقي`}. اقلب الكارت`}
             onClick={(event) => flip(true, event)}
             className={cn(
-              "@container flip-face flip-front cursor-pointer overflow-hidden border-4 bg-[#fff8ea] text-start shadow-poster",
-              tone.border,
+              "@container flip-face flip-front rounded-lg cursor-pointer overflow-hidden border-[3px] bg-cream text-start shadow-chip focus-visible:outline-offset-[-5px]",
+              tone.border.replace("border-logo-blue", "border-navy"),
             )}
           >
             <Cover
@@ -106,7 +106,8 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
               name={column.name}
               tone={toneIndex}
               className={cn("absolute inset-0 aspect-auto h-full", finished && "opacity-45 grayscale-[0.6]")}
-              sizes="(min-width: 1024px) 30vw, 30vw"
+              sizes="(min-width: 1280px) 185px, 16vw"
+              eager
             />
             {!finished && (
               <span className="tabular absolute start-[4cqw] top-[4cqw] whitespace-nowrap @max-[160px]:top-auto @max-[160px]:bottom-[4cqw] rounded-full border-2 border-ink bg-cream px-[0.6em] py-[0.15em] text-[clamp(0.75rem,6.5cqw,1.15rem)] font-extrabold leading-tight text-ink shadow-[0_2px_0_var(--color-ink)]">
@@ -130,18 +131,18 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
             <span aria-hidden className="flip-glare" />
           </button>
 
-          <div className={cn("flip-face flip-back paper-card flex flex-col gap-2 overflow-hidden border-4 p-2 shadow-poster [container-type:size] short:gap-1.5 short:p-1.5", tone.border)}>
+          <div className={cn("flip-face flip-back flex flex-col gap-2 rounded-lg border-[3px] bg-white p-2 shadow-chip [container-type:size] short:gap-1 short:p-1", tone.border.replace("border-logo-blue", "border-navy"))}>
             <button
               ref={header}
               type="button"
               aria-label={`${column.name}. ارجع للغلاف`}
               onClick={(event) => flip(false, event)}
-              className={cn("flex h-[clamp(1.75rem,17cqh,2.75rem)] shrink-0 cursor-pointer items-center justify-between gap-1 rounded-lg px-[4cqw] font-heading text-[clamp(0.85rem,min(8cqw,10cqh),1.4rem)] leading-none", tone.ribbon)}
+              className="flex h-11 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-pill border-2 border-navy bg-yellow px-[4cqw] font-heading text-[clamp(0.85rem,min(10cqw,10cqh),1.4rem)] leading-none text-navy"
             >
               <span className="truncate">{column.name}</span>
-              <Undo2 aria-hidden className="size-[1em] shrink-0" strokeWidth={2.5} />
+              <Icon name="back" className="size-[1em] shrink-0" />
             </button>
-            <ul className="tile-grid grid min-h-0 flex-1 grid-cols-2 grid-rows-3 gap-[3cqmin]">
+            <ul className="tile-grid grid min-h-0 flex-1 grid-cols-2 grid-rows-3 gap-[3cqmin] short:gap-1">
               {tiles.map((tile) => (
                 <li key={tile.questionPosition} className="min-h-0">
                   <TileButton
@@ -183,7 +184,7 @@ function TileButton({
 }) {
   const points = formatNumber(tile.basePoints);
     // Sized from the card's back face (a size container), so the points stay big and readable on a phone.
-  const base = "relative flex size-full items-center justify-center rounded-[clamp(0.5rem,4cqmin,0.9rem)] border-[3px] font-heading text-[clamp(1.1rem,min(15cqw,20cqh),2.9rem)] leading-none";
+  const base = "relative flex size-full items-center justify-center rounded-[clamp(0.5rem,4cqmin,0.9rem)] border-[3px] font-extrabold text-[clamp(1rem,min(16cqw,20cqh),2.4rem)] leading-none";
 
   if (tile.state === "resolved") {
     const winner = tile.winningTeamNumber ?? null;
@@ -209,7 +210,7 @@ function TileButton({
   }
 
   const started = tile.state !== "unopened";
-  const look = started ? "border-dashed border-ink bg-cream text-ink" : cn(fill, "border-ink shadow-[0_4px_0_var(--color-ink)]");
+  const look = started ? "border-dashed border-ink bg-cream text-ink" : cn("border-navy shadow-chip", fill === "bg-logo-blue text-white" ? "bg-cream text-navy" : fill.replace("text-white", "text-cream"));
   const label = `${categoryName} ${points}${started ? "، اتفتح قبل كده" : ""}`;
 
   if (!canOpen) {

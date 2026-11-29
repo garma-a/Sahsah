@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Bulbs from "@/components/brand/bulbs";
 import CategoryCard from "@/components/room/category-card";
 import type { BoardView, Category } from "@/lib/api/types";
 
@@ -15,7 +16,7 @@ type BoardProps = {
 };
 
 /**
- * Six category cards in two rows of three that fill the whole board on every screen. At most one card is held flipped
+ * Six category posters in a row. At most one card is held flipped
  * at a time; hovering flips a card as well. The cards are dealt in one after another when the board appears. The board is drawn only from the server's projection.
  */
 export default function Board({ view, categories, canOpen, pending, onOpen }: BoardProps) {
@@ -24,11 +25,12 @@ export default function Board({ view, categories, canOpen, pending, onOpen }: Bo
   return (
     <section
       aria-label="لوحة الأسئلة"
-      className="paper-card flex min-h-0 flex-1 flex-col rounded-[1.6rem] border-4 border-ink p-3 shadow-[0_10px_0_var(--color-ink)] sm:p-4 lg:p-5 short:rounded-2xl short:p-2 short:shadow-[0_6px_0_var(--color-ink)]"
+      className="relative flex min-h-0 flex-col rounded-card border-4 border-navy bg-navy p-1 shadow-chip short:rounded-panel short:border-[3px] short:p-0"
     >
-      <ol className="grid min-h-0 flex-1 grid-cols-3 grid-rows-2 gap-3 lg:gap-5 short:gap-2">
+      <Bulbs className="h-[22px] shrink-0 rounded-t-panel [background-position:center] short:h-3" />
+      <ol className="grid min-h-0 grid-cols-6 gap-3 rounded-panel border-[3px] border-cyan bg-cream p-4 lg:gap-5 lg:p-6 short:gap-2 short:p-1">
         {columns.map((column, i) => (
-          <li key={column.boardPosition} className="relative min-h-0 min-w-0">
+          <li key={column.boardPosition} className="relative h-[min(22vw,18rem)] min-h-0 min-w-0 short:h-[min(48dvh,22.5vw)]">
             <CategoryCard
               column={column}
               order={i}
@@ -43,6 +45,7 @@ export default function Board({ view, categories, canOpen, pending, onOpen }: Bo
           </li>
         ))}
       </ol>
+      <Bulbs className="h-[22px] shrink-0 rounded-b-panel [background-position:center] short:h-3" />
     </section>
   );
 }

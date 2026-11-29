@@ -35,30 +35,32 @@ export default function HostTools({ teams, busy, onAdjust, onEnd }: HostToolsPro
   }, [armed]);
 
   return (
-    <div className="relative flex shrink-0 flex-wrap justify-center gap-2 short:flex-nowrap short:gap-1.5">
+    <div className="flex shrink-0 flex-col items-center gap-2 short:gap-1 short:in-[.board-layout]:w-[16.5rem]">
+      <div className="flex max-w-full flex-wrap justify-center gap-2 short:w-full short:flex-nowrap short:gap-1.5">
+        <Button variant="dark" size="sm" disabled={busy} onClick={() => setAdjusting(true)} className="border-cream short:min-w-0 short:px-2 short:text-xs short:whitespace-normal">
+          <PencilLine aria-hidden className="size-4" />
+          صحّح النتيجة
+        </Button>
+        <Button
+          variant={armed ? "default" : "dark"}
+          size="sm"
+          disabled={busy}
+          className={cn("short:min-w-0 short:px-2 short:text-xs short:whitespace-normal", !armed && "border-cream")}
+          onClick={() => {
+            if (!armed) return setArmed(true);
+            setArmed(false);
+            onEnd();
+          }}
+        >
+          <Flag aria-hidden className="size-4" />
+          {armed ? "متأكد؟ أنهي اللعبة" : "أنهي اللعبة"}
+        </Button>
+      </div>
       {armed && (
-        <p role="status" className="absolute bottom-full end-0 z-10 mb-2 w-64 rounded-xl border-[3px] border-ink bg-cream px-4 py-1.5 text-base font-bold text-ink shadow-[0_4px_0_var(--color-ink)]">
+        <p role="status" className="max-w-64 rounded-panel border-[3px] border-navy bg-white px-3 py-1 text-center text-sm leading-snug font-extrabold text-navy shadow-chip short:w-full short:max-w-none short:px-1.5 short:leading-tight short:text-xs">
           اللعبة هتخلص والنقط هتتثبت. اضغط تاني للتأكيد.
         </p>
       )}
-      <Button variant="dark" size="sm" disabled={busy} onClick={() => setAdjusting(true)} className="short:h-8 short:min-w-0 short:px-2 short:text-[0.8rem]">
-        <PencilLine aria-hidden className="size-4" />
-        صحّح النتيجة
-      </Button>
-      <Button
-        variant={armed ? "default" : "dark"}
-        size="sm"
-        disabled={busy}
-        className="short:h-8 short:min-w-0 short:px-2 short:text-[0.8rem]"
-        onClick={() => {
-          if (!armed) return setArmed(true);
-          setArmed(false);
-          onEnd();
-        }}
-      >
-        <Flag aria-hidden className="size-4" />
-        {armed ? "متأكد؟ أنهي اللعبة" : "أنهي اللعبة"}
-      </Button>
       <AdjustDialog open={adjusting} teams={teams} onAdjust={onAdjust} onClose={() => setAdjusting(false)} />
     </div>
   );
@@ -77,7 +79,7 @@ function AdjustDialog({ open, teams, onAdjust, onClose }: { open: boolean; teams
       ref={ref}
       onClose={onClose}
       aria-labelledby="adjust-title"
-      className="m-auto w-[min(92vw,32rem)] overflow-visible rounded-[2rem] border-4 border-ink bg-transparent p-0 text-charcoal backdrop:bg-ink/70 backdrop:backdrop-blur-[2px]"
+      className="m-auto w-[min(92vw,32rem)] max-h-[calc(100dvh-1rem)] overflow-auto rounded-card border-[5px] border-navy bg-white p-0 text-navy shadow-card backdrop:bg-navy/70"
     >
       {open && <AdjustForm teams={teams} onAdjust={onAdjust} onClose={onClose} />}
     </dialog>
@@ -118,7 +120,7 @@ function AdjustForm({ teams, onAdjust, onClose }: { teams: Team[]; onAdjust: Hos
   }
 
   return (
-    <div className="paper rounded-[1.7rem] p-6 shadow-[0_10px_0_var(--color-ink)] sm:p-8">
+    <div className="p-6 sm:p-8 short:p-3">
       <h2 id="adjust-title" className="mb-4 font-heading text-4xl leading-tight">
         صحّح النتيجة
       </h2>
