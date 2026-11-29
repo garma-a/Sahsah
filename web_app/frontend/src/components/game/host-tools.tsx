@@ -140,9 +140,9 @@ function AdjustForm({ teams, onAdjust, onClose }: { teams: Team[]; onAdjust: Hos
                 {...radio(t.number as TeamNumber)}
                 onClick={() => pick(t.number as TeamNumber)}
                 className={cn(
-                  "min-h-16 cursor-pointer rounded-2xl border-4 border-ink px-3 py-1 font-heading text-2xl leading-tight",
+                  "min-h-16 cursor-pointer rounded-2xl border-4 border-navy px-3 py-1 font-heading text-2xl leading-tight",
                   teamTone(t.number).fill,
-                  team === t.number ? "ring-4 ring-ink ring-offset-2 ring-offset-cream" : "opacity-60",
+                  team === t.number ? "ring-4 ring-navy ring-offset-2 ring-offset-cream" : "opacity-60",
                 )}
               >
                 <span className="line-clamp-2 break-words">{t.name}</span>

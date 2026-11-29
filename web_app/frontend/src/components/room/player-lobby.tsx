@@ -120,8 +120,8 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
               </button>
               <ul aria-label={`لاعبين ${team.name}`} className="mt-3 space-y-1.5 short:mt-2 short:space-y-1">
                 {members.map((member) => (
-                  <li key={member.id} className="flex items-center gap-2 rounded-xl border-2 border-ink/80 bg-white px-3 py-1.5 text-base font-bold short:rounded-lg short:py-0.5 short:text-sm">
-                    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", member.ready ? "bg-green" : connected.has(member.id) ? "bg-amber" : "bg-charcoal/30")} />
+                  <li key={member.id} className="flex items-center gap-2 rounded-xl border-2 border-navy/80 bg-white px-3 py-1.5 text-base font-bold short:rounded-lg short:py-0.5 short:text-sm">
+                    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", member.ready ? "bg-green" : connected.has(member.id) ? "bg-yellow" : "bg-navy/30")} />
                     <span className="min-w-0 truncate">{member.displayName}</span>
                     {member.ready && <span className="ms-auto shrink-0 text-sm font-bold">جاهز</span>}
                   </li>

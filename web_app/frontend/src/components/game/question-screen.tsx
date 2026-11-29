@@ -127,7 +127,7 @@ export default function QuestionScreen({
               {formatNumber(view.suggestedPoints)}
               <span className="text-base font-bold">نقطة</span>
               {view.suggestedPoints < view.basePoints && (
-                <span className="text-base font-bold text-ink/70">
+                <span className="text-base font-bold text-navy/70">
                   <span className="sr-only">من</span> {formatNumber(view.basePoints)}
                 </span>
               )}
@@ -165,7 +165,7 @@ export default function QuestionScreen({
             >
               {prompt}
             </h1>
-            {composedLabel && <p className="rounded-full border-[3px] border-ink bg-white px-5 py-1 font-heading text-xl">{composedLabel}</p>}
+            {composedLabel && <p className="rounded-full border-[3px] border-navy bg-white px-5 py-1 font-heading text-xl">{composedLabel}</p>}
             {hint && answering && <p className="rounded-pill border-[3px] border-navy bg-cyan px-5 py-1 font-heading text-2xl short:text-base">تلميح: {hint}</p>}
             {stages && answering && <HintStages stageIndex={stages.stageIndex} suggestions={stages.stageSuggestions} />}
             {answer && (
@@ -173,9 +173,9 @@ export default function QuestionScreen({
                 className="w-full max-w-4xl origin-top animate-[reveal_0.65s_ease-out_both] rounded-panel border-4 border-navy bg-green px-6 py-4 shadow-chip short:px-3 short:py-1.5"
                 role="status"
               >
-                <p className="font-heading text-xl leading-none text-ink/70">الإجابة</p>
+                <p className="font-heading text-xl leading-none text-navy/70">الإجابة</p>
                 <p className="mt-2 flex items-center justify-center gap-4 text-balance font-heading text-4xl leading-[1.3] lg:text-6xl short:text-3xl">
-                  {swatch && <span aria-hidden className="size-14 shrink-0 rounded-full border-4 border-ink lg:size-20" style={{ backgroundColor: swatch }} />}
+                  {swatch && <span aria-hidden className="size-14 shrink-0 rounded-full border-4 border-navy lg:size-20" style={{ backgroundColor: swatch }} />}
                   {answer.text}
                 </p>
               </div>

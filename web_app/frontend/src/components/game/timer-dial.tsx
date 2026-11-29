@@ -46,7 +46,7 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
         role="timer"
         className={cn(
           "relative grid size-[5.625rem] shrink-0 place-items-center rounded-full border-4 border-navy shadow-chip short:size-[4.25rem]",
-          over ? "animate-[beat_0.9s_ease-in-out_3] bg-red text-cream" : "bg-white text-ink",
+          over ? "animate-[beat_0.9s_ease-in-out_3] bg-red text-cream" : "bg-white text-navy",
         )}
       >
         <span className="sr-only" aria-live="off">

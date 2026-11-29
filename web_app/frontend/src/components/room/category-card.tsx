@@ -110,7 +110,7 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
               eager
             />
             {!finished && (
-              <span className="tabular absolute start-[4cqw] top-[4cqw] whitespace-nowrap @max-[160px]:top-auto @max-[160px]:bottom-[4cqw] rounded-full border-2 border-ink bg-cream px-[0.6em] py-[0.15em] text-[clamp(0.75rem,6.5cqw,1.15rem)] font-extrabold leading-tight text-ink shadow-[0_2px_0_var(--color-ink)]">
+              <span className="tabular absolute start-[4cqw] top-[4cqw] whitespace-nowrap @max-[160px]:top-auto @max-[160px]:bottom-[4cqw] rounded-full border-2 border-navy bg-cream px-[0.6em] py-[0.15em] text-[clamp(0.75rem,6.5cqw,1.15rem)] font-extrabold leading-tight text-navy shadow-[0_2px_0_var(--color-navy)]">
                 {count}
               </span>
             )}
@@ -121,8 +121,8 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
               <span
                 aria-hidden
                 className={cn(
-                  "absolute inset-x-[8%] top-[38%] rotate-[-14deg] rounded-lg border-4 border-ink py-1 text-center font-heading text-[clamp(1.25rem,15cqw,2.6rem)] leading-tight shadow-[0_5px_0_var(--color-ink)]",
-                  winner ? teamTone(winner).fill : "bg-cream text-ink",
+                  "absolute inset-x-[8%] top-[38%] rotate-[-14deg] rounded-lg border-4 border-navy py-1 text-center font-heading text-[clamp(1.25rem,15cqw,2.6rem)] leading-tight shadow-[0_5px_0_var(--color-navy)]",
+                  winner ? teamTone(winner).fill : "bg-cream text-navy",
                 )}
               >
                 خلصت
@@ -192,25 +192,25 @@ function TileButton({
       <div
         role="img"
         aria-label={`${categoryName} ${points}: خلص${winner ? ` وكسبه الفريق ${formatNumber(winner)}` : " من غير فايز"}`}
-        className={cn(base, "border-ink", winner ? teamTone(winner).fill : "border-charcoal/30 bg-charcoal/[0.12] text-charcoal/50")}
+        className={cn(base, "border-navy", winner ? teamTone(winner).fill : "border-navy/30 bg-navy/[0.12] text-navy/50")}
       >
         <span className={cn(!winner && "line-through decoration-[3px]")}>{points}</span>
         {winner ? (
           <span
             aria-hidden
-            className="absolute -end-1.5 -top-2 grid size-5 place-items-center rounded-full border-2 border-ink bg-cream font-sans text-[0.7rem] font-extrabold text-ink"
+            className="absolute -end-1.5 -top-2 grid size-5 place-items-center rounded-full border-2 border-navy bg-cream font-sans text-[0.7rem] font-extrabold text-navy"
           >
             {formatNumber(winner)}
           </span>
         ) : (
-          <Minus aria-hidden className="absolute -end-1.5 -top-2 size-5 rounded-full border-2 border-ink bg-cream p-0.5 text-ink" strokeWidth={3} />
+          <Minus aria-hidden className="absolute -end-1.5 -top-2 size-5 rounded-full border-2 border-navy bg-cream p-0.5 text-navy" strokeWidth={3} />
         )}
       </div>
     );
   }
 
   const started = tile.state !== "unopened";
-  const look = started ? "border-dashed border-ink bg-cream text-ink" : cn("border-navy shadow-chip", fill === "bg-logo-blue text-white" ? "bg-cream text-navy" : fill.replace("text-white", "text-cream"));
+  const look = started ? "border-dashed border-navy bg-cream text-navy" : cn("border-navy shadow-chip", fill === "bg-logo-blue text-white" ? "bg-cream text-navy" : fill.replace("text-white", "text-cream"));
   const label = `${categoryName} ${points}${started ? "، اتفتح قبل كده" : ""}`;
 
   if (!canOpen) {
@@ -231,7 +231,7 @@ function TileButton({
         base,
         look,
         "cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-[3px] disabled:cursor-wait disabled:opacity-60",
-        !started && "active:shadow-[0_1px_0_var(--color-ink)]",
+        !started && "active:shadow-[0_1px_0_var(--color-navy)]",
         busy && "animate-pulse",
       )}
     >

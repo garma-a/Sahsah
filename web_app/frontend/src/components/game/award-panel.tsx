@@ -73,13 +73,13 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
               disabled={busy}
               onClick={() => setChoice(team.number as TeamNumber)}
               className={cn(
-                "relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-4 border-ink px-2 py-1.5 compact:min-h-12 short:min-h-11 short:py-1 transition-[transform,box-shadow,opacity] duration-150 disabled:cursor-wait",
+                "relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl border-4 border-navy px-2 py-1.5 compact:min-h-12 short:min-h-11 short:py-1 transition-[transform,box-shadow,opacity] duration-150 disabled:cursor-wait",
                 teamTone(team.number).fill,
-                selected ? "-translate-y-1 shadow-[0_8px_0_var(--color-ink)] ring-4 ring-ink ring-offset-2 ring-offset-cream" : "shadow-[0_4px_0_var(--color-ink)]",
+                selected ? "-translate-y-1 shadow-[0_8px_0_var(--color-navy)] ring-4 ring-navy ring-offset-2 ring-offset-cream" : "shadow-[0_4px_0_var(--color-navy)]",
                 choice !== null && !selected && "opacity-60",
               )}
             >
-              {selected && <Check aria-hidden className="absolute end-2 top-2 size-6 rounded-full bg-ink p-1 text-cream" strokeWidth={4} />}
+              {selected && <Check aria-hidden className="absolute end-2 top-2 size-6 rounded-full bg-navy p-1 text-cream" strokeWidth={4} />}
               <span className="line-clamp-2 max-w-full break-words text-balance font-heading text-xl leading-tight short:line-clamp-1 short:text-base">{team.name}</span>
               <span className="tabular text-sm font-bold short:hidden">دلوقتي {formatNumber(team.score)}</span>
             </button>
@@ -91,12 +91,12 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
           disabled={busy}
           onClick={() => setChoice("none")}
           className={cn(
-            "relative col-span-2 flex min-h-11 short:py-0.5 cursor-pointer items-center justify-center gap-2 rounded-2xl border-4 border-dashed border-ink bg-white px-3 py-1 transition-[transform,box-shadow,opacity] duration-150 disabled:cursor-wait",
-            choice === "none" ? "-translate-y-1 shadow-[0_8px_0_var(--color-ink)] ring-4 ring-ink ring-offset-2 ring-offset-cream" : "shadow-[0_4px_0_var(--color-ink)]",
+            "relative col-span-2 flex min-h-11 short:py-0.5 cursor-pointer items-center justify-center gap-2 rounded-2xl border-4 border-dashed border-navy bg-white px-3 py-1 transition-[transform,box-shadow,opacity] duration-150 disabled:cursor-wait",
+            choice === "none" ? "-translate-y-1 shadow-[0_8px_0_var(--color-navy)] ring-4 ring-navy ring-offset-2 ring-offset-cream" : "shadow-[0_4px_0_var(--color-navy)]",
             choice !== null && choice !== "none" && "opacity-60",
           )}
         >
-          {choice === "none" && <Check aria-hidden className="absolute end-2 top-2 size-6 rounded-full bg-ink p-1 text-cream" strokeWidth={4} />}
+          {choice === "none" && <Check aria-hidden className="absolute end-2 top-2 size-6 rounded-full bg-navy p-1 text-cream" strokeWidth={4} />}
           <span className="font-heading text-2xl leading-tight short:text-lg">محدش</span>
           <span className="text-sm font-bold">من غير نقط</span>
         </button>
@@ -146,7 +146,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
                 onClick={() => setPoints(amount)}
                 className={cn(
                   "tabular h-9 min-w-12 short:h-11 short:min-w-11 short:px-2 short:text-base cursor-pointer rounded-full border-[3px] border-navy px-3 font-sans text-xl leading-none font-extrabold disabled:opacity-80",
-                  points === amount ? "bg-ink text-cream" : "bg-white hover:bg-sun",
+                  points === amount ? "bg-navy text-cream" : "bg-white hover:bg-yellow",
                 )}
               >
                 {formatNumber(amount)}
@@ -164,7 +164,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
           {confirmLabel}
         </Button>
       </div>
-      <p className="mt-2 text-xs font-medium text-charcoal/80 compact:hidden">أعلى حاجة تقدر تدّيها {formatNumber(basePoints)} نقطة، وهي قيمة السؤال.</p>
+      <p className="mt-2 text-xs font-medium text-navy/80 compact:hidden">أعلى حاجة تقدر تدّيها {formatNumber(basePoints)} نقطة، وهي قيمة السؤال.</p>
     </section>
   );
 }

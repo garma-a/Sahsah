@@ -137,7 +137,7 @@ export default function JoinView({ code }: { code: string }) {
       <form onSubmit={submit} noValidate className="space-y-6" aria-describedby={problem ? ids.error : undefined}>
         <div className="text-center">
           <h1 className="font-heading text-4xl leading-tight">ادخل اللعبة</h1>
-          <p className="mt-1 text-base font-medium text-ink">
+          <p className="mt-1 text-base font-medium text-navy">
             في {formatDigits(room.availableSeats)} أماكن فاضية.
           </p>
         </div>

@@ -14,7 +14,7 @@ function Equalizer({ playing, tint }: { playing: boolean; tint: string }) {
       {BARS.map((height, i) => (
         <span
           key={i}
-          className={cn("w-3 origin-bottom rounded-full border-2 border-ink", tint, playing && "animate-[eq_0.9s_ease-in-out_infinite]")}
+          className={cn("w-3 origin-bottom rounded-full border-2 border-navy", tint, playing && "animate-[eq_0.9s_ease-in-out_infinite]")}
           style={{ height: `${height * 100}%`, animationDelay: `${i * 0.11}s`, transform: playing ? undefined : "scaleY(0.45)" }}
         />
       ))}
@@ -36,7 +36,7 @@ function Frame({ children, durationMs, caption }: FrameProps) {
         {caption}
       </div>
       {children}
-      <figcaption className="rounded-full border-[3px] border-ink bg-cream px-4 py-0.5 text-base font-bold">مدة المقطع {seconds(durationMs)}</figcaption>
+      <figcaption className="rounded-full border-[3px] border-navy bg-cream px-4 py-0.5 text-base font-bold">مدة المقطع {seconds(durationMs)}</figcaption>
     </figure>
   );
 }
@@ -157,7 +157,7 @@ export function HostSound({ url, failed, onRetry, durationMs, caption, live, onR
           else setBroken(true);
         }}
       />
-      <div className="h-3 w-full overflow-hidden rounded-full border-2 border-ink bg-cream" aria-hidden>
+      <div className="h-3 w-full overflow-hidden rounded-full border-2 border-navy bg-cream" aria-hidden>
         <div className="h-full bg-cyan" style={{ width: `${Math.min(100, (positionMs / Math.max(1, durationMs)) * 100)}%` }} />
       </div>
       {unavailable ? (
@@ -167,7 +167,7 @@ export function HostSound({ url, failed, onRetry, durationMs, caption, live, onR
             setBroken(false);
             onRetry();
           }}
-          className="flex h-14 cursor-pointer items-center gap-2 rounded-full border-[3px] border-ink bg-cream px-6 font-heading text-2xl hover:bg-sun"
+          className="flex h-14 cursor-pointer items-center gap-2 rounded-full border-[3px] border-navy bg-cream px-6 font-heading text-2xl hover:bg-yellow"
         >
           <TriangleAlert aria-hidden className="size-6" />
           الصوت مش شغال، جرّب تاني
@@ -209,9 +209,9 @@ export function ViewerSound({ durationMs, caption, playback, clockOffsetMs }: Vi
   const position = Math.min(durationMs, base + (Number.isFinite(sinceUpdate) ? sinceUpdate : 0));
   return (
     <Frame durationMs={durationMs} caption={caption}>
-      <Equalizer playing={playing} tint="bg-sun" />
-      <div className="h-3 w-full overflow-hidden rounded-full border-2 border-ink bg-cream" aria-hidden>
-        <div className="h-full bg-sun" style={{ width: `${Math.min(100, (position / Math.max(1, durationMs)) * 100)}%` }} />
+      <Equalizer playing={playing} tint="bg-yellow" />
+      <div className="h-3 w-full overflow-hidden rounded-full border-2 border-navy bg-cream" aria-hidden>
+        <div className="h-full bg-yellow" style={{ width: `${Math.min(100, (position / Math.max(1, durationMs)) * 100)}%` }} />
       </div>
       <p role="status" className="font-heading text-2xl leading-none">
         {playing ? "المقطع شغّال على جهاز المضيف" : playback ? "المقطع واقف" : "الصوت هيشتغل من جهاز المضيف"}

@@ -176,10 +176,10 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                     {members.map((member) => (
                       <li key={member.id} className="flex min-w-0 items-center justify-between gap-1 rounded-pill border-2 border-navy bg-white px-2 py-1 short:px-1 short:py-0.5">
                         <span className="flex min-w-0 items-center gap-1">
-                          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", connected.has(member.id) ? "bg-green" : "bg-charcoal/30")} />
+                          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", connected.has(member.id) ? "bg-green" : "bg-navy/30")} />
                           <span className="truncate text-sm font-bold short:text-xs">{member.displayName}</span>
                         </span>
-                        <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-ink" : "bg-charcoal/10 text-charcoal")}>
+                        <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
                           {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
                           {member.ready ? "جاهز" : "مستنيينه"}
                         </span>

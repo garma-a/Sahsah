@@ -26,11 +26,11 @@ export default function Scoreboard({ teams, members, connected, tools, rail }: S
       className={cn(
         rail
           ? "flex shrink-0 flex-col gap-2 rounded-card border-[3px] border-navy bg-navy p-2 text-cream ring-2 ring-cyan/75 shadow-chip short:gap-1 short:rounded-panel short:p-1 short:in-[.board-layout]:flex-row short:in-[.board-layout]:items-center"
-          : "mt-4 flex shrink-0 flex-col gap-3 rounded-[1.4rem] border-4 border-ink bg-press p-3 text-white shadow-[0_8px_0_var(--color-ink)] sm:flex-row sm:items-center sm:gap-4 sm:p-3 compact:mt-3 compact:p-2 short:mt-3 short:gap-2 short:p-1.5 short:shadow-[0_5px_0_var(--color-ink)]",
+          : "mt-4 flex shrink-0 flex-col gap-3 rounded-[1.4rem] border-4 border-navy bg-red p-3 text-white shadow-[0_8px_0_var(--color-navy)] sm:flex-row sm:items-center sm:gap-4 sm:p-3 compact:mt-3 compact:p-2 short:mt-3 short:gap-2 short:p-1.5 short:shadow-[0_5px_0_var(--color-navy)]",
       )}
     >
       <div className={cn("flex items-center gap-3", rail ? "justify-center gap-2 sr-only" : "sm:w-28 sm:flex-col sm:justify-center short:w-20 short:gap-1")}>
-        <Trophy aria-hidden className={cn("size-8 text-sun short:size-6", !rail && "sm:size-10")} strokeWidth={2.5} />
+        <Trophy aria-hidden className={cn("size-8 text-yellow short:size-6", !rail && "sm:size-10")} strokeWidth={2.5} />
         <h2 id="score-title" className={cn("font-heading leading-none short:text-xl", rail ? "text-2xl" : "text-3xl")}>
           النتيجة
         </h2>

@@ -17,7 +17,7 @@ export default function HintStages({ stageIndex, suggestions }: { stageIndex: nu
             aria-current={current ? "step" : undefined}
             className={cn(
               "flex items-center gap-2 rounded-pill border-[3px] border-navy px-3 py-1 text-lg leading-tight font-extrabold short:gap-1 short:px-2 short:py-0.5 short:text-sm",
-              current ? "bg-cyan shadow-chip" : passed ? "border-dashed bg-transparent text-charcoal/55 line-through decoration-2" : "bg-white",
+              current ? "bg-cyan shadow-chip" : passed ? "border-dashed bg-transparent text-navy/55 line-through decoration-2" : "bg-white",
             )}
           >
             <span className="grid size-6 place-items-center rounded-full bg-navy text-sm font-extrabold text-cream short:size-5 short:text-xs">{formatDigits(index + 1)}</span>

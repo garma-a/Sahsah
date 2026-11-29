@@ -32,7 +32,7 @@ export default function SessionDialog({ open, onClose, onDone }: SessionDialogPr
           <h2 id="session-title" className="mb-1 text-center font-heading text-4xl short:text-3xl">
             قبل ما نبدأ
           </h2>
-          <p className="mb-6 text-center text-base font-medium text-ink short:mb-3">
+          <p className="mb-6 text-center text-base font-medium text-navy short:mb-3">
             بنسألك مرة واحدة بس على الجهاز ده.
           </p>
           <SessionForm onDone={onDone} onCancel={onClose} />
