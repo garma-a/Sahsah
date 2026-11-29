@@ -24,7 +24,7 @@
   --shadow-cta-sm: 0 6px 0 var(--color-red-dark);
   --shadow-chip: 0 4px 0 var(--color-navy);
 
-  /* Legacy aliases: remove once every screen uses the design tokens. */
+  /* Legacy aliases: older class names that still map onto the design palette. */
   --color-cabinet: var(--color-navy);
   --color-charcoal: var(--color-navy);
   --color-ink: var(--color-navy);

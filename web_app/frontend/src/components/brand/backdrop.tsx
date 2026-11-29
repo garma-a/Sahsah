@@ -11,7 +11,7 @@ export default function Backdrop({ page, priority = false }: BackdropProps) {
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-      <Image src={image} alt="" fill sizes="100vw" preload={priority} className="object-cover" />
+      <Image src={image} alt="" fill sizes="100vw" preload={priority} unoptimized className="object-cover" />
       <div className={wash === "cream" ? "absolute inset-0 bg-cream" : "absolute inset-0 bg-navy"} style={{ opacity: strength }} />
     </div>
   );
