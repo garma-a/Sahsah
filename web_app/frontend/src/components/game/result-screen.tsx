@@ -1,6 +1,7 @@
 "use client";
 
 import { Crown, Handshake } from "lucide-react";
+import { useEffect } from "react";
 import Bulbs from "@/components/brand/bulbs";
 import Cover from "@/components/brand/cover";
 import { teamTone } from "@/components/brand/tones";
@@ -9,6 +10,7 @@ import ErrorBanner from "@/components/ui/error-banner";
 import type { Category, CategoryResult, ResultTeam, ResultView } from "@/lib/api/types";
 import { formatDigits, formatNumber } from "@/lib/format";
 import { teamPlayers, type RosterEntry } from "@/lib/roster";
+import { playGameSound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 type ResultScreenProps = {
@@ -33,6 +35,11 @@ const endNote: Record<string, string> = {
 /** The finished game: who won, both teams with their players, how each category went, and the way back to the lobby. */
 export default function ResultScreen({ view, catalog, roster, isHost, busy, error, onPlayAgain }: ResultScreenProps) {
   const { result } = view;
+  const { gameId, status } = result;
+  useEffect(() => {
+    if (isHost && status === "finished") playGameSound("win", `${gameId}:result:win`);
+  }, [gameId, isHost, status]);
+
   const teams = [...result.teams].sort((a, b) => a.number - b.number);
   const winner = teams.find((t) => t.number === result.winningTeamNumber);
   const categories = [...result.categories].sort((a, b) => a.boardPosition - b.boardPosition);

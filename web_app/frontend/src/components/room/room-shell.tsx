@@ -1,12 +1,15 @@
 "use client";
 
+import { Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import Logo from "@/components/brand/logo";
 import Backdrop from "@/components/brand/backdrop";
 import Bulbs from "@/components/brand/bulbs";
+import Button from "@/components/ui/button";
 import FitBox from "@/components/ui/fit-box";
 import RotateNotice from "@/components/ui/rotate-notice";
 import type { ChannelStatus } from "@/lib/realtime/use-room-channel";
+import { useSoundSettings } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 type RoomShellProps = {
@@ -16,6 +19,7 @@ type RoomShellProps = {
   children: React.ReactNode;
   /** The live game supplies its backdrop outside the fitted content. */
   stage?: boolean;
+  isHost?: boolean;
   /** Visually hidden page heading, for screens that have no visible one. */
   heading?: string;
 };
@@ -23,7 +27,7 @@ type RoomShellProps = {
 /**
  * The room frame with the logo, connection status and room actions above the fitted screen.
  */
-export default function RoomShell({ status, actions, children, stage, heading }: RoomShellProps) {
+export default function RoomShell({ status, actions, children, stage, isHost, heading }: RoomShellProps) {
   return (
     <div className={cn("relative h-dvh overflow-hidden", !stage && "isolate bg-cream")}>
       <RotateNotice />
@@ -35,8 +39,9 @@ export default function RoomShell({ status, actions, children, stage, heading }:
           <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="shrink-0 rounded-lg">
             <Logo variant="retro" className="w-14 short:w-9" />
           </Link>
-          <div className="relative flex min-w-0 flex-1 justify-end">
+          <div className="relative flex min-w-0 flex-1 items-center justify-end gap-2">
             <ConnectionLight status={status} />
+            {isHost && <SoundToggle />}
           </div>
           {stage && <Bulbs className="absolute inset-x-2 bottom-0 h-2.5 w-auto rounded-pill [background-position:center] short:hidden" />}
         </header>
@@ -50,6 +55,23 @@ export default function RoomShell({ status, actions, children, stage, heading }:
         </main>
       </div>
     </div>
+  );
+}
+
+function SoundToggle() {
+  const { enabled, toggle } = useSoundSettings();
+  const Icon = enabled ? Volume2 : VolumeX;
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      className="shrink-0"
+      aria-label={enabled ? "اكتم الصوت" : "شغّل الصوت"}
+      aria-pressed={!enabled}
+      onClick={toggle}
+    >
+      <Icon aria-hidden className="size-5" strokeWidth={2.4} />
+    </Button>
   );
 }
 

@@ -196,10 +196,11 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
     </Button>
   ) : null;
 
+  const controlsRoom = isHost && snapshot?.view.audience === "host" && (status === "live" || status === "reconnecting" || status === "connecting");
   const shell = (children: React.ReactNode, stage?: boolean, heading?: string) => (
     <div className="relative isolate bg-navy">
       {stage && <Backdrop page={snapshot?.view.phase === "board" ? "board" : snapshot?.view.phase === "result" ? "winners" : "question"} />}
-      <RoomShell status={status} actions={actions} stage={stage} heading={heading}>
+      <RoomShell status={status} actions={actions} stage={stage} isHost={controlsRoom} heading={heading}>
         {closeError && <ErrorBanner className="mb-3">{closeError}</ErrorBanner>}
         {children}
       </RoomShell>

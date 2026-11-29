@@ -45,13 +45,18 @@ export default function Hero({ categories, onPlay }: HeroProps) {
   return (
     <header className="relative bg-navy text-cream">
       <Ticker />
-      <nav aria-label="التنقل الرئيسي" className="mx-auto flex max-w-[1320px] items-center justify-between px-4 pt-4 sm:px-8">
+      <nav aria-label="التنقل الرئيسي" className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-8">
         <Button asChild variant="yellow" size="sm" className="border-cream">
           <Link href="/" aria-current="page">الرئيسية</Link>
         </Button>
-        <Button asChild variant="cyan" size="sm" className="border-cream">
-          <Link href="/contact">تواصل معانا</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
+            <Link href="/settings">الإعدادات</Link>
+          </Button>
+          <Button asChild variant="cyan" size="sm" className="border-cream px-3 sm:px-5">
+            <Link href="/contact">تواصل معانا</Link>
+          </Button>
+        </div>
       </nav>
 
       <div className="mx-auto grid max-w-[1280px] grid-cols-2 items-center gap-x-3 gap-y-2 px-5 pt-3 text-center lg:min-h-[365px] lg:grid-cols-[1.15fr_1fr_1.15fr] lg:gap-x-8 lg:px-5 lg:pt-0">

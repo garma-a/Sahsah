@@ -15,6 +15,7 @@ import { isConflict, messageOf } from "@/lib/api/errors";
 import type { AudioRef, BoardView, Category, GameCommand, QuestionView, TeamNumber } from "@/lib/api/types";
 import type { RoomChannel } from "@/lib/realtime/use-room-channel";
 import { loadRoster } from "@/lib/roster";
+import { playGameSound } from "@/lib/sound";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 
 type CategoryIndex = ReadonlyMap<string, { category: Category; index: number }>;
@@ -45,6 +46,9 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
   const [roster] = useState(() => loadRoster(roomId));
   const view = snapshot?.view;
   if (view?.phase === "board" && view !== lastBoard) setLastBoard(view);
+
+  const hostView = isHost && view?.audience === "host";
+  const suggestedPoints = view?.phase === "answer" ? view.suggestedPoints : 0;
 
   const gameId = snapshot && "gameId" in snapshot.source ? snapshot.source.gameId : null;
   const gameVersion = snapshot && "gameVersion" in snapshot.source ? snapshot.source.gameVersion : null;
@@ -94,13 +98,17 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
         const receipt = await executeCommand(gameId, auth, intents.key(signature), command);
         intents.done(signature);
         channel.refresh();
+        if (hostView && command.name === "resolve_question" && receipt.effect === "changed") {
+          const hasPoints = command.winningTeamNumber !== null && (command.awardedPoints ?? suggestedPoints) > 0;
+          playGameSound(hasPoints ? "correct" : "nobody", `${gameId}:${command.boardPosition}:${command.questionPosition}:resolution`);
+        }
         return { error: null, version: receipt.gameVersion ?? null };
       } catch (cause) {
         if (isConflict(cause)) channel.refresh();
         return { error: messageOf(cause), version: null };
       }
     },
-    [gameId, auth, channel, intents],
+    [gameId, auth, channel, hostView, intents, suggestedPoints],
   );
 
   /** Marks the command in flight until its result shows; resolves to an error message, or null when accepted. */
@@ -136,8 +144,6 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
   );
 
   if (!snapshot || !view || !gameVersion || !gameId || !roomVersion) return null;
-
-  const hostView = isHost && view.audience === "host";
 
   if (view.phase === "result") {
     const playAgain = async () => {

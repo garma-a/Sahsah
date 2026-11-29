@@ -12,6 +12,7 @@ const links = [
   { href: "/privacy", label: "الخصوصية" },
   { href: "/terms", label: "الشروط والأحكام" },
   { href: "/contact", label: "تواصل معانا" },
+  { href: "/settings", label: "الإعدادات" },
 ];
 
 // Numbers and addresses keep their own left-to-right order inside the right-to-left line.

@@ -1,6 +1,8 @@
 import { AlarmClockOff } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { Timer } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
+import { playGameSound } from "@/lib/sound";
 import { ANSWER_MS, useRemainingMs } from "@/lib/use-remaining-ms";
 import { cn } from "@/lib/utils";
 
@@ -18,13 +20,25 @@ export function clock(remainingMs: number): string {
  * The answering timer shows whole seconds inside a progress ring.
  * The digits darken in the last ten seconds, and the ring shows an icon at zero.
  */
-export default function TimerDial({ timer, clockOffsetMs, note }: { timer: Timer; clockOffsetMs: number; note?: string }) {
+export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey }: { timer: Timer; clockOffsetMs: number; note?: string; soundQuestionKey?: string }) {
   const { state } = timer;
   const remainingMs = useRemainingMs(timer, clockOffsetMs);
   const over = state === "elapsed" || (state === "running" && remainingMs <= 0);
   const paused = state === "paused";
   const low = !over && !paused && state === "running" && remainingMs <= LOW_MS;
   const share = Math.min(1, Math.max(0, remainingMs / ANSWER_MS));
+  const seconds = Math.ceil(Math.max(0, remainingMs) / 1000);
+  // Each run of the clock (start, resume or restart) has its own deadline, so a restarted clock ticks again.
+  const run = soundQuestionKey && timer.state === "running" ? `${soundQuestionKey}:${timer.deadlineAt}` : undefined;
+  const lastRun = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    const previousRun = lastRun.current;
+    lastRun.current = run && !over ? run : undefined;
+    if (!soundQuestionKey) return;
+    if (low && run) playGameSound("tick", `${run}:tick:${seconds}`);
+    if (over && previousRun?.startsWith(`${soundQuestionKey}:`)) playGameSound("time_up", `${previousRun}:time_up`);
+  }, [low, over, run, seconds, soundQuestionKey]);
 
   return (
     <div className="flex items-center gap-3">
@@ -59,7 +73,7 @@ export default function TimerDial({ timer, clockOffsetMs, note }: { timer: Timer
         ) : (
           <div aria-hidden className={cn("relative flex flex-col items-center gap-1 font-sans font-extrabold leading-none short:gap-0.5", low && "text-red-dark")}>
             <span className="tabular text-4xl leading-none short:text-2xl">
-              {formatDigits(Math.ceil(Math.max(0, remainingMs) / 1000))}
+              {formatDigits(seconds)}
             </span>
             <span className="text-xs leading-none short:text-[0.625rem]">ثانية</span>
           </div>

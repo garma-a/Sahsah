@@ -13,11 +13,12 @@ const StoresContext = createContext<Stores | null>(null);
 export default function GameStoreProvider({ children }: { children: ReactNode }) {
   const [stores] = useState<Stores>(() => ({ identity: createIdentityStore(), draft: createDraftStore() }));
   useEffect(() => {
-    void Promise.resolve(stores.identity.persist.rehydrate()).then(() => stores.identity.setState({ hydrated: true }));
-    void Promise.resolve(stores.draft.persist.rehydrate()).then(() => stores.draft.setState({ hydrated: true }));
+    // Zustand omits the persistence API when the browser blocks access to localStorage.
+    void Promise.resolve(stores.identity.persist?.rehydrate()).then(() => stores.identity.setState({ hydrated: true }));
+    void Promise.resolve(stores.draft.persist?.rehydrate()).then(() => stores.draft.setState({ hydrated: true }));
     // Another tab changed the identity (a new seat, a takeover): take it, so two tabs never overwrite each other.
     const onStorage = (event: StorageEvent) => {
-      if (event.key === IDENTITY_STORAGE_KEY) void stores.identity.persist.rehydrate();
+      if (event.key === IDENTITY_STORAGE_KEY) void stores.identity.persist?.rehydrate();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

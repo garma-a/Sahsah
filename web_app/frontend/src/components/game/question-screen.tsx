@@ -135,12 +135,12 @@ export default function QuestionScreen({
           </div>
           {answering && (
             <div className="ms-auto">
-              <div className="short:hidden">
-                <TimerDial timer={view.timer} clockOffsetMs={clockOffsetMs} note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined} />
-              </div>
-              <div className="hidden short:block">
-                <TimerDial timer={view.timer} clockOffsetMs={clockOffsetMs} note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined} />
-              </div>
+              <TimerDial
+                timer={view.timer}
+                clockOffsetMs={clockOffsetMs}
+                note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined}
+                soundQuestionKey={hostView ? `${gameId}:${view.boardPosition}:${view.questionPosition}` : undefined}
+              />
             </div>
           )}
         </header>
