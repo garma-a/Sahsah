@@ -1,58 +1,47 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/*
-  Sahsah design tokens. Brand colours come from the client's brand sheet and are
-  defined once here; components use the Tailwind utilities (bg-cream, text-charcoal...).
-  The heading face is a single token (--font-heading) so the client's licensed
-  display face can replace the Lalezar stand-in in one place.
-*/
 @theme {
-  --color-charcoal: #2b3230;
-  --color-cyan: #33c3d6;
-  --color-orange-red: #ee4b2b;
-  --color-sun: #ffd233;
-  --color-cream: #fff3dc;
-  --color-red: #ff3b3b;
-  --color-maroon: #8b0029;
-  --color-amber: #ffc21a;
-  --color-green: #3fbf6b;
-  --color-teal: #128c8a;
-  --color-pink: #ff0a84;
-  --color-logo-blue: #22529e;
+  --color-navy: #02011E;
+  --color-red: #FF3131;
+  --color-red-dark: #A31212;
+  --color-cyan: #2CC4D9;
+  --color-yellow: #FFD43B;
+  --color-green: #2FBF5B;
+  --color-cream: #FCF0DC;
+  --color-white: #FFFFFF;
+  --color-logo-blue: #1B4FA0; /* Logo artwork only. */
 
-  /* Derived: the chunky button face. White on it passes AA (4.6:1); the raw orange-red does not. */
-  --color-press: #d63a19;
-  --color-press-deep: #a52a10;
-  /* Derived: the pink for ribbons and tiles (white on it passes AA, 5.3:1). */
-  --color-pink-press: #d1066c;
-  /* Derived neutrals for the dark hero and the board wall. */
-  --color-ink: #1d2321;
-  --color-paper-shade: #ecdcb8;
-  --color-night: #0e1412;
+  --font-heading: var(--font-rakkas), "Rakkas", system-ui, sans-serif;
+  --font-poster: var(--font-heading);
+  --font-sans: var(--font-cairo), "Cairo", system-ui, sans-serif;
 
-  /*
-    The cinema stage behind the game: posters, TV cabinet and props, taken straight from the brand sheet.
-    The posters are drawn in these colours and then faded on the wall, so the board stays the brightest thing.
-  */
-  --color-cabinet: #262e2c;
-  --color-poster-cream: #e8dfc6;
-  --color-poster-teal: #4fbdba;
-  --color-poster-red: #e44a22;
-  --color-poster-orange: #f39223;
-  --color-poster-mustard: #fdc010;
-  --color-poster-crimson: #8b0029;
-  --color-poster-olive: #679348;
-  --color-poster-pink: #ff0a8a;
-  /* Derived: the shelf the TV stands on. */
-  --color-shelf: #4a2e22;
+  --radius-card: 28px;
+  --radius-panel: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 10px 0 var(--color-navy);
+  --shadow-cta: 0 9px 0 var(--color-red-dark);
+  --shadow-cta-sm: 0 6px 0 var(--color-red-dark);
+  --shadow-chip: 0 4px 0 var(--color-navy);
 
-  --font-heading: var(--font-lalezar), "Lalezar", "Noto Naskh Arabic", system-ui, sans-serif;
-  --font-poster: var(--font-rakkas), "Rakkas", var(--font-heading);
-  --font-sans: var(--font-alexandria), "Alexandria", system-ui, sans-serif;
-
-  --shadow-poster: 0 10px 18px -8px rgb(29 35 33 / 0.55), 0 2px 0 rgb(29 35 33 / 0.25);
-  --shadow-chunk: 0 5px 0 var(--color-press-deep);
+  /* Legacy aliases: remove once every screen uses the design tokens. */
+  --color-cabinet: var(--color-navy);
+  --color-charcoal: var(--color-navy);
+  --color-ink: var(--color-navy);
+  --color-night: var(--color-navy);
+  --color-shelf: var(--color-navy);
+  --color-press: var(--color-red);
+  --color-pink: var(--color-red);
+  --color-pink-press: var(--color-red);
+  --color-poster-red: var(--color-red);
+  --color-maroon: var(--color-red-dark);
+  --color-sun: var(--color-yellow);
+  --color-amber: var(--color-yellow);
+  --color-poster-mustard: var(--color-yellow);
+  --color-teal: var(--color-cyan);
+  --color-poster-teal: var(--color-cyan);
+  --shadow-poster: var(--shadow-chip);
+  --shadow-chunk: var(--shadow-cta-sm);
 
   --animate-ticker: ticker 38s linear infinite;
   --animate-rise: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -63,7 +52,7 @@
       transform: translateX(0);
     }
     to {
-      transform: translateX(50%);
+      transform: translateX(-50%);
     }
   }
   @keyframes rise {
@@ -108,21 +97,21 @@
 
 :root {
   --background: var(--color-cream);
-  --foreground: var(--color-charcoal);
-  --card: #fffaf0;
-  --card-foreground: var(--color-charcoal);
-  --primary: var(--color-press);
-  --primary-foreground: #ffffff;
+  --foreground: var(--color-navy);
+  --card: var(--color-white);
+  --card-foreground: var(--color-navy);
+  --primary: var(--color-red);
+  --primary-foreground: var(--color-cream);
   --secondary: var(--color-cyan);
-  --secondary-foreground: var(--color-charcoal);
-  --muted: var(--color-paper-shade);
-  --muted-foreground: #5b625f;
-  --accent: var(--color-sun);
-  --accent-foreground: var(--color-charcoal);
-  --destructive: #b3261e;
-  --border: #d9c7a0;
-  --input: #b8a67f;
-  --ring: var(--color-cyan);
+  --secondary-foreground: var(--color-navy);
+  --muted: var(--color-cream);
+  --muted-foreground: color-mix(in srgb, var(--color-navy) 70%, var(--color-cream));
+  --accent: var(--color-yellow);
+  --accent-foreground: var(--color-navy);
+  --destructive: var(--color-red-dark);
+  --border: var(--color-navy);
+  --input: var(--color-navy);
+  --ring: var(--color-yellow);
 
   /* Paper grain: tileable fractal noise, drawn in code so no image is shipped. */
   --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.22  0 0 0 0 0.16  0 0 0 0 0.08  0 0 0 0.2 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
@@ -143,7 +132,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-cream font-sans text-charcoal antialiased;
+    @apply bg-cream font-sans font-semibold text-navy antialiased;
     min-height: 100dvh;
     overflow-x: clip;
     overscroll-behavior: none;
@@ -160,15 +149,15 @@
   img {
     -webkit-user-drag: none;
   }
-  /* A two-tone ring reads on cream, charcoal and every brand fill. */
+  /* The two-tone focus ring reads on both light and dark surfaces. */
   :focus-visible {
-    outline: 3px solid var(--color-ink);
+    outline: 3px solid var(--color-navy);
     outline-offset: 2px;
-    box-shadow: 0 0 0 6px var(--color-sun);
+    box-shadow: 0 0 0 6px var(--color-yellow);
   }
   ::selection {
-    background: var(--color-sun);
-    color: var(--color-ink);
+    background: var(--color-yellow);
+    color: var(--color-navy);
   }
 }
 
@@ -184,7 +173,7 @@
     background-size: 220px 220px;
   }
   .paper-card {
-    background-color: #fff8ea;
+    background-color: var(--color-white);
     background-image: var(--grain);
     background-size: 220px 220px;
   }
@@ -218,7 +207,7 @@
   }
   /* The glass: deep and slightly curved, with a teal trim and faint scanlines behind the content. */
   .screen-glass {
-    background-color: #151b19;
+    background-color: var(--color-navy);
     background-image:
       repeating-linear-gradient(0deg, rgb(232 223 198 / 0.035) 0 1px, transparent 1px 4px),
       radial-gradient(ellipse at 50% 40%, rgb(79 189 186 / 0.12) 0%, transparent 70%);
@@ -420,6 +409,47 @@
     }
   }
 
+}
+
+@utility card-sa7 {
+  @apply rounded-card border-[5px] border-navy bg-white text-navy shadow-card;
+}
+
+@utility bulbs {
+  background: radial-gradient(
+    circle,
+    var(--color-cream) 0 4px,
+    var(--color-yellow) 5px 7px,
+    color-mix(in srgb, var(--color-yellow) 35%, transparent) 8px 11px,
+    transparent 12px
+  ) 0 0 / 30px 30px var(--color-red-dark);
+  animation: glow 1.6s ease-in-out infinite alternate;
+}
+
+@utility lamp {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--color-red-dark);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color-white) 0 3px, var(--color-cream) 4px 6px, var(--color-yellow) 7px);
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--color-yellow) 75%, transparent);
+  animation: blink 1.2s steps(1) var(--lamp-delay, 0s) infinite;
+}
+
+@keyframes glow {
+  from {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--color-yellow) 30%, transparent);
+  }
+  to {
+    box-shadow: 0 0 40px color-mix(in srgb, var(--color-yellow) 75%, transparent);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
 }
 
 /* Dealing the board: each card swings in from edge-on and settles, one after another (see .flip-lift). */

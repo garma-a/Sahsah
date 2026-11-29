@@ -9,12 +9,16 @@ const items = [
 
 function Track({ hidden }: { hidden?: boolean }) {
   return (
-    <ul aria-hidden={hidden || undefined} className="flex shrink-0 items-center whitespace-nowrap motion-reduce:flex-wrap motion-reduce:justify-center">
+    <ul
+      dir="rtl"
+      aria-hidden={hidden || undefined}
+      className="flex min-w-[100vw] shrink-0 items-center justify-around whitespace-nowrap motion-reduce:min-w-0 motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:whitespace-normal"
+    >
       {items.map((item) => (
         <li key={item} className="flex items-center">
           <bdi>{item}</bdi>
-          <span aria-hidden className="mx-6 tracking-[0.35em] opacity-80 sm:mx-10">
-            ------
+          <span aria-hidden className="mx-6 text-yellow sm:mx-10">
+            ★
           </span>
         </li>
       ))}
@@ -27,9 +31,9 @@ export default function Ticker() {
     <div
       role="region"
       aria-label="إعلانات صحصح"
-      className="relative z-20 overflow-hidden border-b-[3px] border-cyan bg-press py-2.5 text-[0.95rem] font-medium text-white"
+      className="relative z-20 overflow-hidden border-b-4 border-cyan bg-red py-2.5 font-sans text-[0.95rem] font-extrabold text-cream"
     >
-      <div className="flex w-max animate-ticker motion-reduce:w-full motion-reduce:animate-none">
+      <div dir="ltr" className="flex w-max animate-ticker motion-reduce:w-full motion-reduce:animate-none">
         <Track />
         <span className="contents motion-reduce:hidden">
           <Track hidden />

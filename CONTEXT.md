@@ -222,6 +222,14 @@ _Avoid_: Free campaign, which applies without a code.
 A dated staff message shown to everyone inside the website and app, with an optional link. It is not a push notification.
 _Avoid_: Notification, which implies delivery to a device while the app is closed.
 
+**Promotion**:
+A slide in the promotional slideshow that opens over the home page, such as an offer or a new category. It is separate from an announcement, which is the dated message bar at the top of the page.
+_Avoid_: Announcement, ad banner, when referring to the home-page slideshow.
+
+**Backdrop**:
+The illustrated scene shown behind a page's content, with a colour wash on top so the content stays readable. Each page has its own backdrop and wash.
+_Avoid_: Background, when referring to the swappable illustration rather than a plain page colour.
+
 **Support reply**:
 A staff email answer to a contact message, recorded against that message. The player's answers arrive in the support mailbox, not the dashboard.
 
