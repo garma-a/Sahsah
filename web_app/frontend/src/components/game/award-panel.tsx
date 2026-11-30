@@ -5,7 +5,7 @@ import { useState } from "react";
 import { teamTone } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import type { Team, TeamNumber } from "@/lib/api/types";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatScore } from "@/lib/format";
 import { useRadioGroup } from "@/lib/use-radio-group";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +81,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
             >
               {selected && <Check aria-hidden className="absolute end-2 top-2 size-6 rounded-full bg-navy p-1 text-cream" strokeWidth={4} />}
               <span className="line-clamp-2 max-w-full break-words text-balance font-heading text-xl leading-tight short:line-clamp-1 short:text-base">{team.name}</span>
-              <span className="tabular text-sm font-bold short:hidden">دلوقتي {formatNumber(team.score)}</span>
+              <span className="tabular text-sm font-bold short:hidden">دلوقتي {formatScore(team.score)}</span>
             </button>
           );
         })}

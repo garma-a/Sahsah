@@ -8,7 +8,7 @@ import { teamTone } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import type { Category, CategoryResult, ResultTeam, ResultView } from "@/lib/api/types";
-import { formatDigits, formatNumber } from "@/lib/format";
+import { formatDigits, formatNumber, formatScore } from "@/lib/format";
 import { teamPlayers, type RosterEntry } from "@/lib/roster";
 import { playGameSound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
@@ -123,8 +123,8 @@ function TeamCard({ team, won, ranked, roster }: { team: ResultTeam; won: boolea
       <div className={cn("grid content-center justify-items-center gap-1.5 rounded-t-panel border-[3px] border-b-0 border-navy p-3 text-center text-navy short:gap-1 short:p-2", ranked ? won ? "min-h-48 bg-cyan short:min-h-28" : "min-h-36 bg-yellow short:min-h-20" : cn("min-h-36 short:min-h-20", tone.fill))}>
         <h2 className="max-w-full rounded-pill border-[3px] border-navy px-2.5 py-0.5 font-heading text-xl leading-tight [overflow-wrap:anywhere] short:text-base">{team.name}</h2>
         <p className="tabular flex flex-col items-center gap-1 font-sans font-extrabold short:gap-0.5">
-          <span className="sr-only">{formatNumber(team.score)} نقطة</span>
-          <span aria-hidden className="text-6xl leading-none short:text-3xl">{formatNumber(team.score)}</span>
+          <span className="sr-only">{formatScore(team.score)} نقطة</span>
+          <span aria-hidden className="text-6xl leading-none short:text-3xl">{formatScore(team.score)}</span>
           <span aria-hidden className="text-xs leading-none">نقطة</span>
         </p>
         {ranked && (
