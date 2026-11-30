@@ -89,16 +89,16 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const joinHost = invitation ? new URL(invitation.joinUrl).host : "";
 
   return (
-    <div className="grid flex-1 content-center gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center lg:gap-6 short:gap-3 short:sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+    <div className="grid flex-1 content-center gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center lg:gap-6 short:gap-3">
       {/* Invitation: code and QR, readable from across the room. */}
-      <section aria-labelledby="invite-title" className="card-sa7 flex flex-col items-center justify-center gap-3 px-5 py-6 text-center short:gap-1 short:rounded-panel short:px-2 short:py-2">
-        <h2 id="invite-title" className="font-heading text-3xl leading-tight sm:text-4xl short:text-lg">
+      <section aria-labelledby="invite-title" className="card-sa7 flex flex-col items-center justify-center gap-3 px-5 py-6 text-center short:grid short:grid-cols-[auto_minmax(0,1fr)] short:justify-items-center short:gap-x-2 short:gap-y-1 short:rounded-panel short:p-2">
+        <h2 id="invite-title" className="font-heading text-3xl leading-tight sm:text-4xl short:col-span-2 short:text-lg">
           ادخلوا بالكود أو امسحوا الـQR
         </h2>
         {invitation ? (
           <>
             {/* The QR scales with its column (never wider than drawn), so it is never cropped. */}
-            <div className="w-full max-w-[16rem] rounded-panel border-4 border-navy bg-white p-2 shadow-chip [&_svg]:block [&_svg]:h-auto [&_svg]:w-full short:max-w-24 short:border-[3px] short:p-1">
+            <div className="w-full max-w-[16rem] rounded-panel border-4 border-navy bg-white p-2 shadow-chip [&_svg]:block [&_svg]:h-auto [&_svg]:w-full short:row-span-3 short:max-w-24 short:border-[3px] short:p-1">
               <QRCodeSVG value={invitation.joinUrl} size={240} level="M" marginSize={1} fgColor="#02011E" bgColor="#FFFFFF" role="img" title="كود QR للانضمام للغرفة" />
             </div>
             <p className="text-base font-extrabold short:text-xs" dir="ltr">
@@ -114,11 +114,11 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
             </Button>
           </>
         ) : (
-          <div role={invitationError ? "alert" : "status"} className="my-3 flex size-52 items-center justify-center rounded-panel border-[3px] border-dashed border-navy/50 bg-cream p-3 text-base font-bold short:size-28 short:text-sm">
+          <div role={invitationError ? "alert" : "status"} className="my-3 flex size-52 items-center justify-center rounded-panel border-[3px] border-dashed border-navy/50 bg-cream p-3 text-base font-bold short:col-span-2 short:size-28 short:text-sm">
             {invitationError ?? "بنجهّز الكود…"}
           </div>
         )}
-        <div className="flex w-full flex-col items-center gap-2 border-t-2 border-navy/15 pt-3 short:gap-1 short:pt-1.5">
+        <div className="flex w-full flex-col items-center gap-2 border-t-2 border-navy/15 pt-3 short:col-span-2 short:gap-1 short:pt-1.5">
           <p role="status" className="text-center text-base font-extrabold leading-snug short:text-xs">
             {players.length === 0
               ? "لسه محدش دخل. استنى اللاعبين أو ابدأ."

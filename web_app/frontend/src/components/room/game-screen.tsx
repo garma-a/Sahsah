@@ -185,7 +185,7 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
 
   if (view.phase === "board") {
     return (
-      <div className="board-layout flex min-h-0 flex-1 flex-col justify-center gap-5 short:gap-2">
+      <div className="board-layout flex min-h-0 flex-1 flex-col justify-center gap-5 short:gap-1">
         <div className="flex min-h-0 flex-col">
           {problem && <ErrorBanner className="mb-3">{problem}</ErrorBanner>}
           <Board

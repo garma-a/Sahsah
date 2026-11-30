@@ -35,9 +35,9 @@ export default function HostTools({ teams, busy, onAdjust, onEnd }: HostToolsPro
   }, [armed]);
 
   return (
-    <div className="flex shrink-0 flex-col items-center gap-2 short:gap-1 short:in-[.board-layout]:w-[16.5rem]">
+    <div className="flex shrink-0 flex-col items-center gap-2 short:gap-1">
       <div className="flex max-w-full flex-wrap justify-center gap-2 short:w-full short:flex-nowrap short:gap-1.5">
-        <Button variant="dark" size="sm" disabled={busy} onClick={() => setAdjusting(true)} className="border-cream short:min-w-0 short:px-2 short:text-xs short:whitespace-normal">
+        <Button variant="dark" size="sm" disabled={busy} onClick={() => setAdjusting(true)} className="border-cream short:h-12 short:min-w-0 short:px-2 short:text-xs short:whitespace-normal">
           <PencilLine aria-hidden className="size-4" />
           صحّح النتيجة
         </Button>
@@ -45,7 +45,7 @@ export default function HostTools({ teams, busy, onAdjust, onEnd }: HostToolsPro
           variant={armed ? "default" : "dark"}
           size="sm"
           disabled={busy}
-          className={cn("short:min-w-0 short:px-2 short:text-xs short:whitespace-normal", !armed && "border-cream")}
+          className={cn("short:h-12 short:min-w-0 short:px-2 short:text-xs short:whitespace-normal", !armed && "border-cream")}
           onClick={() => {
             if (!armed) return setArmed(true);
             setArmed(false);

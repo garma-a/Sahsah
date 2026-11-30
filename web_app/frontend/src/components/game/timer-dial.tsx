@@ -45,7 +45,7 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
       <div
         role="timer"
         className={cn(
-          "relative grid size-[5.625rem] shrink-0 place-items-center rounded-full border-4 border-navy shadow-chip short:size-[4.25rem]",
+          "relative grid size-[5.625rem] shrink-0 place-items-center rounded-full border-4 border-navy shadow-chip short:size-[clamp(4rem,18dvh,5.625rem)]",
           over ? "animate-[beat_0.9s_ease-in-out_3] bg-red text-cream" : "bg-white text-navy",
         )}
       >
@@ -72,7 +72,7 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
           <AlarmClockOff aria-hidden className="relative size-10 lg:size-12 short:size-8" strokeWidth={2.5} />
         ) : (
           <div aria-hidden className={cn("relative flex flex-col items-center gap-1 font-sans font-extrabold leading-none short:gap-0.5", low && "text-red-dark")}>
-            <span className="tabular text-4xl leading-none short:text-2xl">
+            <span className="tabular text-4xl leading-none short:text-3xl">
               {formatDigits(seconds)}
             </span>
             <span className="text-xs leading-none short:text-[0.625rem]">ثانية</span>

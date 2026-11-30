@@ -115,8 +115,8 @@ export default function QuestionScreen({
   const short = prompt.length <= 40 && !shown && !hasSound && !cardUrl;
 
   return (
-    <section aria-labelledby="question-title" className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row short:gap-2">
-      <div className="card-sa7 flex min-w-0 flex-1 flex-col p-5 ring-2 ring-cyan short:rounded-panel short:p-3 short:shadow-chip">
+    <section aria-labelledby="question-title" className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row short:flex-row short:gap-2">
+      <div className="card-sa7 flex min-w-0 flex-1 flex-col p-5 ring-2 ring-cyan short:rounded-panel short:p-2.5 short:shadow-chip">
         <header className="flex flex-wrap items-start justify-between gap-3 short:gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-3 short:gap-1.5">
             {categoryName && (
@@ -147,8 +147,8 @@ export default function QuestionScreen({
 
         {/* The question reads across the top in one or two wide lines; a QR card or sound sits under it. A picture sits
             under it too, except on a phone held sideways, where it stands beside a wide text column so it stays big. */}
-        <div className={cn("flex min-h-0 flex-1 flex-col items-center justify-center gap-5 py-4 short:gap-2 short:py-1.5", shown && "short:flex-row short:gap-4")}>
-          <div className={cn("flex w-full min-w-0 max-w-5xl flex-col items-center gap-4 text-center short:gap-2", shown && "short:flex-1")}>
+        <div className={cn("flex min-h-0 flex-1 flex-col items-center justify-center gap-5 py-4 short:gap-2 short:py-1", shown && "short:flex-row short:gap-4")}>
+          <div className={cn("flex w-full min-w-0 max-w-5xl flex-col items-center gap-4 text-center short:max-w-none short:gap-2", shown && "short:flex-1")}>
             <h1
               id="question-title"
               tabIndex={-1}
@@ -157,7 +157,7 @@ export default function QuestionScreen({
                 answering
                   ? short
                     ? "text-5xl leading-[1.35] lg:text-7xl short:text-4xl"
-                    : "text-3xl leading-[1.35] lg:text-5xl short:text-2xl"
+                    : "text-3xl leading-[1.35] lg:text-5xl short:text-[clamp(1.5rem,3.35vw,2.25rem)]"
                   : "text-2xl leading-snug lg:text-3xl short:text-xl",
                 // Beside a picture on a phone, smaller type keeps the question to two wide lines.
                 shown && "short:text-xl short:leading-snug",
@@ -170,7 +170,7 @@ export default function QuestionScreen({
             {stages && answering && <HintStages stageIndex={stages.stageIndex} suggestions={stages.stageSuggestions} />}
             {answer && (
               <div
-                className="w-full max-w-4xl origin-top animate-[reveal_0.65s_ease-out_both] rounded-panel border-4 border-navy bg-green px-6 py-4 shadow-chip short:px-3 short:py-1.5"
+                className="w-full max-w-4xl origin-top animate-[reveal_0.65s_ease-out_both] rounded-panel border-4 border-navy bg-green px-6 py-4 shadow-chip short:max-w-none short:px-3 short:py-1.5"
                 role="status"
               >
                 <p className="font-heading text-xl leading-none text-navy/70">الإجابة</p>
@@ -207,8 +207,8 @@ export default function QuestionScreen({
             </div>
           )}
           {cardUrl && (
-            <div className="flex max-w-xl shrink-0 items-center gap-5 rounded-card border-[3px] border-navy bg-cream p-4 shadow-chip short:gap-3 short:rounded-2xl short:p-2">
-              <div className="w-40 shrink-0 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full lg:w-44 short:w-24">
+            <div className="flex max-w-xl shrink-0 items-center gap-5 rounded-card border-[3px] border-navy bg-cream p-4 shadow-chip short:max-w-full short:gap-3 short:rounded-2xl short:p-2">
+              <div className="w-40 shrink-0 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full lg:w-44 short:w-[clamp(4.5rem,18dvh,6rem)]">
                 <QRCodeSVG value={cardUrl} size={176} level="M" marginSize={1} fgColor="#02011E" bgColor="#FFFFFF" role="img" title="كود كارت التمثيل" />
               </div>
               <div className="flex flex-col items-center gap-3 short:gap-2">
@@ -250,7 +250,7 @@ export default function QuestionScreen({
       </div>
 
       {/* The side rail: the host's controls or award step, and the scores. */}
-      <aside className="flex shrink-0 flex-col gap-3 sm:w-72 lg:w-[21rem] short:w-[18.25rem] short:gap-2">
+      <aside className="flex shrink-0 flex-col gap-3 sm:w-72 lg:w-[21rem] short:w-1/3 short:gap-1.5">
         {problem && <ErrorBanner>{problem}</ErrorBanner>}
         {hostView ? (
           answering ? (

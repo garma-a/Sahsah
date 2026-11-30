@@ -131,7 +131,7 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
             <span aria-hidden className="flip-glare" />
           </button>
 
-          <div className={cn("flip-face flip-back flex flex-col gap-2 rounded-lg border-[3px] bg-white p-2 shadow-chip [container-type:size] short:gap-1 short:p-1", tone.border.replace("border-logo-blue", "border-navy"))}>
+          <div className={cn("flip-face flip-back flex flex-col gap-2 rounded-lg border-[3px] bg-white p-2 shadow-chip [container-type:size] short:gap-[3px] short:p-[3px]", tone.border.replace("border-logo-blue", "border-navy"))}>
             <button
               ref={header}
               type="button"
@@ -142,7 +142,7 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
               <span className="truncate">{column.name}</span>
               <Icon name="back" className="size-[1em] shrink-0" />
             </button>
-            <ul className="tile-grid grid min-h-0 flex-1 grid-cols-2 grid-rows-3 gap-[3cqmin] short:gap-1">
+            <ul className="tile-grid grid min-h-0 flex-1 grid-cols-2 grid-rows-3 gap-[3cqmin] short:gap-[3px]">
               {tiles.map((tile) => (
                 <li key={tile.questionPosition} className="min-h-0">
                   <TileButton

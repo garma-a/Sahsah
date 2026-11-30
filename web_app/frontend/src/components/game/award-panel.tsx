@@ -49,7 +49,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
         : "اختار مين كسب الأول";
 
   return (
-    <section aria-labelledby="award-title" className="card-sa7 p-3 short:rounded-panel short:p-2 short:shadow-chip">
+    <section aria-labelledby="award-title" className="card-sa7 p-3 short:w-full short:rounded-panel short:p-2 short:shadow-chip">
       <div className="mb-3 flex items-center justify-between gap-3 short:mb-1.5">
         <h2 id="award-title" className="font-heading text-2xl leading-none short:text-lg">
           مين كسب السؤال؟

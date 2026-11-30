@@ -32,11 +32,11 @@ export default function RoomShell({ status, actions, children, stage, isHost, he
     <div className={cn("relative h-dvh overflow-hidden", !stage && "isolate bg-cream")}>
       <RotateNotice />
       {!stage && <Backdrop page="lobby" />}
-      <div className="mx-auto flex h-dvh max-w-[1280px] flex-col px-5 pt-3 pb-2 short:px-3 short:pt-1.5 short:pb-1">
+      <div className="mx-auto flex h-dvh max-w-[1280px] flex-col px-5 pt-3 pb-2 short:max-w-none short:px-3 short:pt-1.5 short:pb-1">
         <header className="relative z-10 mb-4 flex shrink-0 items-center justify-between gap-3 rounded-panel border-[3px] border-navy bg-red px-5 py-2 text-cream shadow-chip short:mb-1.5 short:px-2 short:py-0">
           {stage && <Bulbs className="absolute inset-x-2 top-0 h-2.5 w-auto rounded-pill [background-position:center] short:hidden" />}
           <div className="relative flex min-w-0 flex-1 items-center gap-3">{actions}</div>
-          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="shrink-0 rounded-lg">
+          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="shrink-0 rounded-lg short:grid short:size-11 short:place-items-center">
             <Logo variant="retro" className="w-14 short:w-9" />
           </Link>
           <div className="relative flex min-w-0 flex-1 items-center justify-end gap-2">
@@ -51,7 +51,7 @@ export default function RoomShell({ status, actions, children, stage, isHost, he
               {heading}
             </h1>
           )}
-          <FitBox innerClassName="px-2 pb-3 short:px-1.5 short:pb-2">{children}</FitBox>
+          <FitBox innerClassName="px-2 pb-3 short:px-1.5 short:pb-2 short:[&>.card-sa7]:max-w-none">{children}</FitBox>
         </main>
       </div>
     </div>

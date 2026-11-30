@@ -30,13 +30,13 @@ type FrameProps = { children?: React.ReactNode; durationMs: number; caption: str
 
 function Frame({ children, durationMs, caption }: FrameProps) {
   return (
-    <figure className="flex w-full max-w-sm shrink-0 flex-col items-center gap-4 rounded-card border-[3px] border-navy bg-cream p-6 shadow-chip lg:w-[24rem] short:gap-2 short:rounded-panel short:p-2">
-      <div className="flex items-center gap-2 font-heading text-2xl leading-none">
+    <figure className="flex w-full max-w-sm shrink-0 flex-col items-center gap-4 rounded-card border-[3px] border-navy bg-cream p-6 shadow-chip lg:w-[24rem] short:grid short:max-w-none short:grid-cols-[minmax(0,1fr)_auto] short:items-center short:justify-items-center short:gap-1.5 short:rounded-panel short:p-2">
+      <div className="flex items-center gap-2 font-heading text-2xl leading-none short:text-xl">
         <Music2 aria-hidden className="size-6" strokeWidth={2.5} />
         {caption}
       </div>
       {children}
-      <figcaption className="rounded-full border-[3px] border-navy bg-cream px-4 py-0.5 text-base font-bold">مدة المقطع {seconds(durationMs)}</figcaption>
+      <figcaption className="rounded-full border-[3px] border-navy bg-cream px-4 py-0.5 text-base font-bold short:px-2 short:text-sm">مدة المقطع {seconds(durationMs)}</figcaption>
     </figure>
   );
 }
@@ -157,7 +157,7 @@ export function HostSound({ url, failed, onRetry, durationMs, caption, live, onR
           else setBroken(true);
         }}
       />
-      <div className="h-3 w-full overflow-hidden rounded-full border-2 border-navy bg-cream" aria-hidden>
+      <div className="h-3 w-full overflow-hidden short:col-span-full short:h-2 rounded-full border-2 border-navy bg-cream" aria-hidden>
         <div className="h-full bg-cyan" style={{ width: `${Math.min(100, (positionMs / Math.max(1, durationMs)) * 100)}%` }} />
       </div>
       {unavailable ? (
@@ -167,7 +167,7 @@ export function HostSound({ url, failed, onRetry, durationMs, caption, live, onR
             setBroken(false);
             onRetry();
           }}
-          className="flex h-14 cursor-pointer items-center gap-2 rounded-full border-[3px] border-navy bg-cream px-6 font-heading text-2xl hover:bg-yellow"
+          className="flex h-14 cursor-pointer items-center gap-2 rounded-full border-[3px] border-navy bg-cream px-6 font-heading text-2xl hover:bg-yellow short:h-auto short:min-h-11 short:px-2 short:text-base"
         >
           <TriangleAlert aria-hidden className="size-6" />
           الصوت مش شغال، جرّب تاني
@@ -178,7 +178,7 @@ export function HostSound({ url, failed, onRetry, durationMs, caption, live, onR
           onClick={toggle}
           disabled={!src}
           aria-busy={!src || undefined}
-          className="flex h-14 cursor-pointer items-center gap-3 rounded-pill border-4 border-cyan bg-red px-7 text-xl leading-none font-extrabold text-cream shadow-cta-sm transition-transform active:translate-y-[3px] disabled:opacity-60 short:h-11"
+          className="flex h-14 cursor-pointer items-center gap-3 rounded-pill border-4 border-cyan bg-red px-7 text-xl leading-none font-extrabold text-cream shadow-cta-sm transition-transform active:translate-y-[3px] disabled:opacity-60 short:h-11 short:gap-1 short:px-3 short:text-base"
         >
           {playing ? <Pause aria-hidden className="size-7" /> : ended ? <RotateCcw aria-hidden className="size-7" /> : <Play aria-hidden className="size-7" />}
           {!src ? "بنجهّز الصوت…" : playing ? "وقّف الصوت" : ended ? "شغّله تاني" : "شغّل الصوت"}
@@ -210,10 +210,10 @@ export function ViewerSound({ durationMs, caption, playback, clockOffsetMs }: Vi
   return (
     <Frame durationMs={durationMs} caption={caption}>
       <Equalizer playing={playing} tint="bg-yellow" />
-      <div className="h-3 w-full overflow-hidden rounded-full border-2 border-navy bg-cream" aria-hidden>
+      <div className="h-3 w-full overflow-hidden short:col-span-full short:h-2 rounded-full border-2 border-navy bg-cream" aria-hidden>
         <div className="h-full bg-yellow" style={{ width: `${Math.min(100, (position / Math.max(1, durationMs)) * 100)}%` }} />
       </div>
-      <p role="status" className="font-heading text-2xl leading-none">
+      <p role="status" className="font-heading text-2xl leading-none short:text-lg">
         {playing ? "المقطع شغّال على جهاز المضيف" : playback ? "المقطع واقف" : "الصوت هيشتغل من جهاز المضيف"}
       </p>
     </Frame>

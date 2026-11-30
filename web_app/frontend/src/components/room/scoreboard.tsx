@@ -43,16 +43,16 @@ export default function Scoreboard({ teams, members, connected, tools, rail }: S
             <article
               key={team.number}
               aria-label={team.name}
-              className="@container grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-panel border-[3px] border-navy bg-cream px-3 py-2 text-navy sm:px-4 short:gap-1.5 short:px-2 short:py-0.5"
+              className="@container grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-panel border-[3px] border-navy bg-cream px-3 py-2 text-navy sm:px-4 short:gap-1 short:px-1.5 short:py-0.5"
             >
               <div className="min-w-0">
-                <h3 className={cn("inline-block max-w-full rounded-pill [overflow-wrap:anywhere] border-[3px] border-navy px-3 py-0.5 align-middle font-heading text-xl leading-tight in-[.board-layout]:text-3xl short:px-1.5 short:py-0 short:text-sm short:in-[.board-layout]:text-lg", tone.fill)}>
+                <h3 className={cn("inline-block max-w-full rounded-pill [overflow-wrap:anywhere] border-[3px] border-navy px-3 py-0.5 align-middle font-heading text-xl leading-tight in-[.board-layout]:text-3xl short:px-1.5 short:py-0 short:text-sm/none", tone.fill)}>
                   {team.name}
                 </h3>
-                <ul aria-label={`لاعبين ${team.name}`} className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 short:mt-0.5 short:gap-x-1">
-                  {players.length === 0 && <li className="text-sm font-semibold short:text-xs">لسه مفيش لاعبين</li>}
+                <ul aria-label={`لاعبين ${team.name}`} className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 short:mt-0.5 short:flex-nowrap short:gap-x-0.5">
+                  {players.length === 0 && <li className="text-sm font-semibold short:truncate short:text-xs/tight">لسه مفيش لاعبين</li>}
                   {players.map((player) => (
-                    <li key={player.id} className="flex max-w-full items-center gap-1 text-sm font-bold short:text-xs">
+                    <li key={player.id} className="flex max-w-full items-center gap-1 text-sm font-bold short:min-w-0 short:gap-0.5 short:text-xs/tight">
                       <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", connected.has(player.id) ? "bg-green" : "bg-navy/40")} />
                       <span className="truncate">{player.displayName}</span>
                     </li>
@@ -60,12 +60,12 @@ export default function Scoreboard({ teams, members, connected, tools, rail }: S
                 </ul>
                 <span className="sr-only">{formatDigits(players.length)} لاعبين</span>
               </div>
-              <p className="tabular flex flex-col items-center font-sans font-extrabold">
+              <p className="tabular flex flex-col items-center font-sans font-extrabold short:flex-row short:gap-0.5 short:rounded-lg short:bg-white short:px-1">
                 <span className="sr-only">{formatNumber(team.score)} نقطة</span>
-                <span aria-hidden className="min-w-[1em] text-center whitespace-nowrap text-[clamp(2.25rem,15cqw,3.25rem)] leading-none in-[.board-layout]:text-[clamp(2.5rem,15cqw,5rem)] short:text-[clamp(1.65rem,12cqw,2rem)] short:in-[.board-layout]:text-[clamp(1.85rem,13cqw,2.5rem)]">
+                <span aria-hidden className="min-w-[1em] text-center whitespace-nowrap text-[clamp(2.25rem,15cqw,3.25rem)] leading-none in-[.board-layout]:text-[clamp(2.5rem,15cqw,5rem)] short:text-[clamp(2rem,4.3vw,2.625rem)] short:leading-none">
                   {formatNumber(team.score)}
                 </span>
-                <span aria-hidden className="mt-1 text-xs leading-none short:mt-0.5">
+                <span aria-hidden className="mt-1 text-xs leading-none short:mt-0">
                   نقطة
                 </span>
               </p>

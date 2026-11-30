@@ -27,10 +27,10 @@ export default function Board({ view, categories, canOpen, pending, onOpen }: Bo
       aria-label="لوحة الأسئلة"
       className="relative flex min-h-0 flex-col rounded-card border-4 border-navy bg-navy p-1 shadow-chip short:rounded-panel short:border-[3px] short:p-0"
     >
-      <Bulbs className="h-[22px] shrink-0 rounded-t-panel [background-position:center] short:h-3" />
-      <ol className="grid min-h-0 grid-cols-6 gap-3 rounded-panel border-[3px] border-cyan bg-cream p-4 lg:gap-5 lg:p-6 short:gap-2 short:p-1">
+      <Bulbs className="h-[22px] shrink-0 rounded-t-panel [background-position:center] short:h-1" />
+      <ol className="grid min-h-0 grid-cols-6 gap-3 rounded-panel border-[3px] border-cyan bg-cream p-4 lg:gap-5 lg:p-6 short:gap-1.5 short:border-2 short:p-0">
         {columns.map((column, i) => (
-          <li key={column.boardPosition} className="relative h-[min(22vw,18rem)] min-h-0 min-w-0 short:h-[min(48dvh,22.5vw)]">
+          <li key={column.boardPosition} className="relative h-[min(22vw,18rem)] min-h-0 min-w-0 short:h-[max(197px,48dvh)]">
             <CategoryCard
               column={column}
               order={i}
@@ -45,7 +45,7 @@ export default function Board({ view, categories, canOpen, pending, onOpen }: Bo
           </li>
         ))}
       </ol>
-      <Bulbs className="h-[22px] shrink-0 rounded-b-panel [background-position:center] short:h-3" />
+      <Bulbs className="h-[22px] shrink-0 rounded-b-panel [background-position:center] short:h-1" />
     </section>
   );
 }
