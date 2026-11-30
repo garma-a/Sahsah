@@ -52,7 +52,7 @@ export default function FullscreenToggle() {
       type="button"
       onClick={() => void enterFullscreen()}
       aria-label="ملء الشاشة"
-      className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] z-[90] grid size-11 place-items-center rounded-full bg-ink/85 text-cream ring-2 ring-cyan/70 shadow-lg active:translate-y-px"
+      className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] z-[90] grid size-11 place-items-center rounded-full bg-navy/85 text-cream ring-2 ring-cyan/70 shadow-lg active:translate-y-px"
     >
       <Maximize aria-hidden className="size-5" strokeWidth={2.5} />
     </button>

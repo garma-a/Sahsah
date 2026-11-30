@@ -3,7 +3,7 @@ import { parseRichText } from "@/lib/rich-text";
 /** Staff text as paragraphs, headings and lists; every character is rendered as text. */
 export default function RichText({ text }: { text: string }) {
   return (
-    <div className="space-y-4 text-lg font-medium leading-loose">
+    <div className="space-y-4 text-base font-semibold leading-loose sm:text-lg">
       {parseRichText(text).map((block, index) => {
         if (block.type === "heading")
           return (
@@ -13,7 +13,7 @@ export default function RichText({ text }: { text: string }) {
           );
         if (block.type === "list")
           return (
-            <ul key={index} className="list-disc space-y-1 ps-6 marker:text-press">
+            <ul key={index} className="list-disc space-y-1 ps-6 marker:text-red-dark">
               {block.items.map((item, i) => (
                 <li key={i}>{item}</li>
               ))}

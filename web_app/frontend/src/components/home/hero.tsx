@@ -1,55 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import Logo from "@/components/brand/logo";
-import { toneAt } from "@/components/brand/tones";
 import Cover from "@/components/brand/cover";
+import Logo from "@/components/brand/logo";
 import Ticker from "@/components/home/ticker";
-import CinemaWall from "@/components/room/cinema-wall";
 import Button from "@/components/ui/button";
-import { formatDigits, formatNumber } from "@/lib/format";
 import type { Category } from "@/lib/api/types";
+import { formatDigits } from "@/lib/format";
 import { BOARD_SIZE } from "@/stores/draft-store";
 
-// Where each poster of the fan sits, as % of the stage, and how far it is turned (degrees).
-const fan = [
-  { left: "0%", top: "34%", turn: -26 },
-  { left: "15%", top: "17%", turn: -13 },
-  { left: "31%", top: "7%", turn: -2 },
-  { left: "46%", top: "6%", turn: 8 },
-  { left: "59%", top: "14%", turn: 17 },
-];
-
-function delay(ms: number) {
-  return { animationDelay: `${ms}ms` };
-}
+const fanBorders = ["border-red", "border-green", "border-yellow", "border-cyan", "border-cream"];
 
 function Fan({ categories }: { categories: Category[] }) {
-  const shown = categories.filter((c) => c.coverUrl).slice(0, fan.length);
+  const shown = categories.filter((category) => category.coverUrl).slice(0, fanBorders.length);
+
   return (
-    <div aria-hidden className="relative mx-auto aspect-[6/5] w-full max-w-[30rem] lg:max-w-[40rem]">
-      {/* Collage scraps behind the posters: mobile only, as in the paper-cut mockup. */}
-      <span className="absolute inset-x-[8%] top-[14%] h-[74%] bg-green [clip-path:polygon(4%_8%,96%_0,100%_86%,12%_100%)] lg:hidden" />
-      <span className="absolute end-[4%] top-[2%] size-[34%] rounded-full bg-sun lg:hidden" />
-      {fan.map((slot, i) => {
-        const category = shown[i];
+    <div aria-hidden className="relative mx-auto aspect-[4/3] w-full max-w-100">
+      {shown.map((category, index) => {
+        const offset = index - (shown.length - 1) / 2;
         return (
-          <span
-            key={category?.id ?? i}
-            className={`absolute w-[38%] animate-rise border-[3px] bg-[#fff8ea] shadow-poster ${toneAt(i).border}`}
-            style={{ left: slot.left, top: slot.top, zIndex: i, ["--r" as string]: `${slot.turn}deg`, ...delay(250 + i * 90) }}
+          <div
+            key={category.id}
+            className="absolute top-[9%] w-[31%]"
+            style={{ left: `${34.5 + offset * 13}%`, transform: `translateY(${Math.abs(offset) * 5}%) rotate(${offset * 8}deg)` }}
           >
-            {category ? (
-              <Cover src={category.coverUrl} name={category.name} tone={i} eager sizes="(min-width: 1024px) 12vw, 28vw" />
-            ) : (
-              <span className="block aspect-[4/5] bg-charcoal/70" />
-            )}
-          </span>
+            <Cover
+              src={category.coverUrl}
+              name={category.name}
+              tone={index}
+              eager={index === Math.floor(shown.length / 2)}
+              sizes="(min-width: 1024px) 120px, 55px"
+              className={`shadow-chip [&>div:last-child]:sr-only ${fanBorders[index]}`}
+            />
+          </div>
         );
       })}
-      <span className="absolute end-[8%] bottom-[4%] z-10 grid size-14 -rotate-6 place-items-center rounded-full border-[3px] border-ink bg-sun font-heading text-3xl text-ink shadow-[0_3px_0_var(--color-ink)] lg:hidden">
-        ؟
-      </span>
     </div>
   );
 }
@@ -58,69 +43,49 @@ type HeroProps = { categories: Category[]; onPlay: () => void };
 
 export default function Hero({ categories, onPlay }: HeroProps) {
   return (
-    <header className="relative isolate overflow-hidden bg-cream lg:bg-night">
+    <header className="relative bg-navy text-cream">
       <Ticker />
-      <div aria-hidden className="paper pointer-events-none absolute inset-0 -z-10 opacity-90 lg:hidden" />
-      {/* Desktop: the lobby at night. The poster wall in the dark, one warm spotlight on the logo. */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden lg:block">
-        <CinemaWall variant="home" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_42%_62%_at_50%_42%,rgb(255_214_140/0.18)_0%,rgb(20_12_8/0.72)_55%,rgb(10_7_5/0.94)_100%)]" />
-        <div className="absolute inset-x-[30%] -top-10 bottom-0 bg-[linear-gradient(180deg,rgb(255_226_170/0.22),transparent_75%)] [clip-path:polygon(40%_0,60%_0,100%_100%,0_100%)]" />
-      </div>
-
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-5 pt-4 sm:px-8 lg:px-12 lg:pt-8">
-        <Logo variant="retro" eager className="w-14 lg:hidden" />
-        {/* The lobby's marquee board, ringed with bulbs. */}
-        <p
-          aria-hidden
-          className="relative hidden rounded-xl border-[3px] border-[#f6d64a] bg-[#8b1e2d] px-8 py-2 font-poster text-3xl text-[#f6e7c4] shadow-[0_0_24px_rgb(246_214_74/0.35),inset_0_0_14px_rgb(0_0_0/0.5)] [text-shadow:2px_2px_0_#1d2321] lg:block"
-        >
-          <span className="absolute inset-1 rounded-lg [background:radial-gradient(circle,#fff6c9_0_2px,transparent_3px)_0_0/14px_100%_repeat-x,radial-gradient(circle,#fff6c9_0_2px,transparent_3px)_0_100%/14px_6px_repeat-x] opacity-90" />
-          سينما صحصح
-        </p>
-        <Link
-          href="/join"
-          className="rounded-full border-[3px] border-ink bg-cyan px-4 py-1.5 font-heading text-lg text-ink shadow-[0_3px_0_var(--color-ink)] transition-transform hover:-translate-y-0.5 lg:border-cream/0 lg:bg-transparent lg:text-cyan lg:shadow-none lg:underline lg:decoration-2 lg:underline-offset-8"
-        >
-          عندك كود؟ انضم للعبة
-        </Link>
-      </div>
-
-      <div className="mx-auto grid max-w-[1400px] items-center gap-x-6 gap-y-6 px-5 pb-12 pt-6 sm:grid-cols-[1fr_1fr] sm:px-8 lg:grid-cols-[1fr_minmax(0,31rem)_1fr] lg:gap-x-4 lg:px-8 lg:pb-36 lg:pt-0">
-        <div className="space-y-4 sm:order-2 lg:order-1 lg:space-y-0 lg:ps-6">
-          <h1 className="flex flex-col items-start gap-3 font-heading lg:gap-1">
-            <span
-              className="animate-rise inline-block -rotate-3 bg-press px-4 py-1 text-[2rem] leading-tight text-white shadow-[4px_4px_0_var(--color-ink)] [--r:-3deg] lg:block lg:rotate-0 lg:bg-transparent lg:p-0 lg:text-[2.6rem] lg:text-cyan lg:shadow-none lg:[--r:0deg]"
-              style={delay(60)}
-            >
-              اختار <span className="lg:block lg:text-[7.5rem] lg:leading-[0.95]">{formatDigits(BOARD_SIZE)} فئات</span>
-            </span>
-            <span
-              className="animate-rise inline-block rotate-[1.5deg] bg-cyan px-4 py-1 text-[2rem] leading-tight text-ink shadow-[4px_4px_0_var(--color-ink)] [--r:1.5deg] lg:block lg:rotate-0 lg:bg-transparent lg:p-0 lg:text-[3.2rem] lg:text-cream lg:shadow-none lg:[--r:0deg]"
-              style={delay(160)}
-            >
-              من {formatNumber(15000)} سؤال
-            </span>
-            <span
-              className="animate-rise inline-block -rotate-2 bg-sun px-4 py-1 text-[2rem] leading-tight text-ink shadow-[4px_4px_0_var(--color-ink)] [--r:-2deg] lg:block lg:rotate-0 lg:bg-transparent lg:p-0 lg:text-[3.2rem] lg:text-cream lg:shadow-none lg:[--r:0deg]"
-              style={delay(260)}
-            >
-              مستني مين؟
-            </span>
-          </h1>
-          <div aria-hidden className="hidden h-[3px] w-full bg-cyan lg:mt-7 lg:block" />
-          <Button onClick={onPlay} size="lg" className="mt-3 lg:hidden">
-            العب!
+      <nav aria-label="التنقل الرئيسي" className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-8">
+        <Button asChild variant="yellow" size="sm" className="border-cream">
+          <Link href="/" aria-current="page">الرئيسية</Link>
+        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
+            <Link href="/settings">الإعدادات</Link>
+          </Button>
+          <Button asChild variant="cyan" size="sm" className="border-cream px-3 sm:px-5">
+            <Link href="/contact">تواصل معانا</Link>
           </Button>
         </div>
+      </nav>
 
-        <div className="hidden w-full lg:order-2 lg:block">
-          <Logo variant="retro" eager className="mx-auto w-full max-w-[28rem] -rotate-2 drop-shadow-[0_18px_30px_rgb(0_0_0/0.35)]" />
+      <div className="mx-auto grid max-w-[1280px] grid-cols-2 items-center gap-x-3 gap-y-2 px-5 pt-3 text-center lg:min-h-[365px] lg:grid-cols-[1.15fr_1fr_1.15fr] lg:gap-x-8 lg:px-5 lg:pt-0">
+        <div className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-1 lg:text-start">
+          <h1 className="font-heading text-3xl leading-none sm:text-4xl lg:text-5xl">
+            اختار
+            <span className="mt-2 block text-6xl text-yellow [text-shadow:3px_4px_0_var(--color-red)] sm:text-7xl lg:text-[clamp(5rem,8vw,8rem)]">
+              {formatDigits(BOARD_SIZE)} فئات
+            </span>
+          </h1>
+          <p className="mt-3 text-lg font-extrabold leading-snug sm:text-xl lg:text-[clamp(1.375rem,2vw,1.875rem)]">
+            من <bdi dir="ltr">{formatDigits(600)}+</bdi> سؤال.. مستني مين؟
+          </p>
         </div>
 
-        <div className="sm:order-1 lg:order-3">
+        <div className="relative isolate row-start-1 grid min-h-36 place-items-center lg:min-h-80">
+          <div aria-hidden className="pointer-events-none absolute -inset-x-1/2 -inset-y-1/4 -z-10 bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-cream)_30%,transparent),transparent_68%)]" />
+          <Logo eager className="w-28 sm:w-40 lg:w-[min(100%,270px)]" />
+        </div>
+
+        <div className="row-start-1">
           <Fan categories={categories} />
         </div>
+      </div>
+
+      <div className="relative z-10 mx-auto mt-7 flex max-w-[1280px] justify-center px-4 pb-3 lg:mt-2">
+        <Button id="hero-play" onClick={onPlay} size="xl" className="h-[76px] w-full max-w-[300px] rounded-[32px] text-5xl lg:h-25 lg:max-w-[380px] lg:rounded-[40px] lg:text-6xl">
+          العب!
+        </Button>
       </div>
     </header>
   );

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Backdrop from "@/components/brand/backdrop";
 import GameScreen from "@/components/room/game-screen";
 import HostLobby from "@/components/room/host-lobby";
 import PlayerLobby from "@/components/room/player-lobby";
@@ -190,16 +191,20 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
   }
 
   const actions = isHost && snapshot ? (
-    <Button variant="dark" size="sm" onClick={closeThisRoom} disabled={closing === "busy"} className="shrink-0">
+    <Button variant="dark" size="sm" onClick={closeThisRoom} disabled={closing === "busy"} className="shrink-0 border-cream short:px-3">
       {closing === "confirm" ? "متأكد؟ اقفل الغرفة" : "إنهاء الغرفة"}
     </Button>
   ) : null;
 
+  const controlsRoom = isHost && snapshot?.view.audience === "host" && (status === "live" || status === "reconnecting" || status === "connecting");
   const shell = (children: React.ReactNode, stage?: boolean, heading?: string) => (
-    <RoomShell status={status} actions={actions} stage={stage} heading={heading}>
-      {closeError && <ErrorBanner className="mb-3">{closeError}</ErrorBanner>}
-      {children}
-    </RoomShell>
+    <div className="relative isolate bg-navy">
+      {stage && <Backdrop page={snapshot?.view.phase === "board" ? "board" : snapshot?.view.phase === "result" ? "winners" : "question"} />}
+      <RoomShell status={status} actions={actions} stage={stage} isHost={controlsRoom} heading={heading}>
+        {closeError && <ErrorBanner className="mb-3">{closeError}</ErrorBanner>}
+        {children}
+      </RoomShell>
+    </div>
   );
 
   if (status === "replaced")

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, type FormEvent } from "react";
 import Cover from "@/components/brand/cover";
-import CinemaWall from "@/components/room/cinema-wall";
+import Backdrop from "@/components/brand/backdrop";
+import Bulbs from "@/components/brand/bulbs";
 import Logo from "@/components/brand/logo";
 import { toneAt } from "@/components/brand/tones";
 import SessionForm from "@/components/setup/session-form";
@@ -129,7 +130,7 @@ export default function TeamSetup() {
   if (selected.length !== BOARD_SIZE) {
     return (
       <Shell>
-        <StatusCard title={`لسه محتاج ${formatDigits(BOARD_SIZE)} فئات`} text={`إنت مختار ${formatDigits(selected.length)}. ارجع واختار الباقي.`}>
+        <StatusCard className="short:max-w-none short:p-3" title={`لسه محتاج ${formatDigits(BOARD_SIZE)} فئات`} text={`إنت مختار ${formatDigits(selected.length)}. ارجع واختار الباقي.`}>
           <Button asChild>
             <Link href="/">اختار الفئات</Link>
           </Button>
@@ -141,7 +142,7 @@ export default function TeamSetup() {
   if (!host) {
     return (
       <Shell>
-        <div className="mx-auto max-w-md rounded-[2rem] border-4 border-ink bg-white p-6 shadow-[0_8px_0_var(--color-ink)] sm:p-8">
+        <div className="card-sa7 mx-auto w-full max-w-md p-6 sm:p-8 short:max-w-none short:p-3 short:[&_form]:grid short:[&_form]:grid-cols-2 short:[&_form]:items-start short:[&_form]:gap-3 short:[&_form]:space-y-0 short:[&_form>:nth-child(n+3)]:col-span-2">
           <h1 className="mb-1 text-center font-heading text-4xl">قبل ما نبدأ</h1>
           <p className="mb-6 text-center font-medium">ادخل الكود السري واسمك عشان نفتح الغرفة.</p>
           <SessionForm onDone={() => undefined} defaultName="" />
@@ -152,19 +153,32 @@ export default function TeamSetup() {
 
   return (
     <Shell>
-      <form onSubmit={submit} className="space-y-10" noValidate>
-        <div>
-          <h1 className="font-heading text-5xl leading-tight sm:text-6xl">سمّوا الفريقين</h1>
-          <p className="mt-2 text-lg font-medium text-ink">أهلًا {host.displayName}. الغرفة بتتفتح بعد الخطوة دي.</p>
+      <form onSubmit={submit} className="flex flex-col gap-5 short:gap-1.5" noValidate>
+        <div className="text-center short:flex short:flex-wrap short:items-center short:justify-center short:gap-x-3 short:gap-y-1">
+          <h1 className="inline-block rounded-panel bg-navy px-7 py-1 font-heading text-5xl leading-tight text-cream shadow-[0_5px_0_var(--color-red)] short:text-xl">سمّوا الفريقين</h1>
+          <p className="mx-auto mt-3 w-fit max-w-full rounded-pill bg-cream px-3 text-sm font-bold short:m-0">أهلًا {host.displayName}. الغرفة بتتفتح بعد الخطوة دي.</p>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="relative grid grid-cols-2 gap-24 short:gap-16">
+          <div aria-hidden className="absolute inset-y-0 left-1/2 z-10 my-auto grid size-[5.5rem] -translate-x-1/2 place-items-center rounded-full border-[3px] border-navy bg-red-dark shadow-chip [--lamp-radius:2.125rem] short:size-14 short:[--lamp-radius:1.25rem]">
+            <span className="grid size-[58%] place-items-center rounded-full border-[3px] border-navy bg-red font-sans text-2xl leading-none font-extrabold text-cream short:text-base">ضد</span>
+            {Array.from({ length: 8 }, (_, index) => (
+              <span
+                key={index}
+                className="lamp absolute inset-0 m-auto size-3.5 border short:size-2.5"
+                style={{
+                  transform: `rotate(${index * 45}deg) translateY(calc(var(--lamp-radius) * -1))`,
+                  "--lamp-delay": `${index % 2 ? 0.6 : 0}s`,
+                } as React.CSSProperties}
+              />
+            ))}
+          </div>
           {([0, 1] as const).map((index) => (
             <div
               key={index}
-              className={`rounded-[1.75rem] border-4 border-ink p-5 shadow-[0_7px_0_var(--color-ink)] ${index === 0 ? "bg-cyan" : "bg-sun"}`}
+              className={`rounded-card border-4 border-navy px-5 py-3 shadow-chip short:rounded-panel short:px-3 short:py-1 ${index === 0 ? "bg-cyan" : "bg-yellow"}`}
             >
-              <label htmlFor={index === 0 ? ids.one : ids.two} className="mb-3 block font-heading text-3xl">
+              <label htmlFor={index === 0 ? ids.one : ids.two} className="mb-2 block font-heading text-3xl leading-tight short:mb-1 short:text-lg">
                 {index === 0 ? "الفريق الأول" : "الفريق التاني"}
               </label>
               <Input
@@ -173,30 +187,30 @@ export default function TeamSetup() {
                 maxLength={60}
                 onChange={(event) => draft.getState().setTeamName(index, event.target.value)}
                 autoComplete="off"
+                className="short:h-12"
               />
             </div>
           ))}
         </div>
 
-        <section aria-labelledby="picked">
-          <div className="mb-4 flex items-center justify-between gap-4">
-            <h2 id="picked" className="font-heading text-3xl">
+        <section aria-labelledby="picked" className="rounded-card border-4 border-cyan bg-navy px-6 pt-3 pb-4 text-cream ring-4 ring-navy short:grid short:grid-cols-[auto_minmax(0,1fr)] short:items-center short:gap-3 short:rounded-panel short:px-3 short:py-1">
+          <div className="mb-3 flex items-center justify-between gap-4 short:mb-0 short:flex-col short:gap-1">
+            <h2 id="picked" className="font-heading text-3xl short:text-xl">
               فئات اللعبة
             </h2>
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="yellow" size="sm" className="short:h-12">
               <Link href="/">غيّر الفئات</Link>
             </Button>
           </div>
-          <ol className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-6">
+          <ol className="grid grid-cols-6 justify-items-center gap-3 short:gap-2">
             {selected.map((id, i) => {
               const entry = byId.get(id);
               const tone = toneAt(entry?.index ?? i);
               return (
-                <li key={id} className="min-w-0">
-                  <div className={`border-4 bg-[#fff8ea] shadow-poster ${tone.border}`}>
-                    <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? "فئة"} tone={entry?.index ?? i} sizes="(min-width: 640px) 12vw, 30vw" />
+                <li key={id} className="w-full min-w-0 max-w-[8.5rem] short:max-w-[min(4rem,13.5dvh)]">
+                  <div className={`border-[3px] bg-cream ${tone.border.replace("border-logo-blue", "border-navy")}`}>
+                    <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 64px, 136px" eager />
                   </div>
-                  <p aria-hidden className="mt-2 truncate text-center font-heading text-lg">{entry?.category.name ?? "فئة"}</p>
                 </li>
               );
             })}
@@ -205,8 +219,8 @@ export default function TeamSetup() {
 
         {problem && <ProblemNotice problem={problem} byId={byId} onDropMissing={dropMissing} />}
 
-        <div className="flex flex-wrap items-center gap-4 pb-10">
-          <Button type="submit" size="xl" disabled={busy}>
+        <div className="flex justify-center pb-3 short:pb-2">
+          <Button type="submit" size="xl" disabled={busy} className="short:h-12 short:border-4 short:px-7 short:text-xl short:shadow-cta-sm">
             {busy ? "بنجهّز الغرفة…" : "افتح الغرفة"}
           </Button>
         </div>
@@ -226,7 +240,7 @@ function ProblemNotice({
 }) {
   if (problem.kind === "open-room") {
     return (
-      <div role="alert" className="rounded-2xl border-[3px] border-ink bg-sun p-5 shadow-[0_5px_0_var(--color-ink)]">
+      <div role="alert" className="rounded-panel border-[3px] border-navy bg-yellow p-4 shadow-chip short:p-2">
         <p className="font-heading text-2xl">عندك غرفة مفتوحة بالفعل</p>
         <p className="mt-1 font-medium">كمّل فيها، أو اقفلها من جوّه وابدأ غرفة جديدة.</p>
         <Button asChild variant="dark" size="sm" className="mt-3">
@@ -238,7 +252,7 @@ function ProblemNotice({
   if (problem.kind === "no-pack") {
     const names = (ids: string[]) => ids.map((id) => byId.get(id)?.category.name ?? "فئة").join("، ");
     return (
-      <div role="alert" className="space-y-3 rounded-2xl border-[3px] border-ink bg-sun p-5 shadow-[0_5px_0_var(--color-ink)]">
+      <div role="alert" className="space-y-3 rounded-panel border-[3px] border-navy bg-yellow p-4 shadow-chip short:space-y-1 short:p-2">
         {problem.played.length > 0 && (
           <div>
             <p className="font-heading text-2xl">مفيش أسئلة جديدة في: {names(problem.played)}</p>
@@ -263,20 +277,22 @@ function ProblemNotice({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden lg:py-6">
+    <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-cream">
       <RotateNotice />
-      <CinemaWall className="max-lg:hidden" />
-      <div className="paper ticket mx-auto flex min-h-0 w-full max-w-[1000px] flex-1 flex-col px-5 pb-6 pt-7 shadow-[0_0_60px_rgb(0_0_0/0.6)] sm:px-8 lg:rounded-[2rem] lg:border-4 lg:border-ink short:pb-3 short:pt-4">
-        <div className="mb-4 flex shrink-0 items-center justify-between short:mb-2">
-          <Link href="/" aria-label="صحصح، الصفحة الرئيسية">
-            <Logo variant="retro" className="w-14 short:w-10" />
-          </Link>
-          <Button asChild variant="ghost" size="sm">
+      <Backdrop page="setup" />
+      <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-5 py-3 short:max-w-none short:px-4 short:py-1.5">
+        <div className="relative mb-4 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 overflow-hidden rounded-panel border-[3px] border-navy bg-red px-5 py-3 shadow-chip short:mb-1.5 short:py-0">
+          <Bulbs className="absolute inset-x-0 top-0 h-2.5 [background-position:center] short:hidden" />
+          <Button asChild variant="dark" size="sm" className="w-fit border-cream short:border-0">
             <Link href="/">رجوع للفئات</Link>
           </Button>
+          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="rounded-panel short:grid short:size-11 short:place-items-center">
+            <Logo variant="retro" className="w-14 short:w-10" />
+          </Link>
+          <Bulbs className="absolute inset-x-0 bottom-0 h-2.5 [background-position:center] short:hidden" />
         </div>
-        <FitBox>
-          <main>{children}</main>
+        <FitBox innerClassName="px-2">
+          <main className="my-auto py-2 short:py-0.5">{children}</main>
         </FitBox>
       </div>
     </div>

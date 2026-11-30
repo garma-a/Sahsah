@@ -7,7 +7,7 @@ export default function Input({ className, type, ...props }: ComponentProps<"inp
       type={type}
       data-slot="input"
       className={cn(
-        "flex h-14 w-full rounded-2xl border-[3px] border-ink bg-white px-4 text-lg font-medium text-ink shadow-[0_3px_0_var(--color-ink)] transition-colors placeholder:text-charcoal/55 disabled:cursor-not-allowed disabled:opacity-55 aria-[invalid=true]:border-destructive",
+        "flex h-14 w-full rounded-panel border-[3px] border-navy bg-white px-4 font-sans text-lg font-semibold text-navy transition-colors placeholder:text-navy/60 focus-visible:ring-[6px] focus-visible:ring-yellow disabled:cursor-not-allowed disabled:opacity-55 aria-[invalid=true]:border-destructive",
         className,
       )}
       {...props}

@@ -41,6 +41,7 @@ The player sees a status, warning or error only when it is true for them right n
 - Keep transactions short. Batch reads with `inArray` instead of querying in a loop. Fetch only the columns the response needs.
 - Bound every in-memory map, queue and cache with a size cap and an eviction rule, like `GameplayRates`.
 - Frontend: use server components by default and client components where interaction needs them. Static assets go through `next/image`. Signed, short-lived question media goes through `MediaImage`, because there is nothing to optimise or cache.
+- Frontend visual work follows `frontend/DESIGN.md`.
 
 ## Done means verified
 

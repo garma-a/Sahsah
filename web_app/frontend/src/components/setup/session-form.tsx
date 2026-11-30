@@ -63,7 +63,7 @@ export default function SessionForm({ onDone, onCancel, defaultName = "" }: Sess
           maxLength={200}
           className="text-start"
         />
-        <p className="text-sm font-medium text-ink">بتكتبه مرة واحدة بس على الجهاز ده.</p>
+        <p className="text-sm font-medium text-navy">بتكتبه مرة واحدة بس على الجهاز ده.</p>
       </div>
       <div className="space-y-2">
         <label htmlFor={ids.name} className="block font-heading text-2xl">

@@ -1,12 +1,15 @@
 "use client";
 
+import { Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import Logo from "@/components/brand/logo";
-import CinemaWall from "@/components/room/cinema-wall";
-import RetroScreen from "@/components/room/retro-screen";
+import Backdrop from "@/components/brand/backdrop";
+import Bulbs from "@/components/brand/bulbs";
+import Button from "@/components/ui/button";
 import FitBox from "@/components/ui/fit-box";
 import RotateNotice from "@/components/ui/rotate-notice";
 import type { ChannelStatus } from "@/lib/realtime/use-room-channel";
+import { useSoundSettings } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 type RoomShellProps = {
@@ -14,30 +17,33 @@ type RoomShellProps = {
   /** Right-hand slot of the header (start side in RTL). */
   actions?: React.ReactNode;
   children: React.ReactNode;
-  /** The live game: full width, on a retro TV in front of the cinema poster wall. */
+  /** The live game supplies its backdrop outside the fitted content. */
   stage?: boolean;
+  isHost?: boolean;
   /** Visually hidden page heading, for screens that have no visible one. */
   heading?: string;
 };
 
 /**
- * The room frame: the cinema poster wall behind a red header bar with the logo, the connection light and actions. The game
- * itself (board, question, result) is staged on a retro TV in front of a wall of old cinema posters.
+ * The room frame with the logo, connection status and room actions above the fitted screen.
  */
-export default function RoomShell({ status, actions, children, stage, heading }: RoomShellProps) {
+export default function RoomShell({ status, actions, children, stage, isHost, heading }: RoomShellProps) {
   return (
-    <div className="relative h-dvh overflow-hidden">
+    <div className={cn("relative h-dvh overflow-hidden", !stage && "isolate bg-cream")}>
       <RotateNotice />
-      <CinemaWall />
-      <div className={cn("mx-auto flex h-dvh flex-col px-3 pb-4 pt-3 sm:px-5 short:px-2 short:pb-1.5 short:pt-1.5", stage ? "max-w-[1320px]" : "max-w-[1200px]")}>
-        <header className="relative z-10 mb-4 flex shrink-0 items-center justify-between gap-3 rounded-2xl border-4 border-ink bg-press px-3 py-2 short:mb-1.5 short:rounded-xl short:border-[3px] short:py-0.5 short:shadow-[0_3px_0_var(--color-ink)] short:[&_a]:h-7 short:[&_button]:h-7 short:[&_button]:text-sm text-white shadow-[0_6px_0_var(--color-ink)] sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-3">{actions}</div>
-          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="shrink-0 rounded-lg">
-            <Logo variant="retro" className="-my-3 w-14 -rotate-3 sm:w-16 short:my-0 short:w-9" />
+      {!stage && <Backdrop page="lobby" />}
+      <div className="mx-auto flex h-dvh max-w-[1280px] flex-col px-5 pt-3 pb-2 short:max-w-none short:px-3 short:pt-1.5 short:pb-1">
+        <header className="relative z-10 mb-4 flex shrink-0 items-center justify-between gap-3 rounded-panel border-[3px] border-navy bg-red px-5 py-2 text-cream shadow-chip short:mb-1.5 short:px-2 short:py-0">
+          {stage && <Bulbs className="absolute inset-x-2 top-0 h-2.5 w-auto rounded-pill [background-position:center] short:hidden" />}
+          <div className="relative flex min-w-0 flex-1 items-center gap-3">{actions}</div>
+          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="shrink-0 rounded-lg short:grid short:size-11 short:place-items-center">
+            <Logo variant="retro" className="w-14 short:w-9" />
           </Link>
-          <div className="flex min-w-0 flex-1 justify-end">
+          <div className="relative flex min-w-0 flex-1 items-center justify-end gap-2">
             <ConnectionLight status={status} />
+            {isHost && <SoundToggle />}
           </div>
+          {stage && <Bulbs className="absolute inset-x-2 bottom-0 h-2.5 w-auto rounded-pill [background-position:center] short:hidden" />}
         </header>
         <main className="relative z-10 flex min-h-0 flex-1 flex-col">
           {heading && (
@@ -45,16 +51,27 @@ export default function RoomShell({ status, actions, children, stage, heading }:
               {heading}
             </h1>
           )}
-          {stage ? (
-            <RetroScreen>
-              <FitBox>{children}</FitBox>
-            </RetroScreen>
-          ) : (
-            <FitBox>{children}</FitBox>
-          )}
+          <FitBox innerClassName="px-2 pb-3 short:px-1.5 short:pb-2 short:[&>.card-sa7]:max-w-none">{children}</FitBox>
         </main>
       </div>
     </div>
+  );
+}
+
+function SoundToggle() {
+  const { enabled, toggle } = useSoundSettings();
+  const Icon = enabled ? Volume2 : VolumeX;
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      className="shrink-0"
+      aria-label={enabled ? "اكتم الصوت" : "شغّل الصوت"}
+      aria-pressed={!enabled}
+      onClick={toggle}
+    >
+      <Icon aria-hidden className="size-5" strokeWidth={2.4} />
+    </Button>
   );
 }
 
@@ -64,8 +81,8 @@ function ConnectionLight({ status }: { status?: ChannelStatus }) {
   const label = live ? "متصل" : status === "reconnecting" ? "بنعيد الاتصال…" : null;
   if (!label) return null;
   return (
-    <p role="status" className="flex items-center gap-2 rounded-full bg-ink/85 px-3 py-1 text-sm font-semibold text-cream">
-      <span aria-hidden className={cn("size-2.5 rounded-full", live ? "bg-green" : "bg-amber")} />
+    <p role="status" className="flex items-center gap-2 rounded-pill border-2 border-cream bg-navy px-3 py-1 text-sm font-extrabold text-cream">
+      <span aria-hidden className={cn("size-2.5 rounded-full", live ? "bg-green" : "bg-yellow")} />
       {label}
     </p>
   );

@@ -45,9 +45,9 @@ export default function HostBar({ controls, pending, onAct }: HostBarProps) {
     <div
       role="group"
       aria-label="تحكم المضيف"
-      className="grid shrink-0 grid-cols-2 gap-2 rounded-[1.4rem] border-4 border-ink bg-ink p-2.5 text-cream shadow-[0_8px_0_var(--color-night)] short:p-2 short:shadow-[0_5px_0_var(--color-night)]"
+      className="grid shrink-0 grid-cols-2 gap-2 rounded-panel border-[3px] border-navy bg-navy p-2.5 text-cream ring-2 ring-cyan/75 shadow-chip short:grid-cols-3 short:gap-1 short:p-1"
     >
-      <p className="col-span-2 flex items-center gap-2 font-heading text-base leading-none text-cream/75 compact:hidden">
+      <p className="col-span-2 flex items-center gap-2 font-heading text-base leading-none text-cream short:sr-only">
         <MonitorUp aria-hidden className="size-5" strokeWidth={2.5} />
         تحكم المضيف
       </p>
@@ -63,9 +63,9 @@ export default function HostBar({ controls, pending, onAct }: HostBarProps) {
             disabled={pending !== null}
             aria-busy={pending === action.name || undefined}
             onClick={() => onAct(action.name)}
-            className={cn("h-auto min-h-10 w-full whitespace-normal px-2 py-1.5 text-base leading-tight short:min-h-8 short:py-1 short:text-sm", primary && "col-span-2 min-h-12 text-xl short:min-h-10 short:text-lg", quiet && "text-cream hover:bg-cream/15")}
+            className={cn("h-auto min-h-11 w-full whitespace-normal px-2 py-1.5 text-base leading-tight short:gap-1 short:px-1 short:py-0.5 short:text-sm", primary && "col-span-2 min-h-12 text-xl short:min-h-11 short:border-4 short:text-base short:shadow-cta-sm", quiet && "bg-yellow text-navy hover:bg-cream")}
           >
-            <Icon aria-hidden className="size-5" />
+            <Icon aria-hidden className={cn("size-5", primary ? "short:shrink-0 short:size-4" : "short:hidden")} />
             {pending === action.name ? action.busy : action.label}
           </Button>
         );
