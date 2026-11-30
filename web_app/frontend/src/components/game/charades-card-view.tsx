@@ -44,7 +44,7 @@ export default function CharadesCardView({ gameId, board, question, token }: { g
       <RotateNotice />
       <Backdrop page="charades" />
       <FitBox innerClassName="items-center justify-center px-2 pb-3">
-        <div className="flex w-full max-w-md flex-col items-center gap-4 short:max-w-3xl short:flex-row short:justify-center short:gap-6">
+        <div className="flex w-full max-w-md flex-col items-center gap-4 short:max-w-none short:flex-row short:justify-center short:gap-6">
           <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="shrink-0 rounded-panel">
             <Logo variant="retro" eager className="w-24 short:w-20" />
           </Link>
@@ -54,7 +54,7 @@ export default function CharadesCardView({ gameId, board, question, token }: { g
             <div className="mx-auto mt-3 w-fit max-w-full">
               {state.status === "loading" && <MediaImage alt="كارت التمثيل" />}
               {state.status === "ready" && (
-                <MediaImage url={state.card.url} alt="كارت التمثيل" onRetry={() => void load()} className="[&_img]:max-h-[54dvh] [&_img]:w-auto short:[&_img]:max-h-[55dvh]" />
+                <MediaImage url={state.card.url} alt="كارت التمثيل" onRetry={() => void load()} className="[&_img]:max-h-[54dvh] [&_img]:w-auto short:[&_img]:max-h-[48dvh]" />
               )}
               {state.status === "closed" && <ErrorBanner>السؤال ده اتقفل أو الإجابة ظهرت خلاص.</ErrorBanner>}
               {state.status === "missing" && <ErrorBanner>الكود ده مش شغال. امسح الكود اللي على الشاشة تاني.</ErrorBanner>}

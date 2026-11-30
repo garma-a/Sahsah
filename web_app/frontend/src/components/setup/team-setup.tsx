@@ -130,7 +130,7 @@ export default function TeamSetup() {
   if (selected.length !== BOARD_SIZE) {
     return (
       <Shell>
-        <StatusCard title={`لسه محتاج ${formatDigits(BOARD_SIZE)} فئات`} text={`إنت مختار ${formatDigits(selected.length)}. ارجع واختار الباقي.`}>
+        <StatusCard className="short:max-w-none short:p-3" title={`لسه محتاج ${formatDigits(BOARD_SIZE)} فئات`} text={`إنت مختار ${formatDigits(selected.length)}. ارجع واختار الباقي.`}>
           <Button asChild>
             <Link href="/">اختار الفئات</Link>
           </Button>
@@ -142,7 +142,7 @@ export default function TeamSetup() {
   if (!host) {
     return (
       <Shell>
-        <div className="card-sa7 mx-auto w-full max-w-md p-6 sm:p-8 short:max-w-lg short:p-3">
+        <div className="card-sa7 mx-auto w-full max-w-md p-6 sm:p-8 short:max-w-none short:p-3 short:[&_form]:grid short:[&_form]:grid-cols-2 short:[&_form]:items-start short:[&_form]:gap-3 short:[&_form]:space-y-0 short:[&_form>:nth-child(n+3)]:col-span-2">
           <h1 className="mb-1 text-center font-heading text-4xl">قبل ما نبدأ</h1>
           <p className="mb-6 text-center font-medium">ادخل الكود السري واسمك عشان نفتح الغرفة.</p>
           <SessionForm onDone={() => undefined} defaultName="" />
@@ -154,9 +154,9 @@ export default function TeamSetup() {
   return (
     <Shell>
       <form onSubmit={submit} className="flex flex-col gap-5 short:gap-1.5" noValidate>
-        <div className="text-center">
-          <h1 className="inline-block rounded-panel bg-navy px-7 py-1 font-heading text-5xl leading-tight text-cream shadow-[0_5px_0_var(--color-red)] short:text-2xl">سمّوا الفريقين</h1>
-          <p className="mx-auto mt-3 w-fit max-w-full rounded-pill bg-cream px-3 text-sm font-bold short:mt-1.5">أهلًا {host.displayName}. الغرفة بتتفتح بعد الخطوة دي.</p>
+        <div className="text-center short:flex short:flex-wrap short:items-center short:justify-center short:gap-x-3 short:gap-y-1">
+          <h1 className="inline-block rounded-panel bg-navy px-7 py-1 font-heading text-5xl leading-tight text-cream shadow-[0_5px_0_var(--color-red)] short:text-xl">سمّوا الفريقين</h1>
+          <p className="mx-auto mt-3 w-fit max-w-full rounded-pill bg-cream px-3 text-sm font-bold short:m-0">أهلًا {host.displayName}. الغرفة بتتفتح بعد الخطوة دي.</p>
         </div>
 
         <div className="relative grid grid-cols-2 gap-24 short:gap-16">
@@ -193,8 +193,8 @@ export default function TeamSetup() {
           ))}
         </div>
 
-        <section aria-labelledby="picked" className="rounded-card border-4 border-cyan bg-navy px-6 pt-3 pb-4 text-cream ring-4 ring-navy short:rounded-panel short:px-3 short:py-1">
-          <div className="mb-3 flex items-center justify-between gap-4 short:mb-1">
+        <section aria-labelledby="picked" className="rounded-card border-4 border-cyan bg-navy px-6 pt-3 pb-4 text-cream ring-4 ring-navy short:grid short:grid-cols-[auto_minmax(0,1fr)] short:items-center short:gap-3 short:rounded-panel short:px-3 short:py-1">
+          <div className="mb-3 flex items-center justify-between gap-4 short:mb-0 short:flex-col short:gap-1">
             <h2 id="picked" className="font-heading text-3xl short:text-xl">
               فئات اللعبة
             </h2>
@@ -207,7 +207,7 @@ export default function TeamSetup() {
               const entry = byId.get(id);
               const tone = toneAt(entry?.index ?? i);
               return (
-                <li key={id} className="w-full min-w-0 max-w-[8.5rem] short:max-w-16">
+                <li key={id} className="w-full min-w-0 max-w-[8.5rem] short:max-w-[min(4rem,13.5dvh)]">
                   <div className={`border-[3px] bg-cream ${tone.border.replace("border-logo-blue", "border-navy")}`}>
                     <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 64px, 136px" eager />
                   </div>
@@ -280,13 +280,13 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-cream">
       <RotateNotice />
       <Backdrop page="setup" />
-      <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-5 py-3 short:px-4 short:py-1.5">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-5 py-3 short:max-w-none short:px-4 short:py-1.5">
         <div className="relative mb-4 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 overflow-hidden rounded-panel border-[3px] border-navy bg-red px-5 py-3 shadow-chip short:mb-1.5 short:py-0">
           <Bulbs className="absolute inset-x-0 top-0 h-2.5 [background-position:center] short:hidden" />
           <Button asChild variant="dark" size="sm" className="w-fit border-cream short:border-0">
             <Link href="/">رجوع للفئات</Link>
           </Button>
-          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="rounded-panel">
+          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="rounded-panel short:grid short:size-11 short:place-items-center">
             <Logo variant="retro" className="w-14 short:w-10" />
           </Link>
           <Bulbs className="absolute inset-x-0 bottom-0 h-2.5 [background-position:center] short:hidden" />

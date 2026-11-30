@@ -5,7 +5,7 @@ import { useState } from "react";
 import { teamTone } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import type { Team, TeamNumber } from "@/lib/api/types";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatScore } from "@/lib/format";
 import { useRadioGroup } from "@/lib/use-radio-group";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +49,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
         : "اختار مين كسب الأول";
 
   return (
-    <section aria-labelledby="award-title" className="card-sa7 p-3 short:rounded-panel short:p-2 short:shadow-chip">
+    <section aria-labelledby="award-title" className="card-sa7 p-3 short:w-full short:rounded-panel short:p-2 short:shadow-chip">
       <div className="mb-3 flex items-center justify-between gap-3 short:mb-1.5">
         <h2 id="award-title" className="font-heading text-2xl leading-none short:text-lg">
           مين كسب السؤال؟
@@ -81,7 +81,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
             >
               {selected && <Check aria-hidden className="absolute end-2 top-2 size-6 rounded-full bg-navy p-1 text-cream" strokeWidth={4} />}
               <span className="line-clamp-2 max-w-full break-words text-balance font-heading text-xl leading-tight short:line-clamp-1 short:text-base">{team.name}</span>
-              <span className="tabular text-sm font-bold short:hidden">دلوقتي {formatNumber(team.score)}</span>
+              <span className="tabular text-sm font-bold short:hidden">دلوقتي {formatScore(team.score)}</span>
             </button>
           );
         })}

@@ -7,6 +7,11 @@ export function formatNumber(value: number | string): string {
   return grouped.format(typeof value === "string" ? Number(value) : value);
 }
 
+/** A team score: zero is written as a word, since the Arabic-Indic zero (٠) reads as a stray dot. */
+export function formatScore(value: number | string): string {
+  return Number(value) === 0 ? "صفر" : formatNumber(value);
+}
+
 /** Digits without grouping, for room codes and counters such as ٣/٦. */
 export function formatDigits(value: number | string): string {
   if (typeof value === "number") return plain.format(value);

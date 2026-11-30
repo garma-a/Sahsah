@@ -80,7 +80,7 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
   return (
     // A phone held sideways has ~300px of height: the lobby turns into two columns (teams | greeting and ready)
     // with compact sizes, so everything fits one screen without scrolling.
-    <div className="mx-auto grid w-full max-w-5xl flex-1 content-center items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] sm:grid-rows-[auto_auto] short:gap-2 short:sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
+    <div className="mx-auto grid w-full max-w-5xl flex-1 content-center items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] sm:grid-rows-[auto_auto] short:max-w-none short:gap-2 short:sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
       <section className="card-sa7 p-5 sm:col-start-2 sm:row-start-1 short:rounded-panel short:p-3">
         <h1 className="truncate font-heading text-4xl leading-tight short:text-2xl">أهلًا يا {me.displayName}</h1>
         <p className="mt-1 text-base font-medium short:mt-0 short:text-sm">اختار فريقك وبعدين اضغط جاهز.</p>
