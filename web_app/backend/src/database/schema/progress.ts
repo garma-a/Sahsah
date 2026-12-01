@@ -13,6 +13,7 @@ export const accountQuestionExposures = t.pgTable("account_question_exposures", 
   firstGameId: t.uuid("first_game_id"),
 }, (table): t.PgTableExtraConfigValue[] => [
   t.primaryKey({ name: "account_question_exposures_pkey", columns: [table.accountId, table.questionId] }),
+  t.index("account_question_exposures_question").on(table.questionId),
   t.foreignKey({
     name: "exposure_account",
     columns: [table.accountId],

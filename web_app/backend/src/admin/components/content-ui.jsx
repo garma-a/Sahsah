@@ -26,6 +26,7 @@ export const MESSAGES = {
   pack_public: "A public pack must stay complete. Replace the question instead of retiring it.",
   pack_archived: "Restore the pack before publishing it.",
   pack_incomplete: "The pack is not ready. Fix the problems listed below.",
+  pack_in_use: "This pack has been used in a room or game, so it can only be archived.",
   media_not_configured: "File storage is not set up on this service, so files cannot be uploaded.",
   storage_unavailable: "The file could not be stored. Nothing was saved; try again.",
   file_required: "Choose a file.",
@@ -186,6 +187,17 @@ export const button = (kind = "primary", disabled = false) => ({
   background: kind === "primary" ? colors.forest : "#fff",
   color: kind === "primary" ? "#fff" : kind === "danger" ? colors.red : colors.forest,
 });
+
+const PACK_BADGES = {
+  draft: { label: "Draft", background: colors.cream, color: colors.forest },
+  published: { label: "Published", background: "#e3f1e8", color: "#134b2c" },
+  archived: { label: "Archived", background: "#fbe3e1", color: "#8a1f18" },
+};
+
+export const PackBadge = ({ state }) => {
+  const { label, background, color } = PACK_BADGES[state];
+  return <span data-testid="pack-state" style={{ display: "inline-block", padding: "2px 7px", borderRadius: 4, fontSize: 12, fontWeight: 600, background, color }}>{label}</span>;
+};
 
 export const Field = ({ label, hint, required, children }) => (
   <label style={{ display: "block", marginBottom: 12 }}>

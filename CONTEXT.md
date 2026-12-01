@@ -71,13 +71,20 @@ An authored set of exactly six questions within one category.
 _Avoid_: Package, when it could mean a token shop offering.
 
 **Draft pack**:
-A pack staff are still preparing, which may be incomplete and is unavailable for new games.
+A pack staff are still preparing or reviewing, which may be incomplete and is unavailable for new games. Every new or imported pack starts as a draft.
 
 **Published pack**:
 A playable pack whose six questions and required content/media are valid and ready. Staff may edit it after the public-edit warning.
 
+**Unpublish**:
+Returning a published pack to draft, so new games stop choosing it while games already started keep their copy.
+_Avoid_: Archive, which hides a pack without changing its publication status.
+
 **Archived category or pack**:
 Content hidden from selection in new games while existing games and progress are preserved. Archiving a category hides its packs without changing their own publication status.
+
+**Deleted pack**:
+A pack permanently removed by staff. Only a pack never chosen for any room or game can be deleted; any other pack can only be archived.
 
 **Hint stage**:
 One of three progressively clearer blur/zoom views with positive decreasing suggested points, beginning at the tile's original value.

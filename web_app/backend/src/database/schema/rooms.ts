@@ -122,6 +122,7 @@ export const roomPackSelections = t.pgTable("room_pack_selections", {
 }, (table): t.PgTableExtraConfigValue[] => [
   t.primaryKey({ name: "room_pack_selections_pkey", columns: [table.roomId, table.boardPosition] }),
   t.uniqueIndex("room_pack_selections_category").on(table.roomId, table.categoryId),
+  t.index("room_pack_selections_pack").on(table.packId),
   t.foreignKey({ name: "room_selection_room", columns: [table.roomId], foreignColumns: [rooms.id] }),
   t.foreignKey({ name: "room_selection_category", columns: [table.categoryId], foreignColumns: [categories.id] }),
   t.foreignKey({ name: "room_selection_pack", columns: [table.packId], foreignColumns: [questionPacks.id] }),

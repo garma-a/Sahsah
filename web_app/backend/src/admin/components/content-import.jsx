@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
-import { FORMAT_LABELS, Field, button, card, colors, get, input, useSend } from "./content-ui";
+import { FORMAT_LABELS, Field, PackBadge, button, card, colors, get, input, useSend } from "./content-ui";
 
 const PAGE = "/admin/pages/content";
 const th = { textAlign: "left", color: colors.muted, padding: "6px 8px", fontWeight: 600 };
@@ -140,7 +140,7 @@ const ImportView = ({ id, navigate, setNotice }) => {
           <H3>{result.replayed ? "Already imported" : "Import finished"}</H3>
           <Text mb="md">{result.packs.length} draft pack{result.packs.length === 1 ? "" : "s"} created{result.replayed ? " by an earlier attempt of this import" : ` with ${result.questions} questions and ${fileCount(result.files)}`}. Nothing is published: open each draft to review it, then publish it.</Text>
           <ul>
-            {result.packs.map((p) => <li key={p.id}><a href={`${PAGE}?view=pack&id=${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=pack&id=${p.id}`); }}>Pack {p.packNumber}</a> — {p.label}</li>)}
+            {result.packs.map((p) => <li key={p.id}><a href={`${PAGE}?view=pack&id=${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=pack&id=${p.id}`); }}>Pack {p.packNumber}</a> — {p.label}{!result.replayed && <> <PackBadge state="draft" /></>}</li>)}
           </ul>
         </div>
       )}

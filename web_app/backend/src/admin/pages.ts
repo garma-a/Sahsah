@@ -149,6 +149,10 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
           return await content.createPack({ ...base, categoryId: body.categoryId });
         case "pack.publish":
           return await content.publishPack({ ...base, packId: body.id });
+        case "pack.unpublish":
+          return await content.unpublishPack({ ...base, packId: body.id });
+        case "pack.delete":
+          return await content.deletePack({ ...base, packId: body.id });
         case "pack.archive":
         case "pack.unarchive":
           return await content.setPackArchived({ ...base, packId: body.id, archived: body.op === "pack.archive" });

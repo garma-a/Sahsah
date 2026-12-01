@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
 import { useLocation, useNavigate } from "react-router";
-import { Field, Notice, button, card, colors, get, input, useSend } from "./content-ui";
+import { Field, Notice, PackBadge, button, card, colors, get, input, useSend } from "./content-ui";
 import PackView from "./content-pack";
 import FormatsView from "./content-formats";
 import ImportView from "./content-import";
@@ -219,13 +219,14 @@ const CategoryView = ({ id, navigate, setNotice }) => {
             <button style={button("primary", busy)} disabled={busy} onClick={async () => { const done = await send({ op: "pack.create", categoryId: id }); if (done?.id) navigate(`${PAGE}?view=pack&id=${done.id}`); }}>New draft pack</button>
           </span>
         </Box>
+        <Text mb="sm" style={{ color: colors.muted }}>{category.packs.published} published · {category.packs.drafts} {category.packs.drafts === 1 ? "draft" : "drafts"} · {category.packs.archived} archived</Text>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr style={{ textAlign: "left", color: colors.muted }}><th>Pack</th><th>Status</th><th>Questions</th><th>Problems</th></tr></thead>
           <tbody>
             {data.packs.map((p) => (
               <tr key={p.id} style={{ borderTop: `1px solid ${colors.line}` }}>
                 <td style={{ padding: 6 }}><a href={`${PAGE}?view=pack&id=${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=pack&id=${p.id}`); }}>Pack {p.packNumber}</a></td>
-                <td style={{ textTransform: "capitalize" }}>{p.state}</td>
+                <td><PackBadge state={p.state} /></td>
                 <td>{p.filledSlots} / 6</td>
                 <td>{p.issueCount === 0 ? "Ready" : `${p.issueCount} to fix`}</td>
               </tr>
@@ -268,12 +269,13 @@ const DraftsView = ({ navigate, setNotice }) => {
       {!data ? <Text>Loading…</Text> : (
         <>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr><th style={th}>Category</th><th style={th}>Pack</th><th style={th}>Questions</th><th style={th}>Created</th></tr></thead>
+            <thead><tr><th style={th}>Category</th><th style={th}>Pack</th><th style={th}>Status</th><th style={th}>Questions</th><th style={th}>Created</th></tr></thead>
             <tbody>
               {data.rows.map((row) => (
                 <tr key={row.id}>
                   <td style={td} dir="rtl"><a href={`${PAGE}?view=category&id=${row.categoryId}`} onClick={go(navigate, `${PAGE}?view=category&id=${row.categoryId}`)}>{row.categoryNameAr}</a></td>
                   <td style={td}><a href={`${PAGE}?view=pack&id=${row.id}`} onClick={go(navigate, `${PAGE}?view=pack&id=${row.id}`)}>Pack {row.packNumber}</a></td>
+                  <td style={td}><PackBadge state="draft" /></td>
                   <td style={td}>{row.filled} / 6</td>
                   <td style={td}>{new Date(row.createdAt.replace(" ", "T").replace(/\+00$/, "Z")).toLocaleDateString()}</td>
                 </tr>
@@ -302,7 +304,7 @@ const DislikedView = ({ navigate, setNotice }) => {
               {data.rows.map((row) => (
                 <tr key={row.id}>
                   <td style={{ ...td, maxWidth: 420 }} dir="rtl">{row.promptAr}</td>
-                  <td style={td}><span dir="rtl">{row.categoryNameAr}</span> · <a href={`${PAGE}?view=pack&id=${row.packId}`} onClick={go(navigate, `${PAGE}?view=pack&id=${row.packId}`)}>Pack {row.packNumber}, slot {row.slot}</a></td>
+                  <td style={td}><span dir="rtl">{row.categoryNameAr}</span> · <a href={`${PAGE}?view=pack&id=${row.packId}`} onClick={go(navigate, `${PAGE}?view=pack&id=${row.packId}`)}>Pack {row.packNumber}, slot {row.slot}</a> <PackBadge state={row.packState} /></td>
                   <td style={td}>{row.dislikes} of {row.votes} ({Math.round((row.dislikes / row.votes) * 100)}%)</td>
                 </tr>
               ))}
@@ -322,7 +324,7 @@ const ContentPage = () => {
   const [notice, setNotice] = useState(null);
   const params = new URLSearchParams(location.search);
   const view = params.get("view") ?? "home";
-  useEffect(() => setNotice(null), [location.search]);
+  useEffect(() => setNotice(location.state?.notice ?? null), [location.key, location.state]);
   return (
     <Box variant="white">
       <H3>Content</H3>

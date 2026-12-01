@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
 import { cluster } from "./database/cluster.mjs";
+import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 const SECRET = "test-only-session-secret-with-at-least-32-characters";
 const BOOTSTRAP = { email: "owner@example.test", password: "owner-password-123" };
@@ -257,4 +258,139 @@ test("the audit log is keyset-paginated and filters by staff and action", { time
   const byAction = await (await call(base, root, "audit-log", { query: "?action=test.odd" })).json();
   assert.equal(byAction.rows.length, 15);
   assert.equal((await call(base, root, "audit-log", { query: "?cursor=garbage" })).status, 400);
+});
+
+test("deleting an unused draft removes its catalog rows once and preserves assets and exposure history", { timeout: 120000 }, async (t) => {
+  const { owner, start } = await setup(t, "sahsah_admin_pack_delete");
+  const { base } = await start();
+  const { cookie } = await login(base, BOOTSTRAP.email, BOOTSTRAP.password);
+  const post = (body) => call(base, cookie, "content", { method: "POST", body });
+  const categoryId = randomUUID(), packId = randomUUID(), otherPackId = randomUUID();
+  const questionId = randomUUID(), retiredId = randomUUID(), assetId = randomUUID();
+  await owner.query("INSERT INTO categories(id,name_ar,display_order) VALUES($1,'Category',1)", [categoryId]);
+  await owner.query("INSERT INTO question_packs(id,category_id,pack_number) VALUES($1,$3,1),($2,$3,2)", [packId, otherPackId, categoryId]);
+  await owner.query(
+    "INSERT INTO questions(id,pack_id,slot_number,format,prompt_ar,answer_ar,retired_at) VALUES($1,$3,1,'STANDARD','Prompt','Answer',NULL),($2,$3,1,'STANDARD','Old prompt','Old answer',now())",
+    [questionId, retiredId, packId],
+  );
+  await owner.query(
+    "INSERT INTO media_assets(id,media_kind,storage_provider,storage_namespace,storage_key,uploaded_by_staff_id) SELECT $1,'image','r2','test','image.png',id FROM staff_accounts WHERE normalized_email=$2",
+    [assetId, BOOTSTRAP.email],
+  );
+  await owner.query("INSERT INTO question_media(question_id,media_role,media_asset_id) VALUES($1,'prompt_image',$2)", [retiredId, assetId]);
+
+  const pack = () => call(base, cookie, "content", { query: `?view=pack&id=${packId}` });
+  assert.equal((await (await pack()).json()).deletable, true);
+  const body = { op: "pack.delete", id: packId, requestKey: randomUUID() };
+  const responses = await Promise.all([post(body), post(body)]);
+  assert.deepEqual(responses.map((response) => response.status), [200, 200]);
+  const outcomes = await Promise.all(responses.map((response) => response.json()));
+  assert.deepEqual(outcomes.find((result) => result.id), { id: packId });
+  assert.deepEqual(outcomes.find((result) => result.replayed), { replayed: true });
+  assert.equal((await pack()).status, 404);
+  assert.equal((await owner.query("SELECT 1 FROM questions WHERE pack_id=$1", [packId])).rowCount, 0);
+  assert.equal((await owner.query("SELECT 1 FROM question_media WHERE question_id=$1", [retiredId])).rowCount, 0);
+  assert.equal((await owner.query("SELECT 1 FROM media_assets WHERE id=$1", [assetId])).rowCount, 1);
+  const category = await (await call(base, cookie, "content", { query: `?view=category&id=${categoryId}` })).json();
+  assert.deepEqual(category.packs.map(({ id, packNumber }) => ({ id, packNumber })), [{ id: otherPackId, packNumber: 2 }]);
+  assert.deepEqual((await owner.query("SELECT action_code, details FROM staff_audit_events WHERE target_kind='pack' AND target_key=$1", [packId])).rows, [
+    { action_code: "content.pack.delete", details: { categoryId, packNumber: 1 } },
+  ]);
+
+  const exposedQuestion = randomUUID(), accountId = randomUUID();
+  await owner.query("INSERT INTO accounts(id,display_name,phone_e164,phone_verified_at) VALUES($1,'Player','+201230000001',now())", [accountId]);
+  await owner.query("INSERT INTO questions(id,pack_id,slot_number,format,prompt_ar,answer_ar,retired_at) VALUES($1,$2,1,'STANDARD','Prompt','Answer',now())", [exposedQuestion, otherPackId]);
+  await owner.query("INSERT INTO account_question_exposures(account_id,question_id) VALUES($1,$2)", [accountId, exposedQuestion]);
+  const used = await (await call(base, cookie, "content", { query: `?view=pack&id=${otherPackId}` })).json();
+  assert.equal(used.deletable, false);
+  const refusal = await post({ op: "pack.delete", id: otherPackId });
+  assert.equal(refusal.status, 409);
+  assert.deepEqual(await refusal.json(), { error: "pack_in_use" });
+  assert.equal((await owner.query("SELECT 1 FROM account_question_exposures WHERE account_id=$1 AND question_id=$2", [accountId, exposedQuestion])).rowCount, 1);
+  assert.equal((await owner.query("SELECT 1 FROM staff_audit_events WHERE target_kind='pack' AND target_key=$1", [otherPackId])).rowCount, 0);
+});
+
+test("unpublishing hides a pack from new games and room or game usage prevents deletion", { timeout: 120000 }, async (t) => {
+  const f = await gameplayFixture(t, { hosts: 1 });
+  const admin = await createAdminApplication({
+    NODE_ENV: "test",
+    DATABASE_URL: f.pg.url("sahsah_app", "sahsah_gameplay_races"),
+    ADMIN_SESSION_SECRET: SECRET,
+    ADMIN_LOGIN_ATTEMPTS_PER_MINUTE: "1000",
+    ADMIN_BOOTSTRAP_EMAIL: BOOTSTRAP.email,
+    ADMIN_BOOTSTRAP_PASSWORD: BOOTSTRAP.password,
+  });
+  const server = admin.app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await admin.close();
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const { response, cookie } = await login(base, BOOTSTRAP.email, BOOTSTRAP.password);
+  assert.equal(response.status, 302);
+  assert.ok(cookie);
+  const { packId, categoryId } = f.selections[0];
+  const post = (op, requestKey) => call(base, cookie, "content", { method: "POST", body: { op, id: packId, ...(requestKey ? { requestKey } : {}) } });
+  const pack = async () => (await (await call(base, cookie, "content", { query: `?view=pack&id=${packId}` })).json());
+  const catalogCount = async () => (await f.call("GET", "/categories?limit=50")).body.items.find((item) => item.id === categoryId).publishedPackCount;
+  const catalogPacks = async () => (await f.call("GET", `/categories/${categoryId}/packs`)).body.items.map(({ id }) => id);
+  const refuseDelete = async () => {
+    const before = await pack();
+    assert.equal(before.deletable, false);
+    const refusal = await post("pack.delete");
+    assert.equal(refusal.status, 409);
+    assert.deepEqual(await refusal.json(), { error: "pack_in_use" });
+    assert.deepEqual(await pack(), before);
+  };
+
+  const room = await f.create();
+  await refuseDelete();
+  assert.equal((await f.owner.query("SELECT 1 FROM room_pack_selections WHERE pack_id=$1", [packId])).rowCount, 1);
+  const started = await f.call("POST", `/rooms/${room.roomId}/games`, {
+    expectedRoomVersion: room.roomVersion, expectedReadyGeneration: room.readyGeneration,
+  }, { control: room.control });
+  assert.equal(started.status, 201, JSON.stringify(started.body));
+  // Remove the lobby selection so this refusal relies on the game.
+  await f.owner.query("DELETE FROM room_pack_selections WHERE pack_id=$1", [packId]);
+  await refuseDelete();
+  assert.equal((await f.owner.query("SELECT 1 FROM game_packs WHERE pack_id=$1", [packId])).rowCount, 1);
+
+  const snapshots = async () => (await f.owner.query(
+    "SELECT source_question_id, content_snapshot FROM game_questions WHERE game_id=$1 AND board_position=1 ORDER BY question_position", [started.body.gameId],
+  )).rows;
+  const before = await snapshots();
+  const packRow = async () => (await f.owner.query("SELECT content_revision, updated_at, archived_at FROM question_packs WHERE id=$1", [packId])).rows[0];
+  const previous = await packRow();
+  assert.equal(await catalogCount(), 1);
+  assert.deepEqual(await catalogPacks(), [packId]);
+  const key = randomUUID();
+  assert.equal((await post("pack.unpublish", key)).status, 200);
+  assert.equal((await pack()).pack.publicationState, "draft");
+  const current = await packRow();
+  assert.equal(BigInt(current.content_revision), BigInt(previous.content_revision) + 1n);
+  assert.ok(current.updated_at > previous.updated_at);
+  assert.equal(current.archived_at, null);
+  assert.equal(await catalogCount(), 0);
+  assert.deepEqual(await catalogPacks(), []);
+  assert.deepEqual(await snapshots(), before);
+
+  const replay = await post("pack.unpublish", key);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(await replay.json(), { replayed: true });
+  const unchanged = await post("pack.unpublish");
+  assert.equal(unchanged.status, 409);
+  assert.deepEqual(await unchanged.json(), { error: "no_change" });
+  assert.deepEqual(await packRow(), current);
+  assert.deepEqual((await f.owner.query("SELECT action_code FROM staff_audit_events WHERE target_kind='pack' AND target_key=$1", [packId])).rows, [
+    { action_code: "content.pack.unpublish" },
+  ]);
+
+  assert.equal((await post("pack.publish")).status, 200);
+  assert.equal((await post("pack.archive")).status, 200);
+  const archivedAt = (await packRow()).archived_at;
+  assert.ok(archivedAt);
+  assert.equal((await post("pack.unpublish")).status, 200);
+  assert.equal((await pack()).pack.publicationState, "draft");
+  assert.deepEqual((await packRow()).archived_at, archivedAt);
 });

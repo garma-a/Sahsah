@@ -94,6 +94,7 @@ export const gamePacks = t.pgTable("game_packs", {
 }, (table): t.PgTableExtraConfigValue[] => [
   t.primaryKey({ name: "game_packs_pkey", columns: [table.gameId, table.boardPosition] }),
   t.uniqueIndex("game_packs_distinct_categories").on(table.gameId, table.categoryId),
+  t.index("game_packs_source_pack").on(table.packId),
   t.foreignKey({
     name: "game_packs_game",
     columns: [table.gameId],
