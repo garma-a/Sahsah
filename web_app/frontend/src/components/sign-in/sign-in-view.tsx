@@ -1,10 +1,13 @@
 "use client";
 
+import { getExampleNumber, type CountryCode } from "libphonenumber-js/mobile";
+import mobileExamples from "libphonenumber-js/examples.mobile.json";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import DigitInput from "@/components/join/digit-input";
 import JoinShell from "@/components/join/join-shell";
+import CountryPicker from "@/components/sign-in/country-picker";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import Input from "@/components/ui/input";
@@ -13,9 +16,9 @@ import { getMe, sendSignInCode, signUp, verifySignInCode } from "@/lib/api/endpo
 import { messageOf } from "@/lib/api/errors";
 import { problemMessage } from "@/lib/api/problems";
 import type { SignInCodeSent, SignInSuccess } from "@/lib/api/types";
-import { egyptianMobile } from "@/lib/egyptian-mobile";
 import { exchangeCustomToken, firebaseAccountAuth } from "@/lib/firebase-session";
 import { formatDigits, toLatinDigits } from "@/lib/format";
+import { formatInternationalPhone, normalizePhoneNumber, parseInternationalPhone } from "@/lib/phone-number";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
@@ -26,6 +29,12 @@ type Step =
   | { name: "profile"; ticket: string; expired?: boolean };
 type Busy = "send" | "verify" | "profile";
 type Issue = { text: string; input?: boolean; delivery?: boolean };
+
+function phonePlaceholder(country: CountryCode) {
+  if (country === "EG") return "٠١٠١٢٣٤٥٦٧٨";
+  const example = getExampleNumber(country, mobileExamples)?.formatNational().replace(/\D/g, "");
+  return example && normalizePhoneNumber(country, example) ? formatDigits(example) : "…";
+}
 
 export default function SignInView({ next }: { next: string }) {
   const site = useSiteSettingsState();
@@ -70,8 +79,10 @@ function SignInForm({ next }: { next: string }) {
   const errorId = useId();
   const busyRef = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const phoneInput = useRef<HTMLInputElement>(null);
   const previousStep = useRef<Step["name"]>("phone");
   const [step, setStep] = useState<Step>({ name: "phone" });
+  const [country, setCountry] = useState<CountryCode>("EG");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -79,7 +90,7 @@ function SignInForm({ next }: { next: string }) {
   const [issue, setIssue] = useState<Issue | null>(null);
   const [cooldown, setCooldown] = useState<{ phone: string; until: number } | null>(null);
   const [remaining, setRemaining] = useState(0);
-  const currentPhone = step.name === "code" ? step.phone : egyptianMobile(phone);
+  const currentPhone = step.name === "code" ? step.phone : normalizePhoneNumber(country, phone);
   const until = cooldown?.phone === currentPhone ? cooldown?.until : undefined;
 
   useEffect(() => {
@@ -156,11 +167,34 @@ function SignInForm({ next }: { next: string }) {
     router.replace(next);
   }
 
+  function updatePhone(value: string, formatNational = false) {
+    const international = parseInternationalPhone(value);
+    if (international?.country) {
+      setCountry(international.country);
+      if (formatNational && international.isValid()) {
+        value = formatDigits(international.formatNational().replace(/\D/g, ""));
+      }
+    }
+    setPhone(value);
+  }
+
+  function selectCountry(nextCountry: CountryCode) {
+    if (nextCountry === country) return;
+    const international = parseInternationalPhone(phone);
+    if (international) setPhone(formatDigits(international.nationalNumber));
+    setCountry(nextCountry);
+    setIssue(null);
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busyRef.current) return;
     if (step.name === "phone") {
-      if (currentPhone) await send(currentPhone);
+      // Read the field in case browser autofill hasn't dispatched an input event.
+      const value = phoneInput.current?.value ?? phone;
+      if (value !== phone) updatePhone(value, true);
+      const number = value === phone ? currentPhone : normalizePhoneNumber(country, value);
+      if (number) await send(number);
       else setIssue({ text: problemMessage("INVALID_PHONE", 400), input: true });
       return;
     }
@@ -224,22 +258,23 @@ function SignInForm({ next }: { next: string }) {
       {step.name === "phone" && (
         <div className="space-y-2">
           <label htmlFor={fieldId} className="block text-lg font-extrabold">رقم موبايلك</label>
-          <div dir="ltr" className="relative">
-            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center font-extrabold">+٢٠</span>
-            <Input id={fieldId} dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national"
-              className="pl-14" placeholder="١٠١٢٣٤٥٦٧٨" value={phone} disabled={Boolean(busy)}
+          <div dir="ltr" className="flex items-center gap-2.5">
+            <CountryPicker country={country} disabled={Boolean(busy)} onSelect={selectCountry} />
+            <Input ref={phoneInput} id={fieldId} dir="ltr" type="tel" autoComplete="tel"
+              className="min-w-0 px-3 motion-reduce:transition-none" placeholder={phonePlaceholder(country)}
+              value={phone} disabled={Boolean(busy)}
               aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
-              onChange={(event) => { setPhone(formatDigits(event.target.value)); setIssue(null); }}
-              onBlur={() => {
-                if (currentPhone) setPhone(formatDigits(currentPhone.slice(3)));
-              }} />
+              onChange={(event) => { updatePhone(event.target.value); setIssue(null); }}
+              onBlur={(event) => updatePhone(event.target.value, true)} />
           </div>
           <p className="text-sm font-semibold">هنبعتلك كود على واتساب.</p>
         </div>
       )}
       {step.name === "code" && (
         <div className="space-y-2 text-center">
-          <p className="font-semibold">بعتنا الكود على <bdi dir="ltr">{formatDigits(step.phone)}</bdi></p>
+          <p className="font-semibold">
+            بعتنا الكود على <bdi dir="ltr" className="[unicode-bidi:isolate-override]">{formatDigits(formatInternationalPhone(step.phone))}</bdi>
+          </p>
           <Button variant="link" size="sm" onClick={back} disabled={Boolean(busy)}>غيّر الرقم</Button>
           <label htmlFor={fieldId} className="block text-sm font-bold">الكود اللي وصلك</label>
           <DigitInput id={fieldId} value={code} autoComplete="one-time-code" invalid={invalid} errorId={errorId}

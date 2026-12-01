@@ -7,7 +7,7 @@ import type { IdentityMode } from "./types";
 const byCode: Record<string, string> = {
   // identity
   UNAUTHENTICATED: "الكود السري مش صح. اتأكد منه وجرّب تاني.",
-  INVALID_PHONE: "الرقم ده مش رقم موبايل مصري. اكتبه كده: ٠١٠١٢٣٤٥٦٧٨.",
+  INVALID_PHONE: "الرقم ده مش رقم موبايل صحيح. اتأكد من الدولة والرقم.",
   RESEND_TOO_SOON: "استنى شوية قبل ما تطلب كود جديد.",
   PHONE_DAILY_LIMIT: "طلبت أكواد كتير للرقم ده النهارده. جرّب تاني بعد ما وقت الانتظار يخلص.",
   OTP_SENDING_PAUSED: "مش قادرين نبعت أكواد دلوقتي. جرّب تاني بعد شوية.",
