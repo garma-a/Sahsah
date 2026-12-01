@@ -154,10 +154,16 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
     const loadSession = session(sessionOptions);
     const currentStaff = (data: unknown) => (data as { adminUser?: CurrentStaff } | undefined)?.adminUser;
     // AdminJS serves the HTML shell without running the page handler. Check direct links before rendering.
-    router.get("/pages/:pageName", loadSession, async (req, _res, next) => {
+    router.get("/pages/:pageName", loadSession, async (req, res, next) => {
       const actor = currentStaff(req.session);
       const { pageName } = req.params;
-      if (actor && typeof pageName === "string") await requirePageAccess(staff, actor.id, pageName, req.query.view);
+      try {
+        if (actor && typeof pageName === "string") await requirePageAccess(staff, actor.id, pageName, req.query.view);
+      } catch (error) {
+        // A typed link to a page this role cannot open lands on Home, the same as the sidebar shows.
+        if (error instanceof StaffError && error.status === 403) return res.redirect(ROOT_PATH);
+        throw error;
+      }
       next();
     });
     // This dashboard registers no generic resources. Editors may only enter its custom pages and Home.

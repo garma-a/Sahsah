@@ -318,7 +318,10 @@ test("Editors can publish content and answer messages through their restricted d
   assert.deepEqual(publicPages.pages.map((page) => page.slug), ["about", "faq"]);
   assert.equal(publicPages.analyticsUrl, null);
   for (const page of ["shop", "players", "staff", "audit-log", "public-site?view=settings"]) {
-    await forbidden(get(editor.cookie, `/admin/pages/${page}`));
+    // A typed link lands on Home; the data behind the page stays refused.
+    const html = await get(editor.cookie, `/admin/pages/${page}`);
+    assert.equal(html.status, 302);
+    assert.equal(html.headers.get("location"), "/admin");
     await forbidden(get(editor.cookie, `/admin/api/pages/${page}`));
   }
   await forbidden(get(editor.cookie, "/admin/resources/staff_accounts"));
