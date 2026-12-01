@@ -142,9 +142,13 @@ class LangToggle extends StatelessWidget {
 
 /// Game-style wallet: coin, balance and a "+" to top up in the shop.
 class TokenWallet extends StatelessWidget {
-  const TokenWallet({super.key, required this.tokens});
+  const TokenWallet({super.key, required this.tokens, this.compact = false});
 
   final int tokens;
+
+  /// The design's round 44px badge (the home's strip): the coin, or the
+  /// balance once there is one, with the words for screen readers only.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -163,76 +167,108 @@ class TokenWallet extends StatelessWidget {
               'Rasidak $tokens token, eshtery tokens',
             ),
       onTap: () => ShellNav.of(context).go(AppRoute.shop),
-      // The final design's tokens badge: yellow, a navy outline.
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
-          color: AppColors.sun,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: AppColors.ink, width: 3),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: AppColors.ink,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                LucideIcons600.coins,
-                size: 17,
+      child: compact
+          ? Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
                 color: AppColors.sun,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.ink, width: 3),
               ),
-            ),
-            const SizedBox(width: 8),
-            // Shrinks rather than overflowing a crowded top bar.
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
+              child: Center(
                 child: free
-                    ? Text(
-                        lang.t('اللعب مجاني', 'El le3b magany'),
-                        style: AppText.sans(
-                          15,
-                          weight: FontWeight.w800,
-                          color: AppColors.ink,
-                          height: 1,
-                        ),
+                    ? const Icon(
+                        LucideIcons600.coins,
+                        size: 20,
+                        color: AppColors.ink,
                       )
                     : Text(
                         lang.toAr(tokens),
                         textDirection: TextDirection.ltr,
-                        style: AppText.num(20, height: 1, color: AppColors.ink),
+                        style: AppText.sans(
+                          18,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
+                          height: 1,
+                        ),
                       ),
               ),
-            ),
-            // "+" (buy more) only when there's a balance to add to; while
-            // play is free it would promise something that isn't there.
-            if (free)
-              const SizedBox(width: 10)
-            else ...[
-              const SizedBox(width: 10),
-              Container(
-                width: 26,
-                height: 26,
-                decoration: const BoxDecoration(
-                  color: AppColors.ink,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  LucideIcons600.plus,
-                  size: 15,
-                  color: AppColors.sun,
-                ),
+            )
+          // The final design's tokens badge: yellow, a navy outline.
+          : Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(
+                color: AppColors.sun,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.ink, width: 3),
               ),
-            ],
-          ],
-        ),
-      ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: const BoxDecoration(
+                      color: AppColors.ink,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      LucideIcons600.coins,
+                      size: 17,
+                      color: AppColors.sun,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Shrinks rather than overflowing a crowded top bar.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: free
+                          ? Text(
+                              lang.t('اللعب مجاني', 'El le3b magany'),
+                              style: AppText.sans(
+                                15,
+                                weight: FontWeight.w800,
+                                color: AppColors.ink,
+                                height: 1,
+                              ),
+                            )
+                          : Text(
+                              lang.toAr(tokens),
+                              textDirection: TextDirection.ltr,
+                              style: AppText.num(
+                                20,
+                                height: 1,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                    ),
+                  ),
+                  // "+" (buy more) only when there's a balance to add to; while
+                  // play is free it would promise something that isn't there.
+                  if (free)
+                    const SizedBox(width: 10)
+                  else ...[
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: const BoxDecoration(
+                        color: AppColors.ink,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        LucideIcons600.plus,
+                        size: 15,
+                        color: AppColors.sun,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 }

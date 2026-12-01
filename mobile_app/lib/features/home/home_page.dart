@@ -19,6 +19,7 @@ import '../game/room_route.dart';
 import '../game/game_controller.dart';
 import '../game/ui/game_ui.dart';
 import '../shell/app_route.dart';
+import '../shell/header.dart';
 import 'promo_banner.dart';
 import '../../core/ui/motion.dart';
 import '../../core/ui/cover_image.dart';
@@ -210,7 +211,7 @@ class _PlayCard extends StatelessWidget {
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  lang.t('ابدأ لعبة', 'Ebda2 le3ba'),
+                                  lang.t('العب!', 'EL3AB!'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppText.sans(
@@ -255,7 +256,10 @@ class _PlayCard extends StatelessWidget {
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text(
-                                        lang.t('ادخل بكود', 'Bel code'),
+                                        lang.t(
+                                          'معاك كود؟ ادخل',
+                                          '3andak code? Khosh',
+                                        ),
                                         maxLines: 1,
                                         style: AppText.sans(
                                           16,
@@ -361,7 +365,7 @@ class _ResumeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      lang.t('كمّلوا لعبتكم', 'Kammelo le3betkom'),
+                      lang.t('كمّلوا', 'Kammelo'),
                       style: AppText.display(20, height: 1.2),
                     ),
                     const SizedBox(height: 2),

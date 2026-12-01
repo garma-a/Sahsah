@@ -108,6 +108,70 @@ class GameHud extends StatelessWidget {
   }
 }
 
+/// The design's white top bar for any screen: a round back (or close)
+/// button, the logo and a title, with [trailing] controls at the end.
+class PillBar extends StatelessWidget {
+  const PillBar({
+    super.key,
+    required this.title,
+    required this.onBack,
+    this.close = false,
+    this.trailing = const [],
+  });
+
+  final String title;
+  final VoidCallback onBack;
+
+  /// A cross instead of the back arrow (the flow's first step).
+  final bool close;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return DefaultTextStyle.merge(
+      style: const TextStyle(color: AppColors.ink),
+      child: Container(
+        height: hudHeight,
+        padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 8, 0),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.ink, width: 4),
+          boxShadow: [inkDrop(5)],
+        ),
+        child: Row(
+          children: [
+            RoundIconButton(
+              key: const ValueKey('bar-back'),
+              icon: close
+                  ? LucideIcons.x
+                  : (lang.ar ? LucideIcons.arrowRight : LucideIcons.arrowLeft),
+              label: close ? lang.t('اقفل', 'E2fel') : lang.t('رجوع', 'Rogoo3'),
+              onTap: onBack,
+            ),
+            const SizedBox(width: 10),
+            const Logo(size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.display(22, height: 1.2, color: AppColors.ink),
+              ),
+            ),
+            for (final (i, w) in trailing.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              w,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Screen names for the top bar.
 String routeTitle(LangController lang, AppRoute route) => switch (route) {
   AppRoute.home => lang.t('الرئيسية', 'El Re2eseya'),

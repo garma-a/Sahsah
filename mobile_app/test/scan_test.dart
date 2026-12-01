@@ -70,7 +70,7 @@ void main() {
       ),
     );
     await settle(tester);
-    await press(tester, 'ادخل بكود');
+    await press(tester, 'معاك كود؟ ادخل');
     await press(tester, 'امسح الـQR');
     await settle(tester);
 

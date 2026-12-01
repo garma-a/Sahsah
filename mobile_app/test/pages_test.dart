@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/data/shop.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'home_test.dart' show pumpApp, settle, tapText;
+import 'home_test.dart' show openShopFromHome, pumpApp, settle, tapText;
 
 const landscape = Size(892, 412);
 
@@ -46,7 +46,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, size: landscape);
-    await tapText(tester, 'المتجر');
+    await openShopFromHome(tester);
 
     expect(find.text('الأكثر طلبًا'), findsOneWidget);
     expect(find.text('اشتري'), findsNWidgets(3));
@@ -69,7 +69,7 @@ void main() {
 
   testWidgets('account: sign-in checks name and phone', (tester) async {
     await pumpApp(tester, size: landscape);
-    await tapText(tester, 'ضيف');
+    await tapText(tester, 'حسابي');
 
     expect(find.text('إنت بتلعب كضيف'), findsOneWidget);
     expect(find.text('مفيش لعبة شغالة. أول لعبة هتظهر هنا.'), findsOneWidget);
@@ -88,8 +88,7 @@ void main() {
 
   testWidgets('contact: tabs and validation before the notice', (tester) async {
     await pumpApp(tester, size: landscape);
-    await tapText(tester, 'المزيد');
-    await tapText(tester, 'تواصل معنا');
+    await tapText(tester, 'كلّمنا');
 
     expect(find.text('نوع المشكلة'), findsOneWidget);
     await tapText(tester, 'ابعت');

@@ -25,7 +25,6 @@ class SahsahApp extends StatefulWidget {
     this.api,
     this.sound,
     this.catalog,
-    this.launchPromo = false,
   });
 
   final LangController? lang;
@@ -35,9 +34,6 @@ class SahsahApp extends StatefulWidget {
 
   /// The server's categories; by default loaded through [api].
   final CatalogController? catalog;
-
-  /// Pop up the featured promo when the app opens (`main` turns it on).
-  final bool launchPromo;
 
   @override
   State<SahsahApp> createState() => _SahsahAppState();
@@ -122,7 +118,7 @@ class _SahsahAppState extends State<SahsahApp> {
                         child: child!,
                       ),
                     ),
-                    home: AppShell(launchPromo: widget.launchPromo),
+                    home: const AppShell(),
                   ),
                 ),
               ),

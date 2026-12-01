@@ -7,6 +7,7 @@ import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
+import 'screen_reader_test.dart' show pickBoard;
 import 'sound_test.dart' show FakeSound;
 
 import 'support/fake_server.dart';
@@ -63,14 +64,12 @@ void main() {
     );
     await settle(tester);
 
-    await tapNow(tester, RegExp('^ابدأ لعبة'));
+    await tapNow(tester, RegExp('^العب!'));
     still('اختاروا ٦ فئات');
-    for (final name in fakeBoardNames) {
-      await tapNow(tester, name);
-    }
+    await pickBoard(tester);
     await tapNow(tester, 'التالي');
     still('سمّوا الفريقين');
-    await tapNow(tester, 'ابدأ اللعبة');
+    await tapNow(tester, 'افتح الغرفة');
     still('غرفة اللعب');
     await tapNow(tester, 'ابدأ اللعبة');
     await tapNow(tester, RegExp('^نوستالجيا التسعينات، باقي'));

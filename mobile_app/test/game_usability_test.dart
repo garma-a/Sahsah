@@ -33,10 +33,10 @@ void main() {
       ),
     );
     await settle(tester);
-    await press(tester, RegExp('^ابدأ لعبة'));
+    await press(tester, RegExp('^العب!'));
     await pickBoard(tester);
     await press(tester, 'التالي');
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     // The lobby: no players joined, so the game starts at once.
     await press(tester, 'ابدأ اللعبة');
 
