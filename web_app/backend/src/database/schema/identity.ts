@@ -67,6 +67,9 @@ export const phoneVerificationChallenges = t.pgTable("phone_verification_challen
   invalidatedAt: t.timestamp("invalidated_at", { withTimezone: true, mode: "string" }),
   redactedAt: t.timestamp("redacted_at", { withTimezone: true, mode: "string" }),
 }, (table): t.PgTableExtraConfigValue[] => [
+  t.index("phone_verification_challenges_sign_in_sends").on(table.createdAt).where(sql`purpose = 'sign_in'`),
+  t.index("phone_verification_challenges_sign_in_redaction").on(sql`coalesce(${table.consumedAt}, ${table.expiresAt})`, table.id)
+    .where(sql`purpose = 'sign_in' AND redacted_at IS NULL`),
   t.index("phone_verification_challenges_cleanup").on(table.expiresAt, table.id),
   t.index("phone_verification_challenges_phone_history").on(table.phoneE164, table.createdAt, table.id).where(sql`phone_e164 IS NOT NULL`),
   t.foreignKey({
@@ -167,4 +170,14 @@ export const accountDeletionRequests = t.pgTable("account_deletion_requests", {
   t.check("account_deletion_requests_confirmation_order", sql`confirmed_at IS NULL OR confirmed_at >= requested_at`),
   t.check("account_deletion_requests_completion_order", sql`completed_at IS NULL OR (confirmed_at IS NOT NULL AND completed_at >= confirmed_at)`),
   t.check("account_deletion_requests_cancellation_order", sql`cancelled_at IS NULL OR cancelled_at >= requested_at`),
+]);
+
+export const signInReceipts = t.pgTable("sign_in_receipts", {
+  operationId: t.uuid("operation_id").primaryKey(),
+  requestMac: bytea("request_mac").notNull(),
+  macKeyVersion: t.smallint("mac_key_version").notNull(),
+  result: t.jsonb("result").notNull(),
+  expiresAt: t.timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+}, (table) => [
+  t.index("sign_in_receipts_expiry").on(table.expiresAt, table.operationId),
 ]);
