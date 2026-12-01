@@ -79,7 +79,7 @@ void main() {
     expect(game.session.displayName, 'سارة');
     // The room's lobby, then the game.
     expect(server.room, isNotNull);
-    expect(find.text('غرفة اللعب'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lobby-start')), findsOneWidget);
     await press(tester, 'ابدأ اللعبة');
     expect(server.room!.gameId, isNotNull);
     expect(find.byKey(const ValueKey('turn-chip')), findsOneWidget);
@@ -226,12 +226,12 @@ void main() {
     await press(tester, 'معاك كود؟ ادخل');
     await tester.enterText(find.byKey(const ValueKey('join-code')), '999999');
     await settle(tester);
-    await tester.tap(find.text('ادخل'));
+    await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
     expect(find.text('الكود ده مش شغال. تأكد منه مع المضيف.'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('join-code')), code);
     await settle(tester);
-    await tester.tap(find.text('ادخل'));
+    await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
     expect(find.text('لقينا الغرفة!'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('join-name')), 'سارة');

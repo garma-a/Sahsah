@@ -70,7 +70,7 @@ void main() {
     await tapNow(tester, 'التالي');
     still('سمّوا الفريقين');
     await tapNow(tester, 'افتح الغرفة');
-    still('غرفة اللعب');
+    still('ابدأ اللعبة');
     await tapNow(tester, 'ابدأ اللعبة');
     await tapNow(tester, RegExp('^نوستالجيا التسعينات، باقي'));
     still('اختاروا سؤال');
