@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
+import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router";
 import { Field, Notice, button, card, colors, get, input, useSend } from "./content-ui";
 
@@ -24,16 +25,19 @@ const Badge = ({ kind, children }) => (
   <span style={{ display: "inline-block", padding: "1px 8px", borderRadius: 10, fontSize: 12, fontWeight: 700, marginRight: 4, background: kind === "red" ? "#fbe3e1" : kind === "gold" ? "#fbefcf" : kind === "green" ? "#e3f1e8" : "#e7e3d6", color: kind === "red" ? "#8a1f18" : kind === "gold" ? "#7a5200" : kind === "green" ? "#134b2c" : colors.muted }}>{children}</span>
 );
 
-const Tabs = ({ view, navigate, analyticsUrl }) => (
-  <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-    <div role="tablist" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      {TABS.map(([key, label]) => (
-        <button key={key} role="tab" aria-selected={view === key} style={button(view === key ? "primary" : "secondary")} onClick={() => navigate(key === "announcements" ? PAGE : `${PAGE}?view=${key}`)}>{label}</button>
-      ))}
+const Tabs = ({ view, navigate, analyticsUrl }) => {
+  const isEditor = useSelector((state) => state.session?.role === "editor");
+  return (
+    <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
+      <div role="tablist" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {TABS.filter(([key]) => key !== "settings" || !isEditor).map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={view === key} style={button(view === key ? "primary" : "secondary")} onClick={() => navigate(key === "announcements" ? PAGE : `${PAGE}?view=${key}`)}>{label}</button>
+        ))}
+      </div>
+      {analyticsUrl && <a href={analyticsUrl} target="_blank" rel="noopener noreferrer" style={{ marginLeft: "auto" }}>Open Cloudflare Web Analytics</a>}
     </div>
-    {analyticsUrl && <a href={analyticsUrl} target="_blank" rel="noopener noreferrer" style={{ marginLeft: "auto" }}>Open Cloudflare Web Analytics</a>}
-  </div>
-);
+  );
+};
 
 // ---- announcements ---------------------------------------------------------------------------------
 
@@ -251,13 +255,14 @@ const Settings = ({ setNotice }) => {
 
 const PublicSitePage = () => {
   const location = useLocation();
+  const isEditor = useSelector((state) => state.session?.role === "editor");
   const [notice, setNotice] = useState(null);
   const view = new URLSearchParams(location.search).get("view");
   useEffect(() => setNotice(null), [location.search]);
   return (
     <Box variant="white">
       <H3>Public site</H3>
-      <Text mb="md" color="grey60">{PROPAGATION}</Text>
+      <Text mb="md" color="grey60">{isEditor ? "Live announcement changes can take about a minute to reach visitors." : PROPAGATION}</Text>
       <Notice notice={notice} />
       {view === "pages" ? <Pages setNotice={setNotice} /> : view === "settings" ? <Settings setNotice={setNotice} /> : <Announcements setNotice={setNotice} />}
     </Box>

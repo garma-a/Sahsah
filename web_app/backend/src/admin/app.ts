@@ -1,6 +1,7 @@
 import AdminJS, { Router as AdminJSRouter } from "adminjs";
 import AdminJSExpress from "@adminjs/express";
 import express, { type ErrorRequestHandler } from "express";
+import session, { type SessionOptions } from "express-session";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseConnection } from "../database/connection.js";
@@ -10,7 +11,7 @@ import { components, componentLoader } from "./components.js";
 import { readAdminConfig } from "./config.js";
 import { dashboardHandler } from "./home/dashboard.js";
 import { HomeStats } from "./home/stats.js";
-import { buildPages } from "./pages.js";
+import { buildPages, requirePageAccess } from "./pages.js";
 import { SESSION_LIFETIME_MS, StaffSessionStore } from "./session-store.js";
 import { ContentService } from "./content/service.js";
 import { CommerceService } from "./commerce/service.js";
@@ -21,7 +22,7 @@ import { PlayersService } from "./players/service.js";
 import { createAdminMedia } from "./content/storage.js";
 import { ImportService } from "./content/import-service.js";
 import { ZIP_LIMITS } from "./content/zip.js";
-import { StaffError, StaffService } from "./staff-service.js";
+import { StaffError, StaffService, type CurrentStaff } from "./staff-service.js";
 
 export const ROOT_PATH = "/admin";
 const STYLES_PATH = "/sahsah.css";
@@ -142,19 +143,36 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
         });
       });
     }
-    app.use(ROOT_PATH, AdminJSExpress.buildAuthenticatedRouter(admin, {
-      authenticate: async (email: string, password: string) => staff.authenticate(email, password) as never,
-      cookieName: "sahsah_admin",
-      cookiePassword: config.sessionSecret,
-      // AdminJS's own per-address limit; the service adds a per-email lockout.
-      maxRetries: { count: config.loginAttemptsPerMinute, duration: 60 },
-    }, router, {
+    const sessionOptions: SessionOptions = {
+      name: "sahsah_admin",
       secret: config.sessionSecret,
       store: new StaffSessionStore(database.db),
       resave: false,
       saveUninitialized: false,
       cookie: { httpOnly: true, sameSite: "lax", secure: config.production, path: ROOT_PATH, maxAge: SESSION_LIFETIME_MS },
-    }, {
+    };
+    const loadSession = session(sessionOptions);
+    const currentStaff = (data: unknown) => (data as { adminUser?: CurrentStaff } | undefined)?.adminUser;
+    // AdminJS serves the HTML shell without running the page handler. Check direct links before rendering.
+    router.get("/pages/:pageName", loadSession, async (req, _res, next) => {
+      const actor = currentStaff(req.session);
+      const { pageName } = req.params;
+      if (actor && typeof pageName === "string") await requirePageAccess(staff, actor.id, pageName, req.query.view);
+      next();
+    });
+    // This dashboard registers no generic resources. Editors may only enter its custom pages and Home.
+    router.use(["/resources", "/api/resources"], loadSession, async (req, _res, next) => {
+      const actor = currentStaff(req.session);
+      if (actor) await staff.requireAdmin(actor.id);
+      next();
+    });
+    app.use(ROOT_PATH, AdminJSExpress.buildAuthenticatedRouter(admin, {
+      authenticate: async (email: string, password: string) => staff.authenticate(email, password) as never,
+      cookieName: sessionOptions.name,
+      cookiePassword: config.sessionSecret,
+      // AdminJS's own per-address limit; the service adds a per-email lockout.
+      maxRetries: { count: config.loginAttemptsPerMinute, duration: 60 },
+    }, router, sessionOptions, {
       // Uploads are staged on disk by the multipart parser and read once; the limits refuse early.
       maxFileSize: UPLOAD_LIMIT_BYTES,
       maxFields: 60,

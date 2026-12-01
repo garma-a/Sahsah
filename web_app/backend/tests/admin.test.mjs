@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
 import { cluster } from "./database/cluster.mjs";
@@ -222,6 +223,140 @@ test("Super Admin manages staff with audit rows; Admin cannot reach staff manage
   assert.ok((await login(base, "helper@example.test", reset.temporaryPassword)).cookie);
   const actions = (await owner.query("SELECT DISTINCT action_code FROM staff_audit_events ORDER BY 1")).rows.map((row) => row.action_code);
   assert.deepEqual(actions, ["staff.bootstrap", "staff.change_role", "staff.create", "staff.deactivate", "staff.reactivate", "staff.reset_password"]);
+});
+
+test("Editors can publish content and answer messages through their restricted dashboard", { timeout: 120000 }, async (t) => {
+  const { owner, start } = await setup(t, "sahsah_admin_editor");
+  const deliveries = [];
+  const mailer = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    deliveries.push(JSON.parse(Buffer.concat(chunks).toString()));
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ id: "test-reply" }));
+  });
+  await new Promise((resolve) => mailer.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => mailer.close(resolve)));
+  const { base } = await start({
+    RESEND_API_KEY: "re_test",
+    RESEND_API_URL: `http://127.0.0.1:${mailer.address().port}`,
+    SUPPORT_FROM_EMAIL: "support@example.test",
+    CLOUDFLARE_ANALYTICS_URL: "https://analytics.example.test",
+  });
+  const root = (await login(base, BOOTSTRAP.email, BOOTSTRAP.password)).cookie;
+  const post = (cookie, page, body) => call(base, cookie, page, { method: "POST", body });
+  const get = (cookie, path) => fetch(`${base}${path}`, { headers: { Cookie: cookie }, redirect: "manual" });
+  const ok = async (response) => {
+    const result = await response;
+    const data = await result.json();
+    assert.equal(result.status, 200, JSON.stringify(data));
+    return data;
+  };
+  const forbidden = async (response) => {
+    const result = await response;
+    assert.equal(result.status, 403, result.url);
+    assert.deepEqual(await result.json(), { error: "forbidden" });
+  };
+  const account = await ok(post(root, "staff", { op: "create", email: "editor@example.test", role: "editor" }));
+  assert.equal(account.role, "editor");
+  const editor = await login(base, account.email, account.temporaryPassword);
+  assert.equal(editor.response.status, 302);
+  assert.ok(editor.cookie);
+  const home = await get(editor.cookie, "/admin");
+  assert.equal(home.status, 200);
+  const state = JSON.parse((await home.text()).match(/window\.REDUX_STATE = (.+);/)?.[1] ?? "null");
+  assert.equal(state?.session?.role, "editor");
+  assert.equal(state?.session?.title, "Editor");
+  for (const page of ["content", "messages", "public-site"]) {
+    assert.equal((await get(editor.cookie, `/admin/pages/${page}`)).status, 200);
+  }
+
+  const write = (page, body) => ok(post(editor.cookie, page, body));
+  const section = await write("content", { op: "section.create", nameAr: "قسم" });
+  const category = await write("content", { op: "category.create", sectionId: section.id, nameAr: "فئة" });
+  const pack = await write("content", { op: "pack.create", categoryId: category.id });
+  const messageId = randomUUID();
+  await owner.query(
+    "INSERT INTO contact_submissions(id,request_key,request_digest,kind,support_reason,name,email,message,created_at) VALUES($1,$2,$3,'support','technical','Player','player@example.test','Please help',now())",
+    [messageId, randomUUID(), randomBytes(32)],
+  );
+
+  // Warm the shared cache with a full response before reading Home as an Editor.
+  const fullHome = await ok(get(root, "/admin/api/dashboard"));
+  assert.equal(typeof fullHome.kpis.salesTodayEgp, "number");
+  assert.equal(typeof fullHome.kpis.tokensInBanks, "number");
+  const editorHome = await ok(get(editor.cookie, "/admin/api/dashboard"));
+  assert.deepEqual(Object.keys(editorHome).sort(), ["ageSeconds", "cairoDate", "computedAt", "queues", "topCategories"]);
+  assert.deepEqual(editorHome.queues, { drafts: 1, disliked: 0, messages: 1 });
+  assert.ok(Array.isArray(editorHome.topCategories));
+  for (let slot = 1; slot <= 6; slot++) {
+    await write("content", { op: "question.save", packId: pack.id, slot, mode: "create", format: "STANDARD", promptAr: `سؤال ${slot}`, answerAr: `جواب ${slot}` });
+  }
+  await write("content", { op: "pack.publish", id: pack.id });
+  assert.equal((await owner.query("SELECT publication_state FROM question_packs WHERE id=$1", [pack.id])).rows[0].publication_state, "published");
+
+  const message = await ok(call(base, editor.cookie, "messages", { query: `?view=message&id=${messageId}` }));
+  assert.equal(message.message.email, "player@example.test");
+  assert.equal((await write("messages", { op: "reply", id: messageId, body: "We can help." })).status, "sent");
+  assert.deepEqual(deliveries.map((delivery) => delivery.to), [["player@example.test"]]);
+  await write("messages", { op: "close", id: messageId });
+  await write("messages", { op: "reopen", id: messageId });
+  await write("messages", { op: "reply.external", id: messageId, note: "Followed up by email." });
+
+  for (const [slug, content] of Object.entries({
+    about: { titleAr: "عن صحصح", bodyAr: "معلومات" },
+    faq: { titleAr: "أسئلة", items: [{ questionAr: "سؤال", answerAr: "جواب" }] },
+  })) {
+    await write("public-site", { op: "page.save", slug, content });
+    await write("public-site", { op: "page.publish", slug });
+    await write("public-site", { op: "page.unpublish", slug });
+  }
+  const announcement = await write("public-site", { op: "announcement.create", titleAr: "خبر", bodyAr: "تحديث", startsAt: new Date(Date.now() + 86400000).toISOString() });
+  await write("public-site", { op: "announcement.delete", id: announcement.id });
+
+  await ok(post(root, "public-site", { op: "page.save", slug: "terms", content: { titleAr: "الشروط", bodyAr: "مسودة" } }));
+  const publicPages = await ok(call(base, editor.cookie, "public-site", { query: "?view=pages" }));
+  assert.deepEqual(publicPages.pages.map((page) => page.slug), ["about", "faq"]);
+  assert.equal(publicPages.analyticsUrl, null);
+  for (const page of ["shop", "players", "staff", "audit-log", "public-site?view=settings"]) {
+    await forbidden(get(editor.cookie, `/admin/pages/${page}`));
+    await forbidden(get(editor.cookie, `/admin/api/pages/${page}`));
+  }
+  await forbidden(get(editor.cookie, "/admin/resources/staff_accounts"));
+  await forbidden(get(editor.cookie, "/admin/api/resources/staff_accounts/actions/list"));
+  for (const [page, op] of [["shop", "product.create"], ["players", "credit"], ["staff", "create"]]) {
+    await forbidden(post(editor.cookie, page, { op }));
+  }
+  for (const slug of ["terms", "privacy"]) {
+    for (const op of ["page.save", "page.publish", "page.unpublish"]) {
+      await forbidden(post(editor.cookie, "public-site", { op, slug, content: { titleAr: "عنوان", bodyAr: "نص" } }));
+    }
+  }
+  for (const op of ["settings.save", "logo.upload", "logo.remove"]) await forbidden(post(editor.cookie, "public-site", { op }));
+  const upload = new FormData();
+  upload.set("op", "logo.upload");
+  upload.set("file", new Blob(["test upload"]), "logo.png");
+  await forbidden(fetch(`${base}/admin/api/pages/public-site`, { method: "POST", headers: { Cookie: editor.cookie }, body: upload }));
+
+  const actions = (await owner.query("SELECT DISTINCT action_code FROM staff_audit_events WHERE staff_account_id=$1", [account.id])).rows.map((row) => row.action_code);
+  for (const action of ["content.category.create", "content.pack.create", "content.pack.publish", "message.reply", "page.save", "announcement.create"]) {
+    assert.ok(actions.includes(action), action);
+  }
+
+  await ok(post(root, "staff", { op: "role", id: account.id, role: "admin" }));
+  assert.equal((await get(editor.cookie, "/admin")).status, 302, "the role change ends the old session");
+  const promoted = await login(base, account.email, account.temporaryPassword);
+  await ok(call(base, promoted.cookie, "audit-log"));
+  await forbidden(call(base, promoted.cookie, "staff"));
+  await forbidden(post(promoted.cookie, "staff", { op: "role", id: account.id, role: "super_admin" }));
+  await ok(post(root, "staff", { op: "role", id: account.id, role: "super_admin" }));
+  const superAdmin = await login(base, account.email, account.temporaryPassword);
+  await ok(call(base, superAdmin.cookie, "staff"));
+  const ownRole = await post(superAdmin.cookie, "staff", { op: "role", id: account.id, role: "editor" });
+  assert.equal(ownRole.status, 409);
+  assert.deepEqual(await ownRole.json(), { error: "cannot_change_own_role" });
+  await ok(post(root, "staff", { op: "role", id: account.id, role: "editor" }));
+  const demoted = await login(base, account.email, account.temporaryPassword);
+  await forbidden(call(base, demoted.cookie, "audit-log"));
 });
 
 test("the audit log is keyset-paginated and filters by staff and action", { timeout: 120000 }, async (t) => {

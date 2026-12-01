@@ -34,6 +34,6 @@ export const contactKind = pgEnum("contact_kind", ["support", "experience", "bus
 export const contactState = pgEnum("contact_state", ["open", "closed"]);
 export const workState = pgEnum("work_state", ["pending", "running", "succeeded", "dead"]);
 export const mediaAccessScope = pgEnum("media_access_scope", ["private", "public"]);
-export const staffRole = pgEnum("staff_role", ["super_admin", "admin"]);
+export const staffRole = pgEnum("staff_role", ["super_admin", "admin", "editor"]);
 export const storePurchaseState = pgEnum("store_purchase_state", ["pending", "purchased", "cancelled", "revoked"]);
 export const storeCompletionState = pgEnum("store_completion_state", ["not_required", "pending", "completed"]);

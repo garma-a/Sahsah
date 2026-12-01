@@ -205,6 +205,10 @@ _Avoid_: Game restoration, which returns a particular original game charge.
 A separate identity authorized to use the staff dashboard under an assigned staff role.
 _Avoid_: Player account, even when the same person also plays Sahsah.
 
+**Editor**:
+A staff role for content and support work: it manages sections, categories and packs, including publishing, and answers contact messages. It cannot change prices, promotions or tokens, act on player accounts, see sales figures or manage staff.
+_Avoid_: Staff, which means every dashboard identity.
+
 **Admin**:
 A staff role authorized to manage content, prices, promotions, complimentary credits, support and financial operations.
 _Avoid_: Content Admin, which described an earlier, superseded restriction.

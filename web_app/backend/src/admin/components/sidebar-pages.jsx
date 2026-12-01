@@ -7,14 +7,14 @@ const ROOT = "/admin";
 const GROUPS = [
   { label: null, items: [{ label: "Home", href: ROOT }] },
   { label: "Content", items: [{ label: "Content", href: `${ROOT}/pages/content` }] },
-  { label: "Players", items: [{ label: "Players", href: `${ROOT}/pages/players` }] },
-  { label: "Shop", items: [{ label: "Shop", href: `${ROOT}/pages/shop` }] },
+  { label: "Players", items: [{ label: "Players", href: `${ROOT}/pages/players`, adminOnly: true }] },
+  { label: "Shop", items: [{ label: "Shop", href: `${ROOT}/pages/shop`, adminOnly: true }] },
   { label: "Messages", items: [{ label: "Messages", href: `${ROOT}/pages/messages` }] },
   { label: "Public site", items: [{ label: "Public site", href: `${ROOT}/pages/public-site` }] },
   {
     label: "Staff & audit",
     items: [
-      { label: "Audit log", href: `${ROOT}/pages/audit-log` },
+      { label: "Audit log", href: `${ROOT}/pages/audit-log`, adminOnly: true },
       { label: "Staff", href: `${ROOT}/pages/staff`, superAdminOnly: true },
     ],
   },
@@ -25,6 +25,7 @@ const SidebarPages = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const isSuperAdmin = session?.role === "super_admin";
+  const isAdmin = isSuperAdmin || session?.role === "admin";
   const active = (href) =>
     href === ROOT ? location.pathname === ROOT || location.pathname === `${ROOT}/` : location.pathname.startsWith(href);
   return (
@@ -32,7 +33,8 @@ const SidebarPages = () => {
       {/* The empty resource section would otherwise take the free space and push this menu down. */}
       <style>{`[data-css="sidebar-resources"] { flex-grow: 0 !important; }`}</style>
       {GROUPS.map((group) => {
-        const items = group.items.filter((item) => !item.superAdminOnly || isSuperAdmin);
+        const items = group.items.filter((item) => (!item.superAdminOnly || isSuperAdmin) && (!item.adminOnly || isAdmin));
+        if (!items.length) return null;
         // A group whose only link shares its name is shown as a plain link.
         const single = items.length === 1 && (group.label === null || items[0].label === group.label);
         return (

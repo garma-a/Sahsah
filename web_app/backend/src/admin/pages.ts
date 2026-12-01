@@ -18,11 +18,14 @@ type UploadedFile = { path: string; size: number };
 type PageRequest = {
   method?: string;
   query?: Record<string, unknown>;
-  payload?: Record<string, unknown> & { file?: UploadedFile };
+  payload?: Record<string, unknown>;
+  files?: { file?: UploadedFile };
   session?: { id?: string };
   sessionID?: string;
 };
 type Context = { currentAdmin?: { id?: string } };
+const EDITOR_PAGE_SLUGS = ["about", "faq"] as const;
+const isEditorPageSlug = (value: unknown) => EDITOR_PAGE_SLUGS.some((slug) => slug === value);
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 const uuid = (value: unknown) => {
@@ -70,12 +73,28 @@ function refuse(response: Reply, error: unknown) {
   throw error;
 }
 
+/** Page access shared by the AdminJS HTML entry point and the data handlers (ADR 0026). */
+export function requirePageAccess(staff: StaffService, actorId: string | undefined, page: string, view?: unknown) {
+  switch (page) {
+    case "staff":
+      return staff.requireSuperAdmin(actorId);
+    case "players":
+    case "shop":
+    case "audit-log":
+      return staff.requireAdmin(actorId);
+    case "public-site":
+      if (text(view) === "settings") return staff.requireAdmin(actorId);
+      break;
+  }
+  return staff.requireStaff(actorId);
+}
+
 export function buildPages(staff: StaffService, db: () => SahsahDatabase, content: ContentService, imports: ImportService, players: PlayersService, commerce: CommerceService, messages: MessagesService, publicSite: PublicSiteService, components: { PublicSitePage: string; MessagesPage: string; ShopPage: string; AuditLog: string; StaffPage: string; ContentPage: string; PlayersPage: string }) {
   const staffPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
       // Checked against the database on every call; the sidebar entry is only a convenience.
-      await staff.requireSuperAdmin(actorId);
+      await requirePageAccess(staff, actorId, "staff");
       if (req.method?.toUpperCase() !== "POST") return { staff: await staff.list(), me: actorId, maxEmailLength: MAX_STAFF_EMAIL_LENGTH };
       const body = req.payload ?? {}, requestKey = uuid(body.requestKey);
       const base = { actorId: actorId!, requestKey };
@@ -100,7 +119,7 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
   const contentPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
-      // Admins and Super Admins both manage content; the account is re-read on every call.
+      // Every staff role manages content (ADR 0026).
       await staff.requireStaff(actorId);
       if (req.method?.toUpperCase() !== "POST") {
         const query = req.query ?? {};
@@ -126,7 +145,9 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
       }
       const body = req.payload ?? {}, requestKey = uuid(body.requestKey);
       const base = { actorId: actorId!, requestKey };
-      const bytes = async () => (body.file ? await readUpload(body.file) : undefined);
+      // AdminJS merges fields and files into the payload. Only the parser's files have trusted paths.
+      const file = req.files?.file;
+      const bytes = async () => (file ? await readUpload(file) : undefined);
       switch (body.op) {
         case "section.create":
           return await content.createSection({ ...base, nameAr: body.nameAr, nameFranco: body.nameFranco });
@@ -170,9 +191,9 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
         case "import.check":
           // The dry run: stages the ZIP and reports; nothing is written to the database or storage.
           try {
-            return await imports.check({ actorId: actorId!, sessionId: req.sessionID ?? req.session?.id ?? "", categoryId: body.categoryId, file: body.file });
+            return await imports.check({ actorId: actorId!, sessionId: req.sessionID ?? req.session?.id ?? "", categoryId: body.categoryId, file });
           } catch (error) {
-            if (body.file) await rm(body.file.path, { force: true });
+            if (file) await rm(file.path, { force: true });
             throw error;
           }
         case "import.run":
@@ -190,8 +211,7 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
   const playersPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
-      // Admins and Super Admins both manage players (ADR 0008); the account is re-read on every call.
-      await staff.requireStaff(actorId);
+      await requirePageAccess(staff, actorId, "players");
       if (req.method?.toUpperCase() !== "POST") {
         const query = req.query ?? {};
         switch (text(query.view) || "list") {
@@ -235,8 +255,7 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
   const shopPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
-      // Admins and Super Admins both manage the shop (ADR 0008); the account is re-read on every call.
-      await staff.requireStaff(actorId);
+      await requirePageAccess(staff, actorId, "shop");
       if (req.method?.toUpperCase() !== "POST") {
         const query = req.query ?? {};
         switch (text(query.view) || "pricing") {
@@ -283,7 +302,7 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
   const messagesPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
-      // Admins and Super Admins both answer messages (ADR 0008); the account is re-read on every call.
+      // Every staff role answers messages (ADR 0026).
       await staff.requireStaff(actorId);
       if (req.method?.toUpperCase() !== "POST") {
         const query = req.query ?? {};
@@ -311,13 +330,14 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
   const publicSitePage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
-      // Admins and Super Admins both edit the public site (ADR 0008); the account is re-read on every call.
-      await staff.requireStaff(actorId);
-      if (req.method?.toUpperCase() !== "POST") {
-        const query = req.query ?? {}, analyticsUrl = publicSite.analyticsUrl ?? null;
+      const isWrite = req.method?.toUpperCase() === "POST", query = req.query ?? {};
+      const actor = await requirePageAccess(staff, actorId, "public-site", isWrite ? undefined : query.view);
+      const isEditor = actor.role === "editor";
+      if (!isWrite) {
+        const analyticsUrl = isEditor ? null : publicSite.analyticsUrl ?? null;
         switch (text(query.view) || "announcements") {
           case "pages":
-            return { ...(await publicSite.pages()), analyticsUrl };
+            return { ...(await publicSite.pages(isEditor ? EDITOR_PAGE_SLUGS : undefined)), analyticsUrl };
           case "settings":
             return { ...(await publicSite.settings()), analyticsUrl };
           default:
@@ -337,15 +357,25 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
         case "announcement.delete":
           return await publicSite.deleteAnnouncement({ ...base, announcementId: body.id });
         case "page.save":
+          if (isEditor && !isEditorPageSlug(body.slug)) throw new StaffError("forbidden", 403);
           return await publicSite.savePage({ ...base, slug: body.slug, content: body.content });
         case "page.publish":
         case "page.unpublish":
+          if (isEditor && !isEditorPageSlug(body.slug)) throw new StaffError("forbidden", 403);
           return await publicSite.setPagePublished({ ...base, slug: body.slug, published: body.op === "page.publish" });
         case "settings.save":
+          if (isEditor) throw new StaffError("forbidden", 403);
           return await publicSite.saveSettings({ ...base, fields: body });
-        case "logo.upload":
-          return await publicSite.uploadLogo({ ...base, body: body.file ? await readUpload(body.file) : undefined });
+        case "logo.upload": {
+          const file = req.files?.file;
+          if (isEditor) {
+            if (file) await rm(file.path, { force: true });
+            throw new StaffError("forbidden", 403);
+          }
+          return await publicSite.uploadLogo({ ...base, body: file ? await readUpload(file) : undefined });
+        }
         case "logo.remove":
+          if (isEditor) throw new StaffError("forbidden", 403);
           return await publicSite.removeLogo(base);
         default:
           throw new StaffError("unknown_operation");
@@ -355,9 +385,10 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
     }
   };
 
-  const auditPage: PageHandler = async (request, response) => {
+  const auditPage: PageHandler = async (request, response, context) => {
     const query = (request as unknown as PageRequest).query ?? {};
     try {
+      await requirePageAccess(staff, (context as Context).currentAdmin?.id, "audit-log");
       const [page, accounts, actions] = await Promise.all([
         listAudit(db(), { staffId: text(query.staff) || undefined, action: text(query.action) || undefined, cursor: text(query.cursor) || undefined }),
         staff.list(),

@@ -156,15 +156,15 @@ export class PublicSiteService {
 
   // ---- pages ----------------------------------------------------------------------------------
 
-  /** The four fixed pages; one that was never saved is reported as not existing yet. */
-  async pages() {
+  /** A page that was never saved is reported as not existing yet. */
+  async pages(slugs: readonly PageSlug[] = PAGE_SLUGS) {
     const rows = await this.db
       .select({ slug: publicPages.slug, content: publicPages.content, isPublished: publicPages.isPublished, updatedAt: publicPages.updatedAt, updatedBy: staffAccounts.normalizedEmail })
       .from(publicPages)
       .innerJoin(staffAccounts, eq(staffAccounts.id, publicPages.updatedByStaffId))
-      .where(inArray(publicPages.slug, [...PAGE_SLUGS]));
+      .where(inArray(publicPages.slug, slugs));
     const bySlug = new Map(rows.map((row) => [row.slug, row]));
-    return { pages: PAGE_SLUGS.map((slug) => ({ slug, label: PAGE_TITLES[slug], exists: bySlug.has(slug), isPublished: bySlug.get(slug)?.isPublished ?? false, content: bySlug.get(slug)?.content ?? null, updatedAt: bySlug.get(slug)?.updatedAt ?? null, updatedBy: bySlug.get(slug)?.updatedBy ?? null })) };
+    return { pages: slugs.map((slug) => ({ slug, label: PAGE_TITLES[slug], exists: bySlug.has(slug), isPublished: bySlug.get(slug)?.isPublished ?? false, content: bySlug.get(slug)?.content ?? null, updatedAt: bySlug.get(slug)?.updatedAt ?? null, updatedBy: bySlug.get(slug)?.updatedBy ?? null })) };
   }
 
   private slug(value: unknown): PageSlug {

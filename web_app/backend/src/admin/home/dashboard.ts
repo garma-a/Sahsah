@@ -7,9 +7,12 @@ import type { HomeStats } from "./stats.js";
 export function dashboardHandler(staff: StaffService, stats: HomeStats): PageHandler {
   return async (request, response, context) => {
     try {
-      await staff.requireStaff((context as { currentAdmin?: { id?: string } }).currentAdmin?.id);
+      const actor = await staff.requireStaff((context as { currentAdmin?: { id?: string } }).currentAdmin?.id);
       const query = (request as unknown as { query?: Record<string, unknown> }).query ?? {};
-      return await stats.get({ refresh: query.refresh === "1" });
+      const data = await stats.get({ refresh: query.refresh === "1" });
+      if (actor.role !== "editor") return data;
+      const { cairoDate, computedAt, ageSeconds, topCategories, queues: { messages, drafts, disliked } } = data;
+      return { cairoDate, computedAt, ageSeconds, topCategories, queues: { messages, drafts, disliked } };
     } catch (error) {
       if (error instanceof StaffError) {
         (response as unknown as { status: (code: number) => unknown }).status(error.status);

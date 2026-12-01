@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
+import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router";
 import { Field, Notice, button, card, colors, get, input, messageFor, useSend } from "./content-ui";
 
@@ -83,6 +84,7 @@ const mailtoOf = (message, subject) => {
 };
 
 const MessageView = ({ id, navigate, setNotice }) => {
+  const isEditor = useSelector((state) => state.session?.role === "editor");
   const [data, setData] = useState(null);
   const [body, setBody] = useState("");
   const [note, setNote] = useState("");
@@ -93,6 +95,8 @@ const MessageView = ({ id, navigate, setNotice }) => {
   useEffect(() => { fetchMessage(); }, [fetchMessage]);
   if (!data) return <Text>Loading…</Text>;
   const { message, replies, subject, replyBlocked, emailConfigured } = data;
+  const accountLabel = <span dir="auto">{message.accountPhone ?? message.accountName ?? "(deleted)"}</span>;
+  const account = isEditor ? accountLabel : <Link navigate={navigate} to={`/admin/pages/players?view=account&id=${message.accountId}`}>{accountLabel}</Link>;
   // The thread is reloaded after a failed send too: the failed attempt is recorded.
   const act = async (payload, success) => { const done = await send(payload, { success }); await fetchMessage(); return done; };
   const sendReply = async (e) => { e.preventDefault(); const done = await act({ op: "reply", id, body }, "Reply sent."); if (done) setBody(""); };
@@ -116,7 +120,7 @@ const MessageView = ({ id, navigate, setNotice }) => {
           <Fact label="Name"><span dir="auto">{message.name ?? "Not given"}</span></Fact>
           <Fact label="Email"><span dir="auto">{message.email ?? "Not given"}</span></Fact>
           {message.handle && <Fact label="Handle"><span dir="auto">{message.handle}</span></Fact>}
-          <Fact label="Account">{message.accountId ? <Link navigate={navigate} to={`/admin/pages/players?view=account&id=${message.accountId}`}><span dir="auto">{message.accountPhone ?? message.accountName ?? "(deleted)"}</span></Link> : "Not signed in"}</Fact>
+          <Fact label="Account">{message.accountId ? account : "Not signed in"}</Fact>
           {message.closedAt && <Fact label="Closed">{when(message.closedAt)} by {message.closedBy}</Fact>}
         </div>
         <Text color="grey60">Message</Text>

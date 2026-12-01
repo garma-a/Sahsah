@@ -113,6 +113,13 @@
       "when": 1796150469400,
       "tag": "0015_lobby_fresh_packs_and_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796150740436,
+      "tag": "0016_staff_editor_role",
+      "breakpoints": true
     }
   ]
 }
