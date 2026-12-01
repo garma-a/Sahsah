@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import { uuid, validator } from "../contract.js";
+import { uuid } from "../contract.js";
 import { canonical, equalProof } from "../platform/proof.js";
 import type { SignInConfig } from "./config.js";
+import { codeRequestProblem } from "./phone.js";
 
 export const SIGN_IN_PURPOSE = "sign_in";
 export const CODE_LENGTH = 6;
@@ -57,7 +58,7 @@ export class SignInProofs {
       const parsed = ticketPayload.safeParse(JSON.parse(Buffer.from(encoded!, "base64url").toString("utf8")));
       if (!parsed.success) return;
       const [challengeId, phone, expiresAt] = parsed.data;
-      if (expiresAt > now && validator("SignInCodeRequest")({ phone }))
+      if (expiresAt > now && codeRequestProblem({ phone }) === undefined)
         return { challengeId, phone, expiresAt };
     } catch {
       return;

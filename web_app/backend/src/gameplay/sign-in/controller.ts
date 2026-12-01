@@ -1,17 +1,17 @@
 import { Body, Controller, Get, HttpCode, Post, Req, SerializeOptions, StandardSchemaSerializerInterceptor, UseFilters, UseInterceptors } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
-import { schemas, validator, type Contract } from "../contract.js";
+import { schemas, type Contract } from "../contract.js";
 import { GameplayHttpInterceptor } from "../platform/http.js";
 import { GameplayIdentity } from "../platform/identity.js";
 import { GameplayProblemFilter, requireState } from "../platform/problem.js";
+import { codeRequestProblem } from "./phone.js";
 import { SignInService } from "./service.js";
 
 const codeRequest = z.custom<Contract<"SignInCodeRequest">>((value) => {
-  const validate = validator("SignInCodeRequest");
-  const valid = validate(value);
-  requireState(valid || validate.errors?.[0]?.instancePath !== "/phone", "INVALID_PHONE", 400);
-  return valid;
+  const problem = codeRequestProblem(value);
+  requireState(problem !== "INVALID_PHONE", "INVALID_PHONE", 400);
+  return problem === undefined;
 }).meta({ id: "SignInCodeRequest" });
 
 @Controller("v1")

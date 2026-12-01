@@ -225,6 +225,54 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     await assert.rejects(runtime.query("INSERT INTO shop_settings(id) VALUES (1)"), /gift_discount_bps/);
   });
 
+  await t.test("international phone constraints upgrade existing Egyptian rows and enforce E.164 shape", async () => {
+    const name = "sahsah_phone_upgrade";
+    const target = await pg.database(name, false);
+    t.after(() => target.end());
+    const previous = await mkdtemp(path.join(tmpdir(), "sahsah-phone-upgrade-"));
+    try {
+      await cp(migrationsFolder, previous, { recursive: true });
+      const journalPath = path.join(previous, "meta", "_journal.json");
+      const journal = JSON.parse(await readFile(journalPath, "utf8"));
+      journal.entries = journal.entries.filter(({ idx }) => idx < 15);
+      await writeFile(journalPath, JSON.stringify(journal));
+      await applyMigrations(target, previous);
+    } finally {
+      await rm(previous, { recursive: true, force: true });
+    }
+
+    const buyer = randomUUID();
+    const egyptian = "+201000000001";
+    const insertAccount = (id, phone) => target.query(`INSERT INTO accounts
+      (id, display_name, phone_e164, phone_verified_at) VALUES ($1, 'Player', $2, now()) RETURNING phone_e164`, [id, phone]);
+    const insertChallenge = (phone) => target.query(`INSERT INTO phone_verification_challenges
+      (id, phone_e164, purpose, otp_mac, mac_key_version, created_at, expires_at)
+      VALUES ($1, $2, 'sign_in', $3, 1, now(), now() + interval '5 minutes')`, [randomUUID(), phone, randomBytes(32)]);
+    const insertGift = (phone) => target.query(`INSERT INTO token_orders
+      (id, buyer_account_id, order_kind, token_quantity, currency, pricing_version,
+       base_unit_price_minor, quantity_discount_bps, list_subtotal_minor, quantity_discount_minor,
+       offer_subtotal_minor, additional_discount_kind, additional_discount_bps, additional_discount_minor,
+       total_minor, idempotency_key, request_digest, recipient_phone_e164)
+      VALUES ($1, $2, 'gift', 1, 'EGP', 1, 10000, 0, 10000, 0, 10000, 'none', 0, 0, 10000, $3, $4, $5)`,
+    [randomUUID(), buyer, randomUUID(), randomBytes(32), phone]);
+    await insertAccount(buyer, egyptian);
+    await insertChallenge(egyptian);
+    await insertGift(egyptian);
+
+    const international = "+966501234567";
+    await assert.rejects(insertAccount(randomUUID(), international), { code: "23514", constraint: "accounts_egypt_e164_shape" });
+    await applyMigrations(target);
+    assert.equal((await target.query("SELECT phone_e164 FROM accounts WHERE id=$1", [buyer])).rows[0].phone_e164, egyptian);
+    assert.equal((await insertAccount(randomUUID(), international)).rows[0].phone_e164, international);
+    await insertChallenge(international);
+    await insertGift(international);
+
+    const malformed = "966501234567";
+    await assert.rejects(insertAccount(randomUUID(), malformed), { code: "23514", constraint: "accounts_e164_shape" });
+    await assert.rejects(insertChallenge(malformed), { code: "23514", constraint: "phone_verification_challenges_e164_shape" });
+    await assert.rejects(insertGift(malformed), { code: "23514", constraint: "token_orders_gift_fields" });
+  });
+
   await t.test("the runtime role cannot own, alter, truncate or bypass the financial guards", async () => {
     await assert.rejects(grantRuntime(owner, "sahsah_owner"), /migration ownership/);
     for (const statement of [

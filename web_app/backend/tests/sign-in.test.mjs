@@ -41,6 +41,7 @@ async function idToken(accountId, claims = {}) {
 }
 
 const jwks = { keys: [{ ...await exportJWK(pair.publicKey), alg: "RS256", kid: "test-key", use: "sig" }] };
+const invalidPhones = ["+20223456789", "+442071234567", "+44 7400 123456", "+99912345678"];
 
 test("Firebase-shaped ID token works with the real verifier and three env settings", async (t) => {
   const reads = t.mock.method(globalThis, "fetch", async (url) => {
@@ -80,6 +81,8 @@ test("code MAC binds phone, challenge and version and ticket expires or rejects 
   assert.deepEqual(proofs.readTicket(ticket, expires - 1), { challengeId: id, phone, expiresAt: expires });
   assert.equal(proofs.readTicket(ticket, expires), undefined);
   assert.equal(proofs.readTicket(ticket.replace(/^2/, "1"), expires - 1), undefined);
+  for (const invalidPhone of invalidPhones)
+    assert.equal(proofs.readTicket(proofs.ticket(2, id, invalidPhone, expires), expires - 1), undefined);
 });
 
 test("WhatsApp uses the pinned template payload, maps provider codes and never retries", async (t) => {
@@ -330,6 +333,35 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     assertProblem(await send(phone(1)), 403, "ACCOUNT_BANNED");
     assertProblem(await request("/me", undefined, { token }), 403, "ACCOUNT_BANNED");
     assert.equal(sequence, calls);
+  });
+
+  await t.test("international mobiles receive codes and invalid phones create no receipt or challenge", async () => {
+    const address = "192.0.2.5";
+    const calls = sequence;
+    const countWrites = async () => (await owner.query(`SELECT
+      (SELECT count(*) FROM sign_in_receipts) AS receipts,
+      (SELECT count(*) FROM phone_verification_challenges) AS challenges`)).rows[0];
+    const before = await countWrites();
+    for (const invalidPhone of invalidPhones)
+      assertProblem(await send(invalidPhone, { address }), 400, "INVALID_PHONE");
+    assert.equal(sequence, calls);
+    assert.deepEqual(await countWrites(), before);
+
+    const uk = "+447400123456";
+    for (const mobile of [uk, "+12015550123", "+966501234567"]) {
+      const result = await send(mobile, { address });
+      assert.equal(result.status, 200, JSON.stringify(result.body));
+      assert.match(sent.get(mobile), /^[0-9]{6}$/);
+      if (mobile === uk) {
+        const profile = await verify({ ...result, phone: mobile });
+        assert.equal(profile.status, 200, JSON.stringify(profile.body));
+        assert.equal(profile.body.outcome, "profile_required");
+        const signup = await request("/sign-in/accounts", { signUpTicket: profile.body.signUpTicket, displayName: "International" });
+        assert.equal(signup.status, 200, JSON.stringify(signup.body));
+        assert.equal(signup.body.account.phone, uk);
+      }
+    }
+    assert.equal(sequence, calls + 3);
   });
 
   await t.test("per-phone, per-address and global caps, including after restart", async () => {
