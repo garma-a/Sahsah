@@ -94,8 +94,8 @@ Every code below needs its own Arabic text in `web_app/frontend/src/lib/api/prob
 | `RESEND_TOO_SOON` | 429 | `retryAt` | Inside the 60 s cooldown | استنى شوية قبل ما تطلب كود جديد. |
 | `PHONE_DAILY_LIMIT` | 429 | `retryAt` | 5 codes in 24 h for this phone | طلبت أكواد كتير النهارده. جرّب تاني بكرة. |
 | `OTP_SENDING_PAUSED` | 503 | | Global daily cap reached | مش قادرين نبعت أكواد دلوقتي. جرّب تاني بعد شوية. |
-| `OTP_RECIPIENT_UNREACHABLE` | 422 | | Meta says the number cannot receive (not on WhatsApp / not a test recipient) | مقدرناش نوصل للرقم ده على واتساب. اتأكد إن عليه واتساب. |
-| `OTP_DELIVERY_FAILED` | 502 | | Meta error, timeout or misconfiguration; the challenge is invalidated | مقدرناش نبعت الكود على واتساب. جرّب تاني كمان شوية. |
+| `OTP_RECIPIENT_UNREACHABLE` | 422 | `retryAt` | Meta says the number cannot receive (not on WhatsApp / not a test recipient) | مقدرناش نوصل للرقم ده على واتساب. اتأكد إن عليه واتساب. |
+| `OTP_DELIVERY_FAILED` | 502 | `retryAt` | Meta error, timeout or misconfiguration; the challenge is invalidated | مقدرناش نبعت الكود على واتساب. جرّب تاني كمان شوية. |
 | `CODE_INCORRECT` | 422 | `attemptsRemaining` | Wrong code, attempts left | الكود مش صح. فاضل لك {n} محاولات. |
 | `CODE_ATTEMPTS_EXHAUSTED` | 410 | | 5 wrong guesses | خلصت محاولاتك للكود ده. اطلب كود جديد. |
 | `CODE_EXPIRED` | 410 | | Past `expiresAt`, consumed by another key, or replaced by a newer code | الكود ده مبقاش شغال. اطلب كود جديد. |
@@ -114,7 +114,7 @@ Backend (`web_app/backend/.env.example`, placeholders only):
 - `WHATSAPP_GRAPH_VERSION`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_OTP_TEMPLATE_LANGUAGE` (default `ar`), `WHATSAPP_OTP_DAILY_CAP`
 - `OTP_MAC_KEYS` (versioned keys, e.g. `1:<base64>,2:<base64>`) and `OTP_MAC_KEY_VERSION` (the one used for new codes); also signs sign-up tickets.
 
-Phone mode requires all of these at startup and fails fast if one is missing.
+Phone mode fails fast if any listed backend variable is missing, except that `WHATSAPP_OTP_TEMPLATE_LANGUAGE` may be omitted (defaults to `ar`) and `WHATSAPP_OTP_DAILY_CAP` may be omitted (defaults to 50). Use `WHATSAPP_GRAPH_VERSION=v27.0` for the pinned Graph API version.
 
 Frontend (build-time, public values): `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`.
 
