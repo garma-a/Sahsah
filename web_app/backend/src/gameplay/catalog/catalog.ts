@@ -15,6 +15,17 @@ import type { Contract } from "../contract.js";
 import { invariant } from "../platform/invariant.js";
 type RosterMember = Pick<Member, "id" | "accountId" | "lobbyTeamNumber">;
 
+export function groupBy<T>(items: T[], keyOf: (item: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+}
+
 export function language(value?: unknown) {
   requireState(
     value === undefined || value === "ar" || value === "franco",
@@ -158,6 +169,19 @@ export class CatalogService {
       ...(nextCursor ? { nextCursor } : {}),
     };
   }
+  async startableCandidates(db: Tx, categoryIds: string[]) {
+    const categories = await db.select({ id: s.categories.id, archivedAt: s.categories.archivedAt })
+      .from(s.categories).where(inArray(s.categories.id, categoryIds))
+      .orderBy(s.categories.id).for("share");
+    const packs = await db.select().from(s.questionPacks)
+      .where(and(
+        inArray(s.questionPacks.categoryId, categories.filter((c) => !c.archivedAt).map((c) => c.id)),
+        eq(s.questionPacks.publicationState, "published"),
+        isNull(s.questionPacks.archivedAt),
+      ))
+      .orderBy(s.questionPacks.id).for("share");
+    return packs.sort((a, b) => a.packNumber - b.packNumber);
+  }
   async eligibility(
     db: Tx,
     pack: typeof s.questionPacks.$inferSelect,
@@ -172,7 +196,7 @@ export class CatalogService {
   ) {
     const questions = packs.length
       ? await db
-          .select()
+          .select({ id: s.questions.id, packId: s.questions.packId })
           .from(s.questions)
           .where(
             and(
@@ -191,7 +215,7 @@ export class CatalogService {
     const exposures =
       accounts.length && questions.length
         ? await db
-            .select()
+            .select({ accountId: s.accountQuestionExposures.accountId, questionId: s.accountQuestionExposures.questionId })
             .from(s.accountQuestionExposures)
             .where(
               and(
@@ -203,11 +227,12 @@ export class CatalogService {
               ),
             )
         : [];
+    const byPack = groupBy(questions, (q) => q.packId);
+    const byQuestion = groupBy(exposures, (e) => e.questionId);
     return new Map(
       packs.map((pack) => {
-        const qs = questions.filter((q) => q.packId === pack.id),
-          ids = new Set(qs.map((q) => q.id)),
-          es = exposures.filter((e) => ids.has(e.questionId));
+        const qs = byPack.get(pack.id) ?? [],
+          es = qs.flatMap((q) => byQuestion.get(q.id) ?? []);
         const basis = digest("pack-eligibility-v1", pack.id, {
           revision: String(pack.contentRevision),
           roster: members
@@ -315,7 +340,7 @@ export class CatalogService {
             contentRevision: String(pack.contentRevision),
             questionCount: 6,
             ...(progress ? { progress } : {}),
-            ...(roomId
+            ...(roomId || own
               ? {
                   freshForGroup: e.fresh,
                   repeatRequired: !e.fresh,

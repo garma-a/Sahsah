@@ -107,6 +107,8 @@ export const questionPacks = t.pgTable(
     t
       .uniqueIndex("question_packs_category_number")
       .on(table.categoryId, table.packNumber),
+    t.index("question_packs_startable_category").on(table.categoryId, table.packNumber)
+      .where(sql`publication_state = 'published' AND archived_at IS NULL`),
     // Dashboard queue and list of draft packs that are not finished.
     t
       .index("question_packs_open_drafts")

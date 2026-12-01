@@ -118,6 +118,9 @@ _Avoid_: Completed question, when only previous exposure is meant.
 A pack whose current questions have not been exposed to any of the game's tracked signed-in players.
 _Avoid_: Uncompleted pack, which may already have partially encountered questions.
 
+**Fresh-pack substitution**:
+Replacing a chosen category's pack with another group-fresh pack of the same category when the room's players change, so the host keeps the category. When none exists, the host must change the category or accept repeated content.
+
 **Question edit**:
 A correction or change that preserves the logical question and its existing seen history.
 

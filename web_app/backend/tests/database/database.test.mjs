@@ -177,12 +177,12 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
       (SELECT count(*)::int FROM pg_indexes WHERE schemaname='public') AS indexes,
       (SELECT count(*)::int FROM pg_index i JOIN pg_class c ON c.oid=i.indrelid
         WHERE c.relnamespace='public'::regnamespace AND indpred IS NOT NULL) AS partial_indexes`);
-    assert.deepEqual(counts, { tables: 48, enums: 37, foreign_keys: 114, checks: 341, indexes: 203, partial_indexes: 30 });
+    assert.deepEqual(counts, { tables: 49, enums: 37, foreign_keys: 115, checks: 345, indexes: 206, partial_indexes: 31 });
     const tables = Object.values(schema).filter((entry) => is(entry, PgTable)).map(getTableConfig);
-    assert.equal(tables.length, 48);
-    assert.equal(tables.flatMap((table) => table.columns).length, 611);
-    assert.equal(tables.flatMap((table) => table.foreignKeys).length, 114);
-    assert.equal(tables.flatMap((table) => table.checks).length, 341);
+    assert.equal(tables.length, 49);
+    assert.equal(tables.flatMap((table) => table.columns).length, 621);
+    assert.equal(tables.flatMap((table) => table.foreignKeys).length, 115);
+    assert.equal(tables.flatMap((table) => table.checks).length, 345);
     assert.equal((await owner.query("SELECT count(*)::int AS count FROM pg_constraint WHERE connamespace='public'::regnamespace AND contype='f' AND condeferrable AND NOT condeferred")).rows[0].count, 95);
     assert.equal((await owner.query("SELECT count(*)::int AS count FROM pg_proc WHERE pronamespace='sahsah_internal'::regnamespace AND prosecdef AND proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']")).rows[0].count, 37);
     assert.equal((await owner.query("SELECT count(*)::int AS count FROM shop_settings")).rows[0].count, 0);

@@ -266,6 +266,7 @@ export class RoomLifecycle {
           now,
           { ...this.rooms.fields(room), effect: "none" },
         );
+      await this.rooms.resolveSelections(db, room, now);
       const updated = await this.rooms.bump(db, room, now, true, {
         presentationMode: "lobby",
       });
@@ -335,6 +336,7 @@ export class RoomLifecycle {
         "LIFECYCLE_UPDATEDMEMBER_ROW",
       );
       versionIncrement(member.stateVersion, updatedMember.stateVersion);
+      await this.rooms.resolveSelections(db, room, now);
       const updated = await this.rooms.bump(db, room, now, true);
       return this.receipts.saveReceipt(
         db,
@@ -510,6 +512,7 @@ export class RoomLifecycle {
         "LIFECYCLE_UPDATEDMEMBER_ROW",
       );
       versionIncrement(member.stateVersion, updatedMember.stateVersion);
+      if (action !== "unblock") await this.rooms.resolveSelections(db, room, now);
       const updated = await this.rooms.bump(
         db,
         room,

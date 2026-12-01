@@ -14,7 +14,7 @@ export interface WireTypes {
   Teams: (((WireTypes["Team"]))[]);
   Selection: ({ "boardPosition": (number); "categoryId": (WireTypes["Id"]); "packId": (WireTypes["Id"]); "observedRevision": (WireTypes["Revision"]); "repeatConsentBasis"?: (WireTypes["Basis"]) });
   Selections: (((WireTypes["Selection"]))[]);
-  Member: ({ "id": (WireTypes["Id"]); "displayName": (string); "teamNumber": ((1 | 2 | null)) | null; "host": (boolean); "memberVersion": (WireTypes["Revision"]); "ready": (boolean) });
+  Member: ({ "id": (WireTypes["Id"]); "displayName": (WireTypes["DisplayName"]); "teamNumber": ((1 | 2 | null)) | null; "host": (boolean); "memberVersion": (WireTypes["Revision"]); "ready": (boolean); "avatarKey"?: (WireTypes["ProfileAvatar"]) });
   Feedback: ({ "version": (WireTypes["Revision"]); "vote"?: ("like" | "dislike") });
   ImageRef: ({ "kind": ("image"); "boardPosition": (number); "questionPosition": (number); "role": ("prompt_image" | "answer_image" | "hint_image"); "variantNumber": (number) });
   AudioRef: ({ "kind": ("audio"); "boardPosition": (number); "questionPosition": (number); "role": ("question_audio" | "answer_audio" | "hint_audio"); "variantNumber": (number) });
@@ -66,7 +66,7 @@ export interface WireTypes {
   Controls: ((("open_question" | "return_to_board" | "advance_hint" | "show_memory" | "hide_memory" | "pause_timer" | "resume_timer" | "reset_timer" | "reveal_answer" | "resolve_question" | "adjust_score" | "end_game"))[]);
   Tile: ({ "questionPosition": (number); "basePoints": (200 | 400 | 600); "state": ("unopened" | "opened" | "revealed" | "resolved"); "winningTeamNumber"?: ((1 | 2 | null)) | null; "awardedPoints"?: (number) });
   BoardCategory: ({ "boardPosition": (number); "categoryId": (WireTypes["Id"]); "packId": (WireTypes["Id"]); "name": (string); "tiles": (((WireTypes["Tile"]))[]) });
-  LobbyView: ({ "phase": ("lobby"); "audience": ("host" | "viewer"); "roomId": (WireTypes["Id"]); "teamOneName": (string); "teamTwoName": (string); "members": (((WireTypes["Member"]))[]); "selections": (WireTypes["Selections"]); "readyGeneration": (number); "idleExpiresAt": (WireTypes["Time"]); "previousGameId"?: (WireTypes["Id"]) });
+  LobbyView: ({ "phase": ("lobby"); "audience": ("host" | "viewer"); "roomId": (WireTypes["Id"]); "teamOneName": (string); "teamTwoName": (string); "members": (((WireTypes["Member"]))[]); "selections": (((WireTypes["LobbySelection"]))[]); "readyGeneration": (number); "idleExpiresAt": (WireTypes["Time"]); "previousGameId"?: (WireTypes["Id"]) });
   BoardView: ({ "phase": ("board"); "audience": ("host" | "viewer"); "roomId": (WireTypes["Id"]); "gameId": (WireTypes["Id"]); "teams": (WireTypes["Teams"]); "board": (((WireTypes["BoardCategory"]))[]); "idleExpiresAt": (WireTypes["Time"]) });
   HostQuestionView: ({ "phase": ("question"); "audience": ("host"); "roomId": (WireTypes["Id"]); "gameId": (WireTypes["Id"]); "boardPosition": (number); "questionPosition": (number); "basePoints": (200 | 400 | 600); "suggestedPoints": (number); "teams": (WireTypes["Teams"]); "timer": (WireTypes["Timer"]); "idleExpiresAt": (WireTypes["Time"]); "question": (WireTypes["HostQuestion"]); "controls": (WireTypes["Controls"]) });
   HostAnswerView: ((((WireTypes["HostStandardAnswerView"])) | ((WireTypes["HostImageBlurAnswerView"])) | ((WireTypes["HostImageZoomAnswerView"])) | ((WireTypes["HostAudioGuessAnswerView"])) | ((WireTypes["HostAudioReverseAnswerView"])) | ((WireTypes["HostImagePersonAnswerView"])) | ((WireTypes["HostImageColorAnswerView"])) | ((WireTypes["HostImageRiddleAnswerView"])) | ((WireTypes["HostAudioVoiceAnswerView"])) | ((WireTypes["HostImageMemoryAnswerView"])) | ((WireTypes["HostImageCluesAnswerView"])) | ((WireTypes["HostCharadesAnswerView"])) | ((WireTypes["HostComposedAnswerView"]))));
@@ -156,7 +156,7 @@ export interface WireTypes {
   GameView: ((((WireTypes["BoardView"])) | ((WireTypes["HostQuestionView"])) | ((WireTypes["ViewerQuestionView"])) | ((WireTypes["HostAnswerView"])) | ((WireTypes["ViewerAnswerView"])) | ((WireTypes["ResultView"]))));
   LobbySnapshot: ({ "source": (WireTypes["LobbySource"]); "serverTime": (WireTypes["Time"]); "language": (WireTypes["Language"]); "view": (WireTypes["LobbyView"]) });
   GameSnapshot: ({ "source": (WireTypes["GameSource"]); "serverTime": (WireTypes["Time"]); "language": (WireTypes["Language"]); "view": (WireTypes["GameView"]) });
-  InitialSelection: ({ "boardPosition": (number); "categoryId": (WireTypes["Id"]); "packId": (WireTypes["Id"]); "observedRevision": (WireTypes["Revision"]) });
+  InitialSelection: (WireTypes["Selection"]);
   InitialSelections: (((WireTypes["InitialSelection"]))[]);
   CategorySection: ({ "id": (WireTypes["Id"]); "name": (string); "displayOrder": (number) });
   TeamPlayer: ({ "membershipId": (WireTypes["Id"]); "displayName": (string) });
@@ -187,4 +187,10 @@ export interface WireTypes {
   ComposedViewerQuestion: ({ "format": ("COMPOSED"); "label": (string); "baseKind": ("text" | "image" | "audio"); "prompt"?: (string); "stageIndex": (number); "stageSuggestions"?: (((number))[]); "mediaKind": ("none" | "image" | "audio"); "image"?: (WireTypes["ImageRef"]); "durationMs"?: (number) });
   HostComposedAnswerView: ({ "phase": ("answer"); "audience": ("host"); "roomId": (WireTypes["Id"]); "gameId": (WireTypes["Id"]); "boardPosition": (number); "questionPosition": (number); "basePoints": (200 | 400 | 600); "suggestedPoints": (number); "teams": (WireTypes["Teams"]); "timer": (WireTypes["Timer"]); "idleExpiresAt": (WireTypes["Time"]); "question": (WireTypes["ComposedHostQuestion"]); "answer": (WireTypes["ComposedHostAnswer"]); "controls": (WireTypes["Controls"]); "feedback": (WireTypes["Feedback"]) });
   ComposedHostQuestion: ({ "format": ("COMPOSED"); "label": (string); "baseKind": ("text" | "image" | "audio"); "prompt"?: (string); "stageIndex": (number); "stageSuggestions"?: (((number))[]); "mediaKind": ("none" | "image" | "audio"); "image"?: (WireTypes["ImageRef"]); "durationMs"?: (number); "audio"?: (WireTypes["AudioRef"]) });
+  LobbySelection: ({ "boardPosition": (number); "categoryId": (WireTypes["Id"]); "packId": (WireTypes["Id"]); "observedRevision": (WireTypes["Revision"]); "repeatConsentBasis"?: (WireTypes["Basis"]); "substitution"?: ("fresh" | "catalog"); "decision"?: ("repeat" | "unavailable"); "eligibilityBasis"?: (WireTypes["Basis"]); "categoryName"?: (string) });
+  AvatarKey: ("fanous" | "teapot" | "falafel" | "microphone" | "cassette" | "football" | "felucca" | "pyramid" | "film-reel" | "oud" | "tarboosh" | "cat");
+  ProfileAvatar: ((((WireTypes["AvatarKey"])) | (((null)) | null)));
+  DisplayName: (string);
+  AccountProfile: ({ "displayName": (WireTypes["DisplayName"]); "avatarKey": (WireTypes["ProfileAvatar"]) });
+  UpdateAccountProfile: ({ "displayName"?: (WireTypes["DisplayName"]); "avatarKey"?: (WireTypes["ProfileAvatar"]) });
 }

@@ -54,7 +54,7 @@ export async function validateStart(state: StartState) {
       "CONTENT_NOT_READY",
     );
     const e = eligibility.get(pack.id)!;
-    requireState(e.questions.length === 6, "CONTENT_NOT_READY");
+    requireState(e.questions.length === 6, "SELECTION_CHANGED");
     requireState(
       e.fresh ||
         (choice.repeatAcceptedAt &&

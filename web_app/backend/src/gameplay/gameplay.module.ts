@@ -1,3 +1,4 @@
+import { AccountProfileController } from "./accounts/profile.js";
 import { RoomCreation } from "./rooms/create.js";
 import { GameplayTransactions } from "./platform/transaction.js";
 import { GameplayOutbox } from "./platform/outbox.js";
@@ -20,7 +21,7 @@ import { SiteService } from "./site/site.js";
 import { PreviewController } from "./preview/controller.js";
 
 @Module({
-  controllers: [GameplayController, PreviewController],
+  controllers: [GameplayController, PreviewController, AccountProfileController],
   providers: [
     GameplayRuntime,
     GameplayIdentity,

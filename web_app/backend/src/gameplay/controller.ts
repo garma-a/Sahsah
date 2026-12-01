@@ -196,6 +196,16 @@ export class GameplayController {
       body,
     );
   }
+  @Post("rooms/:roomId/setup/resolve")
+  @HttpCode(200)
+  @SerializeOptions({ schema: schemas.RoomReceipt })
+  async resolveSetup(
+    @Req() req: Request,
+    @Param("roomId") roomId: string,
+    @Body({ schema: schemas.RoomMutation }) body: Contract<"RoomMutation">,
+  ) {
+    return this.rooms.saveSetup(await this.identity.actor(req), id(roomId), this.receipts.operation(req), body);
+  }
   @Post("rooms/:roomId/games")
   @SerializeOptions({ schema: schemas.StartReceipt })
   async start(

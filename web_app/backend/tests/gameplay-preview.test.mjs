@@ -103,6 +103,7 @@ test(
       displayName: "سارة م",
     });
     assert.equal(renewed.body.accountId, first.body.accountId);
+    assert.equal(renewed.body.displayName, "سارة");
     assert.equal(
       (await session({ credential: "forged", displayName: "X" })).status,
       401,
@@ -146,13 +147,13 @@ test(
     );
 
     let control = secret();
-    const call = async (method, route, body, authorization) => {
+    const call = async (method, route, body, authorization, operationId = randomUUID()) => {
       const response = await fetch(base + route, {
         method,
         headers: {
           "Content-Type": "application/json",
           Authorization: authorization ?? `Bearer ${first.body.credential}`,
-          "Idempotency-Key": randomUUID(),
+          "Idempotency-Key": operationId,
           "X-Control-Secret": control,
           "X-Controller-Generation": "1",
         },
@@ -185,6 +186,25 @@ test(
     });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const roomId = created.body.roomId;
+    const profilePath = "/accounts/me";
+    const profileKey = randomUUID();
+    const profile = { displayName: "سارة الجديدة", avatarKey: "fanous" };
+    assert.equal((await call("PATCH", profilePath, profile, "")).status, 401);
+    for (const invalid of [{}, { avatarKey: "upload" }, { displayName: "  " }, { displayName: "س".repeat(81) }, { accountId: second.body.accountId }])
+      assert.equal((await call("PATCH", profilePath, invalid)).status, 400);
+    const saved = await call("PATCH", profilePath, { ...profile, displayName: `  ${profile.displayName}  ` }, undefined, profileKey);
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual(saved.body, profile);
+    assert.equal((await call("PATCH", profilePath, { avatarKey: "cat" }, undefined, profileKey)).body.code, "OPERATION_CONFLICT");
+    assert.equal((await call("PATCH", profilePath, { avatarKey: "cat" })).status, 200);
+    assert.deepEqual((await call("PATCH", profilePath, profile, undefined, profileKey)).body, profile);
+    const currentProfile = await session({ credential: first.body.credential, displayName: "قديم" });
+    assert.equal(currentProfile.body.displayName, profile.displayName);
+    assert.equal(currentProfile.body.avatarKey, "cat");
+    const profileLobby = await call("GET", `/rooms/${roomId}`);
+    const hostMember = profileLobby.body.view.members.find((member) => member.host);
+    assert.equal(hostMember.displayName, first.body.displayName);
+    assert.equal(hostMember.avatarKey, "cat");
     const invitation = await call("GET", `/rooms/${roomId}/invitation`);
     const guestSecret = secret();
     const joined = await call(
@@ -256,6 +276,11 @@ test(
     assert.equal(started.status, 201, JSON.stringify(started.body));
     assert.equal(await balance(), 9999);
     const gameId = started.body.gameId;
+    const playerNames = await owner.query(
+      "SELECT display_name FROM game_players WHERE game_id=$1 ORDER BY seat_number",
+      [gameId],
+    );
+    assert.deepEqual(playerNames.rows.map((row) => row.display_name), [profile.displayName, "ضيف"]);
     let version = started.body.gameVersion;
     await new Promise((r) => setTimeout(r, 700));
     const baseline = viewer.messages.filter((m) => m.event === "state").length;

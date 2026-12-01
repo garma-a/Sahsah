@@ -3,7 +3,7 @@
   "info": {
     "title": "Sahsah gameplay API",
     "version": "1.0.0-design",
-    "description": "Gameplay v1 contract, 2026-11-06. API-Q1\u2013Q19 accepted and implemented on feat/gameplay-api. Auth/login/payment/staff/history-browser APIs excluded. Production integration and deployment certification are separate release prerequisites."
+    "description": "Gameplay v1 contract, 2026-11-06. API-Q1–Q19 accepted and implemented on feat/gameplay-api. Auth/login/payment/staff/history-browser APIs excluded. Production integration and deployment certification are separate release prerequisites."
   },
   "servers": [
     {
@@ -49,6 +49,9 @@
     },
     {
       "name": "Site"
+    },
+    {
+      "name": "Accounts"
     }
   ],
   "paths": {
@@ -1257,7 +1260,7 @@
             "$ref": "#/components/responses/Problem503"
           }
         },
-        "description": "Both anonymous proof and verified account required; lobby-only NULL\u2192account, no body accountId, no login/progress backfill."
+        "description": "Both anonymous proof and verified account required; lobby-only NULL→account, no body accountId, no login/progress backfill."
       }
     },
     "/rooms/{roomId}/memberships/me/departure": {
@@ -1887,12 +1890,12 @@
                         "teams": [
                           {
                             "number": 1,
-                            "name": "\u0627\u0644\u0641\u0631\u0627\u0639\u0646\u0629",
+                            "name": "الفراعنة",
                             "score": "0"
                           },
                           {
                             "number": 2,
-                            "name": "\u0627\u0644\u062c\u062f\u0639\u0627\u0646",
+                            "name": "الجدعان",
                             "score": "0"
                           }
                         ],
@@ -1904,7 +1907,7 @@
                         "idleExpiresAt": "2026-11-07T12:00:00Z",
                         "question": {
                           "format": "AUDIO_GUESS",
-                          "prompt": "\u0627\u0633\u0645 \u0627\u0644\u0623\u063a\u0646\u064a\u0629\u061f",
+                          "prompt": "اسم الأغنية؟",
                           "durationMs": 12000
                         }
                       }
@@ -1933,12 +1936,12 @@
                         "teams": [
                           {
                             "number": 1,
-                            "name": "\u0627\u0644\u0641\u0631\u0627\u0639\u0646\u0629",
+                            "name": "الفراعنة",
                             "score": "0"
                           },
                           {
                             "number": 2,
-                            "name": "\u0627\u0644\u062c\u062f\u0639\u0627\u0646",
+                            "name": "الجدعان",
                             "score": "0"
                           }
                         ],
@@ -1950,7 +1953,7 @@
                         "question": {
                           "format": "IMAGE_MEMORY",
                           "memoryPhase": "viewing_first",
-                          "instruction": "\u0628\u0635 \u0644\u0644\u0635\u0648\u0631\u0629 \u0643\u0648\u064a\u0633",
+                          "instruction": "بص للصورة كويس",
                           "image": {
                             "kind": "image",
                             "boardPosition": 1,
@@ -2939,6 +2942,169 @@
           }
         }
       }
+    },
+    "/rooms/{roomId}/setup/resolve": {
+      "post": {
+        "operationId": "resolveRoomSetup",
+        "summary": "Resolve the saved draft against the current roster and catalog",
+        "tags": [
+          "Lobby"
+        ],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/OperationId"
+          },
+          {
+            "$ref": "#/components/parameters/ControlSecret"
+          },
+          {
+            "$ref": "#/components/parameters/ControlGeneration"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomMutation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        }
+      }
+    },
+    "/accounts/me": {
+      "patch": {
+        "operationId": "updateAccountProfile",
+        "summary": "Update the authenticated account profile",
+        "tags": [
+          "Accounts"
+        ],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccountProfile"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3158,9 +3324,7 @@
             "$ref": "#/components/schemas/Id"
           },
           "displayName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
+            "$ref": "#/components/schemas/DisplayName"
           },
           "teamNumber": {
             "type": "integer",
@@ -3179,6 +3343,9 @@
           },
           "ready": {
             "type": "boolean"
+          },
+          "avatarKey": {
+            "$ref": "#/components/schemas/ProfileAvatar"
           }
         },
         "required": [
@@ -4688,7 +4855,12 @@
             "maxItems": 6
           },
           "selections": {
-            "$ref": "#/components/schemas/Selections"
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LobbySelection"
+            },
+            "minItems": 0,
+            "maxItems": 6
           },
           "readyGeneration": {
             "type": "integer",
@@ -8857,30 +9029,7 @@
         ]
       },
       "InitialSelection": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "boardPosition": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 6
-          },
-          "categoryId": {
-            "$ref": "#/components/schemas/Id"
-          },
-          "packId": {
-            "$ref": "#/components/schemas/Id"
-          },
-          "observedRevision": {
-            "$ref": "#/components/schemas/Revision"
-          }
-        },
-        "required": [
-          "boardPosition",
-          "categoryId",
-          "packId",
-          "observedRevision"
-        ]
+        "$ref": "#/components/schemas/Selection"
       },
       "InitialSelections": {
         "type": "array",
@@ -8889,7 +9038,7 @@
         },
         "minItems": 0,
         "maxItems": 6,
-        "description": "Provisional distinct category/pack choices. Repeat consent is confirmed later against the actual room roster."
+        "description": "Distinct category/pack choices. Repeat consent uses the signed-in host’s catalog eligibility basis."
       },
       "CategorySection": {
         "type": "object",
@@ -10177,6 +10326,123 @@
           "stageIndex",
           "mediaKind"
         ]
+      },
+      "LobbySelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "boardPosition": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "categoryId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "packId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "observedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "repeatConsentBasis": {
+            "$ref": "#/components/schemas/Basis"
+          },
+          "substitution": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "catalog"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "repeat",
+              "unavailable"
+            ]
+          },
+          "eligibilityBasis": {
+            "$ref": "#/components/schemas/Basis"
+          },
+          "categoryName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "boardPosition",
+          "categoryId",
+          "packId",
+          "observedRevision"
+        ]
+      },
+      "AvatarKey": {
+        "type": "string",
+        "enum": [
+          "fanous",
+          "teapot",
+          "falafel",
+          "microphone",
+          "cassette",
+          "football",
+          "felucca",
+          "pyramid",
+          "film-reel",
+          "oud",
+          "tarboosh",
+          "cat"
+        ]
+      },
+      "ProfileAvatar": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AvatarKey"
+          },
+          {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              null
+            ]
+          }
+        ]
+      },
+      "DisplayName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "pattern": "^[^\\u0000]+$"
+      },
+      "AccountProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "$ref": "#/components/schemas/DisplayName"
+          },
+          "avatarKey": {
+            "$ref": "#/components/schemas/ProfileAvatar"
+          }
+        },
+        "required": [
+          "displayName",
+          "avatarKey"
+        ]
+      },
+      "UpdateAccountProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "$ref": "#/components/schemas/DisplayName"
+          },
+          "avatarKey": {
+            "$ref": "#/components/schemas/ProfileAvatar"
+          }
+        },
+        "minProperties": 1
       }
     },
     "responses": {

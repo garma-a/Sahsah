@@ -189,5 +189,11 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     ComposedViewerQuestion: factory<WireTypes["ComposedViewerQuestion"]>("ComposedViewerQuestion"),
     HostComposedAnswerView: factory<WireTypes["HostComposedAnswerView"]>("HostComposedAnswerView"),
     ComposedHostQuestion: factory<WireTypes["ComposedHostQuestion"]>("ComposedHostQuestion"),
+    LobbySelection: factory<WireTypes["LobbySelection"]>("LobbySelection"),
+    AvatarKey: factory<WireTypes["AvatarKey"]>("AvatarKey"),
+    ProfileAvatar: factory<WireTypes["ProfileAvatar"]>("ProfileAvatar"),
+    DisplayName: factory<WireTypes["DisplayName"]>("DisplayName"),
+    AccountProfile: factory<WireTypes["AccountProfile"]>("AccountProfile"),
+    UpdateAccountProfile: factory<WireTypes["UpdateAccountProfile"]>("UpdateAccountProfile"),
   };
 }
