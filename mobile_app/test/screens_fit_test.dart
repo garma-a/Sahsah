@@ -104,7 +104,7 @@ void main() {
     // The top bar's language pill is 44px tall in the layout, and drawn
     // that much bigger.
     final pill = tester.getRect(
-      find.bySemanticsLabel('Switch to English (Franco)'),
+      find.bySemanticsLabel('Switch to Franco'),
     );
     expect(pill.height, closeTo(44 * scale, 0.5));
   });

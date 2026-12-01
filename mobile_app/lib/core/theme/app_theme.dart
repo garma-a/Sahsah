@@ -2,58 +2,66 @@ import 'package:flutter/material.dart';
 
 import '../ui/motion.dart';
 
-/// The website's palette (`web_app/frontend/src/app/globals.css`), taken
-/// from the client's brand sheet: charcoal and cream paper, bold retro
-/// colours on top, and a dark ink for outlines. The old names are kept so
-/// every screen picks the palette up.
+/// The final design's palette (the "Sa7Sa7 final Design" brand sheet):
+/// navy and cream, with red, cyan, yellow and green on top, and navy ink
+/// for outlines and offset drops. The old names are kept so every screen
+/// picks the palette up.
 abstract final class AppColors {
   // Brand sheet.
-  static const charcoal = Color(0xFF2B3230);
-  static const cyan = Color(0xFF33C3D6);
-  static const orangeRed = Color(0xFFEE4B2B);
-  static const sun = Color(0xFFFFD233);
-  static const red = Color(0xFFFF3B3B);
-  static const amber = Color(0xFFFFC21A);
-  static const logoBlue = Color(0xFF22529E);
+  static const navy = Color(0xFF02011E);
+  static const cyan = Color(0xFF2CC4D9);
+  static const sun = Color(0xFFFFD43B);
+  static const red = Color(0xFFFF3131);
+  static const darkRed = Color(0xFFA31212);
+  static const brandGreen = Color(0xFF2FBF5B);
+  static const brandCream = Color(0xFFFCF0DC);
 
-  /// The chunky button face (white on it passes AA, 4.6:1) and its lip.
-  static const press = Color(0xFFD63A19);
-  static const pressDeep = Color(0xFFA52A10);
+  static const charcoal = navy;
+  static const orangeRed = press;
+  static const amber = sun;
+  static const logoBlue = Color(0xFF2B4FA0);
 
-  /// Pink for tiles and ribbons (white on it passes AA, 5.3:1).
+  /// The chunky button face, any red that carries words (the ticker, red
+  /// text on cream), and its lip. The brand sheet's [red] carries small
+  /// cream text at only 3.2:1, so this is the same red a step deeper:
+  /// white on it 5.4:1, it on cream 4.8:1.
+  static const press = Color(0xFFD11A1A);
+  static const pressDeep = darkRed;
+
+  /// Tiles and ribbons that aren't a team colour (white on it, 5.3:1).
   static const pinkPress = Color(0xFFD1066C);
 
-  /// Outlines, offset shadows and text on paper.
-  static const ink = Color(0xFF1D2321);
-  static const night = Color(0xFF0E1412);
+  /// Outlines, offset drops and text on paper.
+  static const ink = navy;
+  static const night = Color(0xFF000010);
 
-  /// Paper: the page cream, the card cream and its shade.
-  static const paper = Color(0xFFFFF8EA);
-  static const paperShade = Color(0xFFECDCB8);
+  /// Paper: the page cream, and its shade.
+  static const paper = brandCream;
+  static const paperShade = Color(0xFFEADBC0);
 
-  /// Muted text on paper (AA on [paper]).
-  static const inkMuted = Color(0xFF5B625F);
+  /// Muted text on paper (7:1 on [paper]).
+  static const inkMuted = Color(0xFF47465E);
 
   /// Raised surfaces: dialogs, sheets, bars. Also dark text on light fills.
   static const forest = ink;
 
-  /// Page background. Charcoal rather than ink, so ink outlines and offset
-  /// shadows show against it.
-  static const deep = charcoal;
+  /// Dark screens (the game board, the winners). Lifted a little off
+  /// [ink] so ink outlines and drops still show on it.
+  static const deep = Color(0xFF0C0B33);
 
-  /// Dark tile and button faces (the TV cabinet).
-  static const ui = Color(0xFF262E2C);
+  /// Dark tile and button faces.
+  static const ui = Color(0xFF1B1A4A);
 
   /// Primary accent.
   static const gold = sun;
-  static const goldBright = Color(0xFFFFE066);
+  static const goldBright = Color(0xFFFFE27A);
 
   /// Text on dark.
-  static const ivory = Color(0xFFFFF3DC);
+  static const ivory = brandCream;
 
-  /// Paper (cards, picture frames, torn-paper strips).
+  /// Paper (cards, picture frames, strips).
   static const cream = paper;
-  static const stroke = Color(0xFFD9C7A0);
+  static const stroke = Color(0xFFD8C8A6);
 
   /// The main button and alarms. Teams are [cyan] and [sun], so red is
   /// never a team colour.
@@ -61,7 +69,7 @@ abstract final class AppColors {
   static const playHover = pressDeep;
 
   /// Behind artwork.
-  static const card = Color(0xFF22160E);
+  static const card = Color(0xFF140F2E);
 
   /// A form error on paper.
   static const errorOnPaper = Color(0xFFB3261E);
@@ -70,53 +78,62 @@ abstract final class AppColors {
   static const errorOnDark = Color(0xFFFF8A80);
 
   /// The main button's face while it can't be pressed.
-  static const disabled = Color(0xFF6F7471);
+  static const disabled = Color(0xFF6F7180);
 
   /// A played tile nobody won.
-  static const unclaimed = Color(0xFFB9BDB9);
+  static const unclaimed = Color(0xFFB9BAC4);
 
-  /// The website's shelf sheet: a warmer cream than [paper].
-  static const sheet = Color(0xFFF3E6C8);
+  /// The shelf sheet: a warmer cream than [paper].
+  static const sheet = Color(0xFFF6E6C6);
 
   /// The near-black under film stills (cover washes and title shadows).
-  static const soot = Color(0xFF120A06);
+  static const soot = Color(0xFF0A0818);
 
   /// A cover's hand-lettered title.
-  static const filmCream = Color(0xFFFBF1DC);
+  static const filmCream = brandCream;
 
   /// The title on a narrow cover's ink slab.
-  static const slabYellow = Color(0xFFF6D64A);
+  static const slabYellow = sun;
 
   /// Poster title strip.
   static const poster = ink;
 
-  // Bold retro accents.
+  // Bold accents.
   static const teal = cyan;
   static const orange = Color(0xFFF39223);
-  static const green = Color(0xFF3FBF6B);
+  static const green = brandGreen;
   static const purple = pinkPress;
   static const blue = logoBlue;
   static const pink = Color(0xFFFF0A84);
-  static const maroon = Color(0xFF8B0029);
+  static const maroon = darkRed;
 
   /// The rainbow stripe, outside in.
   static const rainbow = [press, orange, sun, green, cyan, logoBlue];
 
-  /// One colour family per board slot, in the website's order
-  /// (`components/brand/tones.ts`). Each clears AA with [inkOn].
-  static const categoryColors = [press, cyan, green, pinkPress, logoBlue, sun];
+  /// One colour family per board slot, as the design's posters frame them.
+  static const categoryColors = [green, cyan, press, sun, logoBlue, pinkPress];
 
-  /// Text colour that reads on [background]: ink on light, white on dark.
-  static Color inkOn(Color background) =>
-      background.computeLuminance() > 0.3 ? ink : const Color(0xFFFFFFFF);
+  /// Text colour that reads best on [background]: navy ink or white,
+  /// whichever has the higher contrast.
+  static Color inkOn(Color background) {
+    final l = background.computeLuminance();
+    final onInk = (l + 0.05) / (ink.computeLuminance() + 0.05);
+    final onWhite = 1.05 / (l + 0.05);
+    return onInk >= onWhite ? ink : const Color(0xFFFFFFFF);
+  }
 }
 
-/// The website's three faces: headings and numbers, body, poster titles.
+/// The final design's faces: Alfa Slab One for headings and numbers, Cairo
+/// for text. Alfa Slab One has no Arabic letters, so Arabic headings fall
+/// back to Rakkas, the heading face of the design's Arabic website.
 abstract final class AppFonts {
-  static const display = 'Lalezar';
-  static const sans = 'Alexandria';
-  static const num = 'Lalezar';
+  static const display = 'Alfa Slab One';
+  static const sans = 'Cairo';
+  static const num = 'Alfa Slab One';
   static const poster = 'Rakkas';
+
+  /// Arabic letters (and digits) for the Latin-only heading face.
+  static const displayFallback = [poster, sans];
 }
 
 /// Text style helpers. Heights follow Tailwind v4's default line heights so
@@ -154,6 +171,7 @@ abstract final class AppText {
   static TextStyle display(double size, {Color? color, double? height}) =>
       TextStyle(
         fontFamily: AppFonts.display,
+        fontFamilyFallback: AppFonts.displayFallback,
         fontSize: size,
         fontWeight: FontWeight.w400,
         color: color,
@@ -161,8 +179,8 @@ abstract final class AppText {
         leadingDistribution: TextLeadingDistribution.even,
       );
 
-  /// Numbers in the heading face, as on the website's scores. Lalezar has
-  /// one weight, so [weight] only matters to fallback fonts.
+  /// Numbers in the heading face, as on the design's scores. Alfa Slab
+  /// One has one weight, so [weight] only matters to fallback fonts.
   static TextStyle num(
     double size, {
     FontWeight weight = FontWeight.w400,
@@ -170,6 +188,7 @@ abstract final class AppText {
     double? height,
   }) => TextStyle(
     fontFamily: AppFonts.num,
+    fontFamilyFallback: AppFonts.displayFallback,
     fontSize: size,
     fontWeight: weight,
     color: color,

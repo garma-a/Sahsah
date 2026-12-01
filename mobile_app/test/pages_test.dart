@@ -54,7 +54,7 @@ void main() {
     // Gift tab: a bad number is caught before anything else.
     await tapText(tester, 'هدية · خصم ٢٠٪');
     expect(find.text('اهدي صاحبك لعبة'), findsOneWidget);
-    await tester.tap(find.text('اهدي').first);
+    await tapText(tester, 'اهدي');
     await settle(tester);
     expect(find.textContaining('اكتب رقم موبايل مصري صح'), findsOneWidget);
 
@@ -62,7 +62,7 @@ void main() {
       find.byKey(const ValueKey('gift-phone')),
       '010 1234 5678',
     );
-    await tester.tap(find.text('اهدي').first);
+    await tapText(tester, 'اهدي');
     await settle(tester);
     expect(find.text('الشراء جاي قريب'), findsOneWidget);
   });

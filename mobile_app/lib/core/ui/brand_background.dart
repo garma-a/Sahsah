@@ -3,51 +3,44 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'surfaces.dart';
 
-/// The fixed page background: the website's cinema lobby wall
-/// (`components/room/cinema-wall.tsx`), a photographed wall of layered,
-/// torn painted film posters, faded and grained. Phones get the painted
-/// wall only, as on the website.
+/// The fixed page background, as the final design lays it: cream behind
+/// the menus, navy behind the game. A [backdrop] picture (the design's
+/// sketched Cairo scenes) goes under a cream or navy wash, so the page
+/// stays calm enough to read on.
 ///
-/// Menus pass `decorated: true` for the warmer lobby light; game screens
-/// use the dimmer stage light so the TV glows in front of it.
+/// Menus pass `decorated: true`; game screens pass false for the navy
+/// stage.
 class BrandBackground extends StatelessWidget {
-  const BrandBackground({super.key, this.decorated = true});
+  const BrandBackground({super.key, this.decorated = true, this.backdrop});
 
   final bool decorated;
 
+  /// An image asset drawn behind the wash; none yet.
+  final String? backdrop;
+
   @override
   Widget build(BuildContext context) {
+    final ground = decorated ? AppColors.brandCream : AppColors.navy;
+    final art = backdrop;
     return IgnorePointer(
       child: RepaintBoundary(
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: Color(0xFF3A2418),
-            image: DecorationImage(
-              image: AssetImage('assets/cinema/wall-posters.webp'),
-              repeat: ImageRepeat.repeat,
-              fit: BoxFit.none,
-              alignment: Alignment.topCenter,
-              // 1500px artwork drawn 750 wide, the website's tile size.
-              scale: 2,
-            ),
+          decoration: BoxDecoration(
+            color: ground,
+            image: art == null
+                ? null
+                : DecorationImage(
+                    image: AssetImage(art),
+                    fit: BoxFit.cover,
+                    // The design's wash: 35% cream on the menus, most of
+                    // the way to navy on the stage.
+                    colorFilter: ColorFilter.mode(
+                      ground.withValues(alpha: decorated ? 0.35 : 0.8),
+                      BlendMode.srcOver,
+                    ),
+                  ),
           ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0, -0.1),
-                radius: 1.1,
-                colors: decorated
-                    // Warm lobby light pooling in the middle.
-                    ? const [Color(0x8C1A0E08), Color(0xD91A0E08)]
-                    // The stage: darker, so the game is the brightest thing.
-                    : const [Color(0xB3140E0A), Color(0xF00E0A08)],
-              ),
-            ),
-            child: const DecoratedBox(
-              decoration: BoxDecoration(image: grainImage),
-              child: SizedBox.expand(),
-            ),
-          ),
+          child: const SizedBox.expand(),
         ),
       ),
     );

@@ -20,6 +20,7 @@ import 'app_route.dart';
 import 'bottom_nav.dart';
 import 'header.dart';
 import 'hud.dart';
+import 'ticker.dart';
 import '../../core/ui/motion.dart';
 
 /// App frame. Landscape (the app's orientation): a game top bar over the
@@ -203,7 +204,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
         go: _go,
         openJoin: _openJoin,
         child: Scaffold(
-          backgroundColor: AppColors.deep,
+          backgroundColor: AppColors.brandCream,
           body: Stack(
             children: [
               const Positioned.fill(child: BrandBackground()),
@@ -211,38 +212,50 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                 // Landscape game frame: top bar, then a fixed screen (the
                 // lobby, the category shelf) or a scrolling panel. Side
                 // padding keeps clear of camera cutouts.
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    padding.left + 16,
-                    padding.top + 8,
-                    padding.right + 16,
-                    0,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      GameHud(route: _route, tokens: _tokens),
-                      const SizedBox(height: 10),
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: motionFor(
-                            context,
-                            const Duration(milliseconds: 220),
-                          ),
-                          switchInCurve: Curves.easeOut,
-                          switchOutCurve: Curves.easeIn,
-                          layoutBuilder: (current, previous) => Stack(
-                            fit: StackFit.expand,
-                            children: [...previous, ?current],
-                          ),
-                          child: KeyedSubtree(
-                            key: ValueKey(_route),
-                            child: _landscapePage(padding.bottom),
-                          ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // The design's news strip, edge to edge.
+                    Padding(
+                      padding: EdgeInsets.only(top: padding.top),
+                      child: const NewsTicker(),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          padding.left + 16,
+                          8,
+                          padding.right + 16,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            GameHud(route: _route, tokens: _tokens),
+                            const SizedBox(height: 10),
+                            Expanded(
+                              child: AnimatedSwitcher(
+                                duration: motionFor(
+                                  context,
+                                  const Duration(milliseconds: 220),
+                                ),
+                                switchInCurve: Curves.easeOut,
+                                switchOutCurve: Curves.easeIn,
+                                layoutBuilder: (current, previous) => Stack(
+                                  fit: StackFit.expand,
+                                  children: [...previous, ?current],
+                                ),
+                                child: KeyedSubtree(
+                                  key: ValueKey(_route),
+                                  child: _landscapePage(padding.bottom),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 )
               else ...[
                 // Portrait fallback (tablets that ignore the lock). The scroll

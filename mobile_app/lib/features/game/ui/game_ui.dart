@@ -5,7 +5,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/brand_background.dart';
 import '../../../core/ui/game_button.dart';
 import '../../../core/ui/pressable.dart';
-import '../../../core/ui/surfaces.dart';
 import '../game_controller.dart';
 
 /// Team colours from the website (`teamTone` in components/brand/tones.ts):
@@ -86,7 +85,8 @@ class GameScaffold extends StatelessWidget {
   }
 }
 
-/// Round glass icon button (close, back, end…).
+/// The final design's round button (back, close, end…): navy with a cream
+/// mark on light surfaces, white with a navy mark on dark ones.
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,
@@ -109,8 +109,16 @@ class RoundIconButton extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: glassDecoration(shape: BoxShape.circle, shadow: false),
-        child: Icon(icon, size: size * 0.45, color: AppColors.ivory),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: context.onPaper ? AppColors.ink : Colors.white,
+          border: Border.all(color: AppColors.ink, width: 3),
+        ),
+        child: Icon(
+          icon,
+          size: size * 0.45,
+          color: context.onPaper ? AppColors.brandCream : AppColors.ink,
+        ),
       ),
     );
   }

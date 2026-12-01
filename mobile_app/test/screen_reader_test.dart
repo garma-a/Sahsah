@@ -70,7 +70,7 @@ void main() {
     await settle(tester);
 
     // The header's language switch.
-    await press(tester, 'Switch to English (Franco)');
+    await press(tester, 'Switch to Franco');
     expect(lang.ar, isFalse);
     await press(tester, 'غيّر للعربي');
     expect(lang.ar, isTrue);
