@@ -6,7 +6,7 @@ import { clearRoster } from "@/lib/roster";
 /** localStorage key of the persisted identity; other tabs watch it (see the provider). */
 export const IDENTITY_STORAGE_KEY = "sahsah.identity.v1";
 
-export type HostIdentity = Pick<PreviewSession, "credential" | "expiresAt" | "accountId" | "displayName">;
+export type HostIdentity = Omit<PreviewSession, "avatarKey"> & Pick<Partial<PreviewSession>, "avatarKey">;
 /** What this browser needs to keep running a room it created. */
 export type HostRoom = { controlSecret: string; generation: string };
 /** A takeover saved before sending: key, new secret and the generation it replaces, so a retry is identical. */
@@ -34,6 +34,7 @@ type IdentityState = {
 type IdentityActions = {
   setPendingTakeover: (pending: PendingTakeover | null) => void;
   setHost: (host: HostIdentity | null) => void;
+  renewHost: (held: HostIdentity, session: PreviewSession) => void;
   setHostRoom: (roomId: Id, room: HostRoom) => void;
   forgetRoom: (roomId: Id) => void;
   setGuestSeat: (roomId: Id, seat: GuestSeat) => void;
@@ -61,6 +62,13 @@ export const createIdentityStore = () =>
         pendingTakeover: null,
         setPendingTakeover: (pendingTakeover) => set({ pendingTakeover }),
         setHost: (host) => set({ host }),
+        renewHost: (held, session) => set((s) => {
+          if (s.host?.credential !== held.credential) return s;
+          const profileChanged = s.host.displayName !== held.displayName || s.host.avatarKey !== held.avatarKey;
+          return { host: profileChanged ? {
+            ...s.host, credential: session.credential, expiresAt: session.expiresAt,
+          } : session };
+        }),
         setHostRoom: (roomId, room) => set((s) => ({ hostRooms: { ...s.hostRooms, [roomId]: room } })),
         forgetRoom: (roomId) => {
           clearRoster(roomId);

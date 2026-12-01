@@ -42,10 +42,10 @@ const byCode: Record<string, string> = {
   HOST_SETUP_REQUIRED: "كمّل تجهيز اللعبة الأول: ٦ فئات واسمين للفريقين.",
   SIX_CATEGORIES_REQUIRED: "لازم تختار ٦ فئات بالظبط.",
   INVALID_SELECTION: "في فئة مش مظبوطة. اختار تاني.",
-  SELECTION_CHANGED: "الفئات اتغيرت. راجع اختيارك.",
+  SELECTION_CHANGED: "الباقة اللي كانت مختارة اتغيرت. حدّث الفئات وراجع الاختيار.",
   CONTENT_NOT_READY: "في فئة لسه مش جاهزة. اختار فئة تانية.",
-  REPEAT_CONSENT_REQUIRED: "في فئة اتلعبت قبل كده. اختار فئة تانية.",
-  REPEAT_BASIS_CHANGED: "اللاعبين اتغيروا. راجع الفئات.",
+  REPEAT_CONSENT_REQUIRED: "في فئة ممكن تكون أسئلتها اتشافت قبل كده. راجع الفئة قبل ما تبدأ.",
+  REPEAT_BASIS_CHANGED: "الاختيار اللي وافقت عليه اتغير. راجع الفئة تاني.",
   INSUFFICIENT_TOKENS: "مش قادرين نبدأ اللعبة دلوقتي. كلم فريق صحصح.",
   // versions and conflicts
   STALE_ROOM_VERSION: "الغرفة اتحدثت من شخص تاني. جرّب تاني.",
