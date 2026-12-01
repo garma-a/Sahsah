@@ -1,3 +1,4 @@
+import { createPackPreview } from "./content/preview.js";
 import AdminJS, { Router as AdminJSRouter } from "adminjs";
 import AdminJSExpress from "@adminjs/express";
 import express, { type ErrorRequestHandler } from "express";
@@ -95,7 +96,7 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
       resources: [],
       componentLoader,
       dashboard: { component: components.Home, handler: dashboardHandler(staff, stats) },
-      pages: buildPages(staff, () => database.db, content, imports, players, commerce, messages, publicSite, components),
+      pages: buildPages(staff, () => database.db, content, imports, players, commerce, messages, publicSite, components, (intent) => createPackPreview(database, config, intent)),
       branding: { companyName: "Sahsah Admin", logo: false, withMadeWithLove: false, theme },
       assets: { styles: [`${ROOT_PATH}${STYLES_PATH}`] },
       locale: {

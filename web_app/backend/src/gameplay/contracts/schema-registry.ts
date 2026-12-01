@@ -195,5 +195,11 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     DisplayName: factory<WireTypes["DisplayName"]>("DisplayName"),
     AccountProfile: factory<WireTypes["AccountProfile"]>("AccountProfile"),
     UpdateAccountProfile: factory<WireTypes["UpdateAccountProfile"]>("UpdateAccountProfile"),
+    ContentPreviewToken: factory<WireTypes["ContentPreviewToken"]>("ContentPreviewToken"),
+    ContentPreviewQuery: factory<WireTypes["ContentPreviewQuery"]>("ContentPreviewQuery"),
+    ContentPreviewStep: factory<WireTypes["ContentPreviewStep"]>("ContentPreviewStep"),
+    ContentPreviewAnswer: factory<WireTypes["ContentPreviewAnswer"]>("ContentPreviewAnswer"),
+    ContentPreviewSlot: factory<WireTypes["ContentPreviewSlot"]>("ContentPreviewSlot"),
+    ContentPreview: factory<WireTypes["ContentPreview"]>("ContentPreview"),
   };
 }

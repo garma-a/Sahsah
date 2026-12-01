@@ -385,3 +385,28 @@ export type MediaLink = {
   height?: number;
 };
 export type MediaLinks = { links: MediaLink[]; serverTime: string };
+
+
+export type ContentPreviewStep = {
+  kind: "question" | "hint" | "clue" | "memory_show" | "memory_hide" | "answer";
+  question: QuestionContent;
+  suggestedPoints: number;
+  answer?: AnswerContent;
+};
+
+export type ContentPreviewSlot = {
+  questionPosition: number;
+  basePoints: BasePoints;
+  question: { steps: ContentPreviewStep[] }
+    | { incomplete: true; format: QuestionFormat; prompt: string; answer: string }
+    | null;
+};
+
+export type ContentPreview = {
+  category: Pick<Category, "id" | "name" | "coverUrl">;
+  packNumber: number;
+  slots: ContentPreviewSlot[];
+  links: MediaLink[];
+  expiresAt: string;
+  serverTime: string;
+};

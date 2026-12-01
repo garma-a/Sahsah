@@ -80,6 +80,10 @@ A playable pack whose six questions and required content/media are valid and rea
 Returning a published pack to draft, so new games stop choosing it while games already started keep their copy.
 _Avoid_: Archive, which hides a pack without changing its publication status.
 
+**Pack preview**:
+A staff-only, read-only walk through a pack's questions as players would see them on a phone and on a desktop. It creates no game, spends no token and records no exposure.
+_Avoid_: Preview mode, the passcode-gated pre-login site.
+
 **Archived category or pack**:
 Content hidden from selection in new games while existing games and progress are preserved. Archiving a category hides its packs without changing their own publication status.
 

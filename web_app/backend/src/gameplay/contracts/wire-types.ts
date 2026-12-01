@@ -193,4 +193,10 @@ export interface WireTypes {
   DisplayName: (string);
   AccountProfile: ({ "displayName": (WireTypes["DisplayName"]); "avatarKey": (WireTypes["ProfileAvatar"]) });
   UpdateAccountProfile: ({ "displayName"?: (WireTypes["DisplayName"]); "avatarKey"?: (WireTypes["ProfileAvatar"]) });
+  ContentPreviewToken: (string);
+  ContentPreviewQuery: ({  });
+  ContentPreviewStep: ({ "kind": ("question" | "hint" | "clue" | "memory_show" | "memory_hide" | "answer"); "question": (WireTypes["HostQuestion"]); "suggestedPoints": (number); "answer"?: (WireTypes["ContentPreviewAnswer"]) });
+  ContentPreviewAnswer: ((((WireTypes["StandardHostAnswer"])) | ((WireTypes["ImageBlurHostAnswer"])) | ((WireTypes["ImageZoomHostAnswer"])) | ((WireTypes["AudioGuessHostAnswer"])) | ((WireTypes["AudioReverseHostAnswer"])) | ((WireTypes["ImagePersonHostAnswer"])) | ((WireTypes["ImageColorHostAnswer"])) | ((WireTypes["ImageRiddleHostAnswer"])) | ((WireTypes["AudioVoiceHostAnswer"])) | ((WireTypes["ImageMemoryHostAnswer"])) | ((WireTypes["ImageCluesHostAnswer"])) | ((WireTypes["CharadesHostAnswer"])) | ((WireTypes["ComposedHostAnswer"]))));
+  ContentPreviewSlot: ({ "questionPosition": (number); "basePoints": (200 | 400 | 600); "question": (((({ "steps": (((WireTypes["ContentPreviewStep"]))[]) })) | (({ "incomplete": (true); "format": ("STANDARD" | "IMAGE_BLUR" | "IMAGE_ZOOM" | "IMAGE_PERSON" | "IMAGE_COLOR" | "IMAGE_RIDDLE" | "IMAGE_MEMORY" | "AUDIO_GUESS" | "AUDIO_REVERSE" | "AUDIO_VOICE" | "IMAGE_CLUES" | "CHARADES" | "COMPOSED"); "prompt": (string); "answer": (string) })) | ((null)))) });
+  ContentPreview: ({ "category": ({ "id": (WireTypes["Id"]); "name": (string); "coverUrl"?: (string) }); "packNumber": (number); "slots": (((WireTypes["ContentPreviewSlot"]))[]); "links": (((WireTypes["MediaLink"]))[]); "expiresAt": (WireTypes["Time"]); "serverTime": (WireTypes["Time"]) });
 }

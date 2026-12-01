@@ -10,6 +10,7 @@ import { GameOperations } from "./operations.js";
 import { language as validLanguage } from "../catalog/catalog.js";
 import {
   answerView,
+  cardUrl,
   hintStages,
   local,
   questionView,
@@ -415,7 +416,7 @@ export class ProjectionService {
         basePoints: q.basePoints,
         suggestedPoints: suggested(q),
         timer: timer(q, now),
-        question: questionView(q, media, host, language),
+        question: questionView(q, media, host, language, cardUrl(q)),
         ...(q.revealedAt
           ? { answer: answerView(q, media, host, language) }
           : {}),

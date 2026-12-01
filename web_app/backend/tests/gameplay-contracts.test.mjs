@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import "reflect-metadata";
 import { RequestMethod } from "@nestjs/common";
 import { AccountProfileController } from "../dist/gameplay/accounts/profile.js";
+import { ContentPreviewController } from "../dist/gameplay/content-preview/content-preview.js";
 import { GameplayController } from "../dist/gameplay/controller.js";
 import { openapi } from "../dist/gameplay/contract.js";
 
@@ -32,7 +33,11 @@ test("Nest route, status, request and response contracts match the reviewed Open
     ),
   );
   const operations = [];
-  const controllers = [[GameplayController, ""], [AccountProfileController, "accounts/"]];
+  const controllers = [
+    [GameplayController, ""],
+    [AccountProfileController, "accounts/"],
+    [ContentPreviewController, "content-previews/"],
+  ];
   for (const [controller, prefix] of controllers) {
     for (const name of Object.getOwnPropertyNames(controller.prototype)) {
       const fn = controller.prototype[name];
@@ -78,5 +83,5 @@ test("Nest route, status, request and response contracts match the reviewed Open
     ),
   ).length;
   assert.equal(operations.length, expected);
-  assert.equal(expected, 34);
+  assert.equal(expected, 35);
 });

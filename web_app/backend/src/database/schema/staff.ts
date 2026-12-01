@@ -3,6 +3,7 @@
 import * as t from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { staffRole } from "./enums.js";
+import { questionPacks } from "./catalog.js";
 import { bytea } from "./types.js";
 import type { JsonObject } from "./types.js";
 
@@ -62,4 +63,20 @@ export const staffAuditEvents = t.pgTable("staff_audit_events", {
   }).onDelete("no action").onUpdate("no action"),
   t.check("staff_audit_events_details_object", sql`details IS NULL OR jsonb_typeof(details) = 'object'`),
   t.check("staff_audit_events_nonblank_target_action", sql`length(btrim(action_code)) > 0 AND length(btrim(target_kind)) > 0 AND length(btrim(target_key)) > 0`),
+]);
+
+export const packPreviewGrants = t.pgTable("pack_preview_grants", {
+  id: t.uuid("id").primaryKey(),
+  tokenHash: bytea("token_hash").notNull(),
+  packId: t.uuid("pack_id").notNull().references(() => questionPacks.id, { onDelete: "cascade" }),
+  staffAccountId: t.uuid("staff_account_id").notNull().references(() => staffAccounts.id),
+  createdAt: t.timestamp("created_at", { withTimezone: true, mode: "string" }).defaultNow().notNull(),
+  expiresAt: t.timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+}, (table) => [
+  t.uniqueIndex("pack_preview_grants_token_hash").on(table.tokenHash),
+  t.index("pack_preview_grants_expiry").on(table.expiresAt, table.id),
+  t.index("pack_preview_grants_pack").on(table.packId),
+  t.index("pack_preview_grants_staff").on(table.staffAccountId),
+  t.check("pack_preview_grants_hash_shape", sql`octet_length(${table.tokenHash}) = 32`),
+  t.check("pack_preview_grants_expiry_order", sql`${table.expiresAt} > ${table.createdAt}`),
 ]);

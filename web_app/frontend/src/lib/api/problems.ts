@@ -23,6 +23,7 @@ const byCode: Record<string, string> = {
   INVALID_INPUT: "في بيانات مش مظبوطة. راجع اللي كتبته وجرّب تاني.",
   INVALID_INVITATION: "الكود لازم يكون ٦ أرقام.",
   INVALID_IDENTIFIER: "الرابط مش صح.",
+  PACK_PREVIEW_UNAVAILABLE: "لينك المعاينة مش شغّال أو مدّته خلصت. افتح معاينة جديدة من لوحة الإدارة.",
   NOT_FOUND: "ملقيناش اللي بتدور عليه.",
   // rooms and joining
   ROOM_ALREADY_OPEN: "عندك غرفة مفتوحة بالفعل.",

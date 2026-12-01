@@ -115,6 +115,7 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       path.endsWith("/v1/site") ||
       path.endsWith("/v1/contact") ||
       path.endsWith("/gameplay/availability") ||
+      (req.method === "GET" && path.startsWith("/api/v1/content-previews/")) ||
       // ADR 0019: the card's code is its own credential; still rate limited per address.
       (req.method === "GET" && path.endsWith("/charades-card")) ||
       (invitation && req.method === "GET");

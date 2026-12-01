@@ -1,3 +1,4 @@
+import type { createPackPreview } from "./content/preview.js";
 import type { PageHandler } from "adminjs";
 import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
@@ -13,7 +14,7 @@ import type { PublicSiteService } from "./public-site/service.js";
 import { MAX_STAFF_EMAIL_LENGTH, StaffError, type StaffService } from "./staff-service.js";
 
 const SINGLE_FILE_BYTES = 26 * 1024 * 1024;
-type Reply = { status: (code: number) => unknown };
+type Reply = Pick<import("express").Response, "status" | "setHeader">;
 type UploadedFile = { path: string; size: number };
 type PageRequest = {
   method?: string;
@@ -89,7 +90,7 @@ export function requirePageAccess(staff: StaffService, actorId: string | undefin
   return staff.requireStaff(actorId);
 }
 
-export function buildPages(staff: StaffService, db: () => SahsahDatabase, content: ContentService, imports: ImportService, players: PlayersService, commerce: CommerceService, messages: MessagesService, publicSite: PublicSiteService, components: { PublicSitePage: string; MessagesPage: string; ShopPage: string; AuditLog: string; StaffPage: string; ContentPage: string; PlayersPage: string }) {
+export function buildPages(staff: StaffService, db: () => SahsahDatabase, content: ContentService, imports: ImportService, players: PlayersService, commerce: CommerceService, messages: MessagesService, publicSite: PublicSiteService, components: { PublicSitePage: string; MessagesPage: string; ShopPage: string; AuditLog: string; StaffPage: string; ContentPage: string; PlayersPage: string }, previewPack: (intent: Parameters<typeof createPackPreview>[2]) => ReturnType<typeof createPackPreview>) {
   const staffPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
@@ -170,6 +171,9 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
           return await content.uploadCover({ ...base, categoryId: body.id, body: await bytes() });
         case "pack.create":
           return await content.createPack({ ...base, categoryId: body.categoryId });
+        case "pack.preview":
+          (response as unknown as Reply).setHeader("Cache-Control", "private, no-store");
+          return await previewPack({ ...base, packId: body.id });
         case "pack.publish":
           return await content.publishPack({ ...base, packId: body.id });
         case "pack.unpublish":

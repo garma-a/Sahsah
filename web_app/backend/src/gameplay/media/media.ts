@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 import type { RequestHandler } from "express";
 import * as s from "../../database/schema/index.js";
 import { canonical } from "../platform/proof.js";
-import { answerView, questionView, type Pin } from "../games/content.js";
+import { answerView, cardUrl, questionView, type Pin } from "../games/content.js";
 import { GameOperations } from "../games/operations.js";
 import { ProjectionService } from "../games/projection.js";
 import { freshTime } from "../platform/clock.js";
@@ -290,7 +290,7 @@ export class MediaService {
         }));
         const host = actor.account?.accountId === game.hostAccountId;
         const allowed = refs({
-          question: questionView(q, pins, host, "ar"),
+          question: questionView(q, pins, host, "ar", cardUrl(q)),
           ...(q.revealedAt ? { answer: answerView(q, pins, host, "ar") } : {}),
         }).map(canonical);
         const objects = requested.map((ref) => {

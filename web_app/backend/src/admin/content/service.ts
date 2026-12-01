@@ -11,7 +11,8 @@ import { FormatService } from "./formats.js";
 import { applyOnce, recordAudit, requestKeySeen } from "../audit.js";
 import { StaffError } from "../staff-service.js";
 import { inspectMedia, MediaRefusal, type Inspected } from "./inspect.js";
-import { loadPackContent, packIssues, questionStats, retiredQuestions, type PackIssue } from "./packs.js";
+import { loadPackContent } from "../../gameplay/catalog/pack-content.js";
+import { packIssues, questionStats, retiredQuestions, type PackIssue } from "./packs.js";
 import { putOnce, type AdminMedia } from "./storage.js";
 
 /** A refusal with a stable code; `issues` lists what stops a pack from being published. */

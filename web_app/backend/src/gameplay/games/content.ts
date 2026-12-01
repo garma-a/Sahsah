@@ -74,6 +74,7 @@ export function settings(
   format: string,
   value: unknown,
   cap: number,
+  { requireCardToken = true } = {},
 ): JsonObject {
   const parsed = configSchema.safeParse(value);
   requireState(parsed.success, "CONTENT_NOT_READY");
@@ -94,12 +95,33 @@ export function settings(
         validPointStages(config.stageSuggestions, cap),
       "CONTENT_NOT_READY",
     );
-  if (format === "CHARADES")
+  if (format === "CHARADES" && requireCardToken)
     requireState(config.cardToken !== undefined, "CONTENT_NOT_READY");
   return config;
 }
+/** Copy authored hint and clue values onto the presentation. */
+export function pointSettings(
+  format: Question["format"],
+  cap: number,
+  qmedia: Pick<typeof s.questionMedia.$inferSelect, "mediaRole" | "variantNumber" | "suggestedPoints">[],
+  composedStageCount = 0,
+) {
+  const stages = qmedia
+    .filter((m) => m.mediaRole === "hint_image" || m.mediaRole === "hint_audio")
+    .sort((a, b) => a.variantNumber - b.variantNumber)
+    .map((m) => m.suggestedPoints);
+  if (["IMAGE_BLUR", "IMAGE_ZOOM"].includes(format)) return { stageSuggestions: stages };
+  // The bare picture or composed base is stage 0, at the tile's value.
+  if (format === "IMAGE_CLUES" || (format === "COMPOSED" && composedStageCount > 0))
+    return { stageSuggestions: [cap, ...stages] };
+  return {};
+}
+
+export type QuestionSource = Pick<Question, "boardPosition" | "questionPosition" | "basePoints" |
+  "format" | "stageIndex" | "memoryFirstHiddenAt" | "memoryImageVisible" | "contentSnapshot">;
+
 /** Hints a question can still reveal: blur/zoom stages, or clue cards. */
-export function hintStages(q: Question): number {
+export function hintStages(q: QuestionSource): number {
   if (q.format === "COMPOSED") {
     const composed = readSnapshot(q.contentSnapshot?.composed);
     invariant(composed, "COMPOSED_SNAPSHOT");
@@ -112,20 +134,23 @@ export function hintStages(q: Question): number {
   return stages?.length ?? 0;
 }
 /** The address a charades code opens; the page asks the API for the card (ADR 0019). */
-export function cardUrl(q: Question, token: string): string {
+export function cardUrl(q: Question): string | undefined {
+  if (q.format !== "CHARADES") return;
+  const token = q.contentSnapshot?.config as { cardToken?: string } | undefined;
+  invariant(token?.cardToken, "CHARADES_CARD_TOKEN");
   const base = new URL(
     "/act/",
     process.env.GAMEPLAY_JOIN_BASE_URL ?? "http://localhost:3000/join/",
   );
   return new URL(
-    `${q.gameId}/${q.boardPosition}/${q.questionPosition}?t=${token}`,
+    `${q.gameId}/${q.boardPosition}/${q.questionPosition}?t=${token.cardToken}`,
     base,
   ).href;
 }
 export function local(ar: unknown, franco: unknown, language: string): string {
   return String(language === "franco" && franco ? franco : ar);
 }
-export function suggested(q: Question): number {
+export function suggested(q: QuestionSource): number {
   const config = q.contentSnapshot?.config;
   const stages =
     config && typeof config === "object" && !Array.isArray(config)
@@ -161,17 +186,22 @@ export function timer(q: Question, now: Date): Contract<"Timer"> {
   return { state: q.timerState, remainingMs };
 }
 export function ref(
-  q: Question,
+  q: QuestionSource,
   role: "question_audio" | "answer_audio" | "hint_audio",
   variantNumber?: number,
 ): Contract<"AudioRef">;
 export function ref(
-  q: Question,
+  q: QuestionSource,
   role: "prompt_image" | "answer_image" | "hint_image",
   variantNumber?: number,
 ): Contract<"ImageRef">;
 export function ref(
-  q: Question,
+  q: QuestionSource,
+  role: Contract<"MediaRef">["role"],
+  variantNumber?: number,
+): Contract<"MediaRef">;
+export function ref(
+  q: QuestionSource,
   role: Contract<"MediaRef">["role"],
   variantNumber = 0,
 ): Contract<"MediaRef"> {
@@ -191,10 +221,11 @@ export type Pin = {
   durationMs?: number | null;
 };
 export function questionView(
-  q: Question,
+  q: QuestionSource,
   pins: Pin[],
   host: boolean,
   language: string,
+  charadesUrl?: string,
 ): QuestionPresentation {
   const c = q.contentSnapshot!;
   // Copied configuration comes from settings() before the snapshot is persisted.
@@ -239,8 +270,8 @@ export function questionView(
   else if (q.format === "COMPOSED") return composedView(q, pins, host, language);
   else if (q.format === "CHARADES") {
     // The card itself never reaches a room projection: only its code does.
-    invariant(cfg.cardToken, "CHARADES_CARD_TOKEN");
-    result.cardUrl = cardUrl(q, cfg.cardToken);
+    invariant(charadesUrl, "CHARADES_CARD_URL");
+    result.cardUrl = charadesUrl;
   } else if (has("prompt_image")) result.image = ref(q, "prompt_image");
   if (q.format.startsWith("AUDIO_")) {
     const duration = pins.find(
@@ -256,7 +287,7 @@ export function questionView(
 }
 /** The one shape every staff-defined format uses: label, the current stage's file and the suggestions. */
 function composedView(
-  q: Question,
+  q: QuestionSource,
   pins: Pin[],
   host: boolean,
   language: string,
@@ -292,7 +323,7 @@ function composedView(
   return result;
 }
 export function answerView(
-  q: Question,
+  q: QuestionSource,
   pins: Pin[],
   host: boolean,
   language: string,

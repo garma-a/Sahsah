@@ -25,6 +25,7 @@ export const MESSAGES = {
   public_edit_confirmation_required: "Confirm that you are editing a published pack.",
   pack_public: "A public pack must stay complete. Replace the question instead of retiring it.",
   pack_archived: "Restore the pack before publishing it.",
+  preview_replay_unavailable: "That preview link is unavailable. Click Preview again for a new link.",
   pack_incomplete: "The pack is not ready. Fix the problems listed below.",
   pack_in_use: "This pack has been used in a room or game, so it can only be archived.",
   media_not_configured: "File storage is not set up on this service, so files cannot be uploaded.",

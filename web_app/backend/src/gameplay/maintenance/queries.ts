@@ -66,6 +66,12 @@ export function expiredInvitations(db: Tx) {
     .limit(100);
 }
 export async function deleteOldReceipts(db: Tx) {
+  const grants = s.packPreviewGrants;
+  await db.delete(grants).where(inArray(grants.id,
+    db.select({ id: grants.id }).from(grants)
+      .where(lte(grants.expiresAt, wallClock))
+      .orderBy(grants.expiresAt, grants.id).limit(100),
+  ));
   await db
     .delete(s.roomActions)
     .where(

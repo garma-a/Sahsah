@@ -269,6 +269,17 @@ const PackView = ({ id, navigate, setNotice }) => {
   const act = async (op, success) => {
     if (await send({ op, id }, { success })) load();
   };
+  const preview = async () => {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    const result = await send({ op: "pack.preview", id });
+    if (!result?.url) {
+      tab?.close();
+      return;
+    }
+    if (tab && !tab.closed) tab.location.replace(result.url);
+    else setNotice({ kind: "ok", text: <a href={result.url} target="_blank" rel="noreferrer">Open pack preview</a> });
+  };
   const remove = async () => {
     if (!window.confirm(`Delete Pack ${pack.packNumber} permanently? This cannot be undone.`)) return;
     if (await send({ op: "pack.delete", id })) {
@@ -283,6 +294,7 @@ const PackView = ({ id, navigate, setNotice }) => {
         <Box flex style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <H3>Pack {pack.packNumber} <PackBadge state={state} /></H3>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button style={button("secondary", busy)} disabled={busy} onClick={preview}>Preview</button>
             {!published && !pack.archived && <button style={button("primary", busy)} disabled={busy} onClick={() => act("pack.publish", category.archived ? "Pack published. Restore the category to make it available for new games." : "Pack published: hosts can now start games with it.")}>Publish</button>}
             {published && <button style={button("secondary", busy)} disabled={busy} onClick={() => {
               if (window.confirm("Players stop getting this pack in new games. Games already started keep it.")) act("pack.unpublish", "Pack moved back to draft.");

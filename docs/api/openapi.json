@@ -3105,6 +3105,58 @@
           }
         }
       }
+    },
+    "/content-previews/{token}": {
+      "get": {
+        "operationId": "getContentPreview",
+        "summary": "Read a staff pack preview by its expiring grant",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ContentPreviewToken"
+            },
+            "description": "Staff preview bearer token. Never log."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10443,6 +10495,249 @@
           }
         },
         "minProperties": 1
+      },
+      "ContentPreviewToken": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+      },
+      "ContentPreviewQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "ContentPreviewStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "question",
+              "hint",
+              "clue",
+              "memory_show",
+              "memory_hide",
+              "answer"
+            ]
+          },
+          "question": {
+            "$ref": "#/components/schemas/HostQuestion"
+          },
+          "suggestedPoints": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "answer": {
+            "$ref": "#/components/schemas/ContentPreviewAnswer"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "suggestedPoints"
+        ]
+      },
+      "ContentPreviewAnswer": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StandardHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ImageBlurHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ImageZoomHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/AudioGuessHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/AudioReverseHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ImagePersonHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ImageColorHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ImageRiddleHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/AudioVoiceHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ImageMemoryHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ImageCluesHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/CharadesHostAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/ComposedHostAnswer"
+          }
+        ]
+      },
+      "ContentPreviewSlot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "questionPosition": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "basePoints": {
+            "type": "integer",
+            "enum": [
+              200,
+              400,
+              600
+            ]
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ContentPreviewStep"
+                    },
+                    "minItems": 2,
+                    "maxItems": 6
+                  }
+                },
+                "required": [
+                  "steps"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "incomplete": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "STANDARD",
+                      "IMAGE_BLUR",
+                      "IMAGE_ZOOM",
+                      "IMAGE_PERSON",
+                      "IMAGE_COLOR",
+                      "IMAGE_RIDDLE",
+                      "IMAGE_MEMORY",
+                      "AUDIO_GUESS",
+                      "AUDIO_REVERSE",
+                      "AUDIO_VOICE",
+                      "IMAGE_CLUES",
+                      "CHARADES",
+                      "COMPOSED"
+                    ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "answer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "incomplete",
+                  "format",
+                  "prompt",
+                  "answer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "questionPosition",
+          "basePoints",
+          "question"
+        ]
+      },
+      "ContentPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "coverUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "packNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentPreviewSlot"
+            },
+            "minItems": 6,
+            "maxItems": 6
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaLink"
+            },
+            "minItems": 0,
+            "maxItems": 48
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "serverTime": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "category",
+          "packNumber",
+          "slots",
+          "links",
+          "expiresAt",
+          "serverTime"
+        ]
       }
     },
     "responses": {
