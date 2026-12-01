@@ -4,7 +4,7 @@ Agreed contract for the phone sign-in API and the web sign-in screen. The backen
 
 ## Flow
 
-1. The client asks for a code for an Egyptian mobile number. The backend sends a 6-digit code over WhatsApp (Meta Cloud API authentication template). Firebase never sends codes; Firebase Phone/SMS auth is not used.
+1. The client asks for a code for a mobile number in any country. The backend sends a 6-digit code over WhatsApp (Meta Cloud API authentication template). Firebase never sends codes; Firebase Phone/SMS auth is not used.
 2. The client sends the code back.
    - Known number: the backend returns a Firebase **custom token**.
    - New number: the backend returns a short-lived **sign-up ticket**; the client asks for a display name, then exchanges ticket + name for an account and a custom token.
@@ -30,7 +30,7 @@ Request `SignInCodeRequest`:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `phone` | string | E.164, `+20` followed by `10`, `11`, `12` or `15` and 8 more digits (`^\+201[0125][0-9]{8}$`). The client normalises `01…`, `+20…`, `0020…` and Eastern Arabic digits before sending. |
+| `phone` | string | E.164 (`^\+[1-9][0-9]{7,14}$` in the schema). The server also requires `libphonenumber-js/mobile` `isValidPhoneNumber(phone)` to be true, so only numbers its metadata classes as mobile pass. The client builds E.164 from the picked country (default Egypt, `+20`) and the national number; it normalises a leading trunk `0`, `+`/`00` international prefixes, spaces, dashes and Eastern Arabic digits, and checks with the same library and metadata before sending. |
 
 `200` `SignInCodeSent`:
 
@@ -68,7 +68,7 @@ Bearer ID token required. `200` `SignedInAccount`:
 | --- | --- |
 | `accountId` | Id |
 | `displayName` | string |
-| `phone` | string (E.164, the owner's own number) |
+| `phone` | string (E.164, the owner's own number, any country) |
 | `preferredLocale` | `"ar" \| "franco"` |
 
 ## Limits (server-enforced)
@@ -84,13 +84,15 @@ Bearer ID token required. `200` `SignedInAccount`:
 
 No automatic retry ever re-sends a WhatsApp message. Banned accounts are refused before sending.
 
+Numbers from every country are accepted. Meta bills each delivered authentication message at the recipient country's rate (some countries cost much more than Egypt), so `WHATSAPP_OTP_DAILY_CAP` is the spending ceiling. Sends from Meta's test number to its allowed test recipients are free.
+
 ## Problem codes (new)
 
 Every code below needs its own Arabic text in `web_app/frontend/src/lib/api/problems.ts`. Suggested copy (Egyptian Arabic; the frontend owns the final wording):
 
 | Code | Status | Extra fields | When | Suggested Arabic |
 | --- | --- | --- | --- | --- |
-| `INVALID_PHONE` | 400 | | Not an Egyptian mobile number | الرقم ده مش رقم موبايل مصري. اكتبه كده: ٠١٠١٢٣٤٥٦٧٨ |
+| `INVALID_PHONE` | 400 | | Not a valid mobile number for its country | الرقم ده مش رقم موبايل صحيح. اتأكد من الدولة والرقم. |
 | `RESEND_TOO_SOON` | 429 | `retryAt` | Inside the 60 s cooldown | استنى شوية قبل ما تطلب كود جديد. |
 | `PHONE_DAILY_LIMIT` | 429 | `retryAt` | 5 codes in 24 h for this phone | طلبت أكواد كتير النهارده. جرّب تاني بكرة. |
 | `OTP_SENDING_PAUSED` | 503 | | Global daily cap reached | مش قادرين نبعت أكواد دلوقتي. جرّب تاني بعد شوية. |
