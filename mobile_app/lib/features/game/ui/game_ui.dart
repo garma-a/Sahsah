@@ -117,6 +117,36 @@ class GameScaffold extends StatelessWidget {
 
 /// The final design's round button (back, close, end…): navy with a cream
 /// mark on light surfaces, white with a navy mark on dark ones.
+/// A dashed pill outline: a place waiting to be filled, or a choice not
+/// taken yet.
+class DashedOutline extends CustomPainter {
+  const DashedOutline({required this.color, this.width = 2.5});
+
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(width / 2 + 0.5),
+      Radius.circular(size.height / 2),
+    );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    for (final metric in (Path()..addRRect(r)).computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(DashedOutline old) =>
+      old.color != color || old.width != width;
+}
+
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,

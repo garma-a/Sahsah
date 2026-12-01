@@ -58,7 +58,8 @@ void main() {
     await press(tester, 'اعرض الصورة');
     await press(tester, RegExp('حفظناها'));
     await press(tester, 'إظهار الإجابة');
-    await press(tester, RegExp(r'^الفراعنة\n'));
+    await press(tester, RegExp('^الفراعنة، معاهم'));
+    await press(tester, 'أكّد');
     final note = tester.getRect(
       find.descendant(of: find.byType(SnackBar), matching: find.byType(Text)),
     );

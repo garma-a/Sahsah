@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
-import 'package:sahsah_mobile/core/ui/game_button.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -128,7 +127,8 @@ void main() {
 
     // Back (button or gesture) asks who took the points first; "keep
     // playing" stays on the question.
-    await tapText(tester, 'رجوع');
+    await tester.tap(find.bySemanticsLabel('رجوع'));
+    await settle(tester);
     expect(find.text('قبل ما ترجعوا… مين خد النقط؟'), findsOneWidget);
     // A back press by mistake doesn't spoil the answer.
     expect(find.byKey(const ValueKey('leave-show-answer')), findsOneWidget);
@@ -155,12 +155,13 @@ void main() {
     expect(game.availablePoints('cat-90s-4'), 400);
 
     await tapText(tester, 'إظهار الإجابة');
-    expect(find.text('مين جاوب صح؟'), findsOneWidget);
+    expect(find.text('الإجابة الصحيحة'), findsOneWidget);
     expect(find.text('إجابة 5 في نوستالجيا التسعينات'), findsOneWidget);
-    // The award button, not the team's score card on the side.
-    await tester.tap(
-      find.ancestor(of: find.text('النسور'), matching: find.byType(GameButton)),
-    );
+    // The award bar: pick the team, then confirm.
+    await tester.tap(find.byKey(const ValueKey('award-team-0')));
+    await settle(tester);
+    expect(game.game!.results, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('award-confirm')));
     await settle(tester);
 
     // Back on the pack screen with the points, and the pick moves on.
@@ -179,7 +180,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('question-cat-90s-0')));
     await settle(tester);
-    await tapText(tester, 'رجوع');
+    await tester.tap(find.bySemanticsLabel('رجوع'));
+    await settle(tester);
     // The host may look at the answer before deciding.
     await tester.tap(find.byKey(const ValueKey('leave-show-answer')));
     await settle(tester);

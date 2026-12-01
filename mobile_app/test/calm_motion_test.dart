@@ -77,8 +77,9 @@ void main() {
     await tapNow(tester, RegExp('^سؤال ١،'));
     still('إظهار الإجابة');
     await tapNow(tester, 'إظهار الإجابة');
-    still('مين جاوب صح؟');
-    await tapNow(tester, RegExp(r'^الفراعنة\n'));
+    still('الإجابة الصحيحة');
+    await tapNow(tester, RegExp('^الفراعنة، معاهم'));
+    await tapNow(tester, 'أكّد');
     // The "+200" shows where it lands, at once.
     still('+٢٠٠');
     await tester.pump(const Duration(seconds: 5));
@@ -90,7 +91,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
     // The winner's score is already 200, not counting up, and no confetti.
-    still('الفراعنة كسبوا!');
+    still('الفايز هو');
     expect(find.text('٢٠٠'), findsWidgets);
     expect(
       find.byWidgetPredicate(

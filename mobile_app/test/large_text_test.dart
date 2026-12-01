@@ -62,14 +62,15 @@ void main() {
       await press(tester, RegExp('^سؤال ١،'));
       await press(tester, 'إظهار الإجابة');
       // The award button (name, then the points), not the score pill.
-      await press(tester, RegExp(r'^الفراعنة\n'));
+      await press(tester, RegExp('^الفراعنة، معاهم'));
+      await press(tester, 'أكّد');
       await tester.pump(const Duration(seconds: 5));
       await settle(tester);
       await press(tester, 'رجوع للوحة');
       await press(tester, 'أنهي اللعبة');
       await tester.tap(find.byKey(const ValueKey('confirm-ok')));
       await settle(tester);
-      expect(find.textContaining('كسبوا'), findsOneWidget);
+      expect(find.text('الفايز هو'), findsOneWidget);
       semantics.dispose();
     });
   }
