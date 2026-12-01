@@ -90,7 +90,8 @@ export type ContentIssue = {
   lineage?: boolean;
 };
 
-const MAX_TEXT = 4000;
+export const MAX_QUESTION_TEXT = 4000;
+export const firstHintUsesTilePoints = (format: Format) => format === "IMAGE_BLUR" || format === "IMAGE_ZOOM";
 const MAX_DIMENSION = 16384;
 const MAX_AUDIO_MS = 1_800_000;
 
@@ -109,7 +110,7 @@ export function questionContentIssues(question: QuestionContent, media: MediaPin
   const longest = Math.max(question.promptAr.length, question.answerAr.length, question.promptFranco?.length ?? 0, question.answerFranco?.length ?? 0);
   if (!question.promptAr.trim()) add("prompt_missing", "The Arabic question text is empty.");
   if (!question.answerAr.trim()) add("answer_missing", "The Arabic answer is empty.");
-  if (longest > MAX_TEXT) add("text_too_long", `Question and answer text can be at most ${MAX_TEXT} characters.`);
+  if (longest > MAX_QUESTION_TEXT) add("text_too_long", `Question and answer text can be at most ${MAX_QUESTION_TEXT} characters.`);
 
   const forward = (question.formatConfig as { allowForward?: unknown }).allowForward === true;
   const hints = media.filter((m) => m.mediaRole === "hint_image" || m.mediaRole === "hint_audio").sort((a, b) => a.variantNumber - b.variantNumber);
@@ -118,7 +119,8 @@ export function questionContentIssues(question: QuestionContent, media: MediaPin
     if (required && !pin(spec.role, spec.variant)) add(`missing_${spec.key}`, `${spec.label} is missing.`);
   }
   if (question.format === "IMAGE_CLUES") {
-    if (!hints.every((m, i) => m.variantNumber === i) || hints.length > 4) add("clue_order", "Clue cards must be numbered 1 to 4 without gaps.");
+    const max = specs.filter((spec) => spec.points).length;
+    if (!hints.every((m, i) => m.variantNumber === i) || hints.length > max) add("clue_order", `Clue cards must be numbered 1 to ${max} without gaps.`);
   }
 
   // Authored settings; point bands are checked against the slot's tile value.
@@ -132,7 +134,7 @@ export function questionContentIssues(question: QuestionContent, media: MediaPin
         question.format,
         {
           ...question.formatConfig,
-          ...(["IMAGE_BLUR", "IMAGE_ZOOM"].includes(question.format) ? { stageSuggestions } : {}),
+          ...(firstHintUsesTilePoints(question.format) ? { stageSuggestions } : {}),
           ...(question.format === "IMAGE_CLUES" || question.format === "COMPOSED" ? { stageSuggestions: [points, ...stageSuggestions] } : {}),
           ...(question.format === "CHARADES" ? { cardToken: "x".repeat(22) } : {}),
         },

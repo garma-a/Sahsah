@@ -26,7 +26,8 @@ export class ZipRefusal extends Error {
 export type ZipEntry = { name: string; size: number };
 
 /** What the dashboard never imports: metadata the operating system adds when zipping a folder. */
-export const isJunk = (name: string) => name.startsWith("__MACOSX/") || name.split("/").some((part) => part === ".DS_Store" || part.startsWith("._") || part === "Thumbs.db");
+export const ZIP_JUNK = { folder: "__MACOSX/", prefix: "._", names: [".DS_Store", "Thumbs.db"] };
+export const isJunk = (name: string) => name.startsWith(ZIP_JUNK.folder) || name.split("/").some((part) => ZIP_JUNK.names.includes(part) || part.startsWith(ZIP_JUNK.prefix));
 
 const unsafe = (name: string) => name.includes("\0") || name.includes("\\") || name.startsWith("/") || /^[a-zA-Z]:/.test(name) || name.split("/").some((part) => part === "..");
 

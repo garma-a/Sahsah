@@ -134,6 +134,8 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
             return await imports.choices(query.id);
           case "import-template":
             return await imports.template(query.format);
+          case "import-brief":
+            return await imports.brief(query.id);
           // The lists behind the Home "needs attention" counts.
           case "drafts":
             return await incompleteDrafts(db(), text(query.cursor));

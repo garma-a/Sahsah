@@ -3,13 +3,14 @@ import type { Request, Response } from "express";
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, isNull, sql } from "drizzle-orm";
 import type { DatabaseConnection } from "../../database/connection.js";
 import { categories, mediaAssets, questionFormats, questionPacks, questions, staffAuditEvents } from "../../database/schema/index.js";
 import { FORMAT_SLOTS, slotsFor } from "../../gameplay/games/rules/question-content.js";
 import { applyOnce, recordAudit, requestKeySeen } from "../audit.js";
 import { log } from "../../gameplay/platform/logging.js";
-import { analyzeZip, derivedId, IMPORT_LIMITS, templateFor, type FormatChoice, type Plan, type Report } from "./import.js";
+import { buildImportBrief } from "./import-brief.js";
+import { analyzeZip, derivedId, IMPORT_LIMITS, IMPORT_SLOTS, templateFor, type FormatChoice, type Plan, type Report } from "./import.js";
 import { ContentError, definitionOf, pendingAsset, type ContentService } from "./service.js";
 import { putOnce, type AdminMedia } from "./storage.js";
 import { openZip, OpenZip, ZIP_LIMITS, ZipRefusal } from "./zip.js";
@@ -104,6 +105,26 @@ export class ImportService {
     return { filename, csv, columns };
   }
 
+  async brief(categoryId?: unknown) {
+    if (categoryId !== undefined && (typeof categoryId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(categoryId))) {
+      throw new ContentError("not_found", 404);
+    }
+    const [formats, [category]] = await Promise.all([
+      this.db.select({
+        code: questionFormats.code,
+        nameEn: questionFormats.nameEn,
+        labelAr: questionFormats.labelAr,
+        baseKind: questionFormats.baseKind,
+        stageKinds: questionFormats.stageKinds,
+        answerKind: questionFormats.answerKind,
+        showPrompt: questionFormats.showPrompt,
+      }).from(questionFormats).where(isNull(questionFormats.archivedAt)).orderBy(questionFormats.nameEn, questionFormats.id),
+      categoryId === undefined ? [] : this.db.select({ nameAr: categories.nameAr }).from(categories).where(eq(categories.id, categoryId)),
+    ]);
+    if (categoryId !== undefined && !category) throw new ContentError("not_found", 404);
+    return buildImportBrief(formats.map(definitionOf), category?.nameAr, !!this.media);
+  }
+
   async choices(categoryId: unknown) {
     const detail = await this.content.category(categoryId);
     const formats = await this.content.formats.list();
@@ -112,7 +133,7 @@ export class ImportService {
       builtIn: formats.builtIn.map((f) => ({ code: f.code, description: f.description })),
       composed: formats.composed.filter((f) => !f.archived).map((f) => ({ code: f.code, name: f.nameEn })),
       mediaEnabled: !!this.media,
-      limits: { zipMegabytes: ZIP_LIMITS.zipBytes / 1048576, rows: IMPORT_LIMITS.rows, packs: IMPORT_LIMITS.rows / 6, entries: ZIP_LIMITS.entries },
+      limits: { zipMegabytes: ZIP_LIMITS.zipBytes / 1048576, rows: IMPORT_LIMITS.rows, packs: Math.floor(IMPORT_LIMITS.rows / IMPORT_SLOTS.length), entries: ZIP_LIMITS.entries },
     };
   }
 

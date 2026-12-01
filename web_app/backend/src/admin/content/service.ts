@@ -3,6 +3,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { DatabaseConnection, SahsahDatabase } from "../../database/connection.js";
 import { accountQuestionExposures, categories, categorySections, gamePacks, gameQuestions, mediaAssets, questionFormats, questionMedia, questionPacks, questions, roomPackSelections, staffAuditEvents } from "../../database/schema/index.js";
 import type { JsonObject } from "../../database/schema/types.js";
+import { QUESTION_SETTING_LIMITS } from "../../gameplay/games/content.js";
 import { defaultPointStages, slotPoints } from "../../gameplay/games/rules/points.js";
 import { FORMAT_SLOTS, slotsFor, type SlotSpec } from "../../gameplay/games/rules/question-content.js";
 import type { ComposedDefinition } from "../../gameplay/games/rules/composed-format.js";
@@ -67,12 +68,12 @@ export function cleanConfig(format: string, input: unknown): JsonObject {
     if (value) out[key] = value;
   };
   if (format === "IMAGE_MEMORY") {
-    put("instructionAr", 4000);
-    put("instructionFranco", 4000);
+    put("instructionAr", QUESTION_SETTING_LIMITS.instruction);
+    put("instructionFranco", QUESTION_SETTING_LIMITS.instruction);
   }
   if (format === "AUDIO_VOICE") {
-    put("hintAr", 500);
-    put("hintFranco", 500);
+    put("hintAr", QUESTION_SETTING_LIMITS.hint);
+    put("hintFranco", QUESTION_SETTING_LIMITS.hint);
   }
   if (format === "AUDIO_REVERSE" && raw.allowForward === true) out.allowForward = true;
   if (format === "IMAGE_COLOR") {
@@ -103,7 +104,7 @@ export const pendingAsset = (media: AdminMedia, o: { assetId: string; key: strin
 
 type MediaItem = { key: string; assetId: string; points?: number };
 type FormatRow = typeof questionFormats.$inferSelect;
-export const definitionOf = (row: FormatRow): ComposedDefinition => ({
+export const definitionOf = (row: Pick<FormatRow, keyof ComposedDefinition>): ComposedDefinition => ({
   code: row.code,
   nameEn: row.nameEn,
   labelAr: row.labelAr,

@@ -31,6 +31,8 @@ export type AnswerPresentation = Omit<
   "format"
 > & { format: Question["format"]; text: string };
 
+export const QUESTION_SETTING_LIMITS = { instruction: 4000, hint: 500 } as const;
+
 // Only these authored settings become executable game rules. No source URLs or
 // arbitrary configuration fields are copied into a public projection.
 const configSchema = z
@@ -45,10 +47,10 @@ const configSchema = z
       .string()
       .regex(/^[A-Za-z0-9_-]{22}$/)
       .optional(),
-    instructionAr: z.string().trim().min(1).max(4000).optional(),
-    instructionFranco: z.string().trim().min(1).max(4000).optional(),
-    hintAr: z.string().trim().min(1).max(500).optional(),
-    hintFranco: z.string().trim().min(1).max(500).optional(),
+    instructionAr: z.string().trim().min(1).max(QUESTION_SETTING_LIMITS.instruction).optional(),
+    instructionFranco: z.string().trim().min(1).max(QUESTION_SETTING_LIMITS.instruction).optional(),
+    hintAr: z.string().trim().min(1).max(QUESTION_SETTING_LIMITS.hint).optional(),
+    hintFranco: z.string().trim().min(1).max(QUESTION_SETTING_LIMITS.hint).optional(),
     allowForward: z.boolean().optional(),
     colorHex: z
       .string()

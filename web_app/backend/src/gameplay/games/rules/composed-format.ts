@@ -60,7 +60,7 @@ export function readSnapshot(value: unknown): ComposedDefinition | undefined {
 export const stageCount = (format: Pick<ComposedDefinition, "stageKinds">) => 1 + format.stageKinds.length;
 
 /** The upload slots a question of this format needs, in the order staff fill them. */
-export function composedSlots(format: ComposedDefinition): SlotSpec[] {
+export function composedSlots(format: Pick<ComposedDefinition, "baseKind" | "stageKinds" | "answerKind">): SlotSpec[] {
   const slots: SlotSpec[] = [];
   if (format.baseKind === "image") slots.push({ key: "base", role: "prompt_image", variant: 0, kind: "image", required: true, label: "Starting picture (stage 1)" });
   if (format.baseKind === "audio") slots.push({ key: "base", role: "question_audio", variant: 0, kind: "audio", required: true, label: "Starting audio (stage 1)" });

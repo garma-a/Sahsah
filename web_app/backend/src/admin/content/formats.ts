@@ -12,18 +12,20 @@ const UUID = /^[0-9a-f-]{36}$/;
 const MAX_FORMAT_NAME_LENGTH = 80;
 
 /** The twelve built-in kinds, described for staff. Their behaviour is code, so they are read-only. */
-const BUILT_IN: Record<string, string> = {
+type BuiltInFormat = Exclude<keyof typeof FORMAT_SLOTS, "COMPOSED">;
+export const BUILT_IN_FORMATS = (Object.keys(FORMAT_SLOTS) as (keyof typeof FORMAT_SLOTS)[]).filter((code) => code !== "COMPOSED");
+export const BUILT_IN_DESCRIPTIONS: Record<BuiltInFormat, string> = {
   STANDARD: "Text question with an optional picture and optional answer picture.",
-  IMAGE_BLUR: "Three blurred pictures, clearest last, falling points. Needs the original.",
-  IMAGE_ZOOM: "Three crops of a picture, widest last, falling points. Needs the original.",
-  AUDIO_GUESS: "The host plays one audio clip; text answer.",
-  AUDIO_REVERSE: "The host plays a reversed clip; optionally the forward clip on reveal.",
-  IMAGE_PERSON: "A cropped portrait; the full portrait on reveal.",
-  IMAGE_COLOR: "A grayscale picture; the colour original on reveal.",
+  IMAGE_BLUR: "Show blurred versions of the original picture in order from most blurred to clearest, then reveal the original with the answer.",
+  IMAGE_ZOOM: "Show crops of the original picture in order from tightest to widest, then reveal the original with the answer.",
+  AUDIO_GUESS: "The host plays one audio clip and reveals a text answer.",
+  AUDIO_REVERSE: "The host plays a reversed clip and can optionally play the forward clip on reveal.",
+  IMAGE_PERSON: "Show a cropped portrait and reveal the full portrait with the answer.",
+  IMAGE_COLOR: "Show a grayscale picture and reveal the colour original with the answer.",
   IMAGE_RIDDLE: "A riddle illustration.",
   AUDIO_VOICE: "A voice clip with an optional hint line.",
   IMAGE_MEMORY: "A scene shown, then hidden before answering. Interaction is built in.",
-  IMAGE_CLUES: "A main picture and up to four clue cards with falling points.",
+  IMAGE_CLUES: "Show a main picture and reveal clue cards in order alongside it.",
   CHARADES: "A QR code opens a private card on the actor's phone. Interaction is built in.",
 };
 
@@ -77,9 +79,7 @@ export class FormatService {
       .where(and(isNull(questions.retiredAt), sql`${questions.composedFormatId} IS NOT NULL`))
       .groupBy(questions.composedFormatId);
     return {
-      builtIn: Object.keys(FORMAT_SLOTS)
-        .filter((code) => code !== "COMPOSED")
-        .map((code) => ({ code, description: BUILT_IN[code] ?? "", slots: FORMAT_SLOTS[code as keyof typeof FORMAT_SLOTS].map((s) => ({ key: s.key, label: s.label, kind: s.kind })) })),
+      builtIn: BUILT_IN_FORMATS.map((code) => ({ code, description: BUILT_IN_DESCRIPTIONS[code], slots: FORMAT_SLOTS[code].map((s) => ({ key: s.key, label: s.label, kind: s.kind })) })),
       composed: rows.map((r) => present(r, counts.find((c) => c.id === r.id)?.used ?? 0)),
       // Mobile apps cannot draw composed questions yet; the page says so.
       mobileSupported: false,

@@ -7,9 +7,9 @@ const th = { textAlign: "left", color: colors.muted, padding: "6px 8px", fontWei
 const td = { padding: "6px 8px", borderTop: `1px solid ${colors.line}`, verticalAlign: "top" };
 const fileCount = (count) => `${count} file${count === 1 ? "" : "s"}`;
 
-const download = (filename, text) => {
+const download = (filename, text, type = "text/csv;charset=utf-8") => {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  link.href = URL.createObjectURL(new Blob([text], { type }));
   link.download = filename;
   document.body.appendChild(link);
   link.click();
@@ -67,6 +67,7 @@ const ImportView = ({ id, navigate, setNotice }) => {
   const [options, setOptions] = useState(null);
   const [choice, setChoice] = useState("STANDARD");
   const [template, setTemplate] = useState(null);
+  const [briefLoading, setBriefLoading] = useState(false);
   const [zip, setZip] = useState(null);
   const [report, setReport] = useState(null);
   const [result, setResult] = useState(null);
@@ -82,6 +83,17 @@ const ImportView = ({ id, navigate, setNotice }) => {
   useEffect(() => { loadTemplate(choice); }, [choice, loadTemplate]);
 
   if (!options) return <Text>Loading…</Text>;
+  const downloadBrief = async () => {
+    setBriefLoading(true);
+    try {
+      const { filename, markdown } = await get({ view: "import-brief", id });
+      download(filename, markdown, "text/markdown;charset=utf-8");
+    } catch {
+      setNotice({ kind: "danger", text: "The AI brief could not be downloaded." });
+    } finally {
+      setBriefLoading(false);
+    }
+  };
   const check = async () => {
     setReport(null);
     setResult(null);
@@ -116,7 +128,9 @@ const ImportView = ({ id, navigate, setNotice }) => {
             </Field>
           </div>
           <div style={{ marginBottom: 12 }}><button type="button" style={button("primary", !template)} disabled={!template} onClick={() => download(template.filename, template.csv)}>Download CSV template</button></div>
+          <div style={{ marginBottom: 12 }}><button type="button" style={button("secondary", briefLoading)} disabled={briefLoading} aria-busy={briefLoading} onClick={downloadBrief}>Download AI brief (.md)</button></div>
         </div>
+        <Text mb="md">Give the AI brief to an outside AI agent to create a question pack ZIP with its media.</Text>
         {template && (
           <table style={{ width: "100%", borderCollapse: "collapse" }} aria-label="Template columns">
             <thead><tr><th style={th}>Column</th><th style={th}>Needed</th><th style={th}>What goes in it</th></tr></thead>

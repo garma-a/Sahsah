@@ -6,7 +6,13 @@ import path from "node:path";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
 import { csvLine, parseCsv } from "../dist/admin/content/csv.js";
+import { IMPORT_COLUMNS, IMPORT_LIMITS, IMPORT_SLOTS } from "../dist/admin/content/import.js";
+import { LIMITS } from "../dist/admin/content/inspect.js";
+import { ZIP_LIMITS } from "../dist/admin/content/zip.js";
 import { hashPassword } from "../dist/admin/passwords.js";
+import { QUESTION_SETTING_LIMITS } from "../dist/gameplay/games/content.js";
+import { slotPoints } from "../dist/gameplay/games/rules/points.js";
+import { FORMAT_SLOTS, MAX_QUESTION_TEXT } from "../dist/gameplay/games/rules/question-content.js";
 import { cluster } from "./database/cluster.mjs";
 import { mp3, png } from "./fixtures/media-files.mjs";
 import { zip } from "./fixtures/zip.mjs";
@@ -137,6 +143,52 @@ test("bulk import: templates, dry run, safe ZIP handling, draft import, replay a
   assert.equal(options.builtIn.length, 12);
   assert.deepEqual(options.composed.map((f) => f.code), ["two_step"], "archived formats are not offered");
   assert.equal(options.limits.zipMegabytes, 200);
+
+  const briefQuery = `?view=import-brief&id=${category}`;
+  const { filename, markdown } = await c.read(briefQuery);
+  await t.test("AI brief lists active formats, their template columns and live limits", async () => {
+    assert.equal(filename, "sahsah-pack-brief.md");
+    assert.ok(markdown.includes(options.category.nameAr));
+    assert.ok(!(await c.read("?view=import-brief")).markdown.includes(options.category.nameAr));
+    assert.notEqual((await fetch(`${base}/admin/api/pages/content${briefQuery}`, { redirect: "manual" })).status, 200);
+    const sections = new Map([...markdown.matchAll(/^### `([^`]+)`\n([\s\S]*?)(?=^##)/gm)].map(([, code, body]) => [code, body]));
+    const builtIn = Object.keys(FORMAT_SLOTS).filter((code) => code !== "COMPOSED");
+    const composed = options.composed.map((choice) => choice.code);
+    assert.deepEqual([...sections.keys()], [...builtIn, ...composed]);
+    assert.ok(!sections.has(retired.code));
+    for (const code of [...builtIn, ...composed]) {
+      const [columns] = await columnsOf(code);
+      for (const column of columns.slice(base7.length)) {
+        assert.ok(sections.get(code).includes(`\`${column}\``), `${code} lists ${column}`);
+      }
+    }
+    for (const code of composed) assert.match(sections.get(code), /website only — not shown to mobile players/);
+    assert.ok(!markdown.includes("forward_file"));
+    for (const number of [
+      ...Object.values(IMPORT_LIMITS), ...Object.values(ZIP_LIMITS), ...Object.values(QUESTION_SETTING_LIMITS), MAX_QUESTION_TEXT,
+      LIMITS.imageBytes, LIMITS.audioBytes, LIMITS.minSide, LIMITS.maxSide, LIMITS.audioMs / 1000, LIMITS.minAudioFrames,
+      Math.floor(IMPORT_LIMITS.rows / IMPORT_SLOTS.length),
+    ]) assert.match(markdown, new RegExp(`\\b${number}\\b`));
+    for (const slot of IMPORT_SLOTS) assert.ok(markdown.includes(`${slot} = ${slotPoints(slot)}`));
+    assert.deepEqual(parseCsv(markdown.match(/```csv\n([^\n]+)\n```/)[1]), [IMPORT_COLUMNS]);
+  });
+
+  await t.test("the worked example ZIP passes the import dry run", async () => {
+    const example = markdown.split("## Worked example\n")[1];
+    const packCsv = example.match(/```csv\n([\s\S]*?)\n```/)[1];
+    const names = example.match(/```text\n([\s\S]*?)\n```/)[1].split("\n");
+    assert.ok(names.includes("pack.csv"));
+    const entries = names.map((name) => {
+      if (name === "pack.csv") return file(name, packCsv);
+      if (name.endsWith(".mp3")) return file(name, mp3(Math.max(20, LIMITS.minAudioFrames)));
+      assert.ok(name.endsWith(".png"), `Unexpected example media type for ${name}`);
+      return file(name, png(Math.max(LIMITS.minSide, 128), Math.max(LIMITS.minSide, 128)));
+    });
+    const checked = await c.check(zip(entries), category);
+    assert.equal(checked.status, 200, JSON.stringify(checked.body));
+    assert.equal(checked.body.canImport, true, JSON.stringify(checked.body));
+    assert.deepEqual(checked.body.summary, { packs: 1, questions: IMPORT_SLOTS.length, files: names.length - 1, errors: 0, ignored: 0 });
+  });
 
   // ---- csv parser ----
   assert.deepEqual(parseCsv('a,"b,""c""",d\r\n\r\n"x\ny",,z\n'), [["a", 'b,"c"', "d"], ["x\ny", "", "z"]]);
