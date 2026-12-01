@@ -11,11 +11,15 @@ import Shelves from "@/components/home/shelves";
 import AnnouncementBanner from "@/components/site/announcement-banner";
 import SiteFooter from "@/components/site/site-footer";
 import SessionDialog from "@/components/setup/session-dialog";
+import ErrorBanner from "@/components/ui/error-banner";
 import Button from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import { currentOwnedRoom } from "@/lib/api/endpoints";
 import { isIdentityRejected } from "@/lib/api/problems";
 import type { Category, CurrentRoom } from "@/lib/api/types";
+import { accountAuth, playerIdentity, usePlayerIdentity } from "@/lib/player-identity";
+import { currentPath, signInHref } from "@/lib/safe-link";
+import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { formatDigits } from "@/lib/format";
 import { useCategories } from "@/lib/use-categories";
 import { useDraft, useDraftApi, useIdentity, useIdentityApi } from "@/providers/game-store-provider";
@@ -34,13 +38,17 @@ export default function HomeView() {
   const selected = useDraft((s) => s.selected);
   const draft = useDraftApi();
   const identity = useIdentityApi();
-  const host = useIdentity((s) => s.host);
+  const host = usePlayerIdentity();
+  const site = useSiteSettingsState();
+  const mode = site.status === "ready" ? site.settings.identityMode : undefined;
+  const accountReady = useIdentity((s) => s.accountReady);
   const identityReady = useIdentity((s) => s.hydrated);
   const shelvesRef = useRef<HTMLElement>(null);
   const [dialog, setDialog] = useState<"play" | "start" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [openRoom, setOpenRoom] = useState<CurrentRoom | null>(null);
+  const [openRoom, setOpenRoom] = useState<{ accountId: string; room: CurrentRoom } | null>(null);
 
+  const gateReady = Boolean(mode && identityReady && (mode === "preview" || accountReady));
   const categories = state.status === "ready" ? state.categories : [];
 
   // Drop remembered picks that are no longer on the shelves (archived, or no playable pack).
@@ -52,20 +60,21 @@ export default function HomeView() {
   }, [state, draft]);
 
   // A host who left a room open can pick it up again.
-  const hostCredential = host?.credential;
   useEffect(() => {
-    if (!identityReady || !hostCredential) return;
+    if (!identityReady || !host) return;
     let cancelled = false;
-    currentOwnedRoom({ kind: "account", credential: hostCredential })
-      .then((result) => !cancelled && setOpenRoom(result.room ?? null))
+    currentOwnedRoom(accountAuth(host))
+      .then(({ room }) => {
+        if (!cancelled) setOpenRoom(room ? { accountId: host.accountId, room } : null);
+      })
       .catch((error: unknown) => {
         if (cancelled) return;
-        if (error instanceof ApiError && isIdentityRejected(error.code)) identity.getState().setHost(null);
+        if ("credential" in host && error instanceof ApiError && isIdentityRejected(error.code)) identity.getState().setHost(null);
       });
     return () => {
       cancelled = true;
     };
-  }, [identityReady, hostCredential, identity]);
+  }, [identityReady, host, identity]);
 
   useEffect(() => {
     if (!notice) return;
@@ -79,10 +88,17 @@ export default function HomeView() {
     shelvesRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const play = useCallback(() => {
-    if (!identity.getState().host) setDialog("play");
-    else scrollToShelves();
-  }, [identity, scrollToShelves]);
+  const enter = useCallback((action: "play" | "start") => {
+    if (!mode || !identityReady || (mode === "phone" && !accountReady)) return;
+    if (playerIdentity(identity.getState(), mode)) {
+      if (action === "start") router.push("/new");
+      else scrollToShelves();
+    } else if (mode === "phone") {
+      router.push(signInHref(currentPath()));
+    } else {
+      setDialog(action);
+    }
+  }, [mode, identityReady, accountReady, identity, router, scrollToShelves]);
 
   const toggle = useCallback(
     (category: Category) => {
@@ -91,11 +107,6 @@ export default function HomeView() {
     },
     [draft],
   );
-
-  const start = useCallback(() => {
-    if (!identity.getState().host) setDialog("start");
-    else router.push("/new");
-  }, [identity, router]);
 
   const closeDialog = useCallback(() => setDialog(null), []);
   const dialogDone = useCallback(() => {
@@ -109,7 +120,13 @@ export default function HomeView() {
     <div className="relative isolate min-h-dvh">
       <Backdrop page="home" />
       <AnnouncementBanner />
-      <Hero categories={categories} onPlay={play} />
+      <Hero categories={categories} onPlay={() => enter("play")} playDisabled={!gateReady} />
+      {site.status === "error" && (
+        <div className="relative z-20 mx-auto max-w-lg space-y-3 px-4 py-5 text-center">
+          <ErrorBanner>مقدرناش نحمّل إعدادات تسجيل الدخول.</ErrorBanner>
+          <Button variant="outline" size="sm" onClick={loadSiteSettings}>جرّب تاني</Button>
+        </div>
+      )}
 
       <div className="relative -mt-6 [--arch-rise:62px] lg:-mt-8 lg:[--arch-rise:135px]">
         <div aria-hidden className="pointer-events-none absolute inset-x-[-7%] top-0 h-[calc(var(--arch-rise)+38px)] border-t-[5px] border-cyan [border-top-left-radius:50%_var(--arch-rise)] [border-top-right-radius:50%_var(--arch-rise)] shadow-[0_-34px_0_34px_var(--color-navy)]">
@@ -136,15 +153,15 @@ export default function HomeView() {
               اختار {formatDigits(BOARD_SIZE)} فئات
             </h2>
             <p className="mb-5 mt-1">دوس على البوستر عشان تختاره.</p>
-            {openRoom && (
+            {openRoom && host?.accountId === openRoom.accountId && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-panel border-[3px] border-navy bg-yellow px-5 py-3 shadow-chip">
                 <p className="font-heading text-2xl">عندك غرفة مفتوحة</p>
                 <Button asChild variant="dark" size="sm">
-                  <Link href={`/room/${openRoom.roomId}`}>كمّل الغرفة</Link>
+                  <Link href={`/room/${openRoom.room.roomId}`}>كمّل الغرفة</Link>
                 </Button>
               </div>
             )}
-            <SelectionBar selected={selected} categories={categories} notice={notice} onStart={start} />
+            <SelectionBar selected={selected} categories={categories} notice={notice} onStart={() => enter("start")} startDisabled={!gateReady} />
             <Shelves state={state} selected={selected} onToggle={toggle} onRetry={retry} />
           </div>
         </main>
@@ -152,7 +169,7 @@ export default function HomeView() {
 
       <SiteFooter />
       <PromotionPopup />
-      <SessionDialog open={dialog !== null} onClose={closeDialog} onDone={dialogDone} />
+      {mode === "preview" && <SessionDialog open={dialog !== null} onClose={closeDialog} onDone={dialogDone} />}
     </div>
   );
 }

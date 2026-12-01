@@ -1,9 +1,22 @@
+import { formatDigits } from "@/lib/format";
+import type { IdentityMode } from "./types";
+
 // Friendly Arabic text for every problem code a player or host can reach from this UI.
 // The wire carries stable `code` values (RFC 9457); we never show the server's own text.
 
 const byCode: Record<string, string> = {
   // identity
   UNAUTHENTICATED: "الكود السري مش صح. اتأكد منه وجرّب تاني.",
+  INVALID_PHONE: "الرقم ده مش رقم موبايل مصري. اكتبه كده: ٠١٠١٢٣٤٥٦٧٨.",
+  RESEND_TOO_SOON: "استنى شوية قبل ما تطلب كود جديد.",
+  PHONE_DAILY_LIMIT: "طلبت أكواد كتير للرقم ده النهارده. جرّب تاني بعد ما وقت الانتظار يخلص.",
+  OTP_SENDING_PAUSED: "مش قادرين نبعت أكواد دلوقتي. جرّب تاني بعد شوية.",
+  OTP_RECIPIENT_UNREACHABLE: "مقدرناش نوصل للرقم ده على واتساب. اتأكد إن عليه واتساب.",
+  OTP_DELIVERY_FAILED: "مقدرناش نبعت الكود على واتساب. جرّب تاني كمان شوية.",
+  CODE_INCORRECT: "الكود مش صح.",
+  CODE_ATTEMPTS_EXHAUSTED: "خلصت محاولاتك للكود ده. اطلب كود جديد.",
+  CODE_EXPIRED: "الكود ده مبقاش شغال. اطلب كود جديد.",
+  SIGN_UP_EXPIRED: "الوقت خلص. ابدأ تسجيل الدخول من الأول.",
   INVALID_PROOF: "الجلسة خلصت. ادخل تاني من الأول.",
   ACCOUNT_BANNED: "الحساب ده موقوف ومينفعش يلعب أو يدخل لعبة جديدة. لو محتاج تفاصيل كلم فريق صحصح.",
   CREDENTIAL_EXPIRED: "الجلسة خلصت. ادخل تاني من الأول.",
@@ -79,7 +92,11 @@ const byStatus: Record<number, string> = {
   503: "السيرفر مش متاح دلوقتي. جرّب تاني بعد شوية.",
 };
 
-export function problemMessage(code: string, status: number): string {
+export function problemMessage(code: string, status: number, mode?: IdentityMode, attemptsRemaining?: number): string {
+  if (code === "UNAUTHENTICATED" && mode !== "preview") return "سجّل دخولك تاني.";
+  if (code === "CODE_INCORRECT" && attemptsRemaining !== undefined) {
+    return `${byCode.CODE_INCORRECT} المحاولات الباقية: ${formatDigits(attemptsRemaining)}.`;
+  }
   return byCode[code] ?? byStatus[status] ?? "حصلت مشكلة. جرّب تاني.";
 }
 
@@ -89,7 +106,7 @@ export function isIdentityRejected(code: string): boolean {
 }
 
 /** The contact form refuses a client for an hour, not a moment, so it says so instead of "wait a moment". */
-export function contactProblemMessage(code: string, status: number): string {
+export function contactProblemMessage(code: string, status: number, mode?: IdentityMode): string {
   if (code === "RATE_LIMITED") return "بعتّ رسائل كتير. جرّب تاني بعد شوية.";
-  return problemMessage(code, status);
+  return problemMessage(code, status, mode);
 }
