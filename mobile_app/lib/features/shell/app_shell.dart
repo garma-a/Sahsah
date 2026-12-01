@@ -122,6 +122,16 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
         ),
       ),
     ),
+    // The design's panel pages lay out their own panels on the scene.
+    AppRoute.account ||
+    AppRoute.contact ||
+    AppRoute.experience ||
+    AppRoute.business ||
+    AppRoute.shop ||
+    AppRoute.gift => Padding(
+      padding: EdgeInsets.fromLTRB(0, 4, 8, 14 + bottomInset),
+      child: _page(),
+    ),
     _ => Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 8, 0),
       child: PaperScroll(

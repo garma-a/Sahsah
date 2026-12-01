@@ -92,7 +92,7 @@ void main() {
       await press(tester, 'تواصل معنا');
       namedLinks();
       expect(
-        find.text('لحد ما صندوق الرسايل يشتغل، كلمنا على السوشيال.'),
+        find.text('لحد ما صندوق الرسايل يشتغل، ابعتلنا هناك.'),
         findsOneWidget,
       );
       semantics.dispose();

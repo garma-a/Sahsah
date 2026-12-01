@@ -143,7 +143,7 @@ void main() {
     }
 
     // Gifts say their discount against the full price.
-    await press(tester, RegExp('^هدية'));
+    await press(tester, 'اهدي صاحبك');
     expect(find.bySemanticsLabel('اهدي'), findsNothing);
     expect(
       find.bySemanticsLabel('اهدي ٢ ألعاب، ١٦٠ جنيه بدل ٢٠٠، الأكثر طلبًا'),

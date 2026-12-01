@@ -49,10 +49,13 @@ void main() {
     await openShopFromHome(tester);
 
     expect(find.text('الأكثر طلبًا'), findsOneWidget);
-    expect(find.text('اشتري'), findsNWidgets(3));
+    expect(find.text('ادفع ٢٠٠ ج.م'), findsOneWidget);
 
-    // Gift tab: a bad number is caught before anything else.
-    await tapText(tester, 'هدية · خصم ٢٠٪');
+    // The gift page: a bad number is caught before anything else.
+    await tester.ensureVisible(find.byKey(const ValueKey('to-gift')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('to-gift')));
+    await settle(tester);
     expect(find.text('اهدي صاحبك لعبة'), findsOneWidget);
     await tapText(tester, 'اهدي');
     await settle(tester);
@@ -62,6 +65,8 @@ void main() {
       find.byKey(const ValueKey('gift-phone')),
       '010 1234 5678',
     );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
     await tapText(tester, 'اهدي');
     await settle(tester);
     expect(find.text('الشراء جاي قريب'), findsOneWidget);
@@ -82,6 +87,8 @@ void main() {
       find.byKey(const ValueKey('account-phone')),
       '01212345678',
     );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
     await tapText(tester, 'ابعت الكود على واتساب');
     expect(find.text('تسجيل الدخول جاي قريب'), findsOneWidget);
   });
@@ -102,6 +109,9 @@ void main() {
       find.byKey(const ValueKey('contact-message')),
       'اللعبة وقفت مني',
     );
+    // A focused field keeps itself on screen; let go of it first.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
     await tapText(tester, 'ابعت');
     expect(find.text('الإرسال جاي قريب'), findsOneWidget);
     await tapText(tester, 'تمام');
