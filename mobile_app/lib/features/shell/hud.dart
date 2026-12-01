@@ -179,7 +179,6 @@ String routeTitle(LangController lang, AppRoute route) => switch (route) {
   AppRoute.play => lang.t('العب', 'El3ab'),
   AppRoute.shop => lang.t('اشتري توكنز', 'Eshtery tokens'),
   AppRoute.more => lang.t('المزيد', 'Aktar'),
-  AppRoute.gift => lang.t('اهدي صاحبك', 'Ehdy sa7bak'),
   AppRoute.account => lang.t('حسابي', '7esaby'),
   AppRoute.contact => lang.t('ألو.. صحصح معاك', 'Allo.. Sa7Sa7 ma3ak'),
   AppRoute.business => lang.t('بيزنس ووظائف', 'Business w Wazayef'),

@@ -31,7 +31,7 @@ List<_Tab> _tabs(LangController lang, AppRoute route) => [
     LucideIcons.shoppingBag,
     lang.t('المتجر', 'El Matgar'),
     AppRoute.shop,
-    route == AppRoute.shop || route == AppRoute.gift,
+    route == AppRoute.shop,
   ),
   _Tab(
     LucideIcons.ellipsis,

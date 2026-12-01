@@ -7,7 +7,6 @@ enum AppRoute {
   play,
   shop,
   more,
-  gift,
   account,
   contact,
   business,

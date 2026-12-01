@@ -205,11 +205,8 @@ void main() {
     expect(find.text('معاك كود؟ ادخل'), findsOneWidget);
     expect(find.text('حسابي'), findsOneWidget);
 
-    // The banners turn on their own: the gift discount, free play, then
-    // how to play, whose button opens the steps.
-    await tester.pump(PromoCarousel.interval);
-    await settle(tester);
-    expect(find.text('خصم ٢٠٪ على كل الهدايا'), findsOneWidget);
+    // The banners turn on their own: free play, then how to play, whose
+    // button opens the steps.
     await tester.pump(PromoCarousel.interval);
     await settle(tester);
     expect(find.text('العبوا ببلاش'), findsOneWidget);

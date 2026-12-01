@@ -142,21 +142,11 @@ void main() {
       );
     }
 
-    // Gifts say their discount against the full price.
-    await press(tester, 'اهدي صاحبك');
-    expect(find.bySemanticsLabel('اهدي'), findsNothing);
+    // The buy button says what it buys and where.
     expect(
-      find.bySemanticsLabel('اهدي ٢ ألعاب، ١٦٠ جنيه بدل ٢٠٠، الأكثر طلبًا'),
+      find.bySemanticsLabel('اشتري ٢ ألعاب من Google Play'),
       findsOneWidget,
     );
-
-    // The gift form's fields carry their names, and can be typed into.
-    final phone = tester
-        .getSemantics(find.byKey(const ValueKey('gift-phone')))
-        .getSemanticsData();
-    expect(phone.label, contains('رقم المستلم'));
-    expect(phone.flagsCollection.isTextField, isTrue);
-    expect(phone.hasAction(SemanticsAction.tap), isTrue);
     semantics.dispose();
   });
 }

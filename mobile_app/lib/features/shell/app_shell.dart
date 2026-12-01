@@ -97,7 +97,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     AppRoute.categories => const CategoriesPage(),
     AppRoute.more => const MorePage(),
     AppRoute.shop => const ShopPage(),
-    AppRoute.gift => const ShopPage(gift: true),
     AppRoute.account => const AccountPage(),
     AppRoute.contact => const ContactPage(),
     AppRoute.experience => const ContactPage(tab: ContactTab.experience),
@@ -127,8 +126,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     AppRoute.contact ||
     AppRoute.experience ||
     AppRoute.business ||
-    AppRoute.shop ||
-    AppRoute.gift => Padding(
+    AppRoute.shop => Padding(
       padding: EdgeInsets.fromLTRB(0, 4, 8, 14 + bottomInset),
       child: _page(),
     ),
