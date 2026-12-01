@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
-import 'package:sahsah_mobile/features/game/pack_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -54,18 +53,15 @@ void main() {
       expect(size.height, greaterThanOrEqualTo(48), reason: label);
     }
 
-    // Ask, reveal and award: the confirmation sits over the pack's side
-    // panel, clear of the tiles.
+    // Ask, reveal and award: the confirmation sits clear of the board's
+    // question dots.
     await press(tester, 'اعرض الصورة');
     await press(tester, RegExp('حفظناها'));
     await press(tester, 'إظهار الإجابة');
     await press(tester, RegExp(r'^الفراعنة\n'));
-    final panel = tester.getRect(find.byKey(PackScreen.coverKey));
     final note = tester.getRect(
       find.descendant(of: find.byType(SnackBar), matching: find.byType(Text)),
     );
-    expect(note.left, greaterThanOrEqualTo(panel.left));
-    expect(note.right, lessThanOrEqualTo(panel.right));
     expect(
       tester
           .getRect(find.byKey(const ValueKey('question-cat-emoji-3')))

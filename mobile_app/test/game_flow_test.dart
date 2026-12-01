@@ -98,14 +98,15 @@ void main() {
     expect(game.hasActiveGame, isTrue);
     expect(game.game!.teamNames, ['النسور', 'الجدعان']);
     expect(game.game!.categoryIds.first, 'cat-90s');
-    // The first team's score, and its name on the turn chip.
-    expect(find.text('النسور'), findsNWidgets(2));
+    // The first team's score card, and the turn banner on it.
+    expect(find.text('النسور'), findsOneWidget);
+    expect(find.text('الدور على النسور: اختاروا فئة'), findsOneWidget);
     expect(game.game!.turn, 0);
     // The host can hand the pick to the other team and back.
     await tester.tap(find.byKey(const ValueKey('turn-chip')));
     await settle(tester);
     expect(game.game!.turn, 1);
-    expect(find.text('الجدعان'), findsNWidgets(2));
+    expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('turn-chip')));
     await settle(tester);
     expect(game.game!.turn, 0);
@@ -116,8 +117,8 @@ void main() {
       find.bySemanticsLabel(RegExp('^نوستالجيا التسعينات،')).first,
     );
     await settle(tester);
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
-    expect(find.text('الدور على النسور'), findsOneWidget);
+    expect(find.text('اختار دي!'), findsOneWidget);
+    expect(find.text('الدور على النسور: اختاروا فئة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('question-cat-90s-4')));
     await settle(tester);
     expect(game.game!.activeId, 'cat-90s-4');
@@ -169,8 +170,8 @@ void main() {
     expect(sounds.played, [Sfx.correct]);
     expect(server.commands.last, 'resolve_question');
     expect(find.text('إظهار الإجابة'), findsNothing);
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
-    expect(find.text('الدور على الجدعان'), findsOneWidget);
+    expect(find.text('اختار دي!'), findsOneWidget);
+    expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
 
     // Leaving a question settles it: back → the second team took it.
     // (Let the award confirmation slide away first.)
@@ -190,8 +191,8 @@ void main() {
     expect(game.game!.scores, [400, 200]);
     expect(game.game!.turn, 0);
     expect(sounds.played, [Sfx.correct, Sfx.correct]);
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('pack-back')));
+    expect(find.text('اختار دي!'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('unpick')));
     await settle(tester);
 
     // Leaving keeps the game saved, and home offers to continue it.
