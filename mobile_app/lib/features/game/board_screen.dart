@@ -1174,27 +1174,34 @@ class _CategoryColumn extends StatelessWidget {
               ),
               if (picked && onPick != null)
                 PositionedDirectional(
-                  top: 2,
-                  end: 2,
+                  top: 0,
+                  end: 0,
                   child: Pressable(
                     key: const ValueKey('unpick'),
                     semanticLabel: lang.t('رجوع للوحة', 'Rogoo3 lel lo7a'),
                     onTap: () => onPick!(null),
+                    // A 48px target around the 30px mark in the corner.
                     child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: AppColors.ink,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColors.brandCream,
-                          width: 2,
+                      width: 48,
+                      height: 48,
+                      alignment: AlignmentDirectional.topEnd,
+                      padding: const EdgeInsets.all(2),
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: AppColors.ink,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.brandCream,
+                            width: 2,
+                          ),
                         ),
-                      ),
-                      child: const Icon(
-                        LucideIcons.x,
-                        size: 16,
-                        color: AppColors.brandCream,
+                        child: const Icon(
+                          LucideIcons.x,
+                          size: 16,
+                          color: AppColors.brandCream,
+                        ),
                       ),
                     ),
                   ),

@@ -33,13 +33,14 @@ class PaperScroll extends StatefulWidget {
 
   static Widget _bare(Widget scroll) => scroll;
 
+  /// How far the words fade into the paper at an edge with more past it.
+  static const fade = 36.0;
+
   @override
   State<PaperScroll> createState() => _PaperScrollState();
 }
 
 class _PaperScrollState extends State<PaperScroll> {
-  static const _fade = 36.0;
-
   double _before = 0;
   double _after = 0;
   double _viewport = 0;
@@ -80,8 +81,8 @@ class _PaperScrollState extends State<PaperScroll> {
     final lang = context.lang;
     // Each fade grows in over its first few pixels of overflow, so a page
     // that only just doesn't fit isn't smudged.
-    final top = (_before / _fade).clamp(0.0, 1.0);
-    final bottom = (_after / _fade).clamp(0.0, 1.0);
+    final top = (_before / PaperScroll.fade).clamp(0.0, 1.0);
+    final bottom = (_after / PaperScroll.fade).clamp(0.0, 1.0);
     final hint = _before < 1 && _after > 24;
 
     Widget scroll = SingleChildScrollView(
@@ -92,7 +93,7 @@ class _PaperScrollState extends State<PaperScroll> {
     scroll = ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (rect) {
-        final edge = (_fade / rect.height).clamp(0.0, 0.5);
+        final edge = (PaperScroll.fade / rect.height).clamp(0.0, 0.5);
         return LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,

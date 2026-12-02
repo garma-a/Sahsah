@@ -194,6 +194,10 @@ void main() {
     expect(game.game!.turn, 0);
     expect(sounds.played, [Sfx.correct, Sfx.correct]);
     expect(find.text('اختار دي!'), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('unpick'))),
+      const Size(48, 48),
+    );
     await tester.tap(find.byKey(const ValueKey('unpick')));
     await settle(tester);
 

@@ -68,7 +68,14 @@ void main() {
     expect(find.text('مفيش لعبة شغالة. أول لعبة هتظهر هنا.'), findsOneWidget);
 
     await tapText(tester, 'ابعت الكود على واتساب');
-    expect(find.text('اكتب اسمك.'), findsOneWidget);
+    // The error and the field it's about scroll into view, even from
+    // under the panel's fold.
+    await settle(tester);
+    expect(find.text('اكتب اسمك.').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('account-name')).hitTestable(),
+      findsOneWidget,
+    );
 
     await tester.enterText(find.byKey(const ValueKey('account-name')), 'منى');
     await tester.enterText(
@@ -87,7 +94,15 @@ void main() {
 
     expect(find.text('نوع المشكلة'), findsOneWidget);
     await tapText(tester, 'ابعت');
-    expect(find.text('اكتب إيميل صحيح عشان نرد عليك.'), findsOneWidget);
+    await settle(tester);
+    expect(
+      find.text('اكتب إيميل صحيح عشان نرد عليك.').hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('contact-email')).hitTestable(),
+      findsOneWidget,
+    );
 
     await tester.enterText(
       find.byKey(const ValueKey('contact-email')),

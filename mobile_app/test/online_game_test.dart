@@ -334,6 +334,10 @@ void main() {
     final ali = server.addPlayer('علي');
     await settle(tester);
     expect(find.text('علي'), findsOneWidget);
+    // A full 48px tap, the platform minimum.
+    final remove = tester.getSize(find.byKey(ValueKey('remove-${ali.id}')));
+    expect(remove.width, greaterThanOrEqualTo(48));
+    expect(remove.height, greaterThanOrEqualTo(48));
 
     // Asked first; "keep him" keeps him.
     await press(tester, 'شيل علي');

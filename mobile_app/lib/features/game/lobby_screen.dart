@@ -765,8 +765,8 @@ class _MemberRow extends StatelessWidget {
               ),
             ),
           ),
-          // The host's way to take a player out: a 40px target around a
-          // small mark, so it isn't hit by accident.
+          // The host's way to take a player out: a 48px target around a
+          // small mark, the platform minimum for a tap.
           if (onRemove != null)
             Pressable(
               key: ValueKey('remove-${member.id}'),
@@ -776,8 +776,8 @@ class _MemberRow extends StatelessWidget {
               ),
               onTap: onRemove,
               child: const SizedBox(
-                width: 36,
-                height: 32,
+                width: 48,
+                height: 48,
                 child: Center(
                   child: Icon(
                     LucideIcons.userX,

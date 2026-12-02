@@ -32,6 +32,9 @@ class _AccountPageState extends State<AccountPage> {
   final _phone = TextEditingController();
   String? _error;
 
+  /// The field [_error] is about; the error shows under it.
+  _Field? _errorAt;
+
   @override
   void dispose() {
     _name.dispose();
@@ -42,15 +45,21 @@ class _AccountPageState extends State<AccountPage> {
   void _send() {
     final lang = context.lang;
     String? error;
+    _Field? field;
     if (_name.text.trim().length < 2) {
       error = lang.t('اكتب اسمك.', 'Ekteb esmak.');
+      field = _Field.name;
     } else if (!isEgyptianMobile(_phone.text)) {
+      field = _Field.phone;
       error = lang.t(
         'رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠',
         'Raqam mobile masry mesh sa7. Masalan: 0120 000 0000',
       );
     }
-    setState(() => _error = error);
+    setState(() {
+      _error = error;
+      _errorAt = field;
+    });
     if (error != null) return;
     final session = context.game.session;
     if (session.phoneMode) {
@@ -206,6 +215,7 @@ class _AccountPageState extends State<AccountPage> {
                     maxLength: 40,
                     autofillHints: const [AutofillHints.name],
                   ),
+                  if (_errorAt == _Field.name) FormError(_error),
                   const SizedBox(height: 10),
                   SahsahField(
                     fieldKey: const ValueKey('account-phone'),
@@ -217,7 +227,7 @@ class _AccountPageState extends State<AccountPage> {
                     maxLength: 16,
                     autofillHints: const [AutofillHints.telephoneNumber],
                   ),
-                  FormError(_error),
+                  if (_errorAt == _Field.phone) FormError(_error),
                 ],
               ),
             ),
@@ -665,3 +675,6 @@ class _GameCard extends StatelessWidget {
     );
   }
 }
+
+/// The sign-in form's fields, for placing an error under its own field.
+enum _Field { name, phone }

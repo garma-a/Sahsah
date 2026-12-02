@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/i18n/lang.dart';
@@ -7,6 +8,7 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../game/ui/game_ui.dart';
 import '../../core/ui/motion.dart';
+import '../../core/ui/paper_scroll.dart';
 
 /// Labelled text field in the app's dark style.
 class SahsahField extends StatelessWidget {
@@ -228,15 +230,62 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Inline error under a form, read out by screen readers.
-class FormError extends StatelessWidget {
+/// Inline error, read out by screen readers. Shown under the field it's
+/// about, a new message scrolls to the foot of the view with that field
+/// just above it: in a panel on a landscape phone both sat under the fold,
+/// and a refused send looked like nothing happened.
+class FormError extends StatefulWidget {
   const FormError(this.message, {super.key});
 
   final String? message;
 
   @override
+  State<FormError> createState() => _FormErrorState();
+}
+
+class _FormErrorState extends State<FormError> {
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(FormError old) {
+    super.didUpdateWidget(old);
+    if (widget.message != old.message) _reveal();
+  }
+
+  void _reveal() {
+    if (widget.message == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = context.findRenderObject();
+      final position = Scrollable.maybeOf(context)?.position;
+      final viewport = box == null ? null : RenderAbstractViewport.maybeOf(box);
+      if (box == null || position == null || viewport == null) return;
+      // At the foot of the view, clear of a panel's faded edge.
+      final target =
+          (viewport.getOffsetToReveal(box, 1).offset + PaperScroll.fade).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          );
+      final duration = motionFor(context, const Duration(milliseconds: 250));
+      if (duration == Duration.zero) {
+        position.jumpTo(target);
+      } else {
+        position.animateTo(
+          target,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final text = message;
+    final text = widget.message;
     if (text == null) return const SizedBox.shrink();
     // A light red on dark; the website's error red on paper.
     final red = context.onPaper
@@ -379,7 +428,7 @@ Future<void> showNoticeSheet(
 /// The final design's page panel: white (or [color]) with a 4px navy
 /// outline and a hard navy drop. Its content scrolls when it doesn't fit
 /// (big text, the keyboard up); with no height to fill it simply stacks.
-class DesignPanel extends StatelessWidget {
+class DesignPanel extends StatefulWidget {
   const DesignPanel({
     super.key,
     required this.child,
@@ -399,7 +448,21 @@ class DesignPanel extends StatelessWidget {
   final Widget? footer;
 
   @override
+  State<DesignPanel> createState() => _DesignPanelState();
+}
+
+class _DesignPanelState extends State<DesignPanel> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final DesignPanel(:child, :color, :border, :padding, :footer) = widget;
     final text = AppColors.inkOn(color);
     return Container(
       decoration: BoxDecoration(
@@ -429,7 +492,10 @@ class DesignPanel extends StatelessWidget {
                     ),
                   );
                 }
-                final scroll = SingleChildScrollView(
+                // Shows that it scrolls: fields cut off at the fold looked
+                // like the whole form.
+                final scroll = PaperScroll(
+                  controller: _scroll,
                   padding: padding,
                   child: child,
                 );
