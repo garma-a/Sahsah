@@ -7,6 +7,7 @@ import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/play_button.dart';
 import '../../core/ui/pressable.dart';
+import '../../core/ui/backdrops.dart';
 import '../../core/ui/surfaces.dart';
 import '../../core/ui/motion.dart';
 import '../../core/api/game_wire.dart';
@@ -14,21 +15,17 @@ import '../../core/api/sahsah_api.dart';
 import '../../core/ui/game_button.dart';
 import '../game/game_controller.dart';
 import '../game/guest_room_screen.dart';
-import '../game/ui/game_ui.dart' show teamColors;
+import '../game/ui/game_ui.dart' show GameScaffold, teamColors;
 import '../shared/form_widgets.dart';
+import '../shell/header.dart' show LangToggle;
+import '../shell/hud.dart' show PillBar;
 import 'scan_screen.dart';
 
-/// Opens the "join with code" bottom sheet guests use to enter a room.
+/// Opens the "join with code" screen guests use to enter a room.
 Future<void> showJoinSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    // Don't stretch across a landscape screen.
-    constraints: const BoxConstraints(maxWidth: 560),
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (_) => const JoinSheet(),
-  );
+  return Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const JoinSheet()));
 }
 
 /// Joining someone's room from this phone: the six-digit code from the
@@ -134,8 +131,7 @@ class _JoinSheetState extends State<JoinSheet> {
     try {
       await game.join(code: _code.text, name: name, team: _team!);
       if (!mounted) return;
-      navigator.pop();
-      navigator.push(
+      navigator.pushReplacement(
         MaterialPageRoute(builder: (_) => const GuestRoomScreen()),
       );
     } on ApiError catch (e) {
@@ -158,9 +154,18 @@ class _JoinSheetState extends State<JoinSheet> {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final insets = MediaQuery.viewInsetsOf(context).bottom;
-    final safe = MediaQuery.paddingOf(context).bottom;
     final room = _room;
+    final heading = AppText.display(22, height: 1.2, color: AppColors.ink);
+    final hint = AppText.sans(
+      14,
+      weight: FontWeight.w600,
+      color: AppColors.inkMuted,
+    );
+    final label = AppText.sans(
+      15,
+      weight: FontWeight.w800,
+      color: AppColors.ink,
+    );
 
     final Widget body;
     if (room == null) {
@@ -170,7 +175,7 @@ class _JoinSheetState extends State<JoinSheet> {
         children: [
           Text(
             lang.t('ادخل اللعبة بالكود', 'Odkhol el le3ba bel code'),
-            style: AppText.display(28, height: 1.2),
+            style: heading,
           ),
           const SizedBox(height: 4),
           Text(
@@ -178,58 +183,56 @@ class _JoinSheetState extends State<JoinSheet> {
               'الكود ٦ أرقام على شاشة المضيف.',
               'El code 6 arqam 3ala shashet el host.',
             ),
-            style: AppText.sans(
-              14,
-              color: AppColors.ivory.withValues(alpha: 0.65),
-            ),
+            style: hint,
           ),
-          const SizedBox(height: 20),
-          _CodeBoxes(
-            controller: _code,
-            focusNode: _focus,
-            onChanged: () => setState(() => _message = null),
-            onSubmitted: _complete && !_busy ? _check : null,
-          ),
-          if (_message != null) _Message(_message!),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+          Text(lang.t('كود الغرفة', 'Code el oda'), style: label),
+          const SizedBox(height: 8),
           Row(
             children: [
+              Expanded(
+                child: _CodeBoxes(
+                  controller: _code,
+                  focusNode: _focus,
+                  onChanged: () => setState(() => _message = null),
+                  onSubmitted: _complete && !_busy ? _check : null,
+                ),
+              ),
+              const SizedBox(width: 12),
               Pressable(
                 semanticLabel: lang.t('امسح الـQR', 'Emsa7 el QR'),
                 onTap: _scan,
                 child: Container(
                   width: 60,
                   height: 60,
-                  decoration: glassDecoration(
-                    radius: BorderRadius.circular(16),
-                    shadow: false,
+                  decoration: BoxDecoration(
+                    color: AppColors.sun,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.ink, width: 3),
+                    boxShadow: [inkDrop(4)],
                   ),
                   child: const Icon(
                     LucideIcons.scanLine,
                     size: 26,
-                    color: AppColors.gold,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: PlayButton(
-                  height: 60,
-                  onPressed: _complete && !_busy ? _check : null,
-                  // No colour here: the button dims the label when disabled.
-                  child: Text(
-                    _busy
-                        ? lang.t('ثانية…', 'Sanya…')
-                        : lang.t('ادخل', 'Odkhol'),
-                    style: const TextStyle(
-                      fontFamily: AppFonts.sans,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    color: AppColors.ink,
                   ),
                 ),
               ),
             ],
+          ),
+          if (_message != null) _Message(_message!),
+          const SizedBox(height: 18),
+          PlayButton(
+            height: 56,
+            radius: 18,
+            onPressed: _complete && !_busy ? _check : null,
+            // No colour here: the button dims the label when disabled.
+            child: Text(
+              _busy
+                  ? lang.t('ثانية…', 'Sanya…')
+                  : lang.t('ادخل اللعبة', 'Dakhal el le3ba'),
+              style: AppText.sans(20, weight: FontWeight.w800, height: 1.1),
+            ),
           ),
         ],
       );
@@ -238,32 +241,36 @@ class _JoinSheetState extends State<JoinSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            lang.t('لقينا الغرفة!', 'La2eena el oda!'),
-            style: AppText.display(28, height: 1.2),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(lang.t('لقينا الغرفة!', 'La2eena el oda!'), style: heading),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  lang.t(
+                    'في ${lang.toAr(room.availableSeats)} أماكن فاضية',
+                    'Fe ${room.availableSeats} amaken fadya',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: hint,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            lang.t(
-              'في ${lang.toAr(room.availableSeats)} أماكن فاضية. اكتب اسمك واختار فريقك.',
-              'Fe ${room.availableSeats} amaken fadya. Ekteb esmak w ekhtar fare2ak.',
-            ),
-            style: AppText.sans(
-              14,
-              color: AppColors.ivory.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           SahsahField(
             fieldKey: const ValueKey('join-name'),
-            label: lang.t('اسمك', 'Esmak'),
-            hint: lang.t('اسمك اللي هيظهر للكل', 'Esmak elly hayezhar lel kol'),
+            label: lang.t('اسمك في اللعبة', 'Esmak fel le3ba'),
+            hint: lang.t('اكتب اسمك', 'Ekteb esmak'),
             controller: _name,
             maxLength: 80,
             autofillHints: const [AutofillHints.nickname],
             textInputAction: TextInputAction.done,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Row(
             children: [
               for (var t = 0; t < 2; t++) ...[
@@ -274,7 +281,8 @@ class _JoinSheetState extends State<JoinSheet> {
                     height: 56,
                     radius: 16,
                     depth: _team == t ? 6 : 3,
-                    color: _team == t ? teamColors[t] : AppColors.paper,
+                    color: _team == t ? teamColors[t] : Colors.white,
+                    borderColor: AppColors.ink,
                     semanticLabel: room.teamNames[t],
                     onTap: () => setState(() {
                       _team = t;
@@ -311,55 +319,57 @@ class _JoinSheetState extends State<JoinSheet> {
             ],
           ),
           if (_message != null) _Message(_message!),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           PlayButton(
             key: const ValueKey('join-go'),
-            height: 58,
+            height: 56,
+            radius: 18,
             onPressed: _busy ? null : _join,
             child: Text(
               _busy ? lang.t('ثانية…', 'Sanya…') : lang.t('يلا', 'Yalla'),
-              style: const TextStyle(
-                fontFamily: AppFonts.sans,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
+              style: AppText.sans(20, weight: FontWeight.w800, height: 1.1),
             ),
           ),
         ],
       );
     }
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: insets),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.forest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(
-            top: BorderSide(color: AppColors.gold.withValues(alpha: 0.3)),
-          ),
-        ),
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + safe),
-        // Scrolls when the keyboard leaves little room (landscape).
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.ivory.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(2),
+    final pad = MediaQuery.paddingOf(context);
+    return GameScaffold(
+      backdrop: Backdrop.join,
+      ticker: true,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16 + pad.left, 8, 16 + pad.right, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PillBar(
+              title: lang.t('خش اللعبة', 'Khosh el le3ba'),
+              onBack: () => Navigator.of(context).maybePop(),
+              trailing: const [LangToggle()],
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: Center(
+                // Scrolls when the keyboard leaves little room.
+                child: SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                      decoration: sheetDecoration(
+                        radius: BorderRadius.circular(22),
+                      ),
+                      child: DefaultTextStyle.merge(
+                        style: const TextStyle(color: AppColors.ink),
+                        child: body,
+                      ),
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
-              body,
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -375,16 +385,16 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(top: 12),
       child: Semantics(
         liveRegion: true,
         child: Text(
           text,
           textAlign: TextAlign.center,
           style: AppText.sans(
-            13,
-            weight: FontWeight.w600,
-            color: AppColors.gold,
+            14,
+            weight: FontWeight.w800,
+            color: AppColors.errorOnPaper,
           ),
         ),
       ),
@@ -485,23 +495,22 @@ class _Box extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: motionFor(context, const Duration(milliseconds: 140)),
-      height: 64,
+      height: 60,
       alignment: Alignment.center,
+      // The design's boxes: white with a navy outline and drop; the next
+      // one to fill is outlined in red.
       decoration: BoxDecoration(
-        color: digit.isEmpty
-            ? Colors.white.withValues(alpha: 0.05)
-            : AppColors.gold.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          width: active ? 2 : 1,
-          color: active
-              ? AppColors.gold
-              : Colors.white.withValues(alpha: digit.isEmpty ? 0.15 : 0.3),
+          width: 3,
+          color: active ? AppColors.press : AppColors.ink,
         ),
+        boxShadow: [inkDrop(4)],
       ),
       child: Text(
         digit,
-        style: AppText.num(30, color: AppColors.ivory, height: 1),
+        style: AppText.num(28, color: AppColors.ink, height: 1),
       ),
     );
   }

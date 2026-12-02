@@ -26,6 +26,10 @@ import '../../core/ui/cover_image.dart';
 
 part 'lobby.dart';
 
+/// "How to play" as a pop-up, for screens outside the home (the room's
+/// lobby).
+Future<void> showHowToPlay(BuildContext context) => _showHowTo(context);
+
 /// Game lobby: start or join first, then browse categories.
 /// See `docs/mobile-game-design.md`.
 class HomePage extends StatelessWidget {
