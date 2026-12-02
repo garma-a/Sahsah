@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/i18n/lang.dart';
@@ -229,9 +230,10 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Inline error under a form, read out by screen readers. A new message
-/// scrolls itself into view: in a panel on a landscape phone it sits under
-/// the fold, and a refused send looked like nothing happened.
+/// Inline error, read out by screen readers. Shown under the field it's
+/// about, a new message scrolls to the foot of the view with that field
+/// just above it: in a panel on a landscape phone both sat under the fold,
+/// and a refused send looked like nothing happened.
 class FormError extends StatefulWidget {
   const FormError(this.message, {super.key});
 
@@ -258,13 +260,26 @@ class _FormErrorState extends State<FormError> {
     if (widget.message == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Scrollable.ensureVisible(
-        context,
-        // At the foot of the view, so the fields above it show too.
-        alignment: 1,
-        duration: motionFor(context, const Duration(milliseconds: 250)),
-        curve: Curves.easeOutCubic,
-      );
+      final box = context.findRenderObject();
+      final position = Scrollable.maybeOf(context)?.position;
+      final viewport = box == null ? null : RenderAbstractViewport.maybeOf(box);
+      if (box == null || position == null || viewport == null) return;
+      // At the foot of the view, clear of a panel's faded edge.
+      final target =
+          (viewport.getOffsetToReveal(box, 1).offset + PaperScroll.fade).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          );
+      final duration = motionFor(context, const Duration(milliseconds: 250));
+      if (duration == Duration.zero) {
+        position.jumpTo(target);
+      } else {
+        position.animateTo(
+          target,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      }
     });
   }
 

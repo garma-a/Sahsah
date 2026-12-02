@@ -40,6 +40,10 @@ class _ContactPageState extends State<ContactPage> {
   final _message = TextEditingController();
   String? _error;
 
+  /// The error is about the email: it shows under that row instead of
+  /// at the form's foot, under the message.
+  bool _emailError = false;
+
   @override
   void dispose() {
     for (final c in [_name, _email, _handle, _message]) {
@@ -55,6 +59,7 @@ class _ContactPageState extends State<ContactPage> {
   void _send() {
     final lang = context.lang;
     String? error;
+    var email = false;
     if (_tab == ContactTab.experience) {
       if (_rating == 0 && _message.text.trim().isEmpty) {
         error = lang.t(
@@ -63,6 +68,7 @@ class _ContactPageState extends State<ContactPage> {
         );
       }
     } else if (!isEmail(_email.text)) {
+      email = true;
       error = lang.t(
         'اكتب إيميل صحيح عشان نرد عليك.',
         'Ekteb email sa7 3ashan nerod 3aleek.',
@@ -70,7 +76,10 @@ class _ContactPageState extends State<ContactPage> {
     } else if (_message.text.trim().length < 5) {
       error = lang.t('اكتب رسالتك.', 'Ekteb resaltak.');
     }
-    setState(() => _error = error);
+    setState(() {
+      _error = error;
+      _emailError = email;
+    });
     if (error != null) return;
     showNoticeSheet(
       context,
@@ -229,6 +238,7 @@ class _ContactPageState extends State<ContactPage> {
                 ),
               ],
             ),
+            if (_emailError) FormError(_error),
             if (_tab == ContactTab.business) ...[
               const SizedBox(height: 10),
               SahsahField(
@@ -251,7 +261,7 @@ class _ContactPageState extends State<ContactPage> {
               maxLength: 1000,
               onChanged: (_) => _clearError(),
             ),
-            FormError(_error),
+            if (!_emailError) FormError(_error),
           ],
         ),
       ),
