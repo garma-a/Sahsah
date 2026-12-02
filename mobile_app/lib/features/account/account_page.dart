@@ -5,17 +5,18 @@ import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/game_button.dart';
+import '../../core/ui/surfaces.dart';
 import '../../data/shop.dart';
 import '../game/room_route.dart';
 import '../game/game_controller.dart';
 import '../game/setup_screen.dart';
-import '../game/ui/game_ui.dart';
+import '../game/ui/game_ui.dart' show teamColors;
 import '../shared/form_widgets.dart';
 
-/// Account: playing as a guest, signing in with a WhatsApp code
-/// (prototype `AccountPage` and `LoginPage`), and your games on this
-/// phone. Sign-in isn't in the backend yet, so sending the code explains
-/// that instead of pretending.
+/// Account, as the final design lays it out: who's playing over a strip
+/// of what this phone knows, the game to pick up again, and signing in
+/// with a WhatsApp code. Accounts aren't in the backend yet, so the strip
+/// says "guest" and sending the code explains that instead of pretending.
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
 
@@ -67,90 +68,80 @@ class _AccountPageState extends State<AccountPage> {
   Widget build(BuildContext context) {
     final lang = context.lang;
 
-    final guest = PanelCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final sendCode = GameButton(
+      height: 52,
+      radius: 999,
+      depth: 4,
+      color: AppColors.green,
+      onTap: _send,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.ui,
-                  border: Border.all(color: AppColors.gold, width: 2),
-                ),
-                child: const Icon(
-                  LucideIcons.userRound,
-                  size: 26,
-                  color: AppColors.gold,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
-                      style: AppText.display(22, height: 1.2),
-                    ),
-                    Text(
-                      lang.t('سجّل دخولك عشان:', 'Sagel dokhoolak 3ashan:'),
-                      style: AppText.sans(13, color: context.mutedText),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          const Icon(
+            LucideIcons600.messageCircle,
+            size: 19,
+            color: AppColors.ink,
           ),
-          const SizedBox(height: 12),
-          for (final (icon, text) in [
-            (
-              LucideIcons.coins,
-              lang.t('رصيدك يفضل معاك', 'Rasidak yefdal ma3ak'),
-            ),
-            (
-              LucideIcons.history,
-              lang.t(
-                'ألعابك تتحفظ على أي موبايل',
-                'Al3abak tet7efez 3ala ay mobile',
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              lang.t('ابعت الكود على واتساب', 'Eb3at el code 3al WhatsApp'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.sans(
+                16,
+                weight: FontWeight.w800,
+                color: AppColors.ink,
               ),
             ),
-            (
-              LucideIcons.gift,
-              lang.t('تستلم هدايا من صحابك', 'Testelem hadaya men s7abak'),
-            ),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  Icon(icon, size: 16, color: context.accentText),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: AppText.sans(14, weight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          ),
         ],
       ),
     );
 
-    final signIn = PanelCard(
+    final signIn = DesignPanel(
+      footer: sendCode,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               lang.t('سجّل دخولك', 'Sagel dokhoolak'),
-              style: AppText.display(24, height: 1.2),
+              style: AppText.display(22, height: 1.2, color: AppColors.ink),
             ),
+            const SizedBox(height: 8),
+            for (final (icon, text) in [
+              (
+                LucideIcons.coins,
+                lang.t('رصيدك يفضل معاك', 'Rasidak yefdal ma3ak'),
+              ),
+              (
+                LucideIcons.history,
+                lang.t(
+                  'ألعابك تتحفظ على أي موبايل',
+                  'Al3abak tet7efez 3ala ay mobile',
+                ),
+              ),
+              (
+                LucideIcons.gift,
+                lang.t('تستلم هدايا من صحابك', 'Testelem hadaya men s7abak'),
+              ),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 16, color: AppColors.pressDeep),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: AppText.sans(14, weight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 10),
             SahsahField(
               fieldKey: const ValueKey('account-name'),
@@ -171,187 +162,439 @@ class _AccountPageState extends State<AccountPage> {
               autofillHints: const [AutofillHints.telephoneNumber],
             ),
             FormError(_error),
-            const SizedBox(height: 14),
-            GameButton(
-              height: 52,
-              radius: 16,
-              color: AppColors.green,
-              onTap: _send,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons600.messageCircle,
-                    size: 19,
-                    color: AppColors.ink,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      lang.t(
-                        'ابعت الكود على واتساب',
-                        'Eb3at el code 3al WhatsApp',
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.sans(
-                        16,
-                        weight: FontWeight.w700,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
     );
 
-    final games = _YourGames();
+    const resume = _Resume();
+    const strip = _Strip();
 
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth > 700) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        if (roomForPanels(box)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              strip,
+              const SizedBox(height: 12),
               Expanded(
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [guest, const SizedBox(height: 14), games],
+                  children: [
+                    const Expanded(flex: 5, child: resume),
+                    const SizedBox(width: 14),
+                    Expanded(flex: 4, child: signIn),
+                  ],
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(child: signIn),
             ],
           );
         }
-        return Column(
+        final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            guest,
-            const SizedBox(height: 14),
+            strip,
+            const SizedBox(height: 12),
+            resume,
+            const SizedBox(height: 12),
             signIn,
-            const SizedBox(height: 14),
-            games,
+            const SizedBox(height: 8),
           ],
         );
+        return box.hasBoundedHeight
+            ? SingleChildScrollView(child: column)
+            : column;
       },
     );
   }
 }
 
-/// The game saved on this phone, or an empty state with a play button.
-class _YourGames extends StatelessWidget {
+/// Who's playing, and what this phone knows: the balance (free while the
+/// shop is closed), the game in progress, and where games are kept.
+class _Strip extends StatelessWidget {
+  const _Strip();
+
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
     final controller = context.game;
     final game = controller.hasActiveGame ? controller.game : null;
 
-    return PanelCard(
+    final who = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.press,
+            border: Border.all(color: AppColors.ink, width: 4),
+          ),
+          child: const Icon(
+            LucideIcons600.userRound,
+            size: 28,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                lang.t('ضيف', 'Deif'),
+                style: AppText.display(22, height: 1.15, color: AppColors.ink),
+              ),
+              Text(
+                lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.sans(13, weight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final tiles = [
+      _Tile(
+        color: AppColors.sun,
+        label: lang.t('رصيدك', 'Rasidak'),
+        value: lang.t('اللعب مجاني', 'El le3b magany'),
+        icon: LucideIcons600.partyPopper,
+      ),
+      _Tile(
+        color: AppColors.cyan,
+        label: lang.t('اللعبة الشغالة', 'El le3ba el shaghala'),
+        value: game == null
+            ? lang.t('مفيش', 'Mafeesh')
+            : lang.t(
+                '${lang.toAr(game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
+                '${game.resolvedCount} men ${game.totalQuestions}',
+              ),
+        icon: LucideIcons600.gamepad2,
+      ),
+      _Tile(
+        color: AppColors.green,
+        label: lang.t('ألعابك محفوظة', 'Al3abak ma7foza'),
+        value: lang.t('على الموبايل ده', '3al mobile da'),
+        icon: LucideIcons600.smartphone,
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: sheetDecoration(radius: BorderRadius.circular(22)),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: AppColors.ink),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth < 620) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  who,
+                  for (final tile in tiles) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(height: 64, child: tile),
+                  ],
+                ],
+              );
+            }
+            return SizedBox(
+              height: 58,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(flex: 3, child: Center(child: who)),
+                  for (final tile in tiles) ...[
+                    const SizedBox(width: 10),
+                    Expanded(flex: 3, child: tile),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.color,
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final Color color;
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.ink, width: 3),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: AppText.sans(
+                        13,
+                        weight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    Text(
+                      value,
+                      style: AppText.sans(
+                        20,
+                        weight: FontWeight.w800,
+                        color: AppColors.ink,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Icon(icon, size: 24, color: AppColors.ink),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Pick up where you stopped": the game saved on this phone, or an empty
+/// state with a play button.
+class _Resume extends StatelessWidget {
+  const _Resume();
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    final controller = context.game;
+    final game = controller.hasActiveGame ? controller.game : null;
+
+    return DesignPanel(
+      color: AppColors.navy,
+      border: AppColors.cyan,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            lang.t('ألعابك', 'Al3abak'),
-            style: AppText.display(22, height: 1.2),
+            lang.t('كمّل من مكان ما وقفت', 'Kammel men makan ma we2eft'),
+            style: AppText.sans(
+              18,
+              weight: FontWeight.w800,
+              color: Colors.white,
+            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (game == null)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    lang.t(
-                      'مفيش لعبة شغالة. أول لعبة هتظهر هنا.',
-                      'Mafeesh le3ba shaghala. Awel le3ba hatezhar hena.',
-                    ),
-                    style: AppText.sans(14, color: context.mutedText),
-                  ),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  width: 2,
                 ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 120,
-                  child: GameButton(
-                    height: 44,
-                    radius: 14,
-                    depth: 5,
-                    color: AppColors.play,
-                    onTap: () => openSetup(context),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
                     child: Text(
-                      lang.t('العب', 'El3ab'),
+                      lang.t(
+                        'مفيش لعبة شغالة. أول لعبة هتظهر هنا.',
+                        'Mafeesh le3ba shaghala. Awel le3ba hatezhar hena.',
+                      ),
                       style: AppText.sans(
-                        16,
-                        weight: FontWeight.w700,
+                        15,
+                        weight: FontWeight.w600,
                         color: Colors.white,
                       ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 120,
+                    child: GameButton(
+                      height: 48,
+                      radius: 999,
+                      depth: 4,
+                      color: AppColors.press,
+                      onTap: () => openSetup(context),
+                      child: Text(
+                        lang.t('العب', 'El3ab'),
+                        style: AppText.sans(
+                          17,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             )
           else
-            _GameRow(game: game),
+            _GameCard(game: game),
         ],
       ),
     );
   }
 }
 
-class _GameRow extends StatelessWidget {
-  const _GameRow({required this.game});
+/// The saved game: both teams with their scores, how far it got, and
+/// "continue".
+class _GameCard extends StatelessWidget {
+  const _GameCard({required this.game});
 
   final Game game;
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    return GameButton(
-      height: 60,
-      radius: 16,
-      depth: 5,
-      color: AppColors.ink,
-      borderColor: AppColors.cyan.withValues(alpha: 0.7),
-      onTap: () => openHeldRoom(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            const Icon(Icons.play_arrow_rounded, size: 26, color: Colors.white),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    for (var t = 0; t < 2; t++) ...[
-                      if (t > 0) const TextSpan(text: '  –  '),
-                      TextSpan(
-                        text: '${game.teamNames[t]} ',
-                        style: AppText.sans(14, weight: FontWeight.w700),
+    String said(int score) => score == 0 && lang.ar ? 'صفر' : lang.toAr(score);
+
+    Widget team(int t) => Container(
+      decoration: BoxDecoration(
+        color: AppColors.brandCream,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.ink, width: 3),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: teamColors[t],
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: Text(
+              game.teamNames[t],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.display(17, height: 1.3, color: AppColors.ink),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                said(game.scores[t]),
+                textDirection: TextDirection.ltr,
+                style: AppText.num(24, color: AppColors.ink, height: 1.2),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.25),
+          width: 2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: team(0)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  lang.t('ضد', 'vs'),
+                  style: AppText.sans(
+                    14,
+                    weight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              Expanded(child: team(1)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  lang.t(
+                    'سؤال ${game.resolvedCount == 0 ? 'صفر' : lang.toAr(game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
+                    'So2al ${game.resolvedCount} men ${game.totalQuestions}',
+                  ),
+                  style: AppText.sans(
+                    14,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 150,
+                child: GameButton(
+                  key: const ValueKey('account-resume'),
+                  height: 48,
+                  radius: 999,
+                  depth: 4,
+                  color: AppColors.press,
+                  onTap: () => openHeldRoom(context),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        lang.t('كمّل', 'Kammel'),
+                        style: AppText.sans(
+                          17,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
-                      TextSpan(
-                        text: lang.toAr(game.scores[t]),
-                        style: AppText.num(15, color: teamColors[t]),
+                      const SizedBox(width: 6),
+                      Icon(
+                        lang.ar
+                            ? LucideIcons.arrowLeft
+                            : LucideIcons.arrowRight,
+                        size: 18,
+                        color: Colors.white,
                       ),
                     ],
-                  ],
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            Text(
-              lang.t(
-                '${lang.toAr(game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
-                '${game.resolvedCount} men ${game.totalQuestions}',
-              ),
-              style: AppText.sans(12, color: context.mutedText),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }

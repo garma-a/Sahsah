@@ -127,9 +127,9 @@ class _MenuPanel extends StatelessWidget {
         AppColors.green,
       ),
       (
-        LucideIcons600.gift,
-        lang.t('اهدي', 'Ehdy'),
-        AppRoute.gift,
+        LucideIcons600.coins,
+        lang.t('التوكنز', 'El Tokens'),
+        AppRoute.shop,
         AppColors.press,
       ),
       (
@@ -432,8 +432,6 @@ void runPromo(BuildContext context, Promo promo) {
   switch (promo.action) {
     case PromoAction.newPack:
       nav.go(AppRoute.categories);
-    case PromoAction.gifts:
-      nav.go(AppRoute.gift);
     case PromoAction.play:
       nav.go(AppRoute.play);
     case PromoAction.howTo:

@@ -375,3 +375,93 @@ Future<void> showNoticeSheet(
     },
   );
 }
+
+/// The final design's page panel: white (or [color]) with a 4px navy
+/// outline and a hard navy drop. Its content scrolls when it doesn't fit
+/// (big text, the keyboard up); with no height to fill it simply stacks.
+class DesignPanel extends StatelessWidget {
+  const DesignPanel({
+    super.key,
+    required this.child,
+    this.color = Colors.white,
+    this.border = AppColors.ink,
+    this.padding = const EdgeInsets.all(16),
+    this.footer,
+  });
+
+  final Widget child;
+  final Color color;
+  final Color border;
+  final EdgeInsetsGeometry padding;
+
+  /// The panel's main action, pinned under the part that scrolls so it
+  /// is always in reach.
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppColors.inkOn(color);
+    return Container(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: border, width: 4),
+        boxShadow: [inkDrop(5)],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: text),
+          child: IconTheme.merge(
+            data: IconThemeData(color: text),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final foot = footer;
+                if (!box.hasBoundedHeight) {
+                  return Padding(
+                    padding: padding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        child,
+                        if (foot != null) ...[const SizedBox(height: 12), foot],
+                      ],
+                    ),
+                  );
+                }
+                final scroll = SingleChildScrollView(
+                  padding: padding,
+                  child: child,
+                );
+                if (foot == null) return scroll;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: scroll),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: text.withValues(alpha: 0.15),
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: foot,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Whether a page has the room for the design's side-by-side panels: a
+/// landscape screen with its full height (not squeezed by the keyboard).
+bool roomForPanels(BoxConstraints box) =>
+    box.hasBoundedHeight && box.maxHeight >= 250 && box.maxWidth >= 680;

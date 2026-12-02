@@ -11,13 +11,10 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('shop rules', () {
-    test('packs cost 100 EGP a game; gifts are 20% off', () {
+    test('bundles cost 100 EGP a game, as on the website', () {
       expect(packPrice(1), 100);
       expect(packPrice(2), 200);
       expect(packPrice(5), 500);
-      expect(packPrice(1, gift: true), 80);
-      expect(packPrice(5, gift: true), 400);
-      expect(packListPrice(5), 500);
     });
 
     test('Egyptian mobile numbers with or without 0 and +20', () {
@@ -42,29 +39,24 @@ void main() {
     });
   });
 
-  testWidgets('shop: packs, gift phone check and the coming-soon notice', (
+  testWidgets('shop: bundles through the store, and the coming-soon notice', (
     tester,
   ) async {
     await pumpApp(tester, size: landscape);
     await openShopFromHome(tester);
 
     expect(find.text('الأكثر طلبًا'), findsOneWidget);
-    expect(find.text('اشتري'), findsNWidgets(3));
+    // In-app purchase only: the phone's store, no website payment or gifts.
+    expect(find.text('اشتري من Google Play'), findsOneWidget);
+    expect(find.textContaining('فوري'), findsNothing);
+    expect(find.textContaining('اهدي'), findsNothing);
 
-    // Gift tab: a bad number is caught before anything else.
-    await tapText(tester, 'هدية · خصم ٢٠٪');
-    expect(find.text('اهدي صاحبك لعبة'), findsOneWidget);
-    await tapText(tester, 'اهدي');
-    await settle(tester);
-    expect(find.textContaining('اكتب رقم موبايل مصري صح'), findsOneWidget);
-
-    await tester.enterText(
-      find.byKey(const ValueKey('gift-phone')),
-      '010 1234 5678',
-    );
-    await tapText(tester, 'اهدي');
-    await settle(tester);
+    // Picking a bundle changes the order.
+    await tapText(tester, 'لعبة');
+    expect(find.text('لعبة واحدة'), findsOneWidget);
+    await tapText(tester, 'اشتري من Google Play');
     expect(find.text('الشراء جاي قريب'), findsOneWidget);
+    expect(find.textContaining('Google Play جاي'), findsOneWidget);
   });
 
   testWidgets('account: sign-in checks name and phone', (tester) async {
@@ -82,6 +74,8 @@ void main() {
       find.byKey(const ValueKey('account-phone')),
       '01212345678',
     );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
     await tapText(tester, 'ابعت الكود على واتساب');
     expect(find.text('تسجيل الدخول جاي قريب'), findsOneWidget);
   });
@@ -102,6 +96,9 @@ void main() {
       find.byKey(const ValueKey('contact-message')),
       'اللعبة وقفت مني',
     );
+    // A focused field keeps itself on screen; let go of it first.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
     await tapText(tester, 'ابعت');
     expect(find.text('الإرسال جاي قريب'), findsOneWidget);
     await tapText(tester, 'تمام');

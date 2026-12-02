@@ -3,7 +3,6 @@ import 'package:flutter/painting.dart';
 import '../core/i18n/lang.dart';
 import '../core/ui/brand_art.dart';
 import 'catalog.dart';
-import 'game_rules.dart';
 
 /// What a promo's button does.
 enum PromoAction {
@@ -11,7 +10,6 @@ enum PromoAction {
   newPack,
 
   /// Open the shop's gift tab.
-  gifts,
 
   /// Start setting up a game.
   play,
@@ -22,8 +20,7 @@ enum PromoAction {
 
 /// A banner on the lobby's stage, and possibly the one that pops up when
 /// the app opens. Only what is true in the app today: the backend has no
-/// announcements yet, so they live here until it does. The gift discount
-/// is the website ticker's "خصم ٢٠٪ على كل الهدايا", from [giftDiscount].
+/// announcements yet, so they live here until it does.
 class Promo {
   const Promo({
     required this.id,
@@ -73,7 +70,6 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
     for (final c in shelf?.categories ?? const <Category>[])
       if (c.playable) c,
   ];
-  final off = (giftDiscount * 100).round();
   return [
     if (shelf != null && playable.length >= 2)
       Promo(
@@ -90,20 +86,6 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
         posters: playable.take(3).toList(),
         popup: true,
       ),
-    Promo(
-      id: 'gift-discount',
-      title: lang.t(
-        'خصم ${lang.toAr(off)}٪ على كل الهدايا',
-        '$off% off kol el hadaya',
-      ),
-      body: lang.t(
-        'اهدوا ألعاب لصحابكم، والهدية عليها خصم ${lang.toAr(off)}٪.',
-        'Ehdo al3ab le so7abkom, wel hedeya 3aleiha khasm $off%.',
-      ),
-      cta: lang.t('شوفوا الهدايا', 'Shoofo el hadaya'),
-      action: PromoAction.gifts,
-      stamp: lang.t('${lang.toAr(off)}٪', '$off%'),
-    ),
     Promo(
       id: 'free-play',
       title: lang.t('العبوا ببلاش', 'El3abo bebalash'),

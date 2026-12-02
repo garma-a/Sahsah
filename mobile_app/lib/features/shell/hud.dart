@@ -177,11 +177,10 @@ String routeTitle(LangController lang, AppRoute route) => switch (route) {
   AppRoute.home => lang.t('الرئيسية', 'El Re2eseya'),
   AppRoute.categories => lang.t('الفئات', 'El Fe2at'),
   AppRoute.play => lang.t('العب', 'El3ab'),
-  AppRoute.shop => lang.t('المتجر', 'El Matgar'),
+  AppRoute.shop => lang.t('اشتري توكنز', 'Eshtery tokens'),
   AppRoute.more => lang.t('المزيد', 'Aktar'),
-  AppRoute.gift => lang.t('اهدي توكنز', 'Ehdy tokens'),
   AppRoute.account => lang.t('حسابي', '7esaby'),
-  AppRoute.contact => lang.t('تواصل معنا', 'Kalemna'),
+  AppRoute.contact => lang.t('ألو.. صحصح معاك', 'Allo.. Sa7Sa7 ma3ak'),
   AppRoute.business => lang.t('بيزنس ووظائف', 'Business w Wazayef'),
   AppRoute.experience => lang.t('شاركنا تجربتك', 'Sharekna tagrobtak'),
 };

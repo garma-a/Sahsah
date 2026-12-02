@@ -10,9 +10,9 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../../data/shop.dart';
 import '../shared/form_widgets.dart';
+import '../home/home_page.dart' show showHowToPlay;
 import '../shell/link_opener.dart';
 import '../../core/ui/motion.dart';
-import '../../core/ui/cover_image.dart';
 
 /// The three ways to reach the team (prototype `ContactPage`).
 enum ContactTab { support, experience, business }
@@ -89,29 +89,39 @@ class _ContactPageState extends State<ContactPage> {
   Widget build(BuildContext context) {
     final lang = context.lang;
 
-    final tabs = ChoicePills<ContactTab>(
-      options: [
-        (
-          ContactTab.support,
-          lang.t('عندك مشكلة؟', '3andak moshkela?'),
-          LucideIcons.wrench,
-        ),
-        (
-          ContactTab.experience,
-          lang.t('شاركنا تجربتك', 'Sharekna tagrobtak'),
-          LucideIcons.messageCircleHeart,
-        ),
-        (
-          ContactTab.business,
-          lang.t('بيزنس ومؤثرين', 'Business w Influencers'),
-          LucideIcons.handshake,
-        ),
+    final tabs = Row(
+      children: [
+        for (final (i, (tab, label, color)) in [
+          (
+            ContactTab.support,
+            lang.t('عندك مشكلة؟', '3andak moshkela?'),
+            AppColors.press,
+          ),
+          (
+            ContactTab.experience,
+            lang.t('شاركنا تجربتك', 'Sharekna tagrobtak'),
+            AppColors.cyan,
+          ),
+          (
+            ContactTab.business,
+            lang.t('بيزنس ومؤثرين', 'Business w Influencers'),
+            AppColors.sun,
+          ),
+        ].indexed) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(
+            child: _TabButton(
+              label: label,
+              color: color,
+              selected: _tab == tab,
+              onTap: () => setState(() {
+                _tab = tab;
+                _error = null;
+              }),
+            ),
+          ),
+        ],
       ],
-      selected: _tab,
-      onSelect: (t) => setState(() {
-        _tab = t;
-        _error = null;
-      }),
     );
 
     final Widget topic = switch (_tab) {
@@ -154,7 +164,38 @@ class _ContactPageState extends State<ContactPage> {
       ),
     };
 
-    final form = PanelCard(
+    final send = Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: SizedBox(
+        width: 180,
+        child: GameButton(
+          key: const ValueKey('contact-send'),
+          height: 48,
+          radius: 999,
+          depth: 4,
+          color: AppColors.press,
+          onTap: _send,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                lang.t('ابعت', 'Eb3at'),
+                style: AppText.display(20, height: 1.1, color: Colors.white),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                lang.ar ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
+                size: 19,
+                color: Colors.white,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final form = DesignPanel(
+      footer: send,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -172,7 +213,7 @@ class _ContactPageState extends State<ContactPage> {
                     autofillHints: const [AutofillHints.name],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: SahsahField(
                     fieldKey: const ValueKey('contact-email'),
@@ -203,7 +244,7 @@ class _ContactPageState extends State<ContactPage> {
               fieldKey: const ValueKey('contact-message'),
               label: _tab == ContactTab.experience
                   ? lang.t('رأيك', 'Ra2yak')
-                  : lang.t('رسالتك', 'Resaltak'),
+                  : lang.t('احكيلنا حصل إيه', 'E7kelna 7asal eh'),
               optional: _tab == ContactTab.experience,
               controller: _message,
               maxLines: 3,
@@ -211,62 +252,103 @@ class _ContactPageState extends State<ContactPage> {
               onChanged: (_) => _clearError(),
             ),
             FormError(_error),
-            const SizedBox(height: 14),
-            GameButton(
-              height: 52,
-              radius: 16,
-              color: AppColors.play,
-              onTap: _send,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons600.send,
-                    size: 19,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    lang.t('ابعت', 'Eb3at'),
-                    style: AppText.sans(
-                      17,
-                      weight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
     );
 
+    const side = _Side();
+
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = box.maxWidth > 700;
-        return Column(
+        if (roomForPanels(box)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: 48, child: tabs),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 3, child: form),
+                    const SizedBox(width: 14),
+                    const Expanded(flex: 2, child: side),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            tabs,
-            const SizedBox(height: 16),
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(width: 250, child: _ReachUs()),
-                  const SizedBox(width: 16),
-                  Expanded(child: form),
-                ],
-              )
-            else ...[
-              const _ReachUs(),
-              const SizedBox(height: 14),
-              form,
-            ],
+            SizedBox(height: 48, child: tabs),
+            const SizedBox(height: 14),
+            form,
+            const SizedBox(height: 14),
+            side,
+            const SizedBox(height: 8),
           ],
         );
+        return box.hasBoundedHeight
+            ? SingleChildScrollView(child: column)
+            : column;
       },
+    );
+  }
+}
+
+/// One of the three ways in, as the design's big coloured buttons; the
+/// chosen one stands up on its drop, the others sit back paler.
+class _TabButton extends StatelessWidget {
+  const _TabButton({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = selected ? color : Color.lerp(color, Colors.white, 0.45)!;
+    return Pressable(
+      semanticLabel: label,
+      selected: selected,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: motionFor(context, const Duration(milliseconds: 160)),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected
+                ? AppColors.ink
+                : AppColors.ink.withValues(alpha: 0.5),
+            width: 4,
+          ),
+          boxShadow: [inkDrop(selected ? 5 : 2)],
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: AppText.sans(
+              18,
+              weight: FontWeight.w800,
+              color: AppColors.inkOn(fill),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -351,120 +433,151 @@ class _Rating extends StatelessWidget {
   }
 }
 
-/// Artwork with "talk to us" and the social accounts.
-class _ReachUs extends StatelessWidget {
-  const _ReachUs();
+/// The side panel: where to reach the team while the inbox isn't open
+/// (the social accounts), and how a game goes, for the first question
+/// everyone asks.
+class _Side extends StatelessWidget {
+  const _Side();
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final radius = BorderRadius.circular(22);
-    return Container(
-      height: 250,
+    final socials = LayoutBuilder(
+      builder: (context, box) {
+        // Full 48px circles; the gaps give way first on a narrow panel.
+        final gap =
+            ((box.maxWidth - Social.values.length * 48) /
+                    (Social.values.length - 1))
+                .clamp(0.0, 10.0);
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final social in Social.values) ...[
+                if (social != Social.values.first) SizedBox(width: gap),
+                Pressable(
+                  semanticLabel: social.label,
+                  link: true,
+                  onTap: () => openExternal(social.url),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.ink, width: 3),
+                    ),
+                    child: SocialIcon(social, size: 20, color: AppColors.ink),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+
+    Widget card({
+      required Color color,
+      required IconData icon,
+      required String title,
+      required String body,
+      Widget? foot,
+    }) => Container(
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        borderRadius: radius,
+        color: color,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.ink, width: 3),
-        boxShadow: [inkDrop(5)],
+        boxShadow: [inkDrop(4)],
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const CoverAsset(
-              BrandImages.contact,
-              alignment: Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 22, color: AppColors.ink),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppText.sans(
+                    17,
+                    weight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            body,
+            style: AppText.sans(
+              13,
+              weight: FontWeight.w600,
+              color: AppColors.ink,
+              height: 1.4,
             ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [AppColors.card, Color(0x0022160E)],
-                  stops: [0.35, 1],
+          ),
+          if (foot != null) ...[const SizedBox(height: 10), foot],
+        ],
+      ),
+    );
+
+    return DesignPanel(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          card(
+            color: AppColors.green,
+            icon: LucideIcons600.messageCircle,
+            title: lang.t('كلمنا على السوشيال', 'Kalemna 3al social'),
+            // Sending isn't open yet (the form says so), so this points at
+            // the accounts instead of promising a reply time.
+            body: lang.t(
+              'لحد ما صندوق الرسايل يشتغل، ابعتلنا هناك.',
+              'Le7ad ma sandoo2 el rasayel yeshtaghal, eb3atlena henak.',
+            ),
+            foot: socials,
+          ),
+          const SizedBox(height: 12),
+          card(
+            color: AppColors.sun,
+            icon: LucideIcons600.circleHelp,
+            title: lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
+            body: lang.t(
+              'اختاروا ٦ فئات، سمّوا الفريقين، والأعلى نقط يكسب.',
+              'Ekhtaro 6 fe2at, sammo el fare2ein, wel a3la no2at yeksab.',
+            ),
+            foot: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GameButton(
+                key: const ValueKey('contact-how-to'),
+                height: 44,
+                radius: 999,
+                depth: 3,
+                color: Colors.white,
+                onTap: () => showHowToPlay(context),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    lang.t('اعرف أكتر', 'E3raf aktar'),
+                    style: AppText.sans(
+                      15,
+                      weight: FontWeight.w800,
+                      color: AppColors.ink,
+                    ),
+                  ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    lang.t('كلمنا', 'Kalemna'),
-                    style: AppText.display(
-                      32,
-                      height: 1.1,
-                      color: AppColors.ivory,
-                    ),
-                  ),
-                  // Sending isn't open yet (the form says so), so this points
-                  // at the icons just below instead of promising. It gives
-                  // up lines first when the panel is short.
-                  Flexible(
-                    child: Text(
-                      lang.t(
-                        'لحد ما صندوق الرسايل يشتغل، كلمنا على السوشيال.',
-                        'Le7ad ma sandoo2 el rasayel yeshtaghal, kallemna 3al social.',
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.sans(
-                        13,
-                        color: AppColors.ivory.withValues(alpha: 0.75),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Full 48px circles; the gaps give way first on a narrow panel.
-                  LayoutBuilder(
-                    builder: (context, box) {
-                      final gap =
-                          ((box.maxWidth - Social.values.length * 48) /
-                                  (Social.values.length - 1))
-                              .clamp(0.0, 8.0);
-                      return FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final social in Social.values) ...[
-                              if (social != Social.values.first)
-                                SizedBox(width: gap),
-                              // One named link, a full 48px target.
-                              Pressable(
-                                semanticLabel: social.label,
-                                link: true,
-                                onTap: () => openExternal(social.url),
-                                child: Container(
-                                  width: 48,
-                                  height: 48,
-                                  alignment: Alignment.center,
-                                  decoration: paperDecoration(
-                                    shape: BoxShape.circle,
-                                    border: 2.5,
-                                    drop: 3,
-                                  ),
-                                  child: SocialIcon(
-                                    social,
-                                    size: 20,
-                                    color: AppColors.ink,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,4 +1,3 @@
-import 'game_rules.dart';
 
 /// Token packs (`TOKEN_PRESETS` in the prototype). One token is one game.
 /// The production price is 100 EGP a token
@@ -9,15 +8,10 @@ const tokenPacks = [1, 2, 5];
 /// The pack marked "most popular".
 const featuredPack = 2;
 
-/// Price of a pack in EGP. Gifts are always [giftDiscount] off. Rounded to
-/// piastres like the prototype's `orderTotal`.
-double packPrice(int count, {bool gift = false}) {
-  final list = count * tokenPrice * (gift ? 1 - giftDiscount : 1);
-  return (list * 100).round() / 100;
-}
-
-/// Price without any discount, for the struck-through "was" price.
-int packListPrice(int count) => count * tokenPrice;
+/// Price of a bundle in EGP, as the website charges it. In the app the
+/// store's verified price is the one charged (ADR 0009); this is what the
+/// store prices aim to match.
+double packPrice(int count) => (count * tokenPrice).toDouble();
 
 /// Digits only, without the +20 country code or the leading 0.
 String normalizeEgyptianMobile(String raw) => raw
