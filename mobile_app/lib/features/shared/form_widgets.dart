@@ -7,6 +7,7 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../game/ui/game_ui.dart';
 import '../../core/ui/motion.dart';
+import '../../core/ui/paper_scroll.dart';
 
 /// Labelled text field in the app's dark style.
 class SahsahField extends StatelessWidget {
@@ -228,15 +229,48 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Inline error under a form, read out by screen readers.
-class FormError extends StatelessWidget {
+/// Inline error under a form, read out by screen readers. A new message
+/// scrolls itself into view: in a panel on a landscape phone it sits under
+/// the fold, and a refused send looked like nothing happened.
+class FormError extends StatefulWidget {
   const FormError(this.message, {super.key});
 
   final String? message;
 
   @override
+  State<FormError> createState() => _FormErrorState();
+}
+
+class _FormErrorState extends State<FormError> {
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(FormError old) {
+    super.didUpdateWidget(old);
+    if (widget.message != old.message) _reveal();
+  }
+
+  void _reveal() {
+    if (widget.message == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        // At the foot of the view, so the fields above it show too.
+        alignment: 1,
+        duration: motionFor(context, const Duration(milliseconds: 250)),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final text = message;
+    final text = widget.message;
     if (text == null) return const SizedBox.shrink();
     // A light red on dark; the website's error red on paper.
     final red = context.onPaper
@@ -379,7 +413,7 @@ Future<void> showNoticeSheet(
 /// The final design's page panel: white (or [color]) with a 4px navy
 /// outline and a hard navy drop. Its content scrolls when it doesn't fit
 /// (big text, the keyboard up); with no height to fill it simply stacks.
-class DesignPanel extends StatelessWidget {
+class DesignPanel extends StatefulWidget {
   const DesignPanel({
     super.key,
     required this.child,
@@ -399,7 +433,21 @@ class DesignPanel extends StatelessWidget {
   final Widget? footer;
 
   @override
+  State<DesignPanel> createState() => _DesignPanelState();
+}
+
+class _DesignPanelState extends State<DesignPanel> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final DesignPanel(:child, :color, :border, :padding, :footer) = widget;
     final text = AppColors.inkOn(color);
     return Container(
       decoration: BoxDecoration(
@@ -429,7 +477,10 @@ class DesignPanel extends StatelessWidget {
                     ),
                   );
                 }
-                final scroll = SingleChildScrollView(
+                // Shows that it scrolls: fields cut off at the fold looked
+                // like the whole form.
+                final scroll = PaperScroll(
+                  controller: _scroll,
                   padding: padding,
                   child: child,
                 );
