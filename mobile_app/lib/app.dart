@@ -58,8 +58,12 @@ class _SahsahAppState extends State<SahsahApp> {
     _lang.addListener(_loadCatalog);
     // The room this phone runs, as the server has it now.
     _game.refresh();
-    _game.session.renewIfDue();
+    _game.session.loadMode().whenComplete(_game.session.renewIfDue);
+    // Timers sleep with the app; a token due meanwhile is renewed on return.
+    _lifecycle = AppLifecycleListener(onResume: _game.session.renewIfDue);
   }
+
+  late final AppLifecycleListener _lifecycle;
 
   /// The catalogue and the game's questions follow the app's language
   /// (Franco where the content has it).
@@ -71,6 +75,7 @@ class _SahsahAppState extends State<SahsahApp> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _lang.removeListener(_loadCatalog);
     if (widget.catalog == null) _catalog.dispose();
     if (widget.api == null) _api.close();

@@ -1,4 +1,3 @@
-
 /// Token packs (`TOKEN_PRESETS` in the prototype). One token is one game.
 /// The production price is 100 EGP a token
 /// (`docs/database/commerce-design.md`), not the prototype's 10 EGP.
@@ -13,8 +12,14 @@ const featuredPack = 2;
 /// store prices aim to match.
 double packPrice(int count) => (count * tokenPrice).toDouble();
 
+/// Eastern Arabic digits (٠–٩) as ASCII, the way the API wants them.
+String westernDigits(String raw) => raw.replaceAllMapped(
+  RegExp('[٠-٩]'),
+  (m) => '${m[0]!.codeUnitAt(0) - 0x0660}',
+);
+
 /// Digits only, without the +20 country code or the leading 0.
-String normalizeEgyptianMobile(String raw) => raw
+String normalizeEgyptianMobile(String raw) => westernDigits(raw)
     .replaceAll(RegExp(r'\D'), '')
     .replaceFirst(RegExp(r'^20'), '')
     .replaceFirst(RegExp(r'^0'), '');

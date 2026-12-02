@@ -23,6 +23,7 @@ void main() {
         '010 1234 5678',
         '+201512345678',
         '1112345678',
+        '٠١٢٠ ١٢٣ ٤٥٦٧',
       ]) {
         expect(isEgyptianMobile(ok), isTrue, reason: ok);
       }
