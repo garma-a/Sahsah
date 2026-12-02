@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../core/i18n/lang.dart';
+import '../../core/session/host_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/game_button.dart';
 import '../../core/ui/surfaces.dart';
@@ -10,13 +11,15 @@ import '../../data/shop.dart';
 import '../game/room_route.dart';
 import '../game/game_controller.dart';
 import '../game/setup_screen.dart';
+import '../game/sign_in_sheet.dart';
 import '../game/ui/game_ui.dart' show teamColors;
 import '../shared/form_widgets.dart';
 
 /// Account, as the final design lays it out: who's playing over a strip
 /// of what this phone knows, the game to pick up again, and signing in
-/// with a WhatsApp code. Accounts aren't in the backend yet, so the strip
-/// says "guest" and sending the code explains that instead of pretending.
+/// with a WhatsApp code. The code only goes out when the server runs
+/// phone sign-in (ADR 0026); in preview mode sending it says it's coming,
+/// rather than pretending.
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});
 
@@ -49,6 +52,11 @@ class _AccountPageState extends State<AccountPage> {
     }
     setState(() => _error = error);
     if (error != null) return;
+    final session = context.game.session;
+    if (session.phoneMode) {
+      showSignInSheet(context, session, name: _name.text, phone: _phone.text);
+      return;
+    }
     showNoticeSheet(
       context,
       icon: LucideIcons600.messageCircle,
@@ -66,7 +74,16 @@ class _AccountPageState extends State<AccountPage> {
 
   @override
   Widget build(BuildContext context) {
+    final session = context.game.session;
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => _build(context, session),
+    );
+  }
+
+  Widget _build(BuildContext context, HostSession session) {
     final lang = context.lang;
+    final signedIn = session.phoneMode && session.signedIn;
 
     final sendCode = GameButton(
       height: 52,
@@ -99,76 +116,118 @@ class _AccountPageState extends State<AccountPage> {
       ),
     );
 
-    final signIn = DesignPanel(
-      footer: sendCode,
-      child: AutofillGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              lang.t('سجّل دخولك', 'Sagel dokhoolak'),
-              style: AppText.display(22, height: 1.2, color: AppColors.ink),
+    final signIn = signedIn
+        ? DesignPanel(
+            footer: GameButton(
+              key: const ValueKey('account-sign-out'),
+              height: 48,
+              radius: 999,
+              depth: 4,
+              color: Colors.white,
+              onTap: session.signOut,
+              child: Text(
+                lang.t('اخرج من الحساب', 'Okhrog men el 7esab'),
+                style: AppText.sans(16, weight: FontWeight.w800),
+              ),
             ),
-            const SizedBox(height: 8),
-            for (final (icon, text) in [
-              (
-                LucideIcons.coins,
-                lang.t('رصيدك يفضل معاك', 'Rasidak yefdal ma3ak'),
-              ),
-              (
-                LucideIcons.history,
-                lang.t(
-                  'ألعابك تتحفظ على أي موبايل',
-                  'Al3abak tet7efez 3ala ay mobile',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  lang.t('إنت مسجّل', 'Enta msagel'),
+                  style: AppText.display(22, height: 1.2, color: AppColors.ink),
                 ),
-              ),
-              (
-                LucideIcons.gift,
-                lang.t('تستلم هدايا من صحابك', 'Testelem hadaya men s7abak'),
-              ),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 16, color: AppColors.pressDeep),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: AppText.sans(14, weight: FontWeight.w600),
+                const SizedBox(height: 8),
+                Text(
+                  lang.t(
+                    'ألعابك على الحساب ده بتفضل معاك على أي موبايل تسجّل منه.',
+                    'Al3abak 3al 7esab da betefdal ma3ak 3ala ay mobile tesagel meno.',
+                  ),
+                  style: AppText.sans(14, weight: FontWeight.w600),
+                ),
+              ],
+            ),
+          )
+        : DesignPanel(
+            footer: sendCode,
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    lang.t('سجّل دخولك', 'Sagel dokhoolak'),
+                    style: AppText.display(
+                      22,
+                      height: 1.2,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final (icon, text) in [
+                    (
+                      LucideIcons.coins,
+                      lang.t('رصيدك يفضل معاك', 'Rasidak yefdal ma3ak'),
+                    ),
+                    (
+                      LucideIcons.history,
+                      lang.t(
+                        'ألعابك تتحفظ على أي موبايل',
+                        'Al3abak tet7efez 3ala ay mobile',
                       ),
                     ),
-                  ],
-                ),
+                    (
+                      LucideIcons.gift,
+                      lang.t(
+                        'تستلم هدايا من صحابك',
+                        'Testelem hadaya men s7abak',
+                      ),
+                    ),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          Icon(icon, size: 16, color: AppColors.pressDeep),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              text,
+                              style: AppText.sans(14, weight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  SahsahField(
+                    fieldKey: const ValueKey('account-name'),
+                    label: lang.t('الاسم', 'El esm'),
+                    controller: _name,
+                    maxLength: 40,
+                    autofillHints: const [AutofillHints.name],
+                  ),
+                  const SizedBox(height: 10),
+                  SahsahField(
+                    fieldKey: const ValueKey('account-phone'),
+                    label: lang.t('رقم الموبايل', 'Raqam el mobile'),
+                    controller: _phone,
+                    hint: '010 000 0000',
+                    ltr: true,
+                    keyboardType: TextInputType.phone,
+                    maxLength: 16,
+                    autofillHints: const [AutofillHints.telephoneNumber],
+                  ),
+                  FormError(_error),
+                ],
               ),
-            const SizedBox(height: 10),
-            SahsahField(
-              fieldKey: const ValueKey('account-name'),
-              label: lang.t('الاسم', 'El esm'),
-              controller: _name,
-              maxLength: 40,
-              autofillHints: const [AutofillHints.name],
             ),
-            const SizedBox(height: 10),
-            SahsahField(
-              fieldKey: const ValueKey('account-phone'),
-              label: lang.t('رقم الموبايل', 'Raqam el mobile'),
-              controller: _phone,
-              hint: '010 000 0000',
-              ltr: true,
-              keyboardType: TextInputType.phone,
-              maxLength: 16,
-              autofillHints: const [AutofillHints.telephoneNumber],
-            ),
-            FormError(_error),
-          ],
-        ),
-      ),
-    );
+          );
 
     const resume = _Resume();
-    const strip = _Strip();
+    final strip = _Strip(
+      name: signedIn ? session.displayName : null,
+      phone: signedIn ? session.phone : null,
+    );
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -213,7 +272,11 @@ class _AccountPageState extends State<AccountPage> {
 /// Who's playing, and what this phone knows: the balance (free while the
 /// shop is closed), the game in progress, and where games are kept.
 class _Strip extends StatelessWidget {
-  const _Strip();
+  const _Strip({this.name, this.phone});
+
+  /// The signed-in player; null for a guest.
+  final String? name;
+  final String? phone;
 
   @override
   Widget build(BuildContext context) {
@@ -245,11 +308,14 @@ class _Strip extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                lang.t('ضيف', 'Deif'),
+                name ?? lang.t('ضيف', 'Deif'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppText.display(22, height: 1.15, color: AppColors.ink),
               ),
               Text(
-                lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
+                phone ?? lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
+                textDirection: phone == null ? null : TextDirection.ltr,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.sans(13, weight: FontWeight.w700),
