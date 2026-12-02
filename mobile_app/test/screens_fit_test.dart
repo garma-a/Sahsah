@@ -5,8 +5,10 @@ import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/ui/tablet_scale.dart';
+import 'package:sahsah_mobile/features/shell/ticker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'home_test.dart' show openMoreFromHome;
 import 'game_flow_test.dart' show settle;
 import 'screen_reader_test.dart' show pickBoard, press;
 import 'sound_test.dart' show FakeSound;
@@ -64,10 +66,10 @@ void main() {
       await pump(tester, size, text);
 
       // A game with acting in it: "خمّن المكان" ends with charades.
-      await press(tester, RegExp('^ابدأ لعبة'));
+      await press(tester, RegExp('^العب!'));
       await pickBoard(tester);
       await press(tester, 'التالي');
-      await press(tester, 'ابدأ اللعبة');
+      await press(tester, 'افتح الغرفة');
       // The lobby: no players joined, so the game starts at once.
       await press(tester, 'ابدأ اللعبة');
       await press(tester, RegExp('^خمّن المكان، باقي'));
@@ -79,7 +81,7 @@ void main() {
       await press(tester, 'خروج');
       await press(tester, 'اخرج');
 
-      await press(tester, 'المزيد');
+      await openMoreFromHome(tester);
       await tester.scrollUntilVisible(
         find.bySemanticsLabel('Instagram'),
         200,
@@ -101,11 +103,9 @@ void main() {
     await pump(tester, const Size(1280, 800), 1);
     final scale = TabletScale.scaleFor(const Size(1280, 800));
     expect(scale, closeTo(1280 / 892, 0.001));
-    // The top bar's language pill is 44px tall in the layout, and drawn
-    // that much bigger.
-    final pill = tester.getRect(
-      find.bySemanticsLabel('Switch to Franco'),
-    );
-    expect(pill.height, closeTo(44 * scale, 0.5));
+    // The news strip is 29px tall in the layout (26 and its 3px rule),
+    // and drawn that much bigger.
+    final strip = tester.getRect(find.byType(NewsTicker));
+    expect(strip.height, closeTo((tickerHeight + 3) * scale, 0.5));
   });
 }

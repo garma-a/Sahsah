@@ -41,7 +41,7 @@ void main() {
   }
 
   Future<void> toTeams(WidgetTester tester) async {
-    await press(tester, RegExp('^ابدأ لعبة'));
+    await press(tester, RegExp('^العب!'));
     await pickBoard(tester);
     await press(tester, 'التالي');
   }
@@ -50,7 +50,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final (server, game) = await pump(tester, signedIn: false);
     await toTeams(tester);
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     expect(find.text('قبل ما نبدأ'), findsOneWidget);
 
     // A wrong code says so, and nothing starts.
@@ -90,7 +90,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final (server, game) = await pump(tester);
     await toTeams(tester);
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     // The lobby: no players joined, so the game starts at once.
     await press(tester, 'ابدأ اللعبة');
     await press(tester, RegExp('^خمّن المكان، باقي'));
@@ -117,7 +117,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pump(tester);
     await toTeams(tester);
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     // The lobby: no players joined, so the game starts at once.
     await press(tester, 'ابدأ اللعبة');
     await press(tester, RegExp('^خمّن المكان، باقي'));
@@ -133,7 +133,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final (_, game) = await pump(tester);
     await toTeams(tester);
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     // The lobby: no players joined, so the game starts at once.
     await press(tester, 'ابدأ اللعبة');
     await press(tester, RegExp('^خمّن الكلمة من الإيموجي، باقي'));
@@ -153,7 +153,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final (server, game) = await pump(tester);
     await toTeams(tester);
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
 
     // The code to join with, as digits and as a big QR of the join link.
     expect(find.text('١٠٠٠٠٠'), findsOneWidget);
@@ -223,7 +223,7 @@ void main() {
     await settle(tester);
 
     // A wrong code says so; the right one opens the room's teams.
-    await press(tester, 'ادخل بكود');
+    await press(tester, 'معاك كود؟ ادخل');
     await tester.enterText(find.byKey(const ValueKey('join-code')), '999999');
     await settle(tester);
     await tester.tap(find.text('ادخل'));
@@ -330,7 +330,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final (server, game) = await pump(tester);
     await toTeams(tester);
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     final ali = server.addPlayer('علي');
     await settle(tester);
     expect(find.text('علي'), findsOneWidget);
@@ -359,7 +359,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final (server, _) = await pump(tester);
     await toTeams(tester);
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     final player = server.addPlayer('لاعب تجربة');
     await settle(tester);
 

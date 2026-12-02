@@ -1,27 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'backdrops.dart';
 import 'surfaces.dart';
 
-/// The fixed page background, as the final design lays it: cream behind
-/// the menus, navy behind the game. A [backdrop] picture (the design's
-/// sketched Cairo scenes) goes under a cream or navy wash, so the page
-/// stays calm enough to read on.
-///
-/// Menus pass `decorated: true`; game screens pass false for the navy
-/// stage.
+/// The fixed page background, as the final design lays it: a sketched
+/// Cairo scene ([Backdrop]) under a cream wash behind the menus and a navy
+/// one behind the game. Without a [backdrop], plain cream (menus,
+/// `decorated: true`) or plain navy (the game).
 class BrandBackground extends StatelessWidget {
   const BrandBackground({super.key, this.decorated = true, this.backdrop});
 
   final bool decorated;
-
-  /// An image asset drawn behind the wash; none yet.
-  final String? backdrop;
+  final Backdrop? backdrop;
 
   @override
   Widget build(BuildContext context) {
-    final ground = decorated ? AppColors.brandCream : AppColors.navy;
     final art = backdrop;
+    final ground =
+        art?.ground ?? (decorated ? AppColors.brandCream : AppColors.navy);
     return IgnorePointer(
       child: RepaintBoundary(
         child: DecoratedBox(
@@ -30,14 +27,9 @@ class BrandBackground extends StatelessWidget {
             image: art == null
                 ? null
                 : DecorationImage(
-                    image: AssetImage(art),
+                    image: AssetImage(art.image),
                     fit: BoxFit.cover,
-                    // The design's wash: 35% cream on the menus, most of
-                    // the way to navy on the stage.
-                    colorFilter: ColorFilter.mode(
-                      ground.withValues(alpha: decorated ? 0.35 : 0.8),
-                      BlendMode.srcOver,
-                    ),
+                    colorFilter: ColorFilter.mode(art.wash, BlendMode.srcOver),
                   ),
           ),
           child: const SizedBox.expand(),

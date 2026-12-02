@@ -40,6 +40,10 @@ Future<void> pickBoard(WidgetTester tester) async {
     matching: find.byType(Scrollable),
   );
   for (final name in fakeBoardNames) {
+    // The shelf is one sideways row, and picking one can scroll it past
+    // the next: look from the start each time.
+    tester.state<ScrollableState>(list.first).position.jumpTo(0);
+    await tester.pump();
     await tester.scrollUntilVisible(
       find.bySemanticsLabel(name),
       120,
@@ -76,15 +80,15 @@ void main() {
     expect(lang.ar, isTrue);
 
     // Setup: posters can be picked and unpicked by ear.
-    await press(tester, RegExp('^ابدأ لعبة'));
+    await press(tester, RegExp('^العب!'));
     await pickBoard(tester);
-    expect(find.text('٦ من ٦ فئات'), findsOneWidget);
+    expect(find.text('٦/٦'), findsOneWidget);
     await press(tester, 'موسيقى مصرية');
-    expect(find.text('٥ من ٦ فئات'), findsOneWidget);
+    expect(find.text('٥/٦'), findsOneWidget);
     await press(tester, 'موسيقى مصرية');
-    expect(find.text('٦ من ٦ فئات'), findsOneWidget);
+    expect(find.text('٦/٦'), findsOneWidget);
     await press(tester, 'التالي');
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     // The lobby: no players joined, so the game starts at once.
     await press(tester, 'ابدأ اللعبة');
 
@@ -121,7 +125,7 @@ void main() {
       ),
     );
     await settle(tester);
-    await press(tester, 'المتجر');
+    await press(tester, RegExp(r'المتجر$'));
 
     // Three buttons, three different things, none just "buy".
     expect(find.bySemanticsLabel('اشتري'), findsNothing);

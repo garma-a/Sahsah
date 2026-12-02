@@ -34,6 +34,7 @@ flutter:
     - assets/sfx/
     - assets/logo/
     - assets/cinema/
+    - assets/backdrops/
   fonts:
     - family: Alfa Slab One
       fonts:

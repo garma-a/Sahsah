@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/i18n/lang.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/backdrops.dart';
 import '../../../core/ui/brand_background.dart';
+import '../../shell/ticker.dart';
 import '../../../core/ui/game_button.dart';
 import '../../../core/ui/pressable.dart';
 import '../game_controller.dart';
@@ -21,9 +23,18 @@ class GameScaffold extends StatelessWidget {
     required this.child,
     this.bottom,
     this.tv = false,
+    this.backdrop,
+    this.ticker = false,
   });
 
   final Widget child;
+
+  /// The screen's sketched scene; a cream one also turns the default text
+  /// navy.
+  final Backdrop? backdrop;
+
+  /// The design's news strip across the top (setup, as on the menus).
+  final bool ticker;
 
   /// Stage [child] on the retro TV.
   final bool tv;
@@ -37,26 +48,45 @@ class GameScaffold extends StatelessWidget {
   }
 
   Widget _frame(BuildContext context) {
+    final cream = backdrop?.cream ?? false;
+    Widget body = SafeArea(
+      top: !ticker,
+      bottom: bottom == null,
+      child: tv
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
+              child: RetroScreen(child: child),
+            )
+          : child,
+    );
+    if (cream) {
+      body = DefaultTextStyle.merge(
+        style: const TextStyle(color: AppColors.ink),
+        child: IconTheme.merge(
+          data: const IconThemeData(color: AppColors.ink),
+          child: body,
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.deep,
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          const Positioned.fill(child: BrandBackground(decorated: false)),
+          Positioned.fill(
+            child: BrandBackground(decorated: false, backdrop: backdrop),
+          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: SafeArea(
-                  bottom: bottom == null,
-                  child: tv
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
-                          child: RetroScreen(child: child),
-                        )
-                      : child,
+              if (ticker)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.paddingOf(context).top,
+                  ),
+                  child: const NewsTicker(),
                 ),
-              ),
+              Expanded(child: body),
               // The bar's background runs edge to edge; its content stays
               // clear of camera cutouts and the system bar.
               if (bottom != null)

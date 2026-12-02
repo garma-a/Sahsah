@@ -4,7 +4,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../i18n/lang.dart';
 import '../theme/app_theme.dart';
 import 'category_cover.dart';
-import 'retro.dart';
 import 'motion.dart';
 
 abstract final class BrandImages {
@@ -15,22 +14,24 @@ abstract final class BrandImages {
   static const contact = 'assets/img/contact.webp';
 }
 
-/// The brand mark: the stacked retro "صح صح" ([RetroLogo]), [size] tall.
+/// The brand mark: the final design's Logo B, as the website shows it
+/// (`public/brand/logo-b.webp`, 640×692), [size] tall.
 class Logo extends StatelessWidget {
   const Logo({super.key, this.size = 40});
 
   /// Height of the mark.
   final double size;
 
-  /// The client's retro logo, as the website shows it
-  /// (`public/brand/logo-retro.svg`), turned a little like a sticker.
   @override
-  Widget build(BuildContext context) => Transform.rotate(
-    angle: -0.05,
-    child: SvgPicture.asset(
-      'assets/logo/logo-retro.svg',
+  Widget build(BuildContext context) => Semantics(
+    label: 'صحصح',
+    image: true,
+    child: Image.asset(
+      'assets/logo/logo-b.webp',
       height: size,
-      semanticsLabel: 'صحصح',
+      width: size * 640 / 692,
+      // Drawn at the size it shows, not the file's 640px.
+      cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
     ),
   );
 }
