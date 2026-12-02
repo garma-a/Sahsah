@@ -13,7 +13,9 @@ class LangController extends ChangeNotifier {
 
   static Future<LangController> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(storageKey) == 'en' ? Lang.en : Lang.ar;
+    // Franco first, as the app's final design is written; Arabic once
+    // chosen.
+    final saved = prefs.getString(storageKey) == 'ar' ? Lang.ar : Lang.en;
     return LangController(saved, prefs);
   }
 

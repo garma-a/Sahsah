@@ -40,7 +40,9 @@ Future<void> settle(WidgetTester tester) async {
 Future<void> tapText(WidgetTester tester, String text) async {
   final finder = find.text(text).first;
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
-  await tester.pump();
+  // A list ignores taps while it's still scrolling (a field that just took
+  // focus scrolls itself into view), so let it come to rest first.
+  await settle(tester);
   await tester.tap(finder);
   await settle(tester);
 }
@@ -73,7 +75,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tapText(tester, 'EN');
+    await tapText(tester, 'Franco');
 
     expect(find.text('Yalla nel3ab?'), findsOneWidget);
     expect(find.text('عربي'), findsOneWidget);

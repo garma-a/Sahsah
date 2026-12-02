@@ -8,7 +8,6 @@ import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
 import '../../core/ui/pressable.dart';
-import '../../core/ui/surfaces.dart';
 import 'app_route.dart';
 
 /// Game top bar: logo at the start, language and token wallet at the end.
@@ -98,7 +97,8 @@ class _HomeLogo extends StatelessWidget {
   }
 }
 
-/// Round glass button that switches Arabic ↔ Franco.
+/// The final design's language pill: white, a navy outline, the other
+/// language's name. A 44px target around the 36px pill.
 class LangToggle extends StatelessWidget {
   const LangToggle({super.key});
 
@@ -106,21 +106,33 @@ class LangToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     return Pressable(
-      semanticLabel: lang.t('Switch to English (Franco)', 'غيّر للعربي'),
+      semanticLabel: lang.t('Switch to Franco', 'غيّر للعربي'),
       onTap: lang.toggle,
-      child: Container(
+      child: SizedBox(
         height: 44,
-        constraints: const BoxConstraints(minWidth: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: glassDecoration(
-          radius: BorderRadius.circular(999),
-          shadow: false,
-        ),
         child: Center(
           widthFactor: 1,
-          child: Text(
-            lang.ar ? 'EN' : 'عربي',
-            style: AppText.sans(14, weight: FontWeight.w700),
+          child: Container(
+            height: 36,
+            constraints: const BoxConstraints(minWidth: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.ink, width: 3),
+            ),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                lang.ar ? 'Franco' : 'عربي',
+                style: AppText.sans(
+                  15,
+                  weight: FontWeight.w800,
+                  color: AppColors.ink,
+                  height: 1,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -151,27 +163,29 @@ class TokenWallet extends StatelessWidget {
               'Rasidak $tokens token, eshtery tokens',
             ),
       onTap: () => ShellNav.of(context).go(AppRoute.shop),
+      // The final design's tokens badge: yellow, a navy outline.
       child: Container(
         height: 44,
         padding: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: glassDecoration(
-          radius: BorderRadius.circular(999),
-          shadow: false,
+        decoration: BoxDecoration(
+          color: AppColors.sun,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.ink, width: 3),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 32,
+              height: 32,
               decoration: const BoxDecoration(
-                color: AppColors.gold,
+                color: AppColors.ink,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 LucideIcons600.coins,
-                size: 18,
-                color: AppColors.forest,
+                size: 17,
+                color: AppColors.sun,
               ),
             ),
             const SizedBox(width: 8),
@@ -184,15 +198,15 @@ class TokenWallet extends StatelessWidget {
                         lang.t('اللعب مجاني', 'El le3b magany'),
                         style: AppText.sans(
                           15,
-                          weight: FontWeight.w700,
-                          color: AppColors.gold,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
                           height: 1,
                         ),
                       )
                     : Text(
                         lang.toAr(tokens),
                         textDirection: TextDirection.ltr,
-                        style: AppText.num(20, height: 1),
+                        style: AppText.num(20, height: 1, color: AppColors.ink),
                       ),
               ),
             ),
@@ -205,17 +219,14 @@ class TokenWallet extends StatelessWidget {
               Container(
                 width: 26,
                 height: 26,
-                decoration: BoxDecoration(
-                  color: AppColors.gold.withValues(alpha: 0.18),
+                decoration: const BoxDecoration(
+                  color: AppColors.ink,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.gold.withValues(alpha: 0.5),
-                  ),
                 ),
                 child: const Icon(
                   LucideIcons600.plus,
                   size: 15,
-                  color: AppColors.gold,
+                  color: AppColors.sun,
                 ),
               ),
             ],

@@ -73,73 +73,86 @@ class PromoBanner extends StatelessWidget {
                   horizontal: 20 * scale,
                   vertical: 16 * scale,
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // The banner's own label reads these; the button
-                    // stays its own stop.
-                    ExcludeSemantics(
-                      child: Text(
-                        promo.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.display(
-                          30 * scale,
-                          color: ink,
-                          height: 1.15,
-                        ).copyWith(shadows: lift),
-                      ),
-                    ),
-                    SizedBox(height: 6 * scale),
-                    ExcludeSemantics(
-                      child: Text(
-                        promo.body,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.sans(
-                          14 * scale,
-                          color: ink,
-                          height: 1.45,
-                        ).copyWith(shadows: lift),
-                      ),
-                    ),
-                    SizedBox(height: 12 * scale),
-                    GameButton(
-                      // Hugs its words rather than spanning the column.
-                      width: ctaWidth,
-                      height: 42 * scale,
-                      radius: 999,
-                      depth: 4,
-                      // Yellow on yellow would vanish: ink on the discount.
-                      color: paper ? AppColors.ink : AppColors.gold,
-                      semanticLabel: promo.cta,
-                      onTap: onAction,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12 * scale),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                promo.cta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: ctaStyle,
+                // With big system text the words may not fit the banner's
+                // height: they shrink together rather than spill out.
+                child: LayoutBuilder(
+                  builder: (context, inner) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SizedBox(
+                      width: inner.maxWidth,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // The banner's own label reads these; the button
+                          // stays its own stop.
+                          ExcludeSemantics(
+                            child: Text(
+                              promo.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.display(
+                                30 * scale,
+                                color: ink,
+                                height: 1.15,
+                              ).copyWith(shadows: lift),
+                            ),
+                          ),
+                          SizedBox(height: 6 * scale),
+                          ExcludeSemantics(
+                            child: Text(
+                              promo.body,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.sans(
+                                14 * scale,
+                                color: ink,
+                                height: 1.45,
+                              ).copyWith(shadows: lift),
+                            ),
+                          ),
+                          SizedBox(height: 12 * scale),
+                          GameButton(
+                            // Hugs its words rather than spanning the column.
+                            width: ctaWidth,
+                            height: 42 * scale,
+                            radius: 999,
+                            depth: 4,
+                            // Yellow on yellow would vanish: ink on the discount.
+                            color: paper ? AppColors.ink : AppColors.gold,
+                            semanticLabel: promo.cta,
+                            onTap: onAction,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 12 * scale,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      promo.cta,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: ctaStyle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    rtl
+                                        ? LucideIcons.arrowLeft
+                                        : LucideIcons.arrowRight,
+                                    size: 16 * scale,
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              rtl
-                                  ? LucideIcons.arrowLeft
-                                  : LucideIcons.arrowRight,
-                              size: 16 * scale,
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

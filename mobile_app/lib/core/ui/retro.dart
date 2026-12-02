@@ -26,6 +26,7 @@ class RetroLogo extends StatelessWidget {
     final step = fontSize * 0.045;
     TextStyle style(Color color) => TextStyle(
       fontFamily: AppFonts.display,
+      fontFamilyFallback: AppFonts.displayFallback,
       fontSize: fontSize,
       height: 1.15,
       color: color,
