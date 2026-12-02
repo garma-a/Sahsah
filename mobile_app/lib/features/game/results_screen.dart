@@ -8,15 +8,16 @@ import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 import '../../core/audio/sound.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/ui/brand_art.dart' show Logo;
-import '../../core/ui/play_button.dart';
+import '../../core/ui/backdrops.dart';
+import '../../core/ui/category_cover.dart';
+import '../../core/ui/game_button.dart';
 import '../../core/ui/surfaces.dart';
+import '../home/promo_banner.dart' show BulbFrame;
 import '../../data/catalog.dart';
 import 'game_controller.dart';
 import 'setup_screen.dart';
 import 'ui/game_ui.dart';
 import '../../core/ui/motion.dart';
-import '../../core/ui/cover_image.dart';
 
 /// Final scores, locked on the server. Leaving closes the room.
 class ResultsScreen extends StatefulWidget {
@@ -64,184 +65,60 @@ class _ResultsScreenState extends State<ResultsScreen> {
   @override
   Widget build(BuildContext context) {
     final game = _game;
-    if (game == null) return const GameScaffold(child: SizedBox());
-    final lang = context.lang;
+    if (game == null) {
+      return const GameScaffold(backdrop: Backdrop.winners, child: SizedBox());
+    }
     final leader = game.leader;
-
-    final actions = Row(
-      children: [
-        Expanded(
-          flex: 2,
-          child: GlassButton(
-            height: 56,
-            icon: LucideIcons.house,
-            label: lang.t('الرئيسية', 'El Re2eseya'),
-            onTap: _home,
-          ),
-        ),
-        // Only the host starts the next game.
-        if (!context.game.isGuest) ...[
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 3,
-            child: PlayButton(
-              height: 56,
-              onPressed: _replay,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(LucideIcons600.rotateCcw, size: 20),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      lang.t('العبوا مرة تانية', 'El3abo marra tanya'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.sans(
-                        18,
-                        weight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
+    final stage = BulbFrame(
+      child: _Stage(game: game, leader: leader),
     );
-    final scores = Row(
-      children: [
-        for (var t = 0; t < 2; t++) ...[
-          if (t > 0) const SizedBox(width: 10),
-          Expanded(
-            child: _ScoreCard(game: game, team: t),
-          ),
-        ],
-      ],
-    );
-    // The breakdown is a printed card, like the website's result sheet.
-    final breakdown = Paper(
-      radius: 20,
-      drop: 5,
-      child: Column(
-        children: [
-          // Column labels: which team each points column belongs to.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-            child: Row(
-              children: [
-                const Spacer(),
-                for (var t = 0; t < 2; t++) ...[
-                  const SizedBox(width: _CategoryRow.gap),
-                  SizedBox(
-                    width: _CategoryRow.slot,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: teamColors[t],
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.ink, width: 2),
-                      ),
-                      child: Text(
-                        game.teamNames[t],
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.sans(
-                          14,
-                          weight: FontWeight.w700,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          for (final (i, id) in game.categoryIds.indexed) ...[
-            if (i > 0)
-              Divider(height: 1, color: AppColors.ink.withValues(alpha: 0.12)),
-            _CategoryRow(game: game, categoryId: id),
-          ],
-        ],
-      ),
-    );
-    final breakdownTitle = Text(
-      lang.t('النقط في كل فئة', 'El no2at fe kol fe2a'),
-      style: AppText.display(22, height: 1.2),
+    final categories = _CategoriesPanel(game: game);
+    final bar = _ResultsBar(
+      game: game,
+      onReplay: context.game.isGuest ? null : _replay,
+      onHome: _home,
     );
 
-    // Game screens are landscape: result on one side, details on the other.
-    final landscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
-
-    final screen = landscape
-        ? GameScaffold(
-            tv: true,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Row(
+    final screen = GameScaffold(
+      backdrop: Backdrop.winners,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Game screens are landscape: the result beside the categories.
+            if (box.maxWidth > box.maxHeight) {
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    flex: 5,
-                    child: Column(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Center(
-                            child: SingleChildScrollView(
-                              child: _Banner(
-                                game: game,
-                                leader: leader,
-                                compact: true,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        scores,
-                        const SizedBox(height: 12),
-                        actions,
+                        Expanded(flex: 3, child: stage),
+                        const SizedBox(width: 14),
+                        Expanded(flex: 2, child: categories),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 5,
-                    child: ListView(
-                      children: [
-                        breakdownTitle,
-                        const SizedBox(height: 10),
-                        breakdown,
-                      ],
-                    ),
-                  ),
+                  const SizedBox(height: 12),
+                  bar,
                 ],
-              ),
-            ),
-          )
-        : GameScaffold(
-            tv: true,
-            bottom: actions,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Banner(game: game, leader: leader),
-                const SizedBox(height: 18),
-                scores,
-                const SizedBox(height: 22),
-                breakdownTitle,
-                const SizedBox(height: 10),
-                breakdown,
+                Expanded(flex: 3, child: stage),
+                const SizedBox(height: 12),
+                Expanded(flex: 2, child: categories),
+                const SizedBox(height: 12),
+                bar,
               ],
-            ),
-          );
+            );
+          },
+        ),
+      ),
+    );
 
     return PopScope(
       canPop: false,
@@ -259,75 +136,412 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }
 }
 
-class _Banner extends StatelessWidget {
-  const _Banner({
-    required this.game,
-    required this.leader,
-    this.compact = false,
-  });
+/// The red stage in its bulbs: the trophy and the winner's name, then a
+/// podium with both teams' totals (level on a tie).
+class _Stage extends StatelessWidget {
+  const _Stage({required this.game, required this.leader});
 
   final Game game;
   final int? leader;
 
-  /// Landscape: no logo and a smaller trophy.
-  final bool compact;
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    final win = leader;
+    final name = win == null
+        ? lang.t('تعادل!', 'Ta3adol!')
+        : game.teamNames[win];
+    final title = Row(
+      children: [
+        const Icon(LucideIcons600.trophy, size: 44, color: AppColors.sun),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                win == null
+                    ? lang.t('النتيجة', 'El nateega')
+                    : lang.t('الفايز هو', 'El fayez howa'),
+                style: AppText.sans(
+                  17,
+                  weight: FontWeight.w800,
+                  color: AppColors.sun,
+                  height: 1.2,
+                ),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  style:
+                      AppText.display(
+                        46,
+                        height: 1.15,
+                        color: AppColors.brandCream,
+                      ).copyWith(
+                        shadows: const [
+                          Shadow(color: AppColors.ink, offset: Offset(3, 3)),
+                        ],
+                      ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    // The winner stands on the taller block; on a tie both stand level.
+    final order = win == null ? [0, 1] : [win, 1 - win];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.9, end: 1),
+        duration: motionFor(context, const Duration(milliseconds: 600)),
+        curve: Curves.elasticOut,
+        builder: (context, v, child) => Transform.scale(scale: v, child: child),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            title,
+            const SizedBox(height: 6),
+            Text(
+              lang.t(
+                // A lone Arabic zero is a dot, so none is said in words.
+                game.resolvedCount == 0
+                    ? 'ولا سؤال من ${lang.toAr(game.totalQuestions)}'
+                    : '${lang.toAr(game.resolvedCount)} سؤال من ${lang.toAr(game.totalQuestions)}',
+                '${game.resolvedCount} so2al men ${game.totalQuestions}',
+              ),
+              style: AppText.sans(
+                14,
+                weight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (i, team) in order.indexed) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      SizedBox(
+                        width: math.min(190, (box.maxWidth - 12) / 2),
+                        height:
+                            box.maxHeight * (i == 0 || win == null ? 1 : 0.7),
+                        child: _Podium(
+                          game: game,
+                          team: team,
+                          place: win == null ? 1 : i + 1,
+                          crowned: win == team,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One team on the podium: its name on a tag, then a block of its colour
+/// with its total and its place.
+class _Podium extends StatelessWidget {
+  const _Podium({
+    required this.game,
+    required this.team,
+    required this.place,
+    required this.crowned,
+  });
+
+  final Game game;
+  final int team;
+  final int place;
+  final bool crowned;
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final color = leader == null ? AppColors.ivory : teamColors[leader!];
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.85, end: 1),
-      duration: motionFor(context, const Duration(milliseconds: 600)),
-      curve: Curves.elasticOut,
-      builder: (context, v, child) => Transform.scale(scale: v, child: child),
-      child: Column(
-        children: [
-          if (!compact) ...[const Logo(size: 56), const SizedBox(height: 14)],
-          Container(
-            width: compact ? 64 : 84,
-            height: compact ? 64 : 84,
-            // A sticker in the winner's colour (yellow on a tie).
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: leader == null ? AppColors.sun : color,
-              border: Border.all(color: AppColors.ink, width: 3),
-              boxShadow: [inkDrop(4)],
-            ),
-            child: Icon(
-              leader == null ? LucideIcons.handshake : LucideIcons.trophy,
-              size: compact ? 30 : 40,
-              color: AppColors.ink,
-            ),
+    final color = teamColors[team];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (crowned)
+          const Pop(
+            trigger: true,
+            child: Icon(LucideIcons600.crown, size: 30, color: AppColors.sun),
           ),
-          SizedBox(height: compact ? 8 : 12),
-          Text(
-            leader == null
-                ? lang.t('تعادل!', 'Ta3adol!')
-                : lang.t(
-                    '${game.teamNames[leader!]} كسبوا!',
-                    '${game.teamNames[leader!]} kesbo!',
-                  ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.ink, width: 3),
+          ),
+          child: Text(
+            game.teamNames[team],
             textAlign: TextAlign.center,
-            style: AppText.display(
-              compact ? 32 : 38,
-              height: 1.15,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.display(17, height: 1.3, color: AppColors.ink),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
               color: color,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+              border: const Border(
+                top: BorderSide(color: AppColors.ink, width: 4),
+                left: BorderSide(color: AppColors.ink, width: 4),
+                right: BorderSide(color: AppColors.ink, width: 4),
+              ),
+            ),
+            padding: const EdgeInsets.all(8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: game.scores[team].toDouble()),
+                    duration: motionFor(
+                      context,
+                      const Duration(milliseconds: 1200),
+                    ),
+                    curve: Curves.easeOutCubic,
+                    // An Arabic zero is a dot, so zero is written out, as on
+                    // the board.
+                    builder: (context, v, _) => Text(
+                      v.round() == 0 && lang.ar ? 'صفر' : lang.toAr(v.round()),
+                      textDirection: TextDirection.ltr,
+                      style: AppText.num(40, color: AppColors.ink, height: 1.1),
+                    ),
+                  ),
+                  Text(
+                    lang.t('نقطة', 'no2ta'),
+                    style: AppText.sans(
+                      13,
+                      weight: FontWeight.w800,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.ink,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      lang.t('المركز ${lang.toAr(place)}', 'El markaz $place'),
+                      style: AppText.sans(
+                        13,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            lang.t(
-              // A lone Arabic zero is a dot, so none is said in words.
-              game.resolvedCount == 0
-                  ? 'ولا سؤال من ${lang.toAr(game.totalQuestions)}'
-                  : '${lang.toAr(game.resolvedCount)} سؤال من ${lang.toAr(game.totalQuestions)}',
-              '${game.resolvedCount} so2al men ${game.totalQuestions}',
+        ),
+      ],
+    );
+  }
+}
+
+/// The white panel of the game's categories: each poster with the team
+/// that took the most points in it, and both teams' points.
+class _CategoriesPanel extends StatelessWidget {
+  const _CategoriesPanel({required this.game});
+
+  final Game game;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.ink, width: 4),
+        boxShadow: [inkDrop(5)],
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: AppColors.ink),
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  lang.t('نتيجة الفئات', 'Nateeget el fe2at'),
+                  textAlign: TextAlign.center,
+                  style: AppText.display(20, height: 1.2, color: AppColors.ink),
+                ),
+              ),
             ),
-            style: AppText.sans(
-              14,
-              color: AppColors.ivory.withValues(alpha: 0.6),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 110,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.62,
+                ),
+                itemCount: game.categoryIds.length,
+                itemBuilder: (context, i) => _CategoryResult(
+                  game: game,
+                  categoryId: game.categoryIds[i],
+                ),
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One category's poster, a ribbon with who took it, and the points.
+class _CategoryResult extends StatelessWidget {
+  const _CategoryResult({required this.game, required this.categoryId});
+
+  final Game game;
+  final String categoryId;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    final totals = game.categoryPoints(categoryId);
+    final took = totals[0] == totals[1]
+        ? null
+        : totals[0] > totals[1]
+        ? 0
+        : 1;
+    final name = game.nameOf(categoryId);
+    final ribbon = took == null
+        ? (totals[0] == 0
+              ? lang.t('محدش', 'Ma7adsh')
+              : lang.t('تعادل', 'Ta3adol'))
+        : game.teamNames[took];
+    String pts(int p) => p == 0 && lang.ar ? 'صفر' : lang.toAr(p);
+    return Semantics(
+      label: lang.t(
+        '$name: ${game.teamNames[0]} ${pts(totals[0])}، ${game.teamNames[1]} ${pts(totals[1])}',
+        '$name: ${game.teamNames[0]} ${totals[0]}, ${game.teamNames[1]} ${totals[1]}',
+      ),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  bottom: 12,
+                  child: Opacity(
+                    opacity: took == null ? 0.6 : 1,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.ink, width: 3),
+                      ),
+                      child: CategoryCover(
+                        image: coverOf(context.catalog.byId(categoryId)),
+                        name: name,
+                        tone: game.categoryIds.indexOf(categoryId),
+                        footInset: 16,
+                      ),
+                    ),
+                  ),
+                ),
+                PositionedDirectional(
+                  bottom: 0,
+                  start: -4,
+                  end: -4,
+                  child: Transform.rotate(
+                    angle: -2 * math.pi / 180,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: took == null
+                            ? AppColors.brandCream
+                            : teamColors[took],
+                        border: Border.all(color: AppColors.ink, width: 2.5),
+                      ),
+                      child: Text(
+                        ribbon,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.sans(
+                          13,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (var t = 0; t < 2; t++) ...[
+                if (t > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    decoration: BoxDecoration(
+                      color: teamColors[t].withValues(
+                        alpha: totals[t] == 0 ? 0.25 : 1,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.ink, width: 2),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        pts(totals[t]),
+                        textDirection: TextDirection.ltr,
+                        style: AppText.num(
+                          14,
+                          color: AppColors.ink,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),
@@ -335,98 +549,115 @@ class _Banner extends StatelessWidget {
   }
 }
 
-class _ScoreCard extends StatelessWidget {
-  const _ScoreCard({required this.game, required this.team});
+/// The white bar under the result: a note when the game ended early,
+/// then "play again" (the host's) and "leave".
+class _ResultsBar extends StatelessWidget {
+  const _ResultsBar({
+    required this.game,
+    required this.onReplay,
+    required this.onHome,
+  });
 
   final Game game;
-  final int team;
+  final VoidCallback? onReplay;
+  final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final color = teamColors[team];
-    final winner = game.leader == team;
-    // The website's score card: cream, the name on a ribbon of the team's
-    // colour, a big ink score. The winner's card is the night's poster:
-    // printed in their colour, stuck on crooked, with a crown sticker.
-    final card = Container(
-      padding: const EdgeInsets.all(12),
-      decoration: paperDecoration(
-        radius: BorderRadius.circular(20),
-        color: winner ? color : AppColors.paper,
-        drop: winner ? 7 : 3,
+    final early = game.resolvedCount < game.totalQuestions;
+    final replay = onReplay;
+    return Container(
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.ink, width: 4),
       ),
-      child: Column(
+      child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1),
-            decoration: BoxDecoration(
-              // On their own colour, the winner's name goes on ink.
-              color: winner ? AppColors.ink : color,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              game.teamNames[team],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.display(
-                18,
-                height: 1.3,
-                color: winner ? color : AppColors.ink,
+          if (early)
+            Flexible(
+              child: CustomPaint(
+                painter: const DashedOutline(color: AppColors.ink),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.info,
+                        size: 16,
+                        color: AppColors.ink,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          lang.t('اللعبة خلصت بدري', 'El le3ba khelset badry'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.sans(
+                            14,
+                            weight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 6),
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: game.scores[team].toDouble()),
-            duration: motionFor(context, const Duration(milliseconds: 1200)),
-            curve: Curves.easeOutCubic,
-            // An Arabic zero is a dot, so zero is written out, as on the
-            // board.
-            builder: (context, v, _) => Text(
-              v.round() == 0 && lang.ar ? 'صفر' : lang.toAr(v.round()),
-              textDirection: TextDirection.ltr,
-              style: AppText.num(36, color: AppColors.ink, height: 1.1),
-            ),
-          ),
-          Text(
-            lang.t('نقطة', 'no2ta'),
-            style: AppText.sans(
-              12,
-              weight: winner ? FontWeight.w700 : FontWeight.w400,
-              color: winner ? AppColors.ink : AppColors.inkMuted,
-            ),
-          ),
-        ],
-      ),
-    );
-    if (!winner) return card;
-    return Transform.rotate(
-      angle: -2 * math.pi / 180,
-      child: Stack(
-        // The row's width passes straight to the card, as for the other.
-        fit: StackFit.passthrough,
-        clipBehavior: Clip.none,
-        children: [
-          card,
-          PositionedDirectional(
-            top: -14,
-            start: -10,
-            child: Pop(
-              trigger: true,
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.sun,
-                  border: Border.all(color: AppColors.ink, width: 3),
-                  boxShadow: [inkDrop(3)],
+          const Spacer(),
+          if (replay != null) ...[
+            SizedBox(
+              width: 220,
+              child: GameButton(
+                key: const ValueKey('results-replay'),
+                height: 52,
+                radius: 999,
+                depth: 4,
+                color: AppColors.sun,
+                semanticLabel: lang.t('نلعب تاني', 'Nel3ab tany'),
+                onTap: replay,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    lang.t('نلعب تاني', 'Nel3ab tany'),
+                    style: AppText.display(
+                      22,
+                      height: 1.1,
+                      color: AppColors.ink,
+                    ),
+                  ),
                 ),
-                child: const Icon(
-                  LucideIcons600.crown,
-                  size: 18,
-                  color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          SizedBox(
+            width: 130,
+            child: GameButton(
+              key: const ValueKey('results-home'),
+              height: 52,
+              radius: 999,
+              depth: 4,
+              color: Colors.white,
+              semanticLabel: lang.t('اخرج', 'Okhrog'),
+              onTap: onHome,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  lang.t('اخرج', 'Okhrog'),
+                  style: AppText.sans(
+                    18,
+                    weight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
                 ),
               ),
             ),
@@ -544,105 +775,4 @@ class _ConfettiPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ConfettiPainter old) => false;
-}
-
-/// One category's points per team. Each team's number sits in a slot of
-/// its colour, under its name: solid for the team that took the category,
-/// a tint for the other, a plain dash where a team scored nothing.
-class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.game, required this.categoryId});
-
-  static const slot = 68.0;
-  static const gap = 8.0;
-
-  final Game game;
-  final String categoryId;
-
-  @override
-  Widget build(BuildContext context) {
-    final totals = game.categoryPoints(categoryId);
-    final cover = coverOf(context.catalog.byId(categoryId));
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: cover == null
-                  ? const ColoredBox(color: AppColors.card)
-                  : CoverPicture(
-                      cover,
-                      errorBuilder: (_, _, _) =>
-                          const ColoredBox(color: AppColors.card),
-                    ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              game.nameOf(categoryId),
-              // Two lines before an ellipsis: the slots leave the name
-              // less room than one line of "مين في الصورة؟".
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.sans(16, weight: FontWeight.w600, height: 1.25),
-            ),
-          ),
-          for (var t = 0; t < 2; t++) ...[
-            const SizedBox(width: gap),
-            SizedBox(
-              width: slot,
-              child: _Slot(
-                points: totals[t],
-                color: teamColors[t],
-                took: totals[t] > totals[1 - t],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Slot extends StatelessWidget {
-  const _Slot({required this.points, required this.color, required this.took});
-
-  final int points;
-  final Color color;
-  final bool took;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.lang;
-    // No points reads as a dash, not a lone dot or an empty box.
-    if (points == 0) {
-      return Text(
-        '–',
-        textAlign: TextAlign.center,
-        style: AppText.num(22, color: AppColors.inkMuted),
-      );
-    }
-    return Container(
-      constraints: const BoxConstraints(minHeight: 40),
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: took ? color : color.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.ink, width: took ? 2.5 : 1.5),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          lang.toAr(points),
-          textDirection: TextDirection.ltr,
-          style: AppText.num(24, color: AppColors.ink),
-        ),
-      ),
-    );
-  }
 }

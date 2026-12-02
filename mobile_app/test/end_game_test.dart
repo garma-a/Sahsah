@@ -42,7 +42,8 @@ void main() {
     await press(tester, RegExp('باقي ٦ أسئلة'));
     await press(tester, RegExp('^سؤال ١،'));
     await press(tester, 'إظهار الإجابة');
-    await press(tester, RegExp(r'^الفراعنة\n'));
+    await press(tester, RegExp('^الفراعنة، معاهم'));
+    await press(tester, 'أكّد');
     await tester.pump(const Duration(seconds: 5));
     await settle(tester);
     await press(tester, 'رجوع للوحة');
@@ -59,7 +60,8 @@ void main() {
     await press(tester, 'أنهي اللعبة');
     await tester.tap(find.byKey(const ValueKey('confirm-ok')));
     await settle(tester);
-    expect(find.text('الفراعنة كسبوا!'), findsOneWidget);
+    expect(find.text('الفايز هو'), findsOneWidget);
+    expect(find.text('الفراعنة'), findsWidgets);
     expect(find.byIcon(LucideIcons600.crown), findsOneWidget);
     // Let the confetti fall.
     await tester.pump(const Duration(seconds: 3));

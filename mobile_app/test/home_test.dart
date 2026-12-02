@@ -50,6 +50,9 @@ Future<void> openShopFromHome(WidgetTester tester) async {
 }
 
 Future<void> openMoreFromHome(WidgetTester tester) async {
+  // A note from the last question may still float over the strip.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pump(const Duration(milliseconds: 600));
   await tester.tap(find.byKey(const ValueKey('home-help')));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));

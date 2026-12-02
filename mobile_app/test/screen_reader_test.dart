@@ -94,7 +94,7 @@ void main() {
 
     // Board → a category → a question.
     await press(tester, RegExp('باقي ٦ أسئلة'));
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
+    expect(find.text('اختار دي!'), findsOneWidget);
     await press(tester, RegExp('^سؤال ١،'));
     expect(find.text('إظهار الإجابة'), findsOneWidget);
 
@@ -103,9 +103,9 @@ void main() {
     await press(tester, 'رجوع');
     expect(find.text('قبل ما ترجعوا… مين خد النقط؟'), findsOneWidget);
     await press(tester, RegExp('^الفراعنة'));
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
+    expect(find.text('اختار دي!'), findsOneWidget);
     await press(tester, 'رجوع للوحة');
-    expect(find.text('اختاروا سؤال'), findsNothing);
+    expect(find.text('اختار دي!'), findsNothing);
 
     semantics.dispose();
   });
