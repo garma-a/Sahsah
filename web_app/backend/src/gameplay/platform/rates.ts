@@ -6,6 +6,7 @@ import { GameplayProblem } from "./problem.js";
  * Least recently used keys are evicted first, so a busy key cannot reset itself by flooding new ones.
  */
 export class GameplayRates {
+  private windows = new Map<string, number[]>();
   private buckets = new Map<string, { tokens: number; at: number }>();
   take(key: string, rate: number, burst: number) {
     const now = Date.now(),
@@ -18,6 +19,19 @@ export class GameplayRates {
       this.buckets.delete(this.buckets.keys().next().value!);
     this.buckets.set(key, { tokens: Math.max(0, tokens - 1), at: now });
     if (tokens < 1) throw new GameplayProblem(429, "RATE_LIMITED");
+  }
+  /** A rolling cap on infrequent actions whose burst and hourly maximum are the same. */
+  takeWindow(key: string, limit: number, durationMs: number) {
+    const now = Date.now();
+    const history = (this.windows.get(key) ?? []).filter((at) => at > now - durationMs);
+    if (history.length >= limit) {
+      const retryAfter = Math.max(1, Math.ceil((history[0]! + durationMs - now) / 1000));
+      throw new GameplayProblem(429, "RATE_LIMITED", {}, retryAfter);
+    }
+    if (this.windows.has(key)) this.windows.delete(key);
+    else if (this.windows.size >= 8192) this.windows.delete(this.windows.keys().next().value!);
+    history.push(now);
+    this.windows.set(key, history);
   }
 }
 

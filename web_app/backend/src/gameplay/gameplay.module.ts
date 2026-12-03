@@ -19,8 +19,12 @@ import { GameplayMaintenance } from "./maintenance/maintenance.js";
 import { SiteService } from "./site/site.js";
 import { PreviewController } from "./preview/controller.js";
 
+import { SignInController } from "./sign-in/controller.js";
+import { SignInService } from "./sign-in/service.js";
+import { WhatsAppSender } from "./sign-in/whatsapp.js";
+
 @Module({
-  controllers: [GameplayController, PreviewController],
+  controllers: [GameplayController, PreviewController, SignInController],
   providers: [
     GameplayRuntime,
     GameplayIdentity,
@@ -36,6 +40,8 @@ import { PreviewController } from "./preview/controller.js";
     RoomLifecycle,
     MediaService,
     SiteService,
+    SignInService,
+    WhatsAppSender,
     GameplayRealtime,
     GameplayHttpInterceptor,
     GameplayMaintenance,

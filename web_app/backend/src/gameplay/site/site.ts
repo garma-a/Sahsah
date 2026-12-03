@@ -112,6 +112,7 @@ export class SiteService {
     const b = (row?.branding ?? {}) as Record<string, unknown>;
     const base = this.runtime.options.publicMediaBaseUrl;
     const value: Contract<"SiteSettings"> = {
+      identityMode: this.runtime.identityMode,
       ...(base && row?.key && row.width && row.height ? { logoUrl: `${base}/${row.key}`, logoWidth: row.width, logoHeight: row.height } : {}),
       ...Object.fromEntries(["supportPhone", "whatsapp", "supportEmail", "facebookUrl", "instagramUrl", "tiktokUrl"].flatMap((key) => (text(b[key]) ? [[key, text(b[key])]] : []))),
     };
