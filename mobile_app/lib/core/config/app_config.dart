@@ -5,4 +5,8 @@ abstract final class AppConfig {
     'API_BASE_URL',
     defaultValue: 'https://api.sa7sa7.cc/api',
   );
+
+  // Firebase's public web API key, for phone sign-in (ADR 0026). Not a
+  // secret; `--dart-define=FIREBASE_API_KEY=…`.
+  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
 }

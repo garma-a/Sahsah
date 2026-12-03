@@ -44,12 +44,14 @@ const db = (f) => f.owner;
 async function seedGame(o, { host, startedAt, active = false, openRoom = false, categories = [], before }) {
   const room = randomUUID(), game = randomUUID(), start = new Date(startedAt);
   const end = new Date(start.getTime() + 3600000);
-  await o.query("INSERT INTO rooms(id,owner_account_id,team_one_name,team_two_name,created_at,last_lobby_activity_at,lobby_idle_expires_at) VALUES($1,$2,'A','B',$3,$3,$3::timestamptz+interval '24 hours')", [room, host, start]);
+  // A live lobby or game idles from the real clock: the API's maintenance sweep closes backdated ones mid-test.
+  const lastActivity = active || openRoom ? new Date() : start;
+  await o.query("INSERT INTO rooms(id,owner_account_id,team_one_name,team_two_name,created_at,last_lobby_activity_at,lobby_idle_expires_at) VALUES($1,$2,'A','B',$3,$4,$4::timestamptz+interval '24 hours')", [room, host, start, lastActivity]);
   if (!openRoom) {
     await o.query(
       `INSERT INTO games(id,room_id,sequence_number,start_request_id,start_request_digest,started_at,last_gameplay_at,idle_expires_at,host_account_id,team_one_name,team_two_name,controller_credential_hash,controller_acquired_at)
-       VALUES($1,$2,1,$3::uuid,sha256($3::text::bytea),$4::timestamptz,$4::timestamptz,$4::timestamptz+interval '24 hours',$5,'A','B',$6,$4::timestamptz)`,
-      [game, room, randomUUID(), start, host, randomBytes(32)],
+       VALUES($1,$2,1,$3::uuid,sha256($3::text::bytea),$4::timestamptz,$7::timestamptz,$7::timestamptz+interval '24 hours',$5,'A','B',$6,$4::timestamptz)`,
+      [game, room, randomUUID(), start, host, randomBytes(32), lastActivity],
     );
     for (const [index, category] of categories.entries())
       await o.query("INSERT INTO game_packs(game_id,category_id,pack_id,board_position,pack_number,source_content_revision,category_name_ar) VALUES($1,$2,$3,$4,1,1,'x')", [game, category.id, category.pack, index + 1]);

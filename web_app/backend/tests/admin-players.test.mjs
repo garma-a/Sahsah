@@ -56,7 +56,8 @@ test("players: search, ledger history, credit, flags, bulk grant and deletion re
   assert.equal((await fetch(`${base}/admin/api/pages/players`, { redirect: "manual" })).status === 200, false, "anonymous visitors are turned away");
 
   // Extra accounts: 28 plain ones for paging, a deleted-looking pending one, a banned later.
-  for (let n = 0; n < 28; n++) await o.query("INSERT INTO accounts(id,display_name,phone_e164,phone_verified_at) VALUES($1,'Extra',$2,now())", [randomUUID(), phone(n)]);
+  const internationalPhone = "+447400123456";
+  for (let n = 0; n < 28; n++) await o.query("INSERT INTO accounts(id,display_name,phone_e164,phone_verified_at) VALUES($1,'Extra',$2,now())", [randomUUID(), n === 3 ? internationalPhone : phone(n)]);
   const [a0, a1, a2] = f.accounts;
 
   // ---- list, search, paging -----------------------------------------------------------------
@@ -98,7 +99,7 @@ test("players: search, ledger history, credit, flags, bulk grant and deletion re
   assert.equal(detail.ledger[0].label, "Complimentary credit by admin@example.test: Apology for the outage");
   // The bank cannot be edited around the ledger (ADR 0010).
   await assert.rejects(o.query("UPDATE accounts SET token_balance = 99 WHERE id=$1", [a0]));
-  // Admins and Super Admins can both grant credits (ADR 0026).
+  // Admins and Super Admins can both grant credits (ADR 0027).
   assert.equal((await superAdmin.post({ op: "credit", id: a1, quantity: 1, reason: "Super credit" })).status, 200);
 
   // Ledger history: game debits, restorations, gifts and purchases read in plain words, and it pages.
@@ -133,7 +134,7 @@ test("players: search, ledger history, credit, flags, bulk grant and deletion re
 
   // ---- bulk grant ---------------------------------------------------------------------------
   const before = (await o.query("SELECT sum(token_balance)::int AS n FROM accounts")).rows[0].n;
-  const list = `${phone(1)}\n0${phone(2).slice(3)}, ${phone(3)}\n+201999999999\nnot-a-number\n${phone(1)}`;
+  const list = `${phone(1)}\n0${phone(2).slice(3)}, ${internationalPhone}\n+201999999999\nnot-a-number\n${phone(1)}`;
   const preview = await admin.post({ op: "bulk.preview", target: "phone_list", phones: list });
   assert.equal(preview.status, 200);
   assert.equal(preview.body.accounts, 3);

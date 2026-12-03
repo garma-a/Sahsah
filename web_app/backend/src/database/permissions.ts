@@ -42,7 +42,7 @@ export async function grantRuntime(client: Client, runtimeRole: string) {
     // PII audit cleanup can redact details; actor/action/source identity stays immutable.
     await client.query(`GRANT UPDATE (details) ON public.staff_audit_events TO ${app}`);
     await client.query(`GRANT DELETE ON public.question_packs, public.questions, public.question_media, public.game_question_media,
-      public.staff_sessions, public.phone_verification_challenges, public.public_page_media,
+      public.staff_sessions, public.phone_verification_challenges, public.sign_in_receipts, public.public_page_media,
       public.account_profile_actions, public.pack_preview_grants, public.game_actions, public.outbox_events, public.room_pack_selections, public.room_actions, public.promotions, public.announcements TO ${app}`);
     await client.query("COMMIT");
   } catch (error) {

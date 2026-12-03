@@ -1,0 +1,67 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sahsah_mobile/app.dart';
+import 'package:sahsah_mobile/core/audio/sound.dart';
+import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'game_flow_test.dart' show settle;
+import 'screen_reader_test.dart' show pickBoard, press;
+import 'sound_test.dart' show FakeSound;
+
+import 'support/fake_server.dart';
+
+/// Every control on home, the lobby and the board is at least 48×48 dp
+/// (Android's tap-target guideline), on a landscape phone. With the app's
+/// real fonts: the test font's square glyphs are wider, and a strip that
+/// shrinks to fit would shrink its buttons with it.
+void main() {
+  setUpAll(() async {
+    for (final (family, files) in [
+      ('Cairo', ['Regular', 'SemiBold', 'Bold', 'ExtraBold', 'Black']),
+      ('Alfa Slab One', ['Regular']),
+      ('Rakkas', ['Regular']),
+    ]) {
+      final loader = FontLoader(family);
+      final name = family.replaceAll(' ', '');
+      for (final w in files) {
+        final bytes = File('assets/fonts/$name-$w.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    }
+  });
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('home, lobby and board meet the 48 dp tap target', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(892, 412) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: await server.game(),
+        sound: SoundController(backend: FakeSound()),
+      ),
+    );
+    await settle(tester);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    await press(tester, RegExp('^العب!'));
+    await pickBoard(tester);
+    await press(tester, 'التالي');
+    await press(tester, 'افتح الغرفة');
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    await press(tester, 'ابدأ اللعبة');
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
+  });
+}

@@ -115,7 +115,7 @@ export interface WireTypes {
   MediaLink: ({ "ref": (WireTypes["MediaRef"]); "url": (string); "expiresAt": (WireTypes["Time"]); "contentType": (string); "byteSize": (WireTypes["Revision"]); "durationMs"?: (number); "width"?: (number); "height"?: (number) });
   MediaLinks: ({ "links": (((WireTypes["MediaLink"]))[]); "serverTime": (WireTypes["Time"]) });
   Availability: ({ "admission": ("open" | "paused"); "retryAfterSeconds"?: (number) });
-  Problem: ({ "type": (string); "title": (string); "status": (number); "code": (string); "requestId": (WireTypes["Id"]); "detail"?: (string); "instance"?: (string); "currentRoomVersion"?: (WireTypes["Revision"]); "currentGameVersion"?: (WireTypes["Revision"]); "currentMembershipVersion"?: (WireTypes["Revision"]); "unreadyMembershipIds"?: (((WireTypes["Id"]))[]); "issues"?: ((({ "path": (string); "code": (string) }))[]); "existingRoomId"?: (WireTypes["Id"]); "currentReadyGeneration"?: (number); "conflictingMembershipIds"?: (((WireTypes["Id"]))[]); "selectionConflicts"?: (((WireTypes["SelectionConflict"]))[]) });
+  Problem: ({ "type": (string); "title": (string); "status": (number); "code": (string); "requestId": (WireTypes["Id"]); "detail"?: (string); "instance"?: (string); "currentRoomVersion"?: (WireTypes["Revision"]); "currentGameVersion"?: (WireTypes["Revision"]); "currentMembershipVersion"?: (WireTypes["Revision"]); "unreadyMembershipIds"?: (((WireTypes["Id"]))[]); "issues"?: ((({ "path": (string); "code": (string) }))[]); "existingRoomId"?: (WireTypes["Id"]); "currentReadyGeneration"?: (number); "conflictingMembershipIds"?: (((WireTypes["Id"]))[]); "selectionConflicts"?: (((WireTypes["SelectionConflict"]))[]); "retryAt"?: (WireTypes["Time"]); "attemptsRemaining"?: (number) });
   SelectionConflict: ({ "boardPosition": (number); "categoryId": (WireTypes["Id"]); "selectedPackId": (WireTypes["Id"]); "reason": ("archived" | "content_changed" | "freshness_changed" | "no_fresh_pack"); "alternatives": (((WireTypes["Pack"]))[]); "availabilityPath": (string) });
   CurrentRoom: ({ "roomId": (WireTypes["Id"]); "roomVersion": (WireTypes["Revision"]); "focus": ("lobby" | "game" | "result"); "currentGameId"?: (WireTypes["Id"]) });
   CurrentRoomResponse: ({ "room"?: (WireTypes["CurrentRoom"]) });
@@ -175,7 +175,7 @@ export interface WireTypes {
   AnnouncementList: ({ "items": (((WireTypes["Announcement"]))[]) });
   FaqItem: ({ "question": (string); "answer": (string) });
   PublicPage: ({ "slug": ("about" | "privacy" | "terms" | "faq"); "title": (string); "body"?: (string); "items"?: (((WireTypes["FaqItem"]))[]); "updatedAt": (string) });
-  SiteSettings: ({ "logoUrl"?: (string); "logoWidth"?: (number); "logoHeight"?: (number); "supportPhone"?: (string); "whatsapp"?: (string); "supportEmail"?: (string); "facebookUrl"?: (string); "instagramUrl"?: (string); "tiktokUrl"?: (string) });
+  SiteSettings: ({ "logoUrl"?: (string); "logoWidth"?: (number); "logoHeight"?: (number); "supportPhone"?: (string); "whatsapp"?: (string); "supportEmail"?: (string); "facebookUrl"?: (string); "instagramUrl"?: (string); "tiktokUrl"?: (string); "identityMode": ("preview" | "phone") });
   ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account"); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
   ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer"); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
   ContactExperience: ({ "kind": ("experience"); "rating"?: (number); "message"?: (string); "email"?: (string); "name"?: (string); "website"?: (string) }) & (((({ "rating": unknown })) | (({ "message": unknown }))));
@@ -199,4 +199,12 @@ export interface WireTypes {
   ContentPreviewAnswer: ((((WireTypes["StandardHostAnswer"])) | ((WireTypes["ImageBlurHostAnswer"])) | ((WireTypes["ImageZoomHostAnswer"])) | ((WireTypes["AudioGuessHostAnswer"])) | ((WireTypes["AudioReverseHostAnswer"])) | ((WireTypes["ImagePersonHostAnswer"])) | ((WireTypes["ImageColorHostAnswer"])) | ((WireTypes["ImageRiddleHostAnswer"])) | ((WireTypes["AudioVoiceHostAnswer"])) | ((WireTypes["ImageMemoryHostAnswer"])) | ((WireTypes["ImageCluesHostAnswer"])) | ((WireTypes["CharadesHostAnswer"])) | ((WireTypes["ComposedHostAnswer"]))));
   ContentPreviewSlot: ({ "questionPosition": (number); "basePoints": (200 | 400 | 600); "question": (((({ "steps": (((WireTypes["ContentPreviewStep"]))[]) })) | (({ "incomplete": (true); "format": ("STANDARD" | "IMAGE_BLUR" | "IMAGE_ZOOM" | "IMAGE_PERSON" | "IMAGE_COLOR" | "IMAGE_RIDDLE" | "IMAGE_MEMORY" | "AUDIO_GUESS" | "AUDIO_REVERSE" | "AUDIO_VOICE" | "IMAGE_CLUES" | "CHARADES" | "COMPOSED"); "prompt": (string); "answer": (string) })) | ((null)))) });
   ContentPreview: ({ "category": ({ "id": (WireTypes["Id"]); "name": (string); "coverUrl"?: (string) }); "packNumber": (number); "slots": (((WireTypes["ContentPreviewSlot"]))[]); "links": (((WireTypes["MediaLink"]))[]); "expiresAt": (WireTypes["Time"]); "serverTime": (WireTypes["Time"]) });
+  SignInCodeRequest: ({ "phone": (string) });
+  SignInCodeSent: ({ "challengeId": (WireTypes["Id"]); "expiresAt": (WireTypes["Time"]); "resendAfter": (WireTypes["Time"]); "codeLength": (6) });
+  SignInVerificationRequest: ({ "challengeId": (WireTypes["Id"]); "code": (string) });
+  SignedInAccount: ({ "accountId": (WireTypes["Id"]); "displayName": (string); "phone": (string); "preferredLocale": (WireTypes["Language"]) });
+  SignInSignedIn: ({ "outcome": ("signed_in"); "customToken": (string); "account": (WireTypes["SignedInAccount"]) });
+  SignInProfileRequired: ({ "outcome": ("profile_required"); "signUpTicket": (string); "ticketExpiresAt": (WireTypes["Time"]) });
+  SignInVerification: ((((WireTypes["SignInSignedIn"])) | ((WireTypes["SignInProfileRequired"]))));
+  SignUpRequest: ({ "signUpTicket": (string); "displayName": (string); "preferredLocale"?: ("ar" | "franco") });
 }

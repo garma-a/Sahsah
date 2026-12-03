@@ -201,5 +201,13 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     ContentPreviewAnswer: factory<WireTypes["ContentPreviewAnswer"]>("ContentPreviewAnswer"),
     ContentPreviewSlot: factory<WireTypes["ContentPreviewSlot"]>("ContentPreviewSlot"),
     ContentPreview: factory<WireTypes["ContentPreview"]>("ContentPreview"),
+    SignInCodeRequest: factory<WireTypes["SignInCodeRequest"]>("SignInCodeRequest"),
+    SignInCodeSent: factory<WireTypes["SignInCodeSent"]>("SignInCodeSent"),
+    SignInVerificationRequest: factory<WireTypes["SignInVerificationRequest"]>("SignInVerificationRequest"),
+    SignedInAccount: factory<WireTypes["SignedInAccount"]>("SignedInAccount"),
+    SignInSignedIn: factory<WireTypes["SignInSignedIn"]>("SignInSignedIn"),
+    SignInProfileRequired: factory<WireTypes["SignInProfileRequired"]>("SignInProfileRequired"),
+    SignInVerification: factory<WireTypes["SignInVerification"]>("SignInVerification"),
+    SignUpRequest: factory<WireTypes["SignUpRequest"]>("SignUpRequest"),
   };
 }

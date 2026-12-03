@@ -30,6 +30,55 @@ const _byCode = <String, (String, String)>{
     'الغرفة اتفتحت على جهاز تاني.',
     'El oda etfata7et 3ala gehaz tany.',
   ),
+  // phone sign-in (docs/api/sign-in.md)
+  'INVALID_PHONE': (
+    'الرقم ده مش رقم موبايل صحيح. اتأكد من الدولة والرقم.',
+    'El raqam da mesh raqam mobile sa7ee7. Et2aked men el dawla wel raqam.',
+  ),
+  'RESEND_TOO_SOON': (
+    'استنى شوية قبل ما تطلب كود جديد.',
+    'Estanna shewaya 2abl ma tetlob code gedeed.',
+  ),
+  'PHONE_DAILY_LIMIT': (
+    'طلبت أكواد كتير النهارده. جرّب تاني بكرة.',
+    'Talabt akwad keteer el naharda. Garrab tany bokra.',
+  ),
+  'OTP_SENDING_PAUSED': (
+    'مش قادرين نبعت أكواد دلوقتي. جرّب تاني بعد شوية.',
+    'Mesh 2adreen neb3at akwad delwa2ty. Garrab tany ba3d shewaya.',
+  ),
+  'OTP_RECIPIENT_UNREACHABLE': (
+    'مقدرناش نوصل للرقم ده على واتساب. اتأكد إن عليه واتساب.',
+    'Ma2drnash newsal lel raqam da 3al WhatsApp. Et2aked en 3aleih WhatsApp.',
+  ),
+  'OTP_DELIVERY_FAILED': (
+    'مقدرناش نبعت الكود على واتساب. جرّب تاني كمان شوية.',
+    'Ma2drnash neb3at el code 3al WhatsApp. Garrab tany kaman shewaya.',
+  ),
+  'CODE_INCORRECT': (
+    'الكود مش صح. جرّب تاني.',
+    'El code mesh sa7. Garrab tany.',
+  ),
+  'CODE_ATTEMPTS_EXHAUSTED': (
+    'خلصت محاولاتك للكود ده. اطلب كود جديد.',
+    'Khelset m7awlatak lel code da. Otlob code gedeed.',
+  ),
+  'CODE_EXPIRED': (
+    'الكود ده مبقاش شغال. اطلب كود جديد.',
+    'El code da metba2ash shaghal. Otlob code gedeed.',
+  ),
+  'SIGN_UP_EXPIRED': (
+    'الوقت خلص. ابدأ تسجيل الدخول من الأول.',
+    'El wa2t khelos. Ebda2 tasgeel el dokhool men el awel.',
+  ),
+  'ACCOUNT_BANNED': (
+    'الحساب ده موقوف. كلمنا لو فاكر إن ده غلط.',
+    'El 7esab da maw2oof. Kallemna law faker en da ghalat.',
+  ),
+  'SIGN_IN_NOT_CONFIGURED': (
+    'تسجيل الدخول مش متاح في النسخة دي من التطبيق.',
+    'Tasgeel el dokhool mesh mota7 fel noskha di men el tatbee2.',
+  ),
   // limits and capacity
   'RATE_LIMITED': (
     'حاولت كتير في وقت قصير. استنى لحظة وجرّب تاني.',

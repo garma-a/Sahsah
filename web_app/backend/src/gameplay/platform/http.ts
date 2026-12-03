@@ -94,7 +94,18 @@ export class GameplayHttpInterceptor implements NestInterceptor {
   private async execute(req: Request, next: CallHandler) {
     const started = performance.now(),
       path = req.path.toLowerCase();
+    const signIn = req.method === "POST" && /\/v1\/sign-in\/(?:codes|verifications|accounts)\/?$/.test(path),
+      me = req.method === "GET" && /\/v1\/me\/?$/.test(path);
+    if (signIn || me)
+      requireState(this.runtime.signIn && this.runtime.options.enabled, "NOT_FOUND", 404);
     this.runtime.enabled();
+    if (signIn) {
+      const source = sourceKey(clientAddress(req));
+      this.rates.take(`sign-in:${source}`, this.policy.subjectRate, this.policy.subjectBurst);
+    }
+    if (me)
+      requireState(req.headers.authorization?.startsWith("Bearer ") &&
+        !req.headers.authorization.startsWith("Bearer g."), "UNAUTHENTICATED", 401);
     const invitation = path.includes("/room-invitations/"),
       anonymousJoin =
         invitation &&
@@ -107,6 +118,7 @@ export class GameplayHttpInterceptor implements NestInterceptor {
         anonymousJoin ||
         invitation);
     const publicRead =
+      signIn ||
       path.endsWith("/categories") ||
       path.includes("/packs") ||
       // Public site content and the contact form: no account is needed; the contact service limits each client.
@@ -145,11 +157,11 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       typeof req.headers["idempotency-key"] === "string"
         ? req.headers["idempotency-key"].toLowerCase()
         : "";
-    const sourceKey = subject
+    const recoveryKey = subject
       ? `${req.method}:${path}:${operation}:${subject}`
       : undefined;
     const recovery =
-      !!sourceKey && (this.sources.get(sourceKey) ?? 0) > Date.now();
+      !!recoveryKey && (this.sources.get(recoveryKey) ?? 0) > Date.now();
     const lane =
       publicRead || (allocation && !recovery) ? "public" : "protected";
     try {
@@ -163,10 +175,10 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       // Site content changes rarely and is the same for everyone.
       if (req.method === "GET" && (path.endsWith("/announcements") || path.includes("/v1/pages/") || path.endsWith("/v1/site")))
         req.res!.setHeader("Cache-Control", "public, max-age=30");
-      if (allocation && sourceKey) {
+      if (allocation && recoveryKey) {
         if (this.sources.size >= 4096)
           this.sources.delete(this.sources.keys().next().value!);
-        this.sources.set(sourceKey, Date.now() + 3600000);
+        this.sources.set(recoveryKey, Date.now() + 3600000);
       }
       if (path.endsWith("/commands") && req.method === "POST")
         this.runtime.metrics.command(performance.now() - started);

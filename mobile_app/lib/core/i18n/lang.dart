@@ -13,7 +13,9 @@ class LangController extends ChangeNotifier {
 
   static Future<LangController> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(storageKey) == 'en' ? Lang.en : Lang.ar;
+    // Franco first, as the app's final design is written; Arabic once
+    // chosen.
+    final saved = prefs.getString(storageKey) == 'ar' ? Lang.ar : Lang.en;
     return LangController(saved, prefs);
   }
 
@@ -62,4 +64,11 @@ class LangScope extends InheritedNotifier<LangController> {
 
 extension LangContext on BuildContext {
   LangController get lang => LangScope.of(this);
+}
+
+/// Two phrases read out as two sentences: "[first]. [second]", without a
+/// second stop when [first] already ends one ("العب!" not "العب!.").
+String sentences(String first, String second) {
+  final ends = RegExp(r'[.!?؟…]$').hasMatch(first.trimRight());
+  return '${first.trimRight()}${ends ? '' : '.'} $second';
 }

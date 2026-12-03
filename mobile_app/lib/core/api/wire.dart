@@ -114,3 +114,79 @@ class PreviewSession {
     'displayName': displayName,
   };
 }
+
+/// `POST /v1/sign-in/codes`: a WhatsApp code is on its way (ADR 0026).
+class SignInCode {
+  const SignInCode({
+    required this.challengeId,
+    required this.expiresAt,
+    required this.resendAfter,
+    required this.codeLength,
+  });
+
+  factory SignInCode.fromJson(Json j) => SignInCode(
+    challengeId: j['challengeId'] as String,
+    expiresAt: DateTime.parse(j['expiresAt'] as String),
+    resendAfter: DateTime.parse(j['resendAfter'] as String),
+    codeLength: (j['codeLength'] as num).toInt(),
+  );
+
+  final String challengeId;
+  final DateTime expiresAt;
+  final DateTime resendAfter;
+  final int codeLength;
+}
+
+/// The signed-in player (`SignedInAccount`).
+class SignedInAccount {
+  const SignedInAccount({
+    required this.accountId,
+    required this.displayName,
+    required this.phone,
+  });
+
+  factory SignedInAccount.fromJson(Json j) => SignedInAccount(
+    accountId: j['accountId'] as String,
+    displayName: j['displayName'] as String,
+    phone: j['phone'] as String,
+  );
+
+  final String accountId;
+  final String displayName;
+  final String phone;
+}
+
+/// A checked code: signed in ([customToken] and [account]), or a new number
+/// that needs a name first ([signUpTicket]).
+class SignInOutcome {
+  const SignInOutcome({this.customToken, this.account, this.signUpTicket});
+
+  factory SignInOutcome.fromJson(Json j) => switch (j['outcome']) {
+    'signed_in' => SignInOutcome(
+      customToken: j['customToken'] as String,
+      account: SignedInAccount.fromJson(j['account'] as Json),
+    ),
+    'profile_required' => SignInOutcome(
+      signUpTicket: j['signUpTicket'] as String,
+    ),
+    _ => throw const FormatException('outcome'),
+  };
+
+  final String? customToken;
+  final SignedInAccount? account;
+  final String? signUpTicket;
+}
+
+/// Firebase's tokens for a signed-in player: the ID token is the API's
+/// bearer for an hour, the refresh token gets the next one.
+class FirebaseTokens {
+  const FirebaseTokens({
+    required this.idToken,
+    required this.refreshToken,
+    required this.expiresAt,
+  });
+
+  final String idToken;
+  final String refreshToken;
+  final DateTime expiresAt;
+}

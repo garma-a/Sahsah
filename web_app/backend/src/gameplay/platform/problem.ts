@@ -13,6 +13,7 @@ export class GameplayProblem extends Error {
     public status: number,
     public code: string,
     public details: JsonObject = {},
+    public retryAfterSeconds?: number,
   ) {
     super(code);
   }
@@ -76,10 +77,16 @@ export class GameplayProblemFilter implements ExceptionFilter {
       response,
       status,
       applicationCode,
-      status === 429 || status === 503 ? 15 : undefined,
+      problem?.retryAfterSeconds ?? retryAfter(status, problem?.details.retryAt),
       problem?.details,
     );
   }
+}
+
+function retryAfter(status: number, retryAt: unknown) {
+  if (typeof retryAt === "string")
+    return Math.max(1, Math.ceil((Date.parse(retryAt) - Date.now()) / 1000));
+  return status === 429 || status === 503 ? 15 : undefined;
 }
 
 /**
