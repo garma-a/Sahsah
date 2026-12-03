@@ -277,18 +277,17 @@ class _QuickStrip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // The 48px tap areas already space the buttons apart.
             TokenWallet(tokens: tokens, compact: true),
-            const SizedBox(width: 6),
             const LangToggle(),
-            const SizedBox(width: 6),
             // The design's yellow "?": how to play, and the settings.
             Pressable(
               key: const ValueKey('home-help'),
               semanticLabel: lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
               onTap: () => _showHowTo(context),
               child: SizedBox(
-                width: 44,
-                height: 44,
+                width: 48,
+                height: 48,
                 child: Center(
                   child: Container(
                     width: 34,

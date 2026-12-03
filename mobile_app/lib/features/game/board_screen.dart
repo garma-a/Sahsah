@@ -349,6 +349,15 @@ class _Progress extends StatelessWidget {
     final host = context.game.isHost;
     final done = game.resolvedCount;
     final total = game.totalQuestions;
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: LinearProgressIndicator(
+        value: total == 0 ? 0 : done / total,
+        minHeight: 8,
+        backgroundColor: AppColors.brandCream.withValues(alpha: 0.2),
+        color: AppColors.sun,
+      ),
+    );
     return SizedBox(
       width: 200,
       child: Column(
@@ -367,56 +376,69 @@ class _Progress extends StatelessWidget {
               color: AppColors.brandCream,
             ),
           ),
-          const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: total == 0 ? 0 : done / total,
-              minHeight: 8,
-              backgroundColor: AppColors.brandCream.withValues(alpha: 0.2),
-              color: AppColors.sun,
-            ),
-          ),
-          if (host && !game.finished) ...[
-            const SizedBox(height: 6),
-            Pressable(
-              key: const ValueKey('fix-score'),
-              semanticLabel: lang.t('صحّح النتيجة', 'Sa7a7 el nateega'),
-              onTap: onFix,
-              child: Container(
-                height: 30,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      LucideIcons.pencil,
-                      size: 14,
-                      color: AppColors.ink,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        lang.t('صحّح النتيجة', 'Sa7a7 el nateega'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.sans(
-                          13,
-                          weight: FontWeight.w800,
-                          color: AppColors.ink,
-                          height: 1.1,
+          // The fix-score pill's tap area already spaces it.
+          SizedBox(height: host && !game.finished ? 0 : 4),
+          if (!host || game.finished)
+            bar
+          else
+            // The pill's 48px tap area reaches up over the bar (which isn't
+            // a control) rather than making the column taller.
+            Stack(
+              children: [
+                Column(children: [bar, const SizedBox(height: 40)]),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: Pressable(
+                      key: const ValueKey('fix-score'),
+                      semanticLabel: lang.t('صحّح النتيجة', 'Sa7a7 el nateega'),
+                      onTap: onFix,
+                      child: SizedBox(
+                        height: 48,
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          widthFactor: 1,
+                          child: Container(
+                            height: 30,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.pencil,
+                                  size: 14,
+                                  color: AppColors.ink,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    lang.t('صحّح النتيجة', 'Sa7a7 el nateega'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppText.sans(
+                                      13,
+                                      weight: FontWeight.w800,
+                                      color: AppColors.ink,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
         ],
       ),
     );
@@ -780,42 +802,49 @@ class TurnChip extends StatelessWidget {
       ),
       key: const ValueKey('turn-chip'),
       onTap: game.finished ? null : controller.switchTurn,
-      // The design's turn banner: tilted, in the team's colour.
-      child: Transform.rotate(
-        angle: -0.03,
-        child: AnimatedContainer(
-          duration: motionFor(context, const Duration(milliseconds: 220)),
-          height: 40,
-          constraints: const BoxConstraints(maxWidth: 360),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppColors.ink, width: 3),
-            boxShadow: [inkDrop(4)],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (team == 0) ...[arrow, const SizedBox(width: 4)],
-              Flexible(
-                child: Text(
-                  lang.t(
-                    'الدور على $name: اختاروا فئة',
-                    'Dor $name: ekhtaro fe2a',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(
-                    15,
-                    weight: FontWeight.w800,
-                    color: AppColors.ink,
-                    height: 1.1,
-                  ),
-                ),
+      // The design's turn banner: tilted, in the team's colour, in a 48px
+      // tap area.
+      child: SizedBox(
+        height: 48,
+        child: Center(
+          widthFactor: 1,
+          child: Transform.rotate(
+            angle: -0.03,
+            child: AnimatedContainer(
+              duration: motionFor(context, const Duration(milliseconds: 220)),
+              height: 40,
+              constraints: const BoxConstraints(maxWidth: 360),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.ink, width: 3),
+                boxShadow: [inkDrop(4)],
               ),
-              if (team == 1) ...[const SizedBox(width: 4), arrow],
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (team == 0) ...[arrow, const SizedBox(width: 4)],
+                  Flexible(
+                    child: Text(
+                      lang.t(
+                        'الدور على $name: اختاروا فئة',
+                        'Dor $name: ekhtaro fe2a',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.sans(
+                        15,
+                        weight: FontWeight.w800,
+                        color: AppColors.ink,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                  if (team == 1) ...[const SizedBox(width: 4), arrow],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1208,12 +1237,15 @@ class _CategoryColumn extends StatelessWidget {
                 ),
               if (go != null)
                 PositionedDirectional(
-                  bottom: 8,
+                  // The 36px face stays 8 above the card's foot; its tap
+                  // area is 48 tall.
+                  bottom: 2,
                   start: 6,
                   end: 6,
                   child: GameButton(
                     key: ValueKey('pick-$categoryId'),
                     height: 36,
+                    tapHeight: 48,
                     radius: 999,
                     depth: 3,
                     color: AppColors.sun,
@@ -1365,11 +1397,15 @@ class _Dot extends StatelessWidget {
     // Until its category is picked a dot is shown, not read out: the
     // poster is the way in, and every category has a "question 5".
     if (!active || onOpen == null) {
-      return GestureDetector(
-        key: ValueKey('question-$id'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onPick,
-        child: ExcludeSemantics(child: box),
+      // A finger's shortcut to the poster, not a control of its own: out
+      // of the semantics tree entirely, tap included.
+      return ExcludeSemantics(
+        child: GestureDetector(
+          key: ValueKey('question-$id'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onPick,
+          child: box,
+        ),
       );
     }
     return Pressable(

@@ -323,12 +323,17 @@ class _Strip extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppText.display(22, height: 1.15, color: AppColors.ink),
               ),
-              Text(
-                phone ?? lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
-                textDirection: phone == null ? null : TextDirection.ltr,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.sans(13, weight: FontWeight.w700),
+              // Shrinks to fit under large text rather than losing words
+              // ("إنت بتلعب كض…").
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  phone ?? lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
+                  textDirection: phone == null ? null : TextDirection.ltr,
+                  maxLines: 1,
+                  style: AppText.sans(13, weight: FontWeight.w700),
+                ),
               ),
             ],
           ),

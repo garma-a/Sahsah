@@ -10,7 +10,7 @@ import 'pressable.dart';
 
 /// A paper sheet's scrolling page that shows it scrolls: an ink scrollbar,
 /// the words fading into the paper at an edge with more past it, and, until
-/// the reader first scrolls, a "scroll down" tab on the sheet's bottom edge.
+/// the reader first scrolls, a round "scroll down" button on its bottom edge.
 /// Without them a landscape page cut off at a card's edge looked finished.
 ///
 /// [frame] draws the sheet around the scroll view; the tab sits half over
@@ -140,11 +140,12 @@ class _PaperScrollState extends State<PaperScroll> {
                 ),
               ),
             ),
-            // Below the scrollbar, half over the sheet's edge: off the
-            // content, and not centred, where a two-column page's tab sat
-            // on both columns.
+            // In the corner, at the foot of the scrollbar's lane: as far off
+            // the content as it gets (a field or card beside it stays in
+            // view), and not centred, where a two-column page's tab sat on
+            // both columns.
             PositionedDirectional(
-              end: 24,
+              end: 0,
               bottom: math.max(0, widget.footRoom - 20),
               child: Center(
                 widthFactor: 1,
@@ -180,7 +181,9 @@ class _PaperScrollState extends State<PaperScroll> {
   }
 }
 
-/// An ink tab, like the website's stamps: "there's more below".
+/// A small round ink button with an arrow: "there's more below". Round
+/// and in the corner, so it covers little of the card under it (a worded
+/// pill hid the next card's title). The words stay for screen readers.
 class _MoreBelow extends StatelessWidget {
   const _MoreBelow({required this.label, required this.onTap});
 
@@ -193,15 +196,17 @@ class _MoreBelow extends StatelessWidget {
       key: const ValueKey('more-below'),
       semanticLabel: label,
       onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+      // A 48px target around the 36px button.
+      child: SizedBox.square(
+        dimension: 48,
         child: Center(
-          widthFactor: 1,
           child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 7, 10, 7),
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: AppColors.ink,
-              borderRadius: BorderRadius.circular(999),
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.sheet, width: 2),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x33000000),
@@ -210,24 +215,10 @@ class _MoreBelow extends StatelessWidget {
                 ),
               ],
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: AppText.sans(
-                    13,
-                    weight: FontWeight.w700,
-                    color: AppColors.sheet,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  LucideIcons.chevronDown,
-                  size: 17,
-                  color: AppColors.gold,
-                ),
-              ],
+            child: const Icon(
+              LucideIcons.chevronDown,
+              size: 20,
+              color: AppColors.gold,
             ),
           ),
         ),

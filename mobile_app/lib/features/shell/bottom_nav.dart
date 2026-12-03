@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -56,7 +54,8 @@ class _Tab {
   final bool active;
 }
 
-/// Frosted glass panel behind the nav, with its shadow outside the clip.
+/// The nav's dark panel, with its shadow outside the clip. Opaque, so no
+/// backdrop blur: it showed nothing and cost a GPU pass every frame.
 class _GlassPanel extends StatelessWidget {
   const _GlassPanel({required this.radius});
 
@@ -69,11 +68,8 @@ class _GlassPanel extends StatelessWidget {
         Positioned.fill(
           child: ClipRRect(
             borderRadius: radius,
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-              child: DecoratedBox(
-                decoration: glassDecoration(radius: radius, shadow: false),
-              ),
+            child: DecoratedBox(
+              decoration: glassDecoration(radius: radius, shadow: false),
             ),
           ),
         ),

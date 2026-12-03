@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/i18n/lang.dart';
@@ -166,18 +168,24 @@ class RoundIconButton extends StatelessWidget {
     return Pressable(
       semanticLabel: label,
       onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: context.onPaper ? AppColors.ink : Colors.white,
-          border: Border.all(color: AppColors.ink, width: 3),
-        ),
-        child: Icon(
-          icon,
-          size: size * 0.45,
-          color: context.onPaper ? AppColors.brandCream : AppColors.ink,
+      // At least a 48px target around the circle.
+      child: SizedBox.square(
+        dimension: math.max(size, 48),
+        child: Center(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.onPaper ? AppColors.ink : Colors.white,
+              border: Border.all(color: AppColors.ink, width: 3),
+            ),
+            child: Icon(
+              icon,
+              size: size * 0.45,
+              color: context.onPaper ? AppColors.brandCream : AppColors.ink,
+            ),
+          ),
         ),
       ),
     );

@@ -176,6 +176,7 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
           const SizedBox(height: 8),
           GameButton(
             height: 40,
+            tapHeight: 48,
             radius: 999,
             depth: 4,
             color: AppColors.sun,
@@ -438,32 +439,39 @@ class _CopyLink extends StatelessWidget {
             ),
           );
       },
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: AppColors.brandCream,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(LucideIcons.copy, size: 15, color: AppColors.ink),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                lang.t('انسخ اللينك', 'Ensakh el link'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.sans(
-                  14,
-                  weight: FontWeight.w800,
-                  color: AppColors.ink,
-                  height: 1.1,
-                ),
-              ),
+      // A 48px target around the 32px pill.
+      child: SizedBox(
+        height: 48,
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: AppColors.brandCream,
+              borderRadius: BorderRadius.circular(999),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(LucideIcons.copy, size: 15, color: AppColors.ink),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    lang.t('انسخ اللينك', 'Ensakh el link'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.sans(
+                      14,
+                      weight: FontWeight.w800,
+                      color: AppColors.ink,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
