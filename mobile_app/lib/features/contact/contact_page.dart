@@ -382,14 +382,21 @@ class _Labelled extends StatelessWidget {
   }
 }
 
-/// Five faces, from unhappy to delighted.
+/// Five faces, from unhappy to delighted: line icons in the app's set,
+/// in ink, not the phone's emoji.
 class _Rating extends StatelessWidget {
   const _Rating({required this.value, required this.onChanged});
 
   final int value;
   final ValueChanged<int> onChanged;
 
-  static const _faces = ['😕', '😐', '🙂', '😄', '🤩'];
+  static const _faces = [
+    LucideIcons600.frown,
+    LucideIcons600.meh,
+    LucideIcons600.smile,
+    LucideIcons600.smilePlus,
+    LucideIcons600.laugh,
+  ];
 
   /// What each face says, for screen readers.
   static const _moods = [
@@ -433,7 +440,7 @@ class _Rating extends StatelessWidget {
                         border: 2.5,
                         drop: 0,
                       ),
-                child: Text(face, style: const TextStyle(fontSize: 24)),
+                child: Icon(face, size: 26, color: AppColors.ink),
               ),
             ),
           ),

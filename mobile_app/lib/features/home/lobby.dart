@@ -366,56 +366,55 @@ class _FactsStrip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          if (playable > 0)
-            Flexible(
-              child: FittedBox(
+          // Its own width: a share of the row it didn't use was the empty
+          // band.
+          if (playable > 0) ...[
+            Text(
+              categoryCount(lang, playable),
+              maxLines: 1,
+              style: AppText.display(20, color: AppColors.press, height: 1.2),
+            ),
+            const SizedBox(width: 10),
+          ],
+          // The pills spread over the strip (bunched at one end they left an
+          // empty band), and shrink as one before they'd spill.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  categoryCount(lang, playable),
-                  maxLines: 1,
-                  style: AppText.display(
-                    20,
-                    color: AppColors.press,
-                    height: 1.2,
+                alignment: AlignmentDirectional.centerEnd,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: box.maxWidth),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (final (i, (label, edge)) in facts.indexed) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: edge, width: 2),
+                          ),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: AppText.sans(
+                              14,
+                              weight: FontWeight.w800,
+                              color: AppColors.ink,
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ),
-            ),
-          const SizedBox(width: 10),
-          // The pills shrink as one before they'd spill.
-          Expanded(
-            flex: 2,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, (label, edge)) in facts.indexed) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: edge, width: 2),
-                      ),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: AppText.sans(
-                          12,
-                          weight: FontWeight.w800,
-                          color: AppColors.ink,
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
               ),
             ),
           ),

@@ -127,7 +127,7 @@ void main() {
     expect(find.text('4'), findsOneWidget);
     await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
-    expect(find.text('لقينا الغرفة!'), findsNothing);
+    expect(find.text('لقينا الغرفة'), findsNothing);
 
     // A code the server doesn't know says so.
     await tester.enterText(find.byKey(const ValueKey('join-code')), '123456');
