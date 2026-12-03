@@ -448,7 +448,8 @@ class _Header extends StatelessWidget {
     final category = data.category;
     final points = data.points;
     return SizedBox(
-      height: 44,
+      // Room for the buttons' 48px tap areas.
+      height: 48,
       child: Row(
         children: [
           if (back != null) ...[
@@ -457,7 +458,7 @@ class _Header extends StatelessWidget {
               label: lang.t('رجوع', 'Rogoo3'),
               onTap: back,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
           ],
           Flexible(
             child: Container(

@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
@@ -40,35 +38,32 @@ class ShellHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-        child: Container(
-          // The sliver hands us loose constraints; fill the whole bar.
-          height: headerBarHeight,
-          // The website's red header bar, with an ink rule under it.
-          decoration: const BoxDecoration(
-            color: AppColors.press,
-            border: Border(bottom: BorderSide(color: AppColors.ink, width: 3)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                // The logo gives way first on narrow phones.
-                const Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: _HomeLogo()),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const LangToggle(),
-                const SizedBox(width: 8),
-                TokenWallet(tokens: tokens),
-              ],
+    // The bar is opaque: a backdrop blur under it showed nothing and cost
+    // a full-width GPU pass on every frame.
+    return Container(
+      // The sliver hands us loose constraints; fill the whole bar.
+      height: headerBarHeight,
+      // The website's red header bar, with an ink rule under it.
+      decoration: const BoxDecoration(
+        color: AppColors.press,
+        border: Border(bottom: BorderSide(color: AppColors.ink, width: 3)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            // The logo gives way first on narrow phones.
+            const Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(fit: BoxFit.scaleDown, child: _HomeLogo()),
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            const LangToggle(),
+            const SizedBox(width: 8),
+            TokenWallet(tokens: tokens),
+          ],
         ),
       ),
     );
@@ -98,7 +93,7 @@ class _HomeLogo extends StatelessWidget {
 }
 
 /// The final design's language pill: white, a navy outline, the other
-/// language's name. A 44px target around the 36px pill.
+/// language's name. A 48px target around the 36px pill.
 class LangToggle extends StatelessWidget {
   const LangToggle({super.key});
 
@@ -109,12 +104,12 @@ class LangToggle extends StatelessWidget {
       semanticLabel: lang.t('Switch to Franco', 'غيّر للعربي'),
       onTap: lang.toggle,
       child: SizedBox(
-        height: 44,
+        height: 48,
         child: Center(
           widthFactor: 1,
           child: Container(
             height: 36,
-            constraints: const BoxConstraints(minWidth: 44),
+            constraints: const BoxConstraints(minWidth: 48),
             padding: const EdgeInsets.symmetric(horizontal: 11),
             decoration: BoxDecoration(
               color: Colors.white,
@@ -167,108 +162,116 @@ class TokenWallet extends StatelessWidget {
               'Rasidak $tokens token, eshtery tokens',
             ),
       onTap: () => ShellNav.of(context).go(AppRoute.shop),
-      child: compact
-          ? Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.sun,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.ink, width: 3),
-              ),
-              child: Center(
-                child: free
-                    ? const Icon(
-                        LucideIcons600.coins,
-                        size: 20,
-                        color: AppColors.ink,
-                      )
-                    : Text(
-                        lang.toAr(tokens),
-                        textDirection: TextDirection.ltr,
-                        style: AppText.sans(
-                          18,
-                          weight: FontWeight.w800,
+      // A 48px target around the 44px badge.
+      child: SizedBox(
+        height: 48,
+        width: compact ? 48 : null,
+        child: Center(
+          widthFactor: compact ? null : 1,
+          child: compact
+              ? Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.sun,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.ink, width: 3),
+                  ),
+                  child: Center(
+                    child: free
+                        ? const Icon(
+                            LucideIcons600.coins,
+                            size: 20,
+                            color: AppColors.ink,
+                          )
+                        : Text(
+                            lang.toAr(tokens),
+                            textDirection: TextDirection.ltr,
+                            style: AppText.sans(
+                              18,
+                              weight: FontWeight.w800,
+                              color: AppColors.ink,
+                              height: 1,
+                            ),
+                          ),
+                  ),
+                )
+              // The final design's tokens badge: yellow, a navy outline.
+              : Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.sun,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.ink, width: 3),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: const BoxDecoration(
                           color: AppColors.ink,
-                          height: 1,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          LucideIcons600.coins,
+                          size: 17,
+                          color: AppColors.sun,
                         ),
                       ),
-              ),
-            )
-          // The final design's tokens badge: yellow, a navy outline.
-          : Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              decoration: BoxDecoration(
-                color: AppColors.sun,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.ink, width: 3),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: const BoxDecoration(
-                      color: AppColors.ink,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      LucideIcons600.coins,
-                      size: 17,
-                      color: AppColors.sun,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Shrinks rather than overflowing a crowded top bar.
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: free
-                          ? Text(
-                              lang.t('اللعب مجاني', 'El le3b magany'),
-                              style: AppText.sans(
-                                15,
-                                weight: FontWeight.w800,
-                                color: AppColors.ink,
-                                height: 1,
-                              ),
-                            )
-                          : Text(
-                              lang.toAr(tokens),
-                              textDirection: TextDirection.ltr,
-                              style: AppText.num(
-                                20,
-                                height: 1,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                    ),
-                  ),
-                  // "+" (buy more) only when there's a balance to add to; while
-                  // play is free it would promise something that isn't there.
-                  if (free)
-                    const SizedBox(width: 10)
-                  else ...[
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: const BoxDecoration(
-                        color: AppColors.ink,
-                        shape: BoxShape.circle,
+                      const SizedBox(width: 8),
+                      // Shrinks rather than overflowing a crowded top bar.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: free
+                              ? Text(
+                                  lang.t('اللعب مجاني', 'El le3b magany'),
+                                  style: AppText.sans(
+                                    15,
+                                    weight: FontWeight.w800,
+                                    color: AppColors.ink,
+                                    height: 1,
+                                  ),
+                                )
+                              : Text(
+                                  lang.toAr(tokens),
+                                  textDirection: TextDirection.ltr,
+                                  style: AppText.num(
+                                    20,
+                                    height: 1,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                        ),
                       ),
-                      child: const Icon(
-                        LucideIcons600.plus,
-                        size: 15,
-                        color: AppColors.sun,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                      // "+" (buy more) only when there's a balance to add to; while
+                      // play is free it would promise something that isn't there.
+                      if (free)
+                        const SizedBox(width: 10)
+                      else ...[
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: const BoxDecoration(
+                            color: AppColors.ink,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            LucideIcons600.plus,
+                            size: 15,
+                            color: AppColors.sun,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+        ),
+      ),
     );
   }
 }

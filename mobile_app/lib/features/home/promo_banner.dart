@@ -74,9 +74,11 @@ class PromoBanner extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        // The 48px tap area adds 6 above the 36px button.
+        const SizedBox(height: 6),
         GameButton(
           height: 36,
+          tapHeight: 48,
           radius: 999,
           depth: 4,
           color: AppColors.sun,

@@ -21,6 +21,7 @@ class GameButton extends StatefulWidget {
     this.radius = 18,
     this.depth = 6,
     this.semanticLabel,
+    this.tapHeight,
   });
 
   final Widget child;
@@ -44,6 +45,10 @@ class GameButton extends StatefulWidget {
 
   /// What a screen reader says, in place of the text on the face.
   final String? semanticLabel;
+
+  /// A taller tap area than the face (centred on it), for a slim button
+  /// that still needs a 48 dp target.
+  final double? tapHeight;
 
   @override
   State<GameButton> createState() => _GameButtonState();
@@ -89,55 +94,66 @@ class _GameButtonState extends State<GameButton> {
         onTap: tap,
         child: Opacity(
           opacity: enabled ? 1 : 0.5,
-          child: SizedBox(
-            width: widget.width,
-            height: widget.height,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  top: widget.depth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: edge,
-                      borderRadius: radius,
-                    ),
-                  ),
-                ),
-                AnimatedPositioned(
-                  duration: motionFor(
-                    context,
-                    const Duration(milliseconds: 70),
-                  ),
-                  left: 0,
-                  right: 0,
-                  top: sink,
-                  bottom: widget.depth - sink,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      color: widget.color,
-                      border: Border.all(
-                        color: widget.borderColor ?? AppColors.ink,
-                        width: widget.borderWidth,
+          child: _tapArea(
+            SizedBox(
+              width: widget.width,
+              height: widget.height,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    top: widget.depth,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: edge,
+                        borderRadius: radius,
                       ),
                     ),
-                    // Text and icons default to what reads on the face.
-                    child: DefaultTextStyle.merge(
-                      style: TextStyle(color: AppColors.inkOn(widget.color)),
-                      child: IconTheme.merge(
-                        data: IconThemeData(
-                          color: AppColors.inkOn(widget.color),
+                  ),
+                  AnimatedPositioned(
+                    duration: motionFor(
+                      context,
+                      const Duration(milliseconds: 70),
+                    ),
+                    left: 0,
+                    right: 0,
+                    top: sink,
+                    bottom: widget.depth - sink,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        color: widget.color,
+                        border: Border.all(
+                          color: widget.borderColor ?? AppColors.ink,
+                          width: widget.borderWidth,
                         ),
-                        child: Center(child: widget.child),
+                      ),
+                      // Text and icons default to what reads on the face.
+                      child: DefaultTextStyle.merge(
+                        style: TextStyle(color: AppColors.inkOn(widget.color)),
+                        child: IconTheme.merge(
+                          data: IconThemeData(
+                            color: AppColors.inkOn(widget.color),
+                          ),
+                          child: Center(child: widget.child),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _tapArea(Widget face) {
+    final tall = widget.tapHeight;
+    if (tall == null) return face;
+    return SizedBox(
+      height: tall,
+      child: Center(heightFactor: 1, child: face),
     );
   }
 }
