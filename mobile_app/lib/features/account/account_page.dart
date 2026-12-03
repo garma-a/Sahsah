@@ -15,9 +15,8 @@ import '../game/sign_in_sheet.dart';
 import '../game/ui/game_ui.dart' show teamColors;
 import '../shared/form_widgets.dart';
 
-/// Account, as the final design lays it out: who's playing over a strip
-/// of what this phone knows, the game to pick up again, and signing in
-/// with a WhatsApp code. The code only goes out when the server runs
+/// Account: who's playing above the game to pick up again, and beside
+/// them signing in with a WhatsApp code. The code only goes out when the server runs
 /// phone sign-in (ADR 0026); in preview mode sending it says it's coming,
 /// rather than pretending.
 class AccountPage extends StatefulWidget {
@@ -172,69 +171,108 @@ class _AccountPageState extends State<AccountPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  for (final (icon, text) in [
-                    (
-                      LucideIcons.coins,
-                      lang.t('رصيدك يفضل معاك', 'Rasidak yefdal ma3ak'),
-                    ),
-                    (
-                      LucideIcons.history,
-                      lang.t(
-                        'ألعابك تتحفظ على أي موبايل',
-                        'Al3abak tet7efez 3ala ay mobile',
-                      ),
-                    ),
-                    (
-                      LucideIcons.gift,
-                      lang.t(
-                        'تستلم هدايا من صحابك',
-                        'Testelem hadaya men s7abak',
-                      ),
-                    ),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        children: [
-                          Icon(icon, size: 16, color: AppColors.pressDeep),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              text,
-                              style: AppText.sans(14, weight: FontWeight.w600),
-                            ),
+                  // Why sign in, at a glance: short chips, not a list.
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 4,
+                    children: [
+                      for (final (icon, text) in [
+                        (
+                          LucideIcons.coins,
+                          lang.t('رصيدك يفضل معاك', 'Rasidak yefdal ma3ak'),
+                        ),
+                        (
+                          LucideIcons.history,
+                          lang.t(
+                            'ألعابك تتحفظ على أي موبايل',
+                            'Al3abak tet7efez 3ala ay mobile',
                           ),
+                        ),
+                        (
+                          LucideIcons.gift,
+                          lang.t(
+                            'تستلم هدايا من صحابك',
+                            'Testelem hadaya men s7abak',
+                          ),
+                        ),
+                      ])
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(icon, size: 16, color: AppColors.pressDeep),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                text,
+                                style: AppText.sans(
+                                  14,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final name = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SahsahField(
+                            fieldKey: const ValueKey('account-name'),
+                            label: lang.t('الاسم', 'El esm'),
+                            controller: _name,
+                            maxLength: 40,
+                            autofillHints: const [AutofillHints.name],
+                          ),
+                          if (_errorAt == _Field.name) FormError(_error),
                         ],
-                      ),
-                    ),
-                  const SizedBox(height: 10),
-                  SahsahField(
-                    fieldKey: const ValueKey('account-name'),
-                    label: lang.t('الاسم', 'El esm'),
-                    controller: _name,
-                    maxLength: 40,
-                    autofillHints: const [AutofillHints.name],
+                      );
+                      final phone = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SahsahField(
+                            fieldKey: const ValueKey('account-phone'),
+                            label: lang.t('رقم الموبايل', 'Raqam el mobile'),
+                            controller: _phone,
+                            hint: '010 000 0000',
+                            ltr: true,
+                            keyboardType: TextInputType.phone,
+                            maxLength: 16,
+                            autofillHints: const [
+                              AutofillHints.telephoneNumber,
+                            ],
+                          ),
+                          if (_errorAt == _Field.phone) FormError(_error),
+                        ],
+                      );
+                      // Side by side when there's room, so the form and
+                      // its button fit without scrolling.
+                      if (box.maxWidth >= 300) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: name),
+                            const SizedBox(width: 12),
+                            Expanded(child: phone),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [name, const SizedBox(height: 10), phone],
+                      );
+                    },
                   ),
-                  if (_errorAt == _Field.name) FormError(_error),
-                  const SizedBox(height: 10),
-                  SahsahField(
-                    fieldKey: const ValueKey('account-phone'),
-                    label: lang.t('رقم الموبايل', 'Raqam el mobile'),
-                    controller: _phone,
-                    hint: '010 000 0000',
-                    ltr: true,
-                    keyboardType: TextInputType.phone,
-                    maxLength: 16,
-                    autofillHints: const [AutofillHints.telephoneNumber],
-                  ),
-                  if (_errorAt == _Field.phone) FormError(_error),
                 ],
               ),
             ),
           );
 
     const resume = _Resume();
-    final strip = _Strip(
+    final who = _Who(
       name: signedIn ? session.displayName : null,
       phone: signedIn ? session.phone : null,
     );
@@ -242,28 +280,32 @@ class _AccountPageState extends State<AccountPage> {
     return LayoutBuilder(
       builder: (context, box) {
         if (roomForPanels(box)) {
-          return Column(
+          // Who's playing and their game on the start side; signing in,
+          // the page's one form, gets the wider end column. No strip on
+          // top: the balance is in the header, the game in its panel.
+          return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              strip,
-              const SizedBox(height: 12),
               Expanded(
-                child: Row(
+                flex: 4,
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Expanded(flex: 5, child: resume),
-                    const SizedBox(width: 14),
-                    Expanded(flex: 4, child: signIn),
+                    who,
+                    const SizedBox(height: 12),
+                    const Expanded(child: resume),
                   ],
                 ),
               ),
+              const SizedBox(width: 14),
+              Expanded(flex: 5, child: signIn),
             ],
           );
         }
         final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            strip,
+            who,
             const SizedBox(height: 12),
             resume,
             const SizedBox(height: 12),
@@ -279,10 +321,10 @@ class _AccountPageState extends State<AccountPage> {
   }
 }
 
-/// Who's playing, and what this phone knows: the balance (free while the
-/// shop is closed), the game in progress, and where games are kept.
-class _Strip extends StatelessWidget {
-  const _Strip({this.name, this.phone});
+/// Who's playing: a guest (whose games stay on this phone), or the
+/// signed-in name and number.
+class _Who extends StatelessWidget {
+  const _Who({this.name, this.phone});
 
   /// The signed-in player; null for a guest.
   final String? name;
@@ -291,176 +333,84 @@ class _Strip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final controller = context.game;
-    final game = controller.hasActiveGame ? controller.game : null;
-
-    final who = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.press,
-            border: Border.all(color: AppColors.ink, width: 4),
-          ),
-          child: const Icon(
-            LucideIcons600.userRound,
-            size: 28,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name ?? lang.t('ضيف', 'Deif'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.display(22, height: 1.15, color: AppColors.ink),
-              ),
-              // Shrinks to fit under large text rather than losing words
-              // ("إنت بتلعب كض…").
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  phone ?? lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
-                  textDirection: phone == null ? null : TextDirection.ltr,
-                  maxLines: 1,
-                  style: AppText.sans(13, weight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    final guest = phone == null;
+    final line = AppText.sans(
+      13,
+      weight: FontWeight.w700,
+      color: AppColors.ink,
     );
-
-    final tiles = [
-      _Tile(
-        color: AppColors.sun,
-        label: lang.t('رصيدك', 'Rasidak'),
-        value: lang.t('اللعب مجاني', 'El le3b magany'),
-        icon: LucideIcons600.partyPopper,
-      ),
-      _Tile(
-        color: AppColors.cyan,
-        label: lang.t('اللعبة الشغالة', 'El le3ba el shaghala'),
-        value: game == null
-            ? lang.t('مفيش', 'Mafeesh')
-            : lang.t(
-                '${lang.toAr(game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
-                '${game.resolvedCount} men ${game.totalQuestions}',
-              ),
-        icon: LucideIcons600.gamepad2,
-      ),
-      _Tile(
-        color: AppColors.green,
-        label: lang.t('ألعابك محفوظة', 'Al3abak ma7foza'),
-        value: lang.t('على الموبايل ده', '3al mobile da'),
-        icon: LucideIcons600.smartphone,
-      ),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: sheetDecoration(radius: BorderRadius.circular(22)),
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(color: AppColors.ink),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            if (box.maxWidth < 620) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  who,
-                  for (final tile in tiles) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(height: 64, child: tile),
-                  ],
-                ],
-              );
-            }
-            return SizedBox(
-              height: 58,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Flexible(flex: 3, child: Center(child: who)),
-                  for (final tile in tiles) ...[
-                    const SizedBox(width: 10),
-                    Expanded(flex: 3, child: tile),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.color,
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-
-  final Color color;
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
     return MergeSemantics(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.ink, width: 3),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: sheetDecoration(radius: BorderRadius.circular(22)),
         child: Row(
           children: [
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      style: AppText.sans(
-                        13,
-                        weight: FontWeight.w700,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    Text(
-                      value,
-                      style: AppText.sans(
-                        20,
-                        weight: FontWeight.w800,
-                        color: AppColors.ink,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
-                ),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.press,
+                border: Border.all(color: AppColors.ink, width: 3),
+              ),
+              child: const Icon(
+                LucideIcons600.userRound,
+                size: 24,
+                color: Colors.white,
               ),
             ),
-            Icon(icon, size: 24, color: AppColors.ink),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name ?? lang.t('ضيف', 'Deif'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.display(
+                      20,
+                      height: 1.15,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  Text(
+                    phone ?? lang.t('إنت بتلعب كضيف', 'Enta betel3ab ka deif'),
+                    textDirection: guest ? null : TextDirection.ltr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: line,
+                  ),
+                  Row(
+                    children: [
+                      Icon(
+                        guest ? LucideIcons.smartphone : LucideIcons.cloudCheck,
+                        size: 14,
+                        color: AppColors.ink,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          guest
+                              ? lang.t(
+                                  'ألعابك محفوظة على الموبايل ده',
+                                  'Al3abak ma7foza 3al mobile da',
+                                )
+                              : lang.t(
+                                  'ألعابك محفوظة على حسابك',
+                                  'Al3abak ma7foza 3ala 7esabak',
+                                ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: line.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
