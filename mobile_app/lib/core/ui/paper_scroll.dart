@@ -9,8 +9,9 @@ import 'motion.dart';
 import 'pressable.dart';
 
 /// A paper sheet's scrolling page that shows it scrolls: an ink scrollbar,
-/// the words fading into the paper at an edge with more past it, and, until
-/// the reader first scrolls, a round "scroll down" button on its bottom edge.
+/// the words fading into the paper at an edge with more past it, and, while
+/// there's more below, a round "scroll down" arrow at the foot of the
+/// scrollbar, in a rail of its own beside the content.
 /// Without them a landscape page cut off at a card's edge looked finished.
 ///
 /// [frame] draws the sheet around the scroll view; the tab sits half over
@@ -35,6 +36,10 @@ class PaperScroll extends StatefulWidget {
 
   /// How far the words fade into the paper at an edge with more past it.
   static const fade = 36.0;
+
+  /// The width of the end-side rail a scrolling page keeps for its
+  /// scrollbar and "more below" arrow (a 48px target).
+  static const rail = 48.0;
 
   @override
   State<PaperScroll> createState() => _PaperScrollState();
@@ -83,11 +88,23 @@ class _PaperScrollState extends State<PaperScroll> {
     // that only just doesn't fit isn't smudged.
     final top = (_before / PaperScroll.fade).clamp(0.0, 1.0);
     final bottom = (_after / PaperScroll.fade).clamp(0.0, 1.0);
-    final hint = _before < 1 && _after > 24;
+    // A page that scrolls keeps a rail on its end side: the scrollbar, and
+    // the arrow at its foot, beside the content rather than over it.
+    final rail = _before + _after > 0;
+    final hint = _after > 24;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final padding = widget.padding.resolve(Directionality.of(context));
+    final end = rtl ? padding.left : padding.right;
 
     Widget scroll = SingleChildScrollView(
       controller: widget.controller,
-      padding: widget.padding,
+      padding: rail
+          ? padding.add(
+              EdgeInsetsDirectional.only(
+                end: math.max(0, PaperScroll.rail - end),
+              ),
+            )
+          : padding,
       child: widget.child,
     );
     scroll = ShaderMask(
@@ -134,16 +151,19 @@ class _PaperScrollState extends State<PaperScroll> {
                     radius: const Radius.circular(3),
                     thumbColor: AppColors.ink.withValues(alpha: 0.5),
                     mainAxisMargin: 14,
-                    crossAxisMargin: 9, // clear of the sheet's 4px ink border
+                    // Centred in the rail, over the arrow; clear of the
+                    // sheet's 4px ink border without one.
+                    crossAxisMargin: rail ? (PaperScroll.rail - 5) / 2 : 9,
+                    padding: EdgeInsets.only(
+                      bottom: rail && hint ? PaperScroll.rail : 0,
+                    ),
                     child: scroll,
                   ),
                 ),
               ),
             ),
-            // In the corner, at the foot of the scrollbar's lane: as far off
-            // the content as it gets (a field or card beside it stays in
-            // view), and not centred, where a two-column page's tab sat on
-            // both columns.
+            // At the foot of the rail, under the scrollbar: beside the
+            // content, never over a card or a field.
             PositionedDirectional(
               end: 0,
               bottom: math.max(0, widget.footRoom - 20),
