@@ -506,7 +506,7 @@ class _PlayColumn extends StatelessWidget {
               borderColor: AppColors.cyan,
               borderWidth: 5,
               edgeColor: AppColors.darkRed,
-              semanticLabel: '$title. $sub',
+              semanticLabel: sentences(title, sub),
               onTap: held ? resume : () => nav.go(AppRoute.play),
               child: Padding(
                 padding: const EdgeInsets.all(10),

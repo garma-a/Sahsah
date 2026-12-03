@@ -11,11 +11,11 @@ import 'cover_image.dart';
 /// The second ink of each category tone, in the website's order
 /// (`components/brand/cover.tsx`): the title's offset shadow.
 const coverAccents = [
-  Color(0xFFF0B323),
-  Color(0xFF5FC0C4),
-  Color(0xFFE9C46A),
-  Color(0xFFF6A5BF),
-  Color(0xFFF0B323),
+  AppColors.coverAmber,
+  AppColors.coverTeal,
+  AppColors.coverSand,
+  AppColors.coverRose,
+  AppColors.coverAmber,
   AppColors.slabYellow,
 ];
 
@@ -112,35 +112,41 @@ class CategoryCover extends StatelessWidget {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: compact
-                        ? const LinearGradient(
+                        ? LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.center,
-                            colors: [Color(0x8C120A06), Color(0x00120A06)],
+                            colors: [
+                              AppColors.coverShade.withAlpha(0x8C),
+                              AppColors.coverShade.withAlpha(0x00),
+                            ],
                           )
-                        : const LinearGradient(
+                        : LinearGradient(
                             begin: Alignment.bottomCenter,
                             end: Alignment.topCenter,
                             colors: [
-                              Color(0xEB120A06),
-                              Color(0x8C120A06),
-                              Color(0x00120A06),
+                              AppColors.coverShade.withAlpha(0xEB),
+                              AppColors.coverShade.withAlpha(0x8C),
+                              AppColors.coverShade.withAlpha(0x00),
                             ],
                             stops: [0, 0.26, 0.5],
                           ),
                   ),
                 ),
               // Age: a vignette, grain and a warm cast.
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
                     radius: 0.85,
-                    colors: [Color(0x00281206), Color(0x8C281206)],
+                    colors: [
+                      AppColors.coverEmber.withAlpha(0x00),
+                      AppColors.coverEmber.withAlpha(0x8C),
+                    ],
                     stops: [0.55, 1],
                   ),
                 ),
               ),
               const DecoratedBox(decoration: BoxDecoration(image: grainImage)),
-              const ColoredBox(color: Color(0x12D9A55A)),
+              ColoredBox(color: AppColors.coverGlow.withAlpha(0x12)),
               if (showName && compact)
                 Positioned(
                   top: 0,
@@ -196,7 +202,7 @@ class CategoryCover extends StatelessWidget {
                                     offset: Offset(unit * 1.1, unit * 1.3),
                                   ),
                                   Shadow(
-                                    color: const Color(0x99000000),
+                                    color: AppColors.shadow.withAlpha(0x99),
                                     blurRadius: unit * 6,
                                   ),
                                 ],
@@ -223,7 +229,7 @@ class _NoCover extends StatelessWidget {
     decoration: BoxDecoration(
       gradient: RadialGradient(
         center: Alignment(0, -0.4),
-        colors: [Color(0xFF7A2E22), AppColors.card],
+        colors: [AppColors.coverBrick, AppColors.card],
       ),
     ),
   );

@@ -65,3 +65,10 @@ class LangScope extends InheritedNotifier<LangController> {
 extension LangContext on BuildContext {
   LangController get lang => LangScope.of(this);
 }
+
+/// Two phrases read out as two sentences: "[first]. [second]", without a
+/// second stop when [first] already ends one ("العب!" not "العب!.").
+String sentences(String first, String second) {
+  final ends = RegExp(r'[.!?؟…]$').hasMatch(first.trimRight());
+  return '${first.trimRight()}${ends ? '' : '.'} $second';
+}

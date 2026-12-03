@@ -50,7 +50,7 @@ BoxDecoration glassDecoration({
     gradient: const LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0xFF353D3A), AppColors.ui],
+      colors: [AppColors.glassTop, AppColors.ui],
       stops: [0, 0.3],
     ),
     border: Border.all(color: borderColor ?? AppColors.ink, width: 3),

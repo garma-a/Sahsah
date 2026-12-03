@@ -79,7 +79,7 @@ class _GlassPanel extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: radius,
                 boxShadow: [
-                  cssShadow(const Color(0x40000000), y: 20, blur: 50),
+                  cssShadow(AppColors.shadow.withAlpha(0x40), y: 20, blur: 50),
                 ],
               ),
             ),

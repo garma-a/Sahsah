@@ -123,7 +123,7 @@ class PromoBanner extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: '${promo.title}. ${promo.body}',
+      label: sentences(promo.title, promo.body),
       child: LayoutBuilder(
         builder: (context, box) {
           // The design's 132×198 picture in a 400-wide stage; it shrinks
@@ -324,7 +324,7 @@ class _Bulbs extends CustomPainter {
       ..color = AppColors.sun.withValues(alpha: 0.35)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5);
     final ring = Paint()..color = AppColors.sun;
-    final core = Paint()..color = const Color(0xFFFFFBE0);
+    final core = Paint()..color = AppColors.bulbCore;
     void bulb(Offset c) {
       canvas
         ..drawCircle(c, 5, glow)

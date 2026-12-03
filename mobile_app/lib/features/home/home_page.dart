@@ -138,7 +138,9 @@ class _PlayCard extends StatelessWidget {
         borderRadius: radius,
         color: AppColors.card,
         border: Border.all(color: AppColors.gold.withValues(alpha: 0.25)),
-        boxShadow: [cssShadow(const Color(0x73000000), y: 24, blur: 60)],
+        boxShadow: [
+          cssShadow(AppColors.shadow.withAlpha(0x73), y: 24, blur: 60),
+        ],
       ),
       child: ClipRRect(
         borderRadius: radius,
@@ -150,7 +152,7 @@ class _PlayCard extends StatelessWidget {
                 alignment: const Alignment(-0.6, -0.4),
               ),
             ),
-            const Positioned.fill(
+            Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -158,8 +160,8 @@ class _PlayCard extends StatelessWidget {
                     end: Alignment.topCenter,
                     colors: [
                       AppColors.card,
-                      Color(0xE622160E),
-                      Color(0x3322160E),
+                      AppColors.homeSmoke.withAlpha(0xE6),
+                      AppColors.homeSmoke.withAlpha(0x33),
                     ],
                     stops: [0, 0.45, 1],
                   ),
