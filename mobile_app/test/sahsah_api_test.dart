@@ -185,4 +185,18 @@ void main() {
     );
     expect(newOperationId(), isNot(id));
   });
+
+  test('site settings keep only web links for the social accounts', () {
+    final site = SiteSettings.fromJson({
+      'identityMode': 'phone',
+      'instagramUrl': ' https://instagram.com/sa7sa7 ',
+      'tiktokUrl': 'javascript:alert(1)',
+      'facebookUrl': 'facebook.com/sa7sa7',
+    });
+    expect(site.identityMode, 'phone');
+    expect(site.instagramUrl, 'https://instagram.com/sa7sa7');
+    expect(site.tiktokUrl, isNull);
+    expect(site.facebookUrl, isNull);
+    expect(SiteSettings.fromJson({}).identityMode, 'preview');
+  });
 }

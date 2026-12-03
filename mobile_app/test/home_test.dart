@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sahsah_mobile/core/api/sahsah_api.dart';
 import 'package:http/http.dart' as http;
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
@@ -12,13 +13,14 @@ Future<void> pumpApp(
   WidgetTester tester, {
   Lang lang = Lang.ar,
   Size size = const Size(412, 892),
+  SahsahApi? api,
 }) async {
   // A phone-sized screen (portrait fallback unless a landscape size is given).
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    SahsahApp(api: fakeApi(), lang: LangController(lang)),
+    SahsahApp(api: api ?? fakeApi(), lang: LangController(lang)),
   );
   await settle(tester);
 }
