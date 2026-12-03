@@ -4,6 +4,7 @@ import Link from "next/link";
 import Cover from "@/components/brand/cover";
 import Logo from "@/components/brand/logo";
 import Ticker from "@/components/home/ticker";
+import AccountPill from "@/components/site/account-pill";
 import Button from "@/components/ui/button";
 import type { Category } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
@@ -39,9 +40,9 @@ function Fan({ categories }: { categories: Category[] }) {
   );
 }
 
-type HeroProps = { categories: Category[]; onPlay: () => void };
+type HeroProps = { categories: Category[]; onPlay: () => void; playDisabled: boolean };
 
-export default function Hero({ categories, onPlay }: HeroProps) {
+export default function Hero({ categories, onPlay, playDisabled }: HeroProps) {
   return (
     <header className="relative bg-navy text-cream">
       <Ticker />
@@ -50,6 +51,7 @@ export default function Hero({ categories, onPlay }: HeroProps) {
           <Link href="/" aria-current="page">الرئيسية</Link>
         </Button>
         <div className="flex flex-wrap gap-2">
+          <AccountPill />
           <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
             <Link href="/settings">الإعدادات</Link>
           </Button>
@@ -83,7 +85,7 @@ export default function Hero({ categories, onPlay }: HeroProps) {
       </div>
 
       <div className="relative z-10 mx-auto mt-7 flex max-w-[1280px] justify-center px-4 pb-3 lg:mt-2">
-        <Button id="hero-play" onClick={onPlay} size="xl" className="h-[76px] w-full max-w-[300px] rounded-[32px] text-5xl lg:h-25 lg:max-w-[380px] lg:rounded-[40px] lg:text-6xl">
+        <Button id="hero-play" onClick={onPlay} disabled={playDisabled} size="xl" className="h-[76px] w-full max-w-[300px] rounded-[32px] text-5xl lg:h-25 lg:max-w-[380px] lg:rounded-[40px] lg:text-6xl">
           العب!
         </Button>
       </div>
