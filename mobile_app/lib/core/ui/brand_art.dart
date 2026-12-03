@@ -10,7 +10,10 @@ abstract final class BrandImages {
   static const plaque = 'assets/logo/plaque.png';
   static const divider = 'assets/logo/divider.png';
   static const herowide = 'assets/img/herowide.webp';
-  static const coins = 'assets/img/coins.webp';
+
+  /// The ahwa: café tables with a backgammon board (also the lobby's
+  /// backdrop).
+  static const ahwa = 'assets/backdrops/ahwa.webp';
   static const contact = 'assets/img/contact.webp';
 }
 

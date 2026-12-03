@@ -75,7 +75,7 @@ void main() {
     await settle(tester);
 
     // The code is checked at once: the room's teams to pick from.
-    expect(find.text('لقينا الغرفة!'), findsOneWidget);
+    expect(find.text('لقينا الغرفة'), findsOneWidget);
     expect(find.text('الجدعان'), findsOneWidget);
     semantics.dispose();
   });

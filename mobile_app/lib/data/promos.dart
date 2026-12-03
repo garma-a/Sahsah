@@ -95,10 +95,11 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
       ),
       cta: lang.t('ابدأ لعبة', 'Ebda2 le3ba'),
       action: PromoAction.play,
-      image: BrandImages.coins,
-      // The coins sit at the picture's right, so the words go left.
-      imageAlignment: Alignment.centerRight,
-      textAtStart: !lang.ar,
+      // A game night at the ahwa, not a pile of coins: free play is about
+      // friends round a table, and coins said "pay".
+      image: BrandImages.ahwa,
+      // The scene's right side: towels, the backgammon table, a mirror.
+      imageAlignment: const Alignment(0.7, 0),
     ),
     Promo(
       id: 'how-to',

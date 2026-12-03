@@ -217,7 +217,7 @@ class _BoardScreenState extends State<BoardScreen> {
                     onOpen: _openQuestion,
                     pickLabel: next == null
                         ? null
-                        : lang.t('اختار دي!', 'Ekhtar di!'),
+                        : lang.t('اختار دي', 'Ekhtar di'),
                     onPickGo: next == null ? null : () => _openQuestion(next),
                   ),
                 ),

@@ -178,7 +178,7 @@ void main() {
 
     server.ready(sara);
     await settle(tester);
-    expect(find.text('كله جاهز. يلا نبدأ!'), findsOneWidget);
+    expect(find.text('كله جاهز. يلا نبدأ'), findsOneWidget);
     await press(tester, 'ابدأ اللعبة');
     expect(server.room!.gameId, isNotNull);
     expect(find.byKey(const ValueKey('turn-chip')), findsOneWidget);
@@ -233,7 +233,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
-    expect(find.text('لقينا الغرفة!'), findsOneWidget);
+    expect(find.text('لقينا الغرفة'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('join-name')), 'سارة');
     await tester.tap(find.byKey(const ValueKey('join-team-1')));
     await settle(tester);
@@ -243,7 +243,7 @@ void main() {
 
     // The player's lobby, live.
     expect(player.isGuest, isTrue);
-    expect(find.text('أهلًا سارة! اختار فريقك'), findsOneWidget);
+    expect(find.text('أهلًا سارة، اختار فريقك'), findsOneWidget);
     expect(server.room!.players.single.team, 2);
     await press(tester, 'أنا جاهز');
     expect(server.room!.players.single.ready, isTrue);
@@ -314,7 +314,7 @@ void main() {
     );
     await settle(tester);
     await press(tester, RegExp('^ارجع للغرفة'));
-    expect(find.text('أهلًا علي! اختار فريقك'), findsOneWidget);
+    expect(find.text('أهلًا علي، اختار فريقك'), findsOneWidget);
 
     // The host takes them out: they hear it at once, and their seat is gone.
     await host.removePlayer(server.room!.players.single.id);

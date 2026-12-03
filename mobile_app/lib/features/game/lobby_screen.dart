@@ -134,7 +134,7 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
             'لسه ${lang.toAr(waiting)} من اللاعبين مش جاهزين',
             'Lessa $waiting mesh gahzeen',
           )
-        : lang.t('كله جاهز. يلا نبدأ!', 'Kollo gahez. Yalla nebda2!');
+        : lang.t('كله جاهز. يلا نبدأ', 'Kollo gahez. Yalla nebda2');
 
     // Start: the QR to scan, and how to play.
     final scan = _WhitePanel(

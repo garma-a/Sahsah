@@ -116,7 +116,7 @@ void main() {
       find.bySemanticsLabel(RegExp('^نوستالجيا التسعينات،')).first,
     );
     await settle(tester);
-    expect(find.text('اختار دي!'), findsOneWidget);
+    expect(find.text('اختار دي'), findsOneWidget);
     expect(find.text('الدور على النسور: اختاروا فئة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('question-cat-90s-4')));
     await settle(tester);
@@ -171,7 +171,7 @@ void main() {
     expect(sounds.played, [Sfx.correct]);
     expect(server.commands.last, 'resolve_question');
     expect(find.text('إظهار الإجابة'), findsNothing);
-    expect(find.text('اختار دي!'), findsOneWidget);
+    expect(find.text('اختار دي'), findsOneWidget);
     expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
 
     // Leaving a question settles it: back → the second team took it.
@@ -193,7 +193,7 @@ void main() {
     expect(game.game!.scores, [400, 200]);
     expect(game.game!.turn, 0);
     expect(sounds.played, [Sfx.correct, Sfx.correct]);
-    expect(find.text('اختار دي!'), findsOneWidget);
+    expect(find.text('اختار دي'), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const ValueKey('unpick'))),
       const Size(48, 48),

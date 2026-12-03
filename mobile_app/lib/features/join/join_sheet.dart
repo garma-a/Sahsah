@@ -245,7 +245,7 @@ class _JoinSheetState extends State<JoinSheet> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(lang.t('لقينا الغرفة!', 'La2eena el oda!'), style: heading),
+              Text(lang.t('لقينا الغرفة', 'La2eena el oda'), style: heading),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
