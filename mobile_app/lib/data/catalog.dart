@@ -168,8 +168,12 @@ ImageProvider<Object>? coverOf(Category? category) {
 
 /// "فئة" or "فئات" after an Arabic count: plural from 3 to 10.
 String categoryCount(LangController lang, int n) {
-  final arabic = n >= 3 && n <= 10 ? 'فئات' : 'فئة';
-  return lang.t('${lang.toAr(n)} $arabic', '$n fe2a${n == 1 ? '' : 't'}');
+  // Franco follows the Arabic: plural only for 3 to 10 ("19 fe2a").
+  final plural = n >= 3 && n <= 10;
+  return lang.t(
+    '${lang.toAr(n)} ${plural ? 'فئات' : 'فئة'}',
+    '$n ${plural ? 'fe2at' : 'fe2a'}',
+  );
 }
 
 /// Where category covers come from: the server's public pictures, kept on

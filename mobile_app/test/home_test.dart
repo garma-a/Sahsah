@@ -12,19 +12,13 @@ Future<void> pumpApp(
   WidgetTester tester, {
   Lang lang = Lang.ar,
   Size size = const Size(412, 892),
-  bool launchPromo = false,
 }) async {
   // A phone-sized screen (portrait fallback unless a landscape size is given).
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    SahsahApp(
-      api: fakeApi(),
-      lang: LangController(lang),
-
-      launchPromo: launchPromo,
-    ),
+    SahsahApp(api: fakeApi(), lang: LangController(lang)),
   );
   await settle(tester);
 }
@@ -40,9 +34,32 @@ Future<void> settle(WidgetTester tester) async {
 Future<void> tapText(WidgetTester tester, String text) async {
   final finder = find.text(text).first;
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
-  await tester.pump();
+  // A list ignores taps while it's still scrolling (a field that just took
+  // focus scrolls itself into view), so let it come to rest first.
+  await settle(tester);
   await tester.tap(finder);
   await settle(tester);
+}
+
+/// The home's ways to the shop and More: the tokens badge, and "?" then
+/// its settings link.
+Future<void> openShopFromHome(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel(RegExp(r'المتجر$')).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+Future<void> openMoreFromHome(WidgetTester tester) async {
+  // A note from the last question may still float over the strip.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.tap(find.byKey(const ValueKey('home-help')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.ensureVisible(find.byKey(const ValueKey('how-to-settings')));
+  await tester.tap(find.byKey(const ValueKey('how-to-settings')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
 }
 
 void main() {
@@ -57,8 +74,8 @@ void main() {
       Directionality.of(tester.element(find.text('يلا نلعب؟'))),
       TextDirection.rtl,
     );
-    expect(find.text('ابدأ لعبة'), findsOneWidget);
-    expect(find.text('ادخل بكود'), findsOneWidget);
+    expect(find.text('العب!'), findsOneWidget);
+    expect(find.text('معاك كود؟ ادخل'), findsOneWidget);
     // The server's catalogue, by section.
     expect(find.text('باقات تجريبية'), findsOneWidget);
     expect(find.text('كلاسيكيات'), findsOneWidget);
@@ -73,7 +90,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tapText(tester, 'EN');
+    await tapText(tester, 'Franco');
 
     expect(find.text('Yalla nel3ab?'), findsOneWidget);
     expect(find.text('عربي'), findsOneWidget);
@@ -101,21 +118,21 @@ void main() {
   testWidgets('join sheet takes a six-digit code', (tester) async {
     await pumpApp(tester);
 
-    await tapText(tester, 'ادخل بكود');
+    await tapText(tester, 'معاك كود؟ ادخل');
     expect(find.text('ادخل اللعبة بالكود'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('join-code')), '12a34');
     await settle(tester);
     // Letters are dropped and the code isn't complete yet.
     expect(find.text('4'), findsOneWidget);
-    await tester.tap(find.text('ادخل'));
+    await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
-    expect(find.text('لقينا الغرفة!'), findsNothing);
+    expect(find.text('لقينا الغرفة'), findsNothing);
 
     // A code the server doesn't know says so.
     await tester.enterText(find.byKey(const ValueKey('join-code')), '123456');
     await settle(tester);
-    await tester.tap(find.text('ادخل'));
+    await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
     expect(find.text('ملقيناش اللي بتدور عليه.'), findsOneWidget);
   });
@@ -170,31 +187,26 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, size: const Size(892, 412));
-    // No game yet: no "new game" button, no gift tile (gifts are bought on
-    // the website), no dead "two teams" chip, and a wallet that says play
-    // is free.
+    // No game yet: no "new game" button; the design's facts strip says
+    // what a game is, and the round wallet says play is free.
     expect(find.text('لعبة جديدة'), findsNothing);
-    expect(find.text('هدية'), findsNothing);
-    expect(find.text('فريقين'), findsNothing);
-    expect(find.text('اللعب مجاني'), findsOneWidget);
+    expect(find.text('فريقين'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^اللعب مجاني')), findsOneWidget);
 
     // Lobby fits the screen: no page scroll, play button at the end side
     // (left in Arabic), menu tiles at the start side.
     expect(find.byType(CustomScrollView), findsNothing);
-    final play = tester.getCenter(find.text('ابدأ لعبة'));
+    final play = tester.getCenter(find.text('العب!'));
     // The stage is a banner carousel, opening on the new challenges.
     final title = tester.getCenter(find.text('باقات تجريبية'));
-    final menu = tester.getCenter(find.text('الفئات'));
+    final menu = tester.getCenter(find.text('الباقات'));
     expect(play.dx, lessThan(title.dx));
     expect(menu.dx, greaterThan(title.dx));
-    expect(find.text('ادخل بكود'), findsOneWidget);
-    expect(find.text('ضيف'), findsOneWidget);
+    expect(find.text('معاك كود؟ ادخل'), findsOneWidget);
+    expect(find.text('حسابي'), findsOneWidget);
 
-    // The banners turn on their own: the gift discount, free play, then
-    // how to play, whose button opens the steps.
-    await tester.pump(PromoCarousel.interval);
-    await settle(tester);
-    expect(find.text('خصم ٢٠٪ على كل الهدايا'), findsOneWidget);
+    // The banners turn on their own: free play, then how to play, whose
+    // button opens the steps.
     await tester.pump(PromoCarousel.interval);
     await settle(tester);
     expect(find.text('العبوا ببلاش'), findsOneWidget);
@@ -203,14 +215,15 @@ void main() {
     // Let the slide finish: a page ignores taps while it moves.
     await settle(tester);
     expect(find.text('أول مرة تلعبوا؟'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('إزاي نلعب؟'));
+    // The slide's button (the "?" beside the wallet says the same).
+    await tester.tap(find.bySemanticsLabel('إزاي نلعب؟').first);
     await settle(tester);
     expect(find.text('سمّوا الفريقين'), findsOneWidget);
     await tester.tap(find.text('تمام'));
     await settle(tester);
 
     // Category shelf with section tabs.
-    await tapText(tester, 'الفئات');
+    await tapText(tester, 'الباقات');
     expect(find.text('الكورة المصرية'), findsOneWidget);
     await tapText(tester, 'كلاسيكيات');
     expect(find.text('الكورة المصرية'), findsNothing);
@@ -218,32 +231,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('hud-back')));
     await settle(tester);
 
-    await tapText(tester, 'المزيد');
+    // More (settings, about) is under "?", after how to play.
+    await openMoreFromHome(tester);
     expect(find.text('سجّل دخولك'), findsOneWidget);
     expect(find.text('عن صح صح'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('hud-back')));
     await settle(tester);
 
-    await tapText(tester, 'ادخل بكود');
+    await tapText(tester, 'معاك كود؟ ادخل');
     expect(find.text('ادخل اللعبة بالكود'), findsOneWidget);
-  });
-
-  testWidgets('opening the app pops up the new challenges once', (
-    tester,
-  ) async {
-    await pumpApp(tester, size: const Size(892, 412), launchPromo: true);
-    await tester.pump(const Duration(milliseconds: 700));
-    await settle(tester);
-    final popup = find.byKey(const ValueKey('promo-popup'));
-    expect(popup, findsOneWidget);
-
-    // Its button goes to the categories, where the new section comes first.
-    await tester.tap(
-      find.descendant(of: popup, matching: find.bySemanticsLabel('شوفوها')),
-    );
-    await settle(tester);
-    expect(popup, findsNothing);
-    expect(find.text('كلاسيكيات'), findsOneWidget);
   });
 
   testWidgets('with a screen reader on, the banners hold still', (
@@ -257,23 +253,5 @@ void main() {
     await tester.pump(PromoCarousel.interval * 2);
     await settle(tester);
     expect(find.text('باقات تجريبية'), findsOneWidget);
-  });
-
-  testWidgets('the launch pop-up closes and stays closed', (tester) async {
-    await pumpApp(tester, size: const Size(892, 412), launchPromo: true);
-    await tester.pump(const Duration(milliseconds: 700));
-    await settle(tester);
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('promo-popup')),
-        matching: find.bySemanticsLabel('اقفل'),
-      ),
-    );
-    await settle(tester);
-    expect(find.byKey(const ValueKey('promo-popup')), findsNothing);
-    // The lobby is back, and nothing pops up again.
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.byKey(const ValueKey('promo-popup')), findsNothing);
-    expect(find.text('ادخل بكود'), findsOneWidget);
   });
 }

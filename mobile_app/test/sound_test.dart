@@ -5,7 +5,7 @@ import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'home_test.dart' show settle, tapText;
+import 'home_test.dart' show openMoreFromHome, settle;
 
 import 'support/fake_api.dart';
 
@@ -71,7 +71,7 @@ void main() {
       SahsahApp(api: fakeApi(), lang: LangController(Lang.ar), sound: sound),
     );
     await settle(tester);
-    await tapText(tester, 'المزيد');
+    await openMoreFromHome(tester);
 
     final toggle = find.byKey(const ValueKey('sound-switch'));
     expect(find.text('أصوات اللعبة'), findsOneWidget);

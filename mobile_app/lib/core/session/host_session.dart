@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -5,19 +6,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/sahsah_api.dart';
 import '../api/wire.dart';
+import '../config/app_config.dart';
 
-/// This phone's host sign-in. Until real accounts exist it is the preview
-/// sign-in (ADR 0017): the shared passcode once per device, then a 30-day
-/// credential the app renews in its last week.
+/// This phone's host sign-in, in whichever mode the server runs (ADR 0026):
+/// - preview (ADR 0017): the shared passcode once per device, then a 30-day
+///   credential the app renews in its last week;
+/// - phone: a WhatsApp code, then Firebase tokens. The ID token is the
+///   bearer for an hour and is renewed with the refresh token before then.
 class HostSession extends ChangeNotifier {
-  HostSession(this._api, [this._prefs, DateTime Function()? now])
-    : _now = now ?? DateTime.now {
+  HostSession(
+    this._api, [
+    this._prefs,
+    DateTime Function()? now,
+    String? firebaseApiKey,
+  ]) : _now = now ?? DateTime.now,
+       _firebaseKey = firebaseApiKey ?? AppConfig.firebaseApiKey {
     final raw = _prefs?.getString(storageKey);
     if (raw != null) {
       try {
-        _session = PreviewSession.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>,
-        );
+        final json = jsonDecode(raw) as Map<String, dynamic>;
+        _session = PreviewSession.fromJson(json);
+        _refreshToken = json['refreshToken'] as String?;
+        _phone = json['phone'] as String?;
+        phoneMode = _refreshToken != null;
+        _schedule();
       } on Object {
         _prefs?.remove(storageKey);
       }
@@ -26,20 +38,60 @@ class HostSession extends ChangeNotifier {
 
   static const storageKey = 'sahsah.host.v1';
 
-  /// Renew when this little time is left.
+  /// Renew a preview credential when this little time is left.
   static const renewWithin = Duration(days: 7);
+
+  /// Renew a phone ID token when this little time is left.
+  static const refreshWithin = Duration(minutes: 5);
 
   final SahsahApi _api;
   final SharedPreferences? _prefs;
   final DateTime Function() _now;
+  final String _firebaseKey;
   PreviewSession? _session;
+  String? _refreshToken;
+  String? _phone;
+  Timer? _timer;
+  Future<void>? _refreshing;
 
-  bool get signedIn => _session != null && _session!.expiresAt.isAfter(_now());
+  /// One `Idempotency-Key` per intent, so a retry after a lost response is
+  /// the same operation (a code checked twice isn't "expired").
+  final _keys = <String, String>{};
+
+  /// The server signs in by phone (WhatsApp code) rather than passcode.
+  bool phoneMode = false;
+
+  bool get _phoneSession => _refreshToken != null;
+
+  /// A phone session can always renew its token, so it counts as signed in.
+  bool get signedIn =>
+      _session != null &&
+      (_phoneSession || _session!.expiresAt.isAfter(_now()));
   String? get displayName => _session?.displayName;
 
+  /// The signed-in number (E.164), phone mode only.
+  String? get phone => _phone;
+
+  bool get _fresh => _session != null && _session!.expiresAt.isAfter(_now());
+
   /// The account proof for requests, or null when signed out.
-  AccountAuth? get auth => signedIn ? AccountAuth(_session!.credential) : null;
-  String? get credential => signedIn ? _session!.credential : null;
+  AccountAuth? get auth => _fresh ? AccountAuth(_session!.credential) : null;
+  String? get credential => _fresh ? _session!.credential : null;
+
+  /// Asks the server which sign-in it runs. A session from the other mode
+  /// can't work there, so it's dropped. Offline keeps what we have.
+  Future<void> loadMode() async {
+    try {
+      phoneMode = await _api.identityMode() == 'phone';
+    } on ApiError {
+      return;
+    }
+    if (_session != null && phoneMode != _phoneSession) {
+      signOut();
+    } else {
+      notifyListeners();
+    }
+  }
 
   /// Signs this phone in with the shared [passcode]. Throws [ApiError].
   Future<void> signIn({
@@ -54,13 +106,88 @@ class HostSession extends ChangeNotifier {
     );
   }
 
-  /// Renews the credential in its last week. A credential the server no
-  /// longer accepts is dropped, so the next game asks for the passcode.
-  Future<void> renewIfDue() async {
+  /// Sends a WhatsApp code to [phone] (E.164). Throws [ApiError].
+  Future<SignInCode> sendCode(String phone) async {
+    if (_firebaseKey.isEmpty) {
+      throw const ApiError(0, 'SIGN_IN_NOT_CONFIGURED');
+    }
+    final sent = await _api.sendSignInCode(phone, _key('code:$phone'));
+    // Sent: asking again later is a new code, not a replay of this one.
+    _keys.remove('code:$phone');
+    return sent;
+  }
+
+  /// Checks [code]; a new number is opened with [displayName]. Then signs
+  /// in with Firebase and keeps the tokens. Throws [ApiError].
+  Future<void> verifyCode({
+    required SignInCode challenge,
+    required String code,
+    required String displayName,
+    required String locale,
+  }) async {
+    final id = challenge.challengeId;
+    var outcome = await _api.verifySignInCode(
+      id,
+      code,
+      _key('verify:$id:$code'),
+    );
+    if (outcome.signUpTicket case final ticket?) {
+      outcome = await _api.signUp(
+        ticket,
+        displayName.trim(),
+        locale,
+        _key('sign-up:$id'),
+      );
+    }
+    final account = outcome.account!;
+    final tokens = await _api.firebaseSignIn(
+      outcome.customToken!,
+      _firebaseKey,
+    );
+    _refreshToken = tokens.refreshToken;
+    _phone = account.phone;
+    _keys.clear();
+    _save(
+      PreviewSession(
+        credential: tokens.idToken,
+        expiresAt: tokens.expiresAt,
+        accountId: account.accountId,
+        displayName: account.displayName,
+      ),
+    );
+  }
+
+  /// Renews the credential when it's close to running out ([force]: now,
+  /// after the server refused it). A credential that can't be renewed is
+  /// dropped, so the next game asks to sign in again.
+  Future<void> renewIfDue({bool force = false}) {
+    return _refreshing ??= _renew(force).whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _renew(bool force) async {
     final held = _session;
-    if (held == null || held.expiresAt.difference(_now()) > renewWithin) {
+    if (held == null) return;
+    final left = held.expiresAt.difference(_now());
+    if (_refreshToken case final refresh?) {
+      if (!force && left > refreshWithin) return;
+      try {
+        final tokens = await _api.firebaseRefresh(refresh, _firebaseKey);
+        _refreshToken = tokens.refreshToken;
+        _save(
+          PreviewSession(
+            credential: tokens.idToken,
+            expiresAt: tokens.expiresAt,
+            accountId: held.accountId,
+            displayName: held.displayName,
+          ),
+        );
+      } on ApiError catch (e) {
+        if (e.status == 400 || e.status == 401 || e.status == 403) signOut();
+      }
       return;
     }
+    if (force) return signOut();
+    if (left > renewWithin) return;
     try {
       _save(
         await _api.previewSession(
@@ -74,14 +201,42 @@ class HostSession extends ChangeNotifier {
   }
 
   void signOut() {
+    _timer?.cancel();
     _session = null;
+    _refreshToken = null;
+    _phone = null;
     _prefs?.remove(storageKey);
     notifyListeners();
   }
 
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _key(String intent) => _keys.putIfAbsent(intent, newOperationId);
+
   void _save(PreviewSession session) {
     _session = session;
-    _prefs?.setString(storageKey, jsonEncode(session.toJson()));
+    _prefs?.setString(
+      storageKey,
+      jsonEncode({
+        ...session.toJson(),
+        'refreshToken': ?_refreshToken,
+        'phone': ?_phone,
+      }),
+    );
+    _schedule();
     notifyListeners();
+  }
+
+  /// A phone token is renewed a little before its hour is up.
+  void _schedule() {
+    _timer?.cancel();
+    final held = _session;
+    if (held == null || !_phoneSession) return;
+    final wait = held.expiresAt.difference(_now()) - refreshWithin;
+    _timer = Timer(wait.isNegative ? Duration.zero : wait, renewIfDue);
   }
 }

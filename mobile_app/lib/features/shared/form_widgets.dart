@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/i18n/lang.dart';
@@ -7,6 +8,7 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../game/ui/game_ui.dart';
 import '../../core/ui/motion.dart';
+import '../../core/ui/paper_scroll.dart';
 
 /// Labelled text field in the app's dark style.
 class SahsahField extends StatelessWidget {
@@ -228,15 +230,62 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// Inline error under a form, read out by screen readers.
-class FormError extends StatelessWidget {
+/// Inline error, read out by screen readers. Shown under the field it's
+/// about, a new message scrolls to the foot of the view with that field
+/// just above it: in a panel on a landscape phone both sat under the fold,
+/// and a refused send looked like nothing happened.
+class FormError extends StatefulWidget {
   const FormError(this.message, {super.key});
 
   final String? message;
 
   @override
+  State<FormError> createState() => _FormErrorState();
+}
+
+class _FormErrorState extends State<FormError> {
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(FormError old) {
+    super.didUpdateWidget(old);
+    if (widget.message != old.message) _reveal();
+  }
+
+  void _reveal() {
+    if (widget.message == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = context.findRenderObject();
+      final position = Scrollable.maybeOf(context)?.position;
+      final viewport = box == null ? null : RenderAbstractViewport.maybeOf(box);
+      if (box == null || position == null || viewport == null) return;
+      // At the foot of the view, clear of a panel's faded edge.
+      final target =
+          (viewport.getOffsetToReveal(box, 1).offset + PaperScroll.fade).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          );
+      final duration = motionFor(context, const Duration(milliseconds: 250));
+      if (duration == Duration.zero) {
+        position.jumpTo(target);
+      } else {
+        position.animateTo(
+          target,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final text = message;
+    final text = widget.message;
     if (text == null) return const SizedBox.shrink();
     // A light red on dark; the website's error red on paper.
     final red = context.onPaper
@@ -375,3 +424,110 @@ Future<void> showNoticeSheet(
     },
   );
 }
+
+/// The final design's page panel: white (or [color]) with a 4px navy
+/// outline and a hard navy drop. Its content scrolls when it doesn't fit
+/// (big text, the keyboard up); with no height to fill it simply stacks.
+class DesignPanel extends StatefulWidget {
+  const DesignPanel({
+    super.key,
+    required this.child,
+    this.color = Colors.white,
+    this.border = AppColors.ink,
+    this.padding = const EdgeInsets.all(16),
+    this.footer,
+  });
+
+  final Widget child;
+  final Color color;
+  final Color border;
+  final EdgeInsetsGeometry padding;
+
+  /// The panel's main action, pinned under the part that scrolls so it
+  /// is always in reach.
+  final Widget? footer;
+
+  @override
+  State<DesignPanel> createState() => _DesignPanelState();
+}
+
+class _DesignPanelState extends State<DesignPanel> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final DesignPanel(:child, :color, :border, :padding, :footer) = widget;
+    final text = AppColors.inkOn(color);
+    return Container(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: border, width: 4),
+        boxShadow: [inkDrop(5)],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: text),
+          child: IconTheme.merge(
+            data: IconThemeData(color: text),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final foot = footer;
+                if (!box.hasBoundedHeight) {
+                  return Padding(
+                    padding: padding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        child,
+                        if (foot != null) ...[const SizedBox(height: 12), foot],
+                      ],
+                    ),
+                  );
+                }
+                // Shows that it scrolls: fields cut off at the fold looked
+                // like the whole form.
+                final scroll = PaperScroll(
+                  controller: _scroll,
+                  padding: padding,
+                  child: child,
+                );
+                if (foot == null) return scroll;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: scroll),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: text.withValues(alpha: 0.15),
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: foot,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Whether a page has the room for the design's side-by-side panels: a
+/// landscape screen with its full height (not squeezed by the keyboard).
+bool roomForPanels(BoxConstraints box) =>
+    box.hasBoundedHeight && box.maxHeight >= 250 && box.maxWidth >= 680;

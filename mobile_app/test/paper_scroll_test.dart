@@ -20,7 +20,10 @@ void main() {
               height: 400,
               child: PaperScroll(
                 controller: controller,
-                child: SizedBox(height: contentHeight),
+                child: SizedBox(
+                  key: const ValueKey('page'),
+                  height: contentHeight,
+                ),
               ),
             ),
           ),
@@ -40,16 +43,28 @@ void main() {
       )
       .opacity;
 
-  testWidgets('a long page shows the tab, which scrolls and then goes', (
-    tester,
-  ) async {
+  testWidgets('a long page shows the arrow until its foot', (tester) async {
     final controller = await pump(tester, 1200);
     expect(tabOpacity(tester), 1);
 
     await tester.tap(find.byKey(const ValueKey('more-below')));
     await tester.pumpAndSettle();
     expect(controller.offset, greaterThan(200));
+    // Still more below: the arrow stays, beside the content.
+    expect(tabOpacity(tester), 1);
+
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
     expect(tabOpacity(tester), 0);
+  });
+
+  testWidgets('the arrow has a rail of its own, off the content', (
+    tester,
+  ) async {
+    await pump(tester, 1200);
+    final arrow = tester.getRect(find.byKey(const ValueKey('more-below')));
+    final content = tester.getRect(find.byKey(const ValueKey('page')));
+    expect(arrow.overlaps(content), isFalse);
   });
 
   testWidgets('a page that fits has no tab', (tester) async {

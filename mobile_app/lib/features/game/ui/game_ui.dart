@@ -1,11 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/i18n/lang.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/backdrops.dart';
 import '../../../core/ui/brand_background.dart';
+import '../../shell/ticker.dart';
 import '../../../core/ui/game_button.dart';
 import '../../../core/ui/pressable.dart';
-import '../../../core/ui/surfaces.dart';
 import '../game_controller.dart';
 
 /// Team colours from the website (`teamTone` in components/brand/tones.ts):
@@ -22,9 +25,18 @@ class GameScaffold extends StatelessWidget {
     required this.child,
     this.bottom,
     this.tv = false,
+    this.backdrop,
+    this.ticker = false,
   });
 
   final Widget child;
+
+  /// The screen's sketched scene; a cream one also turns the default text
+  /// navy.
+  final Backdrop? backdrop;
+
+  /// The design's news strip across the top (setup, as on the menus).
+  final bool ticker;
 
   /// Stage [child] on the retro TV.
   final bool tv;
@@ -38,26 +50,45 @@ class GameScaffold extends StatelessWidget {
   }
 
   Widget _frame(BuildContext context) {
+    final cream = backdrop?.cream ?? false;
+    Widget body = SafeArea(
+      top: !ticker,
+      bottom: bottom == null,
+      child: tv
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
+              child: RetroScreen(child: child),
+            )
+          : child,
+    );
+    if (cream) {
+      body = DefaultTextStyle.merge(
+        style: const TextStyle(color: AppColors.ink),
+        child: IconTheme.merge(
+          data: const IconThemeData(color: AppColors.ink),
+          child: body,
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.deep,
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          const Positioned.fill(child: BrandBackground(decorated: false)),
+          Positioned.fill(
+            child: BrandBackground(decorated: false, backdrop: backdrop),
+          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: SafeArea(
-                  bottom: bottom == null,
-                  child: tv
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
-                          child: RetroScreen(child: child),
-                        )
-                      : child,
+              if (ticker)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.paddingOf(context).top,
+                  ),
+                  child: const NewsTicker(),
                 ),
-              ),
+              Expanded(child: body),
               // The bar's background runs edge to edge; its content stays
               // clear of camera cutouts and the system bar.
               if (bottom != null)
@@ -86,7 +117,38 @@ class GameScaffold extends StatelessWidget {
   }
 }
 
-/// Round glass icon button (close, back, end…).
+/// The final design's round button (back, close, end…): navy with a cream
+/// mark on light surfaces, white with a navy mark on dark ones.
+/// A dashed pill outline: a place waiting to be filled, or a choice not
+/// taken yet.
+class DashedOutline extends CustomPainter {
+  const DashedOutline({required this.color, this.width = 2.5});
+
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(width / 2 + 0.5),
+      Radius.circular(size.height / 2),
+    );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    for (final metric in (Path()..addRRect(r)).computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(DashedOutline old) =>
+      old.color != color || old.width != width;
+}
+
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,
@@ -106,11 +168,25 @@ class RoundIconButton extends StatelessWidget {
     return Pressable(
       semanticLabel: label,
       onTap: onTap,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: glassDecoration(shape: BoxShape.circle, shadow: false),
-        child: Icon(icon, size: size * 0.45, color: AppColors.ivory),
+      // At least a 48px target around the circle.
+      child: SizedBox.square(
+        dimension: math.max(size, 48),
+        child: Center(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.onPaper ? AppColors.ink : Colors.white,
+              border: Border.all(color: AppColors.ink, width: 3),
+            ),
+            child: Icon(
+              icon,
+              size: size * 0.45,
+              color: context.onPaper ? AppColors.brandCream : AppColors.ink,
+            ),
+          ),
+        ),
       ),
     );
   }

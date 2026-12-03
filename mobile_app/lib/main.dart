@@ -25,13 +25,6 @@ Future<void> main() async {
   // The catalogue keeps its last copy on the phone (see CatalogController).
   final catalog = CatalogController(api, prefs);
   runApp(
-    SahsahApp(
-      lang: lang,
-      game: game,
-      sound: sound,
-      api: api,
-      catalog: catalog,
-      launchPromo: true,
-    ),
+    SahsahApp(lang: lang, game: game, sound: sound, api: api, catalog: catalog),
   );
 }
