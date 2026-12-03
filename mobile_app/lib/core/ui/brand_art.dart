@@ -173,15 +173,18 @@ class Poster extends StatelessWidget {
         border: Border.all(color: coverBorders[toneOf(t)], width: 4),
         borderRadius: BorderRadius.circular(4),
         boxShadow: selected
-            ? [const BoxShadow(color: AppColors.ink, offset: Offset(6, 6))]
-            : const [
+            ? [BoxShadow(color: AppColors.ink, offset: Offset(6, 6))]
+            : [
                 BoxShadow(
-                  color: Color(0x8C1D2321),
+                  color: AppColors.artCast.withAlpha(0x8C),
                   offset: Offset(0, 10),
                   blurRadius: 14,
                   spreadRadius: -8,
                 ),
-                BoxShadow(color: Color(0x401D2321), offset: Offset(0, 2)),
+                BoxShadow(
+                  color: AppColors.artCast.withAlpha(0x40),
+                  offset: Offset(0, 2),
+                ),
               ],
       ),
       child: AspectRatio(
@@ -192,7 +195,7 @@ class Poster extends StatelessWidget {
             ColorFiltered(
               colorFilter: soon
                   ? const ColorFilter.matrix(_greyscale)
-                  : const ColorFilter.mode(Color(0x00000000), BlendMode.dst),
+                  : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
               child: CategoryCover(
                 image: cover,
                 name: name,
@@ -202,10 +205,13 @@ class Poster extends StatelessWidget {
               ),
             ),
             if (selected)
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   border: Border.fromBorderSide(
-                    BorderSide(color: Color(0xCC1D2321), width: 3),
+                    BorderSide(
+                      color: AppColors.artCast.withAlpha(0xCC),
+                      width: 3,
+                    ),
                   ),
                 ),
               ),

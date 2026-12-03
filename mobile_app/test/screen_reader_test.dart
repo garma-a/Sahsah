@@ -54,6 +54,13 @@ Future<void> pickBoard(WidgetTester tester) async {
 }
 
 void main() {
+  test('two phrases are read as two sentences, with one stop', () {
+    expect(sentences('العب!', '٦ فئات'), 'العب! ٦ فئات');
+    expect(sentences('أول مرة تلعبوا؟', 'كده'), 'أول مرة تلعبوا؟ كده');
+    expect(sentences('Awel marra?', 'Keda'), 'Awel marra? Keda');
+    expect(sentences('كمّلوا', 'الفراعنة ١٠٠'), 'كمّلوا. الفراعنة ١٠٠');
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('a screen reader can play a whole turn', (tester) async {
@@ -78,6 +85,10 @@ void main() {
     expect(lang.ar, isFalse);
     await press(tester, 'غيّر للعربي');
     expect(lang.ar, isTrue);
+
+    // A title that ends a sentence isn't read with a second stop.
+    expect(find.bySemanticsLabel(RegExp(r'^العب! ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'[!?؟]\.')), findsNothing);
 
     // Setup: posters can be picked and unpicked by ear.
     await press(tester, RegExp('^العب!'));

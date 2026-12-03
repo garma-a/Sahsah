@@ -107,6 +107,45 @@ abstract final class AppColors {
   static const pink = Color(0xFFFF0A84);
   static const maroon = darkRed;
 
+  // Art and depth: the inks behind the brand art, covers and shadows.
+  // Most are drawn at an alpha (`.withAlpha`), never as flat fills.
+
+  /// Drop shadows and scrims.
+  static const shadow = Color(0xFF000000);
+
+  /// The brand art's dark cast (its badge outline and shadow).
+  static const artCast = Color(0xFF1D2321);
+
+  /// The retro screen's frame: top, bottom and face, and its teal glow.
+  static const retroTop = Color(0xFF3B4240);
+  static const retroBottom = Color(0xFF1F2624);
+  static const retroFace = Color(0xFF151B19);
+  static const retroTeal = Color(0xFF4FBDBA);
+  static const retroScanline = Color(0xFFE8DFC6);
+
+  /// The top of a dark glass panel's sheen.
+  static const glassTop = Color(0xFF353D3A);
+
+  /// A category cover: its warm-black scrim, ember edge, lamp glow, and the
+  /// brick behind a cover with no picture.
+  static const coverShade = Color(0xFF120A06);
+  static const coverEmber = Color(0xFF281206);
+  static const coverGlow = Color(0xFFD9A55A);
+  static const coverBrick = Color(0xFF7A2E22);
+
+  /// A cover title's offset shadow, per category tone (the website's
+  /// `components/brand/cover.tsx`).
+  static const coverAmber = Color(0xFFF0B323);
+  static const coverTeal = Color(0xFF5FC0C4);
+  static const coverSand = Color(0xFFE9C46A);
+  static const coverRose = Color(0xFFF6A5BF);
+
+  /// The smoke over home's play card picture.
+  static const homeSmoke = Color(0xFF22160E);
+
+  /// The hot centre of a promo banner's bulb.
+  static const bulbCore = Color(0xFFFFFBE0);
+
   /// The rainbow stripe, outside in.
   static const rainbow = [press, orange, sun, green, cyan, logoBlue];
 

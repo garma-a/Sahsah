@@ -207,9 +207,9 @@ class _MoreBelow extends StatelessWidget {
               color: AppColors.ink,
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.sheet, width: 2),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x33000000),
+                  color: AppColors.shadow.withAlpha(0x33),
                   offset: Offset(0, 3),
                   blurRadius: 8,
                 ),
