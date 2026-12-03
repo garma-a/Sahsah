@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
-import 'package:sahsah_mobile/core/ui/game_button.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,7 +18,9 @@ Future<void> settle(WidgetTester tester) async {
 Future<void> tapText(WidgetTester tester, String text) async {
   final finder = find.text(text).first;
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
-  await tester.pump();
+  // A list ignores taps while it's still scrolling (a field that just took
+  // focus scrolls itself into view), so let it come to rest first.
+  await settle(tester);
   await tester.tap(finder);
   await settle(tester);
 }
@@ -70,7 +71,7 @@ void main() {
     ]);
 
     // Home → setup: six of the server's categories, then name teams.
-    await tapText(tester, 'ابدأ لعبة');
+    await tapText(tester, 'العب!');
     expect(find.text('اختاروا ٦ فئات'), findsOneWidget);
     for (final name in [
       'نوستالجيا التسعينات',
@@ -82,12 +83,12 @@ void main() {
     ]) {
       await tapText(tester, name);
     }
-    expect(find.text('٦ من ٦ فئات'), findsOneWidget);
+    expect(find.text('٦/٦'), findsOneWidget);
     await tapText(tester, 'التالي');
     expect(find.text('سمّوا الفريقين'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('team-0')), 'النسور');
     await settle(tester);
-    await tapText(tester, 'ابدأ اللعبة');
+    await tapText(tester, 'افتح الغرفة');
     // The lobby: no players joined, so the game starts at once.
     await tapText(tester, 'ابدأ اللعبة');
 
@@ -96,14 +97,15 @@ void main() {
     expect(game.hasActiveGame, isTrue);
     expect(game.game!.teamNames, ['النسور', 'الجدعان']);
     expect(game.game!.categoryIds.first, 'cat-90s');
-    // The first team's score, and its name on the turn chip.
-    expect(find.text('النسور'), findsNWidgets(2));
+    // The first team's score card, and the turn banner on it.
+    expect(find.text('النسور'), findsOneWidget);
+    expect(find.text('الدور على النسور: اختاروا فئة'), findsOneWidget);
     expect(game.game!.turn, 0);
     // The host can hand the pick to the other team and back.
     await tester.tap(find.byKey(const ValueKey('turn-chip')));
     await settle(tester);
     expect(game.game!.turn, 1);
-    expect(find.text('الجدعان'), findsNWidgets(2));
+    expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('turn-chip')));
     await settle(tester);
     expect(game.game!.turn, 0);
@@ -114,8 +116,8 @@ void main() {
       find.bySemanticsLabel(RegExp('^نوستالجيا التسعينات،')).first,
     );
     await settle(tester);
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
-    expect(find.text('الدور على النسور'), findsOneWidget);
+    expect(find.text('اختار دي'), findsOneWidget);
+    expect(find.text('الدور على النسور: اختاروا فئة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('question-cat-90s-4')));
     await settle(tester);
     expect(game.game!.activeId, 'cat-90s-4');
@@ -125,7 +127,8 @@ void main() {
 
     // Back (button or gesture) asks who took the points first; "keep
     // playing" stays on the question.
-    await tapText(tester, 'رجوع');
+    await tester.tap(find.bySemanticsLabel('رجوع'));
+    await settle(tester);
     expect(find.text('قبل ما ترجعوا… مين خد النقط؟'), findsOneWidget);
     // A back press by mistake doesn't spoil the answer.
     expect(find.byKey(const ValueKey('leave-show-answer')), findsOneWidget);
@@ -152,12 +155,13 @@ void main() {
     expect(game.availablePoints('cat-90s-4'), 400);
 
     await tapText(tester, 'إظهار الإجابة');
-    expect(find.text('مين جاوب صح؟'), findsOneWidget);
+    expect(find.text('الإجابة الصحيحة'), findsOneWidget);
     expect(find.text('إجابة 5 في نوستالجيا التسعينات'), findsOneWidget);
-    // The award button, not the team's score card on the side.
-    await tester.tap(
-      find.ancestor(of: find.text('النسور'), matching: find.byType(GameButton)),
-    );
+    // The award bar: pick the team, then confirm.
+    await tester.tap(find.byKey(const ValueKey('award-team-0')));
+    await settle(tester);
+    expect(game.game!.results, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('award-confirm')));
     await settle(tester);
 
     // Back on the pack screen with the points, and the pick moves on.
@@ -167,8 +171,8 @@ void main() {
     expect(sounds.played, [Sfx.correct]);
     expect(server.commands.last, 'resolve_question');
     expect(find.text('إظهار الإجابة'), findsNothing);
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
-    expect(find.text('الدور على الجدعان'), findsOneWidget);
+    expect(find.text('اختار دي'), findsOneWidget);
+    expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
 
     // Leaving a question settles it: back → the second team took it.
     // (Let the award confirmation slide away first.)
@@ -176,7 +180,8 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('question-cat-90s-0')));
     await settle(tester);
-    await tapText(tester, 'رجوع');
+    await tester.tap(find.bySemanticsLabel('رجوع'));
+    await settle(tester);
     // The host may look at the answer before deciding.
     await tester.tap(find.byKey(const ValueKey('leave-show-answer')));
     await settle(tester);
@@ -188,8 +193,12 @@ void main() {
     expect(game.game!.scores, [400, 200]);
     expect(game.game!.turn, 0);
     expect(sounds.played, [Sfx.correct, Sfx.correct]);
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('pack-back')));
+    expect(find.text('اختار دي'), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('unpick'))),
+      const Size(48, 48),
+    );
+    await tester.tap(find.byKey(const ValueKey('unpick')));
     await settle(tester);
 
     // Leaving keeps the game saved, and home offers to continue it.
@@ -197,9 +206,9 @@ void main() {
     await settle(tester);
     await tapText(tester, 'اخرج');
     expect(game.hasActiveGame, isTrue);
-    expect(find.text('كمّلوا لعبتكم'), findsOneWidget);
+    expect(find.text('كمّلوا'), findsOneWidget);
     // Continuing is now the main button; starting over steps down.
-    expect(find.text('ابدأ لعبة'), findsNothing);
+    expect(find.text('العب!'), findsNothing);
     expect(find.text('لعبة جديدة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('lobby-main')));
     await settle(tester);

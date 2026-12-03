@@ -10,13 +10,14 @@ import '../game/ui/game_ui.dart';
 import 'app_route.dart';
 import 'header.dart';
 
-/// Height of the landscape top bar.
-const hudHeight = 60.0;
+/// Height of the landscape top bar (the design's 50, plus room for the
+/// 44px touch targets inside its outline).
+const hudHeight = 54.0;
 
-/// Landscape top bar, like a game lobby: logo and player badge in the lobby,
-/// a back button and the screen title elsewhere; coins and language on the
-/// other side. Drawn as the website's red header bar
-/// (`components/room/room-shell.tsx`): an ink outline and an ink drop.
+/// Landscape top bar, as the final design draws it: a white pill with a
+/// navy outline and a hard navy drop. Logo and player badge on the home,
+/// a back button, the logo and the screen title elsewhere; tokens and
+/// language on the other side.
 class GameHud extends StatelessWidget {
   const GameHud({super.key, required this.route, required this.tokens});
 
@@ -29,13 +30,13 @@ class GameHud extends StatelessWidget {
     final nav = ShellNav.of(context);
     final home = route == AppRoute.home;
 
-    return Container(
+    final bar = Container(
       height: hudHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 5),
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 8, 0),
       decoration: BoxDecoration(
-        color: AppColors.press,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.ink, width: 3),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.ink, width: 4),
         boxShadow: [inkDrop(5)],
       ),
       child: home
@@ -48,7 +49,7 @@ class GameHud extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Logo(size: 50),
+                      Logo(size: 40),
                       SizedBox(width: 12),
                       Flexible(child: _PlayerBadge()),
                     ],
@@ -78,16 +79,18 @@ class GameHud extends StatelessWidget {
                   label: lang.t('رجوع', 'Rogoo3'),
                   onTap: () => nav.go(AppRoute.home),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
+                const Logo(size: 34),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     routeTitle(lang, route),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.display(
-                      28,
-                      height: 1.1,
-                      color: Colors.white,
+                      22,
+                      height: 1.2,
+                      color: AppColors.ink,
                     ),
                   ),
                 ),
@@ -97,6 +100,75 @@ class GameHud extends StatelessWidget {
               ],
             ),
     );
+    // Everything inside reads on white: navy text and buttons.
+    return DefaultTextStyle.merge(
+      style: const TextStyle(color: AppColors.ink),
+      child: bar,
+    );
+  }
+}
+
+/// The design's white top bar for any screen: a round back (or close)
+/// button, the logo and a title, with [trailing] controls at the end.
+class PillBar extends StatelessWidget {
+  const PillBar({
+    super.key,
+    required this.title,
+    required this.onBack,
+    this.close = false,
+    this.trailing = const [],
+  });
+
+  final String title;
+  final VoidCallback onBack;
+
+  /// A cross instead of the back arrow (the flow's first step).
+  final bool close;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return DefaultTextStyle.merge(
+      style: const TextStyle(color: AppColors.ink),
+      child: Container(
+        height: hudHeight,
+        padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 8, 0),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.ink, width: 4),
+          boxShadow: [inkDrop(5)],
+        ),
+        child: Row(
+          children: [
+            RoundIconButton(
+              key: const ValueKey('bar-back'),
+              icon: close
+                  ? LucideIcons.x
+                  : (lang.ar ? LucideIcons.arrowRight : LucideIcons.arrowLeft),
+              label: close ? lang.t('اقفل', 'E2fel') : lang.t('رجوع', 'Rogoo3'),
+              onTap: onBack,
+            ),
+            const SizedBox(width: 10),
+            const Logo(size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.display(22, height: 1.2, color: AppColors.ink),
+              ),
+            ),
+            for (final (i, w) in trailing.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              w,
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -105,11 +177,10 @@ String routeTitle(LangController lang, AppRoute route) => switch (route) {
   AppRoute.home => lang.t('الرئيسية', 'El Re2eseya'),
   AppRoute.categories => lang.t('الفئات', 'El Fe2at'),
   AppRoute.play => lang.t('العب', 'El3ab'),
-  AppRoute.shop => lang.t('المتجر', 'El Matgar'),
+  AppRoute.shop => lang.t('اشتري توكنز', 'Eshtery tokens'),
   AppRoute.more => lang.t('المزيد', 'Aktar'),
-  AppRoute.gift => lang.t('اهدي توكنز', 'Ehdy tokens'),
   AppRoute.account => lang.t('حسابي', '7esaby'),
-  AppRoute.contact => lang.t('تواصل معنا', 'Kalemna'),
+  AppRoute.contact => lang.t('ألو.. صحصح معاك', 'Allo.. Sa7Sa7 ma3ak'),
   AppRoute.business => lang.t('بيزنس ووظائف', 'Business w Wazayef'),
   AppRoute.experience => lang.t('شاركنا تجربتك', 'Sharekna tagrobtak'),
 };
@@ -130,9 +201,10 @@ class _PlayerBadge extends StatelessWidget {
           height: 44,
           // The ink outline takes 3px a side, so the padding is slim.
           padding: const EdgeInsetsDirectional.fromSTEB(2, 2, 14, 2),
-          decoration: glassDecoration(
-            radius: BorderRadius.circular(999),
-            shadow: false,
+          decoration: BoxDecoration(
+            color: AppColors.brandCream,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppColors.ink, width: 3),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -140,15 +212,14 @@ class _PlayerBadge extends StatelessWidget {
               Container(
                 width: 34,
                 height: 34,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.ui,
-                  border: Border.all(color: AppColors.gold, width: 1.5),
+                  color: AppColors.ink,
                 ),
                 child: const Icon(
                   LucideIcons.userRound,
                   size: 18,
-                  color: AppColors.gold,
+                  color: AppColors.brandCream,
                 ),
               ),
               const SizedBox(width: 8),
@@ -166,7 +237,8 @@ class _PlayerBadge extends StatelessWidget {
                         lang.t('ضيف', 'Deif'),
                         style: AppText.sans(
                           13,
-                          weight: FontWeight.w700,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
                           height: 1.2,
                         ),
                       ),
@@ -174,7 +246,8 @@ class _PlayerBadge extends StatelessWidget {
                         lang.t('سجّل دخولك', 'Sagel dokhoolak'),
                         style: AppText.sans(
                           12,
-                          color: AppColors.gold,
+                          weight: FontWeight.w700,
+                          color: AppColors.pressDeep,
                           height: 1.2,
                         ),
                       ),

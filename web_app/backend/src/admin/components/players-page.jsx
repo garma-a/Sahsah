@@ -264,7 +264,7 @@ const BulkView = ({ navigate, setNotice }) => {
               <option value="phone_list">A pasted list of phone numbers</option>
             </select>
           </Field>
-          {form.target === "phone_list" && <Field label="Phone numbers" hint="One per line, or separated by commas. Egyptian mobile numbers in any common spelling."><textarea style={{ ...input, fontFamily: "monospace" }} rows={6} value={form.phones} onChange={change("phones")} /></Field>}
+          {form.target === "phone_list" && <Field label="Phone numbers" hint="One per line or separated by commas. Use international format (such as +44) or an Egyptian local number."><textarea style={{ ...input, fontFamily: "monospace" }} rows={6} value={form.phones} onChange={change("phones")} /></Field>}
           <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 12 }}>
             <Field label="Tokens each (1–1000)"><input type="number" min="1" max="1000" style={input} value={form.quantity} onChange={change("quantity")} /></Field>
             <Field label="Reason (kept in the audit log)"><input style={input} value={form.reason} onChange={change("reason")} /></Field>

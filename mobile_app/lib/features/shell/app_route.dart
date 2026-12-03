@@ -7,7 +7,6 @@ enum AppRoute {
   play,
   shop,
   more,
-  gift,
   account,
   contact,
   business,
@@ -35,6 +34,11 @@ class ShellNav extends InheritedWidget {
     assert(nav != null, 'ShellNav not found');
     return nav!;
   }
+
+  /// The shell's navigation, or null outside it (the portrait page's
+  /// dialogs, tests).
+  static ShellNav? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellNav>();
 
   @override
   bool updateShouldNotify(ShellNav oldWidget) => route != oldWidget.route;
