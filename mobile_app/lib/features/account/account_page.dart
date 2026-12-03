@@ -382,31 +382,22 @@ class _Who extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: line,
                   ),
-                  Row(
-                    children: [
-                      Icon(
-                        guest ? LucideIcons.smartphone : LucideIcons.cloudCheck,
-                        size: 14,
-                        color: AppColors.ink,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          guest
-                              ? lang.t(
-                                  'ألعابك محفوظة على الموبايل ده',
-                                  'Al3abak ma7foza 3al mobile da',
-                                )
-                              : lang.t(
-                                  'ألعابك محفوظة على حسابك',
-                                  'Al3abak ma7foza 3ala 7esabak',
-                                ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: line.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    guest
+                        ? lang.t(
+                            'ألعابك محفوظة على الموبايل ده',
+                            'Al3abak ma7foza 3al mobile da',
+                          )
+                        : lang.t(
+                            'ألعابك محفوظة على حسابك',
+                            'Al3abak ma7foza 3ala 7esabak',
+                          ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: line.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink.withValues(alpha: 0.7),
+                    ),
                   ),
                 ],
               ),

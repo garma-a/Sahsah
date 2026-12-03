@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/data/catalog.dart' show categoryCount;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -59,6 +60,14 @@ void main() {
     expect(sentences('أول مرة تلعبوا؟', 'كده'), 'أول مرة تلعبوا؟ كده');
     expect(sentences('Awel marra?', 'Keda'), 'Awel marra? Keda');
     expect(sentences('كمّلوا', 'الفراعنة ١٠٠'), 'كمّلوا. الفراعنة ١٠٠');
+  });
+
+  test('a category count is plural only for 3 to 10, in Franco too', () {
+    final franco = LangController(Lang.en);
+    expect(categoryCount(franco, 1), '1 fe2a');
+    expect(categoryCount(franco, 6), '6 fe2at');
+    expect(categoryCount(franco, 19), '19 fe2a');
+    expect(categoryCount(LangController(), 19), '١٩ فئة');
   });
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
