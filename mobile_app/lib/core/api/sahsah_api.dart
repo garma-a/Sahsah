@@ -195,11 +195,27 @@ class SahsahApi {
     PreviewSession.fromJson,
   );
 
-  /// Which sign-in the server runs: `preview` (the shared passcode) or
-  /// `phone` (a WhatsApp code). Never both (ADR 0026).
-  Future<String> identityMode() async =>
-      (await _request('GET', '/v1/site'))['identityMode'] as String? ??
-      'preview';
+  /// The public site settings: the team's accounts, and which sign-in
+  /// the server runs (`preview` or `phone`, never both; ADR 0026).
+  Future<SiteSettings> site() async =>
+      _read(await _request('GET', '/v1/site'), SiteSettings.fromJson);
+
+  /// Sends a message to the team (a problem, feedback, or business).
+  /// [body] is a `ContactRequest`; signed in, it's linked to the account.
+  Future<ContactReceipt> sendContact(
+    Map<String, Object?> body,
+    String operationId, {
+    Auth auth = const NoAuth(),
+  }) async => _read(
+    await _request(
+      'POST',
+      '/v1/contact',
+      auth: auth,
+      operationId: operationId,
+      body: body,
+    ),
+    ContactReceipt.fromJson,
+  );
 
   /// Sends a WhatsApp code to [phone] (E.164).
   Future<SignInCode> sendSignInCode(String phone, String operationId) async =>

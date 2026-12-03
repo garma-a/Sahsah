@@ -115,6 +115,54 @@ class PreviewSession {
   };
 }
 
+/// `GET /v1/site`: the public settings staff edit in the dashboard, and
+/// which sign-in the server runs.
+class SiteSettings {
+  const SiteSettings({
+    this.identityMode = 'preview',
+    this.instagramUrl,
+    this.tiktokUrl,
+    this.facebookUrl,
+  });
+
+  factory SiteSettings.fromJson(Json j) => SiteSettings(
+    identityMode: j['identityMode'] as String? ?? 'preview',
+    instagramUrl: _webLink(j['instagramUrl']),
+    tiktokUrl: _webLink(j['tiktokUrl']),
+    facebookUrl: _webLink(j['facebookUrl']),
+  );
+
+  /// `preview` (the shared passcode) or `phone` (a WhatsApp code).
+  final String identityMode;
+
+  /// The team's accounts; null where staff haven't set one.
+  final String? instagramUrl;
+  final String? tiktokUrl;
+  final String? facebookUrl;
+}
+
+/// Only a web address is opened from settings: anything else (another
+/// scheme, a typo) is dropped rather than handed to the phone.
+String? _webLink(Object? value) {
+  if (value is! String) return null;
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null || !uri.hasAuthority) return null;
+  return uri.scheme == 'https' || uri.scheme == 'http' ? uri.toString() : null;
+}
+
+/// `POST /v1/contact`: the message is stored for the team.
+class ContactReceipt {
+  const ContactReceipt({required this.id, required this.receivedAt});
+
+  factory ContactReceipt.fromJson(Json j) => ContactReceipt(
+    id: j['id'] as String,
+    receivedAt: DateTime.parse(j['receivedAt'] as String),
+  );
+
+  final String id;
+  final DateTime receivedAt;
+}
+
 /// `POST /v1/sign-in/codes`: a WhatsApp code is on its way (ADR 0026).
 class SignInCode {
   const SignInCode({

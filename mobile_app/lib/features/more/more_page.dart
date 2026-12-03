@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
+import '../game/game_controller.dart';
 import '../shell/app_route.dart';
 import '../shell/link_opener.dart';
 import '../../core/ui/motion.dart';
@@ -105,31 +106,39 @@ class MorePage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 28),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final social in Social.values) ...[
-            if (social != Social.values.first) const SizedBox(width: 10),
-            // One named link: a label wrapped around the button split
-            // them, so a screen reader could read it but not open it.
-            Pressable(
-              semanticLabel: social.label,
-              link: true,
-              onTap: () => openExternal(social.url),
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: paperDecoration(
-                  shape: BoxShape.circle,
-                  border: 2.5,
-                  drop: 3,
+      // The team's accounts as the site lists them; none until it loads.
+      ListenableBuilder(
+        listenable: context.game.session,
+        builder: (context, _) {
+          final links = socialLinks(context.game.session.site);
+          if (links.isEmpty) return const SizedBox.shrink();
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final (i, (social, url)) in links.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                // One named link: a label wrapped around the button split
+                // them, so a screen reader could read it but not open it.
+                Pressable(
+                  semanticLabel: social.label,
+                  link: true,
+                  onTap: () => openExternal(url),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: paperDecoration(
+                      shape: BoxShape.circle,
+                      border: 2.5,
+                      drop: 3,
+                    ),
+                    alignment: Alignment.center,
+                    child: SocialIcon(social, size: 20),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: SocialIcon(social, size: 20),
-              ),
-            ),
-          ],
-        ],
+              ],
+            ],
+          );
+        },
       ),
       const SizedBox(height: 14),
       Text(

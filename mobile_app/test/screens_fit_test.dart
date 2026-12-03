@@ -41,7 +41,7 @@ void main() {
   }
 
   void namedLinks() {
-    for (final name in ['Instagram', 'TikTok', 'YouTube', 'Facebook']) {
+    for (final name in ['Instagram', 'TikTok', 'Facebook']) {
       final data = find
           .bySemanticsLabel(name)
           .evaluate()
@@ -91,10 +91,7 @@ void main() {
       namedLinks();
       await press(tester, 'تواصل معنا');
       namedLinks();
-      expect(
-        find.text('لحد ما صندوق الرسايل يشتغل، ابعتلنا هناك.'),
-        findsOneWidget,
-      );
+      expect(find.text('أو كلمنا على السوشيال'), findsOneWidget);
       semantics.dispose();
     });
   }
