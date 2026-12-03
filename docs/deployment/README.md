@@ -65,7 +65,7 @@ Both Railway services run one replica in **EU West, Amsterdam** (`europe-west4-d
     - Hosts type `GAMEPLAY_PREVIEW_PASSCODE` (the "الكود السري" dialog) once per device.
     - `GAMEPLAY_PREVIEW_SECRET` signs preview credentials.
     - Real identity (`GAMEPLAY_IDENTITY_*`) replaces this later; the two never coexist.
-    - Phone mode is pending the live WhatsApp number. Enabling it requires the `GAMEPLAY_IDENTITY_*` settings, `FIREBASE_SERVICE_ACCOUNT_JSON`, the `WHATSAPP_*` sender settings, `OTP_MAC_KEYS`, `OTP_MAC_KEY_VERSION`, and the frontend's `NEXT_PUBLIC_FIREBASE_*` settings. See the [phone sign-in configuration](../api/sign-in.md#configuration).
+    - Phone mode is pending the live WhatsApp number. Enabling it requires the `GAMEPLAY_IDENTITY_*` settings, `FIREBASE_SERVICE_ACCOUNT_JSON`, the `WHATSAPP_*` sender settings, `OTP_MAC_KEYS`, `OTP_MAC_KEY_VERSION`, and the frontend's `NEXT_PUBLIC_FIREBASE_*` settings. No database exporter is needed: without `GAMEPLAY_DB_PRESSURE_URL`, admission measures pressure inside the API. See the [phone sign-in configuration](../api/sign-in.md#configuration).
   - `GAMEPLAY_JOIN_BASE_URL=https://sa7sa7.cc/join`
   - `R2_*` holds the read-only key. `GAMEPLAY_PUBLIC_MEDIA_BASE_URL` is the public bucket address.
   - `ADMIN_ENABLED=false`: AdminJS sessions are in memory and need a persistent store before production use.
