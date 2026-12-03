@@ -184,7 +184,7 @@ class _WindowPainter extends CustomPainter {
         Path()..addRect(Offset.zero & size),
         Path()..addRRect(frame),
       ),
-      Paint()..color = const Color(0x99000000),
+      Paint()..color = AppColors.shadow.withAlpha(0x99),
     );
     final corner = Paint()
       ..color = AppColors.gold

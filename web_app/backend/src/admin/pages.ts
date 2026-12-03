@@ -73,7 +73,7 @@ function refuse(response: Reply, error: unknown) {
   throw error;
 }
 
-/** Page access shared by the AdminJS HTML entry point and the data handlers (ADR 0026). */
+/** Page access shared by the AdminJS HTML entry point and the data handlers (ADR 0027). */
 export function requirePageAccess(staff: StaffService, actorId: string | undefined, page: string, view?: unknown) {
   switch (page) {
     case "staff":
@@ -119,7 +119,7 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
   const contentPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
-      // Every staff role manages content (ADR 0026).
+      // Every staff role manages content (ADR 0027).
       await staff.requireStaff(actorId);
       if (req.method?.toUpperCase() !== "POST") {
         const query = req.query ?? {};
@@ -302,7 +302,7 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
   const messagesPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
-      // Every staff role answers messages (ADR 0026).
+      // Every staff role answers messages (ADR 0027).
       await staff.requireStaff(actorId);
       if (req.method?.toUpperCase() !== "POST") {
         const query = req.query ?? {};

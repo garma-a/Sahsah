@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/data/catalog.dart' show categoryCount;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -40,6 +41,10 @@ Future<void> pickBoard(WidgetTester tester) async {
     matching: find.byType(Scrollable),
   );
   for (final name in fakeBoardNames) {
+    // The shelf is one sideways row, and picking one can scroll it past
+    // the next: look from the start each time.
+    tester.state<ScrollableState>(list.first).position.jumpTo(0);
+    await tester.pump();
     await tester.scrollUntilVisible(
       find.bySemanticsLabel(name),
       120,
@@ -50,6 +55,21 @@ Future<void> pickBoard(WidgetTester tester) async {
 }
 
 void main() {
+  test('two phrases are read as two sentences, with one stop', () {
+    expect(sentences('العب!', '٦ فئات'), 'العب! ٦ فئات');
+    expect(sentences('أول مرة تلعبوا؟', 'كده'), 'أول مرة تلعبوا؟ كده');
+    expect(sentences('Awel marra?', 'Keda'), 'Awel marra? Keda');
+    expect(sentences('كمّلوا', 'الفراعنة ١٠٠'), 'كمّلوا. الفراعنة ١٠٠');
+  });
+
+  test('a category count is plural only for 3 to 10, in Franco too', () {
+    final franco = LangController(Lang.en);
+    expect(categoryCount(franco, 1), '1 fe2a');
+    expect(categoryCount(franco, 6), '6 fe2at');
+    expect(categoryCount(franco, 19), '19 fe2a');
+    expect(categoryCount(LangController(), 19), '١٩ فئة');
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('a screen reader can play a whole turn', (tester) async {
@@ -70,27 +90,31 @@ void main() {
     await settle(tester);
 
     // The header's language switch.
-    await press(tester, 'Switch to English (Franco)');
+    await press(tester, 'Switch to Franco');
     expect(lang.ar, isFalse);
     await press(tester, 'غيّر للعربي');
     expect(lang.ar, isTrue);
 
+    // A title that ends a sentence isn't read with a second stop.
+    expect(find.bySemanticsLabel(RegExp(r'^العب! ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'[!?؟]\.')), findsNothing);
+
     // Setup: posters can be picked and unpicked by ear.
-    await press(tester, RegExp('^ابدأ لعبة'));
+    await press(tester, RegExp('^العب!'));
     await pickBoard(tester);
-    expect(find.text('٦ من ٦ فئات'), findsOneWidget);
+    expect(find.text('٦/٦'), findsOneWidget);
     await press(tester, 'موسيقى مصرية');
-    expect(find.text('٥ من ٦ فئات'), findsOneWidget);
+    expect(find.text('٥/٦'), findsOneWidget);
     await press(tester, 'موسيقى مصرية');
-    expect(find.text('٦ من ٦ فئات'), findsOneWidget);
+    expect(find.text('٦/٦'), findsOneWidget);
     await press(tester, 'التالي');
-    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'افتح الغرفة');
     // The lobby: no players joined, so the game starts at once.
     await press(tester, 'ابدأ اللعبة');
 
     // Board → a category → a question.
     await press(tester, RegExp('باقي ٦ أسئلة'));
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
+    expect(find.text('اختار دي'), findsOneWidget);
     await press(tester, RegExp('^سؤال ١،'));
     expect(find.text('إظهار الإجابة'), findsOneWidget);
 
@@ -99,9 +123,9 @@ void main() {
     await press(tester, 'رجوع');
     expect(find.text('قبل ما ترجعوا… مين خد النقط؟'), findsOneWidget);
     await press(tester, RegExp('^الفراعنة'));
-    expect(find.text('اختاروا سؤال'), findsOneWidget);
+    expect(find.text('اختار دي'), findsOneWidget);
     await press(tester, 'رجوع للوحة');
-    expect(find.text('اختاروا سؤال'), findsNothing);
+    expect(find.text('اختار دي'), findsNothing);
 
     semantics.dispose();
   });
@@ -121,7 +145,7 @@ void main() {
       ),
     );
     await settle(tester);
-    await press(tester, 'المتجر');
+    await press(tester, RegExp(r'المتجر$'));
 
     // Three buttons, three different things, none just "buy".
     expect(find.bySemanticsLabel('اشتري'), findsNothing);
@@ -138,21 +162,11 @@ void main() {
       );
     }
 
-    // Gifts say their discount against the full price.
-    await press(tester, RegExp('^هدية'));
-    expect(find.bySemanticsLabel('اهدي'), findsNothing);
+    // The buy button says what it buys and where.
     expect(
-      find.bySemanticsLabel('اهدي ٢ ألعاب، ١٦٠ جنيه بدل ٢٠٠، الأكثر طلبًا'),
+      find.bySemanticsLabel('اشتري ٢ ألعاب من Google Play'),
       findsOneWidget,
     );
-
-    // The gift form's fields carry their names, and can be typed into.
-    final phone = tester
-        .getSemantics(find.byKey(const ValueKey('gift-phone')))
-        .getSemanticsData();
-    expect(phone.label, contains('رقم المستلم'));
-    expect(phone.flagsCollection.isTextField, isTrue);
-    expect(phone.hasAction(SemanticsAction.tap), isTrue);
     semantics.dispose();
   });
 }

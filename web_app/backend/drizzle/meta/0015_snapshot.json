@@ -1,6 +1,6 @@
 {
-  "id": "b61b735b-df45-4612-bfd7-ecf69e546b1d",
-  "prevId": "5fe0280f-1713-45b5-8a43-a45aa796e1aa",
+  "id": "98e6b23f-f6c4-45e9-8b9b-600ba555a709",
+  "prevId": "a24bdde2-e9de-4fc6-9935-5d40ba67ab5b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -458,114 +458,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.account_profile_actions": {
-      "name": "account_profile_actions",
-      "schema": "",
-      "columns": {
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operation_id": {
-          "name": "operation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_digest": {
-          "name": "request_digest",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "avatar_key": {
-          "name": "avatar_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "account_profile_actions_cleanup": {
-          "name": "account_profile_actions_cleanup",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "operation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "account_profile_actions_account_id_accounts_id_fk": {
-          "name": "account_profile_actions_account_id_accounts_id_fk",
-          "tableFrom": "account_profile_actions",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "account_profile_actions_account_id_operation_id_pk": {
-          "name": "account_profile_actions_account_id_operation_id_pk",
-          "columns": [
-            "account_id",
-            "operation_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "account_profile_actions_digest": {
-          "name": "account_profile_actions_digest",
-          "value": "octet_length(request_digest) = 32"
-        },
-        "account_profile_actions_avatar_key": {
-          "name": "account_profile_actions_avatar_key",
-          "value": "avatar_key IN ('fanous', 'teapot', 'falafel', 'microphone', 'cassette', 'football', 'felucca', 'pyramid', 'film-reel', 'oud', 'tarboosh', 'cat')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.accounts": {
       "name": "accounts",
       "schema": "",
@@ -586,12 +478,6 @@
         },
         "display_name": {
           "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "avatar_key": {
-          "name": "avatar_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -794,17 +680,13 @@
       },
       "policies": {},
       "checkConstraints": {
-        "accounts_avatar_key": {
-          "name": "accounts_avatar_key",
-          "value": "avatar_key IN ('fanous', 'teapot', 'falafel', 'microphone', 'cassette', 'football', 'felucca', 'pyramid', 'film-reel', 'oud', 'tarboosh', 'cat')"
-        },
         "accounts_verified_phone_pair": {
           "name": "accounts_verified_phone_pair",
           "value": "(phone_e164 IS NULL) = (phone_verified_at IS NULL)"
         },
-        "accounts_egypt_e164_shape": {
-          "name": "accounts_egypt_e164_shape",
-          "value": "phone_e164 IS NULL OR (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$' AND left(phone_e164, 3) = '+20')"
+        "accounts_e164_shape": {
+          "name": "accounts_e164_shape",
+          "value": "phone_e164 IS NULL OR phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'"
         },
         "accounts_live_profile_required": {
           "name": "accounts_live_profile_required",
@@ -954,6 +836,44 @@
         }
       },
       "indexes": {
+        "phone_verification_challenges_sign_in_sends": {
+          "name": "phone_verification_challenges_sign_in_sends",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "purpose = 'sign_in'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "phone_verification_challenges_sign_in_redaction": {
+          "name": "phone_verification_challenges_sign_in_redaction",
+          "columns": [
+            {
+              "expression": "coalesce(\"consumed_at\", \"expires_at\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "purpose = 'sign_in' AND redacted_at IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "phone_verification_challenges_cleanup": {
           "name": "phone_verification_challenges_cleanup",
           "columns": [
@@ -1035,9 +955,9 @@
           "name": "phone_verification_challenges_redaction_shape",
           "value": "(redacted_at IS NULL AND phone_e164 IS NOT NULL AND otp_mac IS NOT NULL) OR (redacted_at IS NOT NULL AND phone_e164 IS NULL AND otp_mac IS NULL AND provider_message_id IS NULL)"
         },
-        "phone_verification_challenges_egypt_shape": {
-          "name": "phone_verification_challenges_egypt_shape",
-          "value": "phone_e164 IS NULL OR (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$' AND left(phone_e164, 3) = '+20')"
+        "phone_verification_challenges_e164_shape": {
+          "name": "phone_verification_challenges_e164_shape",
+          "value": "phone_e164 IS NULL OR phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'"
         },
         "phone_verification_challenges_change_owner": {
           "name": "phone_verification_challenges_change_owner",
@@ -1072,6 +992,71 @@
           "value": "invalidated_at IS NULL OR invalidated_at >= created_at"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.sign_in_receipts": {
+      "name": "sign_in_receipts",
+      "schema": "",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "request_mac": {
+          "name": "request_mac",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mac_key_version": {
+          "name": "mac_key_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sign_in_receipts_expiry": {
+          "name": "sign_in_receipts_expiry",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "operation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.categories": {
@@ -1913,28 +1898,6 @@
           "method": "btree",
           "with": {}
         },
-        "question_packs_startable_category": {
-          "name": "question_packs_startable_category",
-          "columns": [
-            {
-              "expression": "category_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "pack_number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "publication_state = 'published' AND archived_at IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "question_packs_open_drafts": {
           "name": "question_packs_open_drafts",
           "columns": [
@@ -2659,24 +2622,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "substitution": {
-          "name": "substitution",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision": {
-          "name": "decision",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "eligibility_basis": {
-          "name": "eligibility_basis",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
         "repeat_consent_basis": {
           "name": "repeat_consent_basis",
           "type": "bytea",
@@ -2708,21 +2653,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "room_pack_selections_pack": {
-          "name": "room_pack_selections_pack",
-          "columns": [
-            {
-              "expression": "pack_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2781,10 +2711,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "room_selection_resolution": {
-          "name": "room_selection_resolution",
-          "value": "(substitution IS NULL OR substitution IN ('fresh', 'catalog')) AND (decision IS NULL OR decision IN ('repeat', 'unavailable')) AND (decision IS NOT DISTINCT FROM 'repeat') = (eligibility_basis IS NOT NULL) AND (eligibility_basis IS NULL OR octet_length(eligibility_basis)=32)"
-        },
         "room_selection_shape": {
           "name": "room_selection_shape",
           "value": "board_position BETWEEN 1 AND 6 AND observed_revision > 0 AND ((repeat_consent_basis IS NULL AND repeat_accepted_at IS NULL) OR (octet_length(repeat_consent_basis)=32 AND repeat_accepted_at IS NOT NULL))"
@@ -3486,21 +3412,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "game_packs_source_pack": {
-          "name": "game_packs_source_pack",
-          "columns": [
-            {
-              "expression": "pack_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4941,23 +4852,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "account_question_exposures_question": {
-          "name": "account_question_exposures_question",
-          "columns": [
-            {
-              "expression": "question_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "exposure_account": {
           "name": "exposure_account",
@@ -6627,7 +6522,7 @@
         },
         "token_orders_gift_fields": {
           "name": "token_orders_gift_fields",
-          "value": "(order_kind = 'personal' AND recipient_phone_e164 IS NULL AND gift_note IS NULL AND recipient_bound_at IS NULL AND recipient_phone_redacted_at IS NULL AND gift_note_redacted_at IS NULL) OR (order_kind = 'gift' AND ((beneficiary_account_id IS NULL) = (recipient_bound_at IS NULL)) AND ((recipient_phone_redacted_at IS NULL AND recipient_phone_e164 IS NOT NULL AND recipient_phone_e164 ~ '^\\+[1-9][0-9]{7,14}$' AND left(recipient_phone_e164, 3) = '+20') OR (recipient_phone_redacted_at IS NOT NULL AND recipient_phone_e164 IS NULL AND beneficiary_account_id IS NOT NULL)))"
+          "value": "(order_kind = 'personal' AND recipient_phone_e164 IS NULL AND gift_note IS NULL AND recipient_bound_at IS NULL AND recipient_phone_redacted_at IS NULL AND gift_note_redacted_at IS NULL) OR (order_kind = 'gift' AND ((beneficiary_account_id IS NULL) = (recipient_bound_at IS NULL)) AND ((recipient_phone_redacted_at IS NULL AND recipient_phone_e164 IS NOT NULL AND recipient_phone_e164 ~ '^\\+[1-9][0-9]{7,14}$') OR (recipient_phone_redacted_at IS NOT NULL AND recipient_phone_e164 IS NULL AND beneficiary_account_id IS NOT NULL)))"
         },
         "token_orders_gift_binding_order": {
           "name": "token_orders_gift_binding_order",

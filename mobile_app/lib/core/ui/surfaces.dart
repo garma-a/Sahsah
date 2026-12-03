@@ -50,7 +50,7 @@ BoxDecoration glassDecoration({
     gradient: const LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0xFF353D3A), AppColors.ui],
+      colors: [AppColors.glassTop, AppColors.ui],
       stops: [0, 0.3],
     ),
     border: Border.all(color: borderColor ?? AppColors.ink, width: 3),
@@ -73,26 +73,24 @@ BoxDecoration paperDecoration({
     shape: shape,
     borderRadius: shape == BoxShape.circle ? null : radius,
     color: color,
-    image: grainImage,
+    // Flat, as the final design draws its cards.
     border: Border.all(color: edge, width: border),
     boxShadow: drop > 0 ? [inkDrop(drop)] : null,
   );
 }
 
-/// The website's shelf sheet (`home-view.tsx`): warmer cream paper pinned
-/// to the poster wall, with a chunky ink outline and a bright cyan offset
-/// shadow.
+/// The final design's page panel: flat white, a chunky navy outline and
+/// a hard navy drop.
 BoxDecoration sheetDecoration({BorderRadiusGeometry? radius}) => BoxDecoration(
   borderRadius: radius,
-  color: AppColors.sheet,
-  image: grainImage,
+  color: Colors.white,
   border: Border.all(color: AppColors.ink, width: 4),
-  boxShadow: const [BoxShadow(color: AppColors.cyan, offset: Offset(7, 8))],
+  boxShadow: [inkDrop(6)],
 );
 
 /// A paper sheet ([sheetDecoration]) whose text defaults to ink.
 class PaperSheet extends StatelessWidget {
-  const PaperSheet({super.key, required this.child, this.radius = 26});
+  const PaperSheet({super.key, required this.child, this.radius = 20});
 
   final Widget child;
   final double radius;

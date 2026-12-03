@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
@@ -7,10 +10,17 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/api/game_wire.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/backdrops.dart';
+import '../../core/ui/category_cover.dart';
+import '../../core/ui/game_button.dart';
 import '../../core/ui/play_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/scan_code.dart';
 import '../../core/ui/surfaces.dart';
+import '../../data/catalog.dart';
+import '../home/home_page.dart' show showHowToPlay;
+import '../home/promo_banner.dart' show BulbFrame;
+import '../shell/header.dart' show LangToggle;
 import 'board_screen.dart';
 import 'game_controller.dart';
 import 'ui/game_ui.dart';
@@ -105,7 +115,11 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
     final game = context.game;
     final lobby = game.lobby;
     if (lobby == null) {
-      return GameScaffold(tv: true, child: _Waiting(gone: !game.hasRoom));
+      return GameScaffold(
+        backdrop: Backdrop.lobby,
+        ticker: true,
+        child: _Waiting(gone: !game.hasRoom),
+      );
     }
     final invitation = game.invitation;
     final players = lobby.players;
@@ -120,64 +134,162 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
             'لسه ${lang.toAr(waiting)} من اللاعبين مش جاهزين',
             'Lessa $waiting mesh gahzeen',
           )
-        : lang.t('كله جاهز. يلا نبدأ!', 'Kollo gahez. Yalla nebda2!');
+        : lang.t('كله جاهز. يلا نبدأ', 'Kollo gahez. Yalla nebda2');
 
-    final invite = Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: paperDecoration(radius: BorderRadius.circular(22)),
+    // Start: the QR to scan, and how to play.
+    final scan = _WhitePanel(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: RoundIconButton(
+              icon: lang.ar ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
+              label: lang.t('رجوع', 'Rogoo3'),
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: ScanCode(
+              data: invitation?.joinUrl,
+              codeKey: const ValueKey('join-qr'),
+              semanticLabel: lang.t(
+                'كود QR للانضمام للغرفة',
+                'QR code lel endemam lel oda',
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            lang.t('امسحوا الـQR بالكاميرا', 'Emsa7o el QR bel camera'),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.sans(
+              15,
+              weight: FontWeight.w800,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          GameButton(
+            height: 40,
+            tapHeight: 48,
+            radius: 999,
+            depth: 4,
+            color: AppColors.sun,
+            semanticLabel: lang.t(
+              'أول مرة؟ إزاي تلعبوا',
+              'Awel marra? Ezay tel3abo',
+            ),
+            onTap: () => showHowToPlay(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                lang.t('أول مرة؟ إزاي تلعبوا', 'Awel marra? Ezay tel3abo'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.sans(
+                  14,
+                  weight: FontWeight.w800,
+                  color: AppColors.ink,
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    // Middle: the code, the link, and the game's categories, in the
+    // light-bulb frame.
+    final code = BulbFrame(
+      fill: AppColors.navy,
       child: DefaultTextStyle.merge(
-        style: const TextStyle(color: AppColors.ink),
-        child: Column(
-          children: [
-            Text(
-              lang.t('ادخلوا بالكود', 'Odkholo bel code'),
-              style: AppText.display(20, height: 1.2, color: AppColors.ink),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ScanCode(
-                data: invitation?.joinUrl,
-                codeKey: const ValueKey('join-qr'),
-                semanticLabel: lang.t(
-                  'كود QR للانضمام للغرفة',
-                  'QR code lel endemam lel oda',
+        style: const TextStyle(color: AppColors.brandCream),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                lang.t('أو ادخلوا بالكود', 'Aw dakhalo el code'),
+                textAlign: TextAlign.center,
+                style: AppText.sans(
+                  15,
+                  weight: FontWeight.w800,
+                  color: AppColors.brandCream,
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            // The six digits, readable from across the room.
-            Semantics(
-              label: invitation == null
-                  ? lang.t('بنجهّز الكود', 'Bengahhez el code')
-                  : lang.t(
-                      'كود الغرفة ${invitation.code.split('').join(' ')}',
-                      'Code el oda ${invitation.code.split('').join(' ')}',
+              const SizedBox(height: 6),
+              // The six digits, readable from across the room.
+              Semantics(
+                label: invitation == null
+                    ? lang.t('بنجهّز الكود', 'Bengahhez el code')
+                    : lang.t(
+                        'كود الغرفة ${invitation.code.split('').join(' ')}',
+                        'Code el oda ${invitation.code.split('').join(' ')}',
+                      ),
+                excludeSemantics: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.sun,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      invitation == null
+                          ? '••••••'
+                          : lang.toAr(invitation.code),
+                      key: const ValueKey('join-code-digits'),
+                      textDirection: TextDirection.ltr,
+                      style: AppText.num(
+                        44,
+                        color: AppColors.ink,
+                        height: 1.15,
+                      ).copyWith(letterSpacing: 6),
                     ),
-              excludeSemantics: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  invitation == null ? '••••••' : lang.toAr(invitation.code),
-                  key: const ValueKey('join-code-digits'),
-                  textDirection: TextDirection.ltr,
-                  style: AppText.num(
-                    40,
-                    color: AppColors.ink,
-                    height: 1.1,
-                  ).copyWith(letterSpacing: 6),
+                  ),
                 ),
               ),
-            ),
-          ],
+              if (invitation != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _shortLink(invitation.joinUrl),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  style: AppText.sans(
+                    13,
+                    weight: FontWeight.w800,
+                    color: AppColors.brandCream,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Center(child: _CopyLink(url: invitation.joinUrl)),
+              ],
+              const SizedBox(height: 10),
+              Expanded(child: _GamePosters(ids: lobby.categoryIds)),
+            ],
+          ),
         ),
       ),
     );
 
-    final teams = Row(
+    final teams = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var t = 0; t < 2; t++) ...[
-          if (t > 0) const SizedBox(width: 12),
+          if (t > 0) const SizedBox(height: 12),
           Expanded(
             child: TeamRoster(
               name: lobby.teamNames[t],
@@ -191,96 +303,238 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
             ),
           ),
         ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.navy,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  status,
+                  key: const ValueKey('lobby-status'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sans(
+                    12,
+                    weight: FontWeight.w800,
+                    color: AppColors.brandCream,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const LangToggle(),
+          ],
+        ),
+        const SizedBox(height: 10),
+        PlayButton(
+          key: const ValueKey('lobby-start'),
+          height: 52,
+          radius: 18,
+          onPressed: lobby.everyoneReady && !game.busy ? game.startGame : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.play_arrow_rounded, size: 26),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  game.busy
+                      ? lang.t('ثانية…', 'Sanya…')
+                      : lang.t('ابدأ اللعبة', 'Ebda2 el le3ba'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sans(20, weight: FontWeight.w800, height: 1.1),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
 
-    final start = PlayButton(
-      key: const ValueKey('lobby-start'),
-      height: 54,
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      onPressed: lobby.everyoneReady && !game.busy ? game.startGame : null,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.play_arrow_rounded, size: 26),
-          const SizedBox(width: 6),
-          Text(
-            game.busy
-                ? lang.t('ثانية…', 'Sanya…')
-                : lang.t('ابدأ اللعبة', 'Ebda2 el le3ba'),
-            style: const TextStyle(
-              fontFamily: AppFonts.sans,
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-
+    final pad = MediaQuery.paddingOf(context);
     return GameScaffold(
-      tv: true,
+      backdrop: Backdrop.lobby,
+      ticker: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        padding: EdgeInsets.fromLTRB(16 + pad.left, 12, 16 + pad.right, 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: 250, child: invite),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      RoundIconButton(
-                        icon: lang.ar
-                            ? LucideIcons.arrowRight
-                            : LucideIcons.arrowLeft,
-                        label: lang.t('رجوع', 'Rogoo3'),
-                        onTap: () => Navigator.of(context).maybePop(),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          lang.t('غرفة اللعب', 'Oodet el le3b'),
-                          style: AppText.display(26, height: 1.2),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(child: teams),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          status,
-                          key: const ValueKey('lobby-status'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.display(18, height: 1.3),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      start,
-                    ],
-                  ),
-                ],
+            Expanded(flex: 5, child: scan),
+            const SizedBox(width: 16),
+            Expanded(flex: 6, child: code),
+            const SizedBox(width: 16),
+            Expanded(flex: 6, child: teams),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The join link without its scheme: "sa7sa7.cc/join/…".
+  static String _shortLink(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return url;
+    return '${uri.host}${uri.path}';
+  }
+}
+
+/// A flat white panel with a navy outline and drop.
+class _WhitePanel extends StatelessWidget {
+  const _WhitePanel({required this.child, this.padding = EdgeInsets.zero});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: sheetDecoration(radius: BorderRadius.circular(20)),
+    child: DefaultTextStyle.merge(
+      style: const TextStyle(color: AppColors.ink),
+      child: child,
+    ),
+  );
+}
+
+/// Copies the room's join link, to send in a chat.
+class _CopyLink extends StatelessWidget {
+  const _CopyLink({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return Pressable(
+      key: const ValueKey('copy-join-link'),
+      semanticLabel: lang.t('انسخ اللينك', 'Ensakh el link'),
+      onTap: () async {
+        await Clipboard.setData(ClipboardData(text: url));
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: AppColors.ink,
+              content: Text(
+                lang.t('اتنسخ اللينك', 'Et-nasakh el link'),
+                style: AppText.sans(
+                  14,
+                  weight: FontWeight.w700,
+                  color: AppColors.brandCream,
+                ),
               ),
             ),
-          ],
+          );
+      },
+      // A 48px target around the 32px pill.
+      child: SizedBox(
+        height: 48,
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: AppColors.brandCream,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(LucideIcons.copy, size: 15, color: AppColors.ink),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    lang.t('انسخ اللينك', 'Ensakh el link'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.sans(
+                      14,
+                      weight: FontWeight.w800,
+                      color: AppColors.ink,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// A team's card in a lobby: its name on a ribbon of its colour, then the
-/// players who joined it with their "ready" mark and whether their phone is
-/// connected. [onJoin] (a player's lobby) makes the card the button that
-/// moves them onto this team.
+/// The game's six categories as small posters, three to a row.
+class _GamePosters extends StatelessWidget {
+  const _GamePosters({required this.ids});
+
+  final List<String> ids;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = context.catalog;
+    final chosen = [for (final id in ids) ?catalog.byId(id)];
+    if (chosen.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 8.0;
+        final rows = (chosen.length / 3).ceil();
+        final byHeight = ((box.maxHeight - gap * (rows - 1)) / rows) * 0.8;
+        final byWidth = (box.maxWidth - gap * 2) / 3;
+        final w = math.min(byHeight, byWidth);
+        return Center(
+          child: Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final (i, c) in chosen.indexed)
+                Semantics(
+                  label: c.name,
+                  child: Container(
+                    width: w,
+                    height: w / 0.8,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: coverBorders[toneOf(i)],
+                        width: 2,
+                      ),
+                    ),
+                    child: ExcludeSemantics(
+                      child: CategoryCover(
+                        image: coverOf(c),
+                        name: c.name,
+                        tone: i,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A team's card in a lobby, as the final design draws it: the whole card
+/// in the team's colour, its name in the heading face, then a pill for each
+/// player who joined and a dashed one for those still to come. [onJoin] (a
+/// player's lobby) makes the card the button that moves them onto it.
 class TeamRoster extends StatelessWidget {
   const TeamRoster({
     super.key,
@@ -311,74 +565,75 @@ class TeamRoster extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final card = Container(
-      padding: const EdgeInsets.all(10),
-      decoration: paperDecoration(
-        radius: BorderRadius.circular(18),
-        drop: mine ? 6 : 4,
-        border: mine ? 4 : 3,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.ink, width: mine ? 5 : 4),
+        boxShadow: [inkDrop(mine ? 8 : 6)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.ink, width: 2.5),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.display(
-                      20,
-                      height: 1.25,
-                      color: AppColors.inkOn(color),
-                    ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.display(
+                    22,
+                    height: 1.2,
+                    color: AppColors.inkOn(color),
                   ),
                 ),
-                if (onJoin != null || mine)
-                  Text(
-                    mine ? lang.t('فريقك', 'Fare2ak') : lang.t('انضم', 'Endam'),
-                    style: AppText.sans(
-                      13,
-                      weight: FontWeight.w700,
-                      color: AppColors.inkOn(color),
-                    ),
+              ),
+              if (onJoin != null || mine)
+                Text(
+                  mine ? lang.t('فريقك', 'Fare2ak') : lang.t('انضم', 'Endam'),
+                  style: AppText.sans(
+                    13,
+                    weight: FontWeight.w800,
+                    color: AppColors.inkOn(color),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: members.isEmpty
-                ? Center(
-                    child: Text(
-                      lang.t('مستنيين أول لاعب', 'Mestanyeen awel la3eb'),
-                      textAlign: TextAlign.center,
-                      style: AppText.sans(14, color: AppColors.inkMuted),
-                    ),
-                  )
-                : ListView(
-                    padding: EdgeInsets.zero,
-                    children: [
-                      for (final m in members) ...[
-                        _MemberRow(
+            child: SingleChildScrollView(
+              child: LayoutBuilder(
+                builder: (context, box) => Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final m in members)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth),
+                        child: _MemberRow(
                           member: m,
+                          color: color,
                           online: connected.contains(m.id),
                           me: m.id == meId,
                           onRemove: onRemove == null
                               ? null
                               : () => onRemove!(m),
                         ),
-                        const SizedBox(height: 6),
-                      ],
-                    ],
-                  ),
+                      ),
+                    // The dashed place for the first player; once someone
+                    // is in, the card's room goes to the players.
+                    if (members.isEmpty)
+                      _WaitingPill(
+                        label: lang.t(
+                          'مستنيين أول لاعب',
+                          'Mestanyeen awel la3eb',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -395,22 +650,23 @@ class TeamRoster extends StatelessWidget {
   }
 }
 
+/// A player as a white pill: their initial (a green ring while their phone
+/// is connected), their name, whether they're ready, and the host's way to
+/// take them out.
 class _MemberRow extends StatelessWidget {
   const _MemberRow({
     required this.member,
+    required this.color,
     required this.online,
     required this.me,
     this.onRemove,
   });
 
   final Member member;
+  final Color color;
   final bool online;
   final bool me;
   final VoidCallback? onRemove;
-
-  /// Below this width (a team column on a landscape phone) the ready label
-  /// shrinks to its icon, so the name keeps the room.
-  static const compactWidth = 300.0;
 
   @override
   Widget build(BuildContext context) {
@@ -418,99 +674,107 @@ class _MemberRow extends StatelessWidget {
     final status = member.ready
         ? lang.t('جاهز', 'Gahez')
         : lang.t('مستنيينه', 'Mestanyeeno');
-    return LayoutBuilder(
-      builder: (context, box) =>
-          _row(context, status, compact: box.maxWidth < compactWidth),
-    );
-  }
-
-  Widget _row(BuildContext context, String status, {required bool compact}) {
-    final lang = context.lang;
+    final name = member.displayName.trim();
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        3,
+        3,
+        onRemove == null ? 10 : 2,
+        3,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.ink, width: 2),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.ink, width: 3),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Connected (green) or not (grey).
-          Semantics(
-            label: online
-                ? lang.t('متصل', 'Mettasel')
-                : lang.t('مش متصل', 'Mesh mettasel'),
-            child: Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: online
-                    ? AppColors.green
-                    : AppColors.ink.withValues(alpha: 0.25),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              me
-                  ? lang.t(
-                      '${member.displayName} (إنت)',
-                      '${member.displayName} (enta)',
-                    )
-                  : member.displayName,
-              // A long name wraps once before it is cut.
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.sans(
-                15,
-                weight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Semantics(
-            label: compact ? status : null,
-            excludeSemantics: compact,
-            child: Container(
-              key: ValueKey('status-${member.id}'),
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 5 : 8,
-                vertical: compact ? 4 : 2,
-              ),
-              decoration: BoxDecoration(
-                color: member.ready
-                    ? AppColors.green
-                    : AppColors.ink.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(999),
-              ),
+          // Initial, name and status read as one; the remove stays its own.
+          Flexible(
+            child: MergeSemantics(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    member.ready ? LucideIcons600.check : LucideIcons.clock,
-                    size: 13,
-                    color: AppColors.ink,
+                  // Connected (a green ring) or not (grey).
+                  Semantics(
+                    label: online
+                        ? lang.t('متصل', 'Mettasel')
+                        : lang.t('مش متصل', 'Mesh mettasel'),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: online ? AppColors.green : AppColors.unclaimed,
+                          width: 3,
+                        ),
+                      ),
+                      child: ExcludeSemantics(
+                        child: Text(
+                          name.isEmpty
+                              ? '?'
+                              : name.characters.first.toUpperCase(),
+                          style: AppText.sans(
+                            13,
+                            weight: FontWeight.w800,
+                            color: AppColors.ink,
+                            height: 1,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  if (!compact) ...[
-                    const SizedBox(width: 4),
-                    Text(
-                      status,
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      me
+                          ? lang.t(
+                              '${member.displayName} (إنت)',
+                              '${member.displayName} (enta)',
+                            )
+                          : member.displayName,
+                      // A long name wraps once before it is cut.
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: AppText.sans(
-                        12,
-                        weight: FontWeight.w700,
+                        15,
+                        weight: FontWeight.w800,
+                        color: AppColors.ink,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Semantics(
+                    label: status,
+                    excludeSemantics: true,
+                    child: Container(
+                      key: ValueKey('status-${member.id}'),
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: member.ready
+                            ? AppColors.green
+                            : AppColors.ink.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        member.ready ? LucideIcons600.check : LucideIcons.clock,
+                        size: 13,
                         color: AppColors.ink,
                       ),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
           ),
-          // The host's way to take a player out: a 44px target around a
-          // small mark, so it isn't hit by accident.
+          // The host's way to take a player out: a 48px target around a
+          // small mark, the platform minimum for a tap.
           if (onRemove != null)
             Pressable(
               key: ValueKey('remove-${member.id}'),
@@ -520,12 +784,12 @@ class _MemberRow extends StatelessWidget {
               ),
               onTap: onRemove,
               child: const SizedBox(
-                width: 40,
-                height: 36,
+                width: 48,
+                height: 48,
                 child: Center(
                   child: Icon(
                     LucideIcons.userX,
-                    size: 18,
+                    size: 17,
                     color: AppColors.inkMuted,
                   ),
                 ),
@@ -535,6 +799,54 @@ class _MemberRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The dashed pill for the places still to fill.
+class _WaitingPill extends StatelessWidget {
+  const _WaitingPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: const _DashedPill(),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      child: Text(
+        label,
+        style: AppText.sans(
+          13,
+          weight: FontWeight.w800,
+          color: AppColors.ink.withValues(alpha: 0.75),
+          height: 1.2,
+        ),
+      ),
+    ),
+  );
+}
+
+class _DashedPill extends CustomPainter {
+  const _DashedPill();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(1.5),
+      Radius.circular(size.height / 2),
+    );
+    final paint = Paint()
+      ..color = AppColors.ink.withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+    for (final metric in (Path()..addRRect(r)).computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedPill oldDelegate) => false;
 }
 
 /// No lobby to show: still loading it, or the room is gone.

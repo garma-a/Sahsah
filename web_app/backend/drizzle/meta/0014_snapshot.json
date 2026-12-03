@@ -1,5 +1,5 @@
 {
-  "id": "5fe0280f-1713-45b5-8a43-a45aa796e1aa",
+  "id": "a24bdde2-e9de-4fc6-9935-5d40ba67ab5b",
   "prevId": "bba1880e-0ec5-4973-a38b-c641f871d082",
   "version": "7",
   "dialect": "postgresql",
@@ -836,6 +836,44 @@
         }
       },
       "indexes": {
+        "phone_verification_challenges_sign_in_sends": {
+          "name": "phone_verification_challenges_sign_in_sends",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "purpose = 'sign_in'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "phone_verification_challenges_sign_in_redaction": {
+          "name": "phone_verification_challenges_sign_in_redaction",
+          "columns": [
+            {
+              "expression": "coalesce(\"consumed_at\", \"expires_at\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "purpose = 'sign_in' AND redacted_at IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "phone_verification_challenges_cleanup": {
           "name": "phone_verification_challenges_cleanup",
           "columns": [
@@ -954,6 +992,71 @@
           "value": "invalidated_at IS NULL OR invalidated_at >= created_at"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.sign_in_receipts": {
+      "name": "sign_in_receipts",
+      "schema": "",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "request_mac": {
+          "name": "request_mac",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mac_key_version": {
+          "name": "mac_key_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "sign_in_receipts_expiry": {
+          "name": "sign_in_receipts_expiry",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "operation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.categories": {
@@ -2553,21 +2656,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "room_pack_selections_pack": {
-          "name": "room_pack_selections_pack",
-          "columns": [
-            {
-              "expression": "pack_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -3324,21 +3412,6 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "game_packs_source_pack": {
-          "name": "game_packs_source_pack",
-          "columns": [
-            {
-              "expression": "pack_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4779,23 +4852,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "account_question_exposures_question": {
-          "name": "account_question_exposures_question",
-          "columns": [
-            {
-              "expression": "question_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "exposure_account": {
           "name": "exposure_account",
