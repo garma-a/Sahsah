@@ -31,6 +31,7 @@ Both Railway services run one replica in **EU West, Amsterdam** (`europe-west4-d
   - Prerendered pages are served from the Worker's assets (`static-assets-incremental-cache`), because nothing revalidates. If a page starts using ISR or `revalidate`, switch to an R2 incremental cache first.
   - `next/image` uses the `IMAGES` binding.
 - **API address:** `NEXT_PUBLIC_API_URL` is inlined at build time. The deploy job sets it to `https://api.sa7sa7.cc/api`, and a production build without it fails on purpose.
+- **Firebase Web config:** the deploy job inlines `NEXT_PUBLIC_FIREBASE_*` from the variables (not secrets; the values are public) of the GitHub environment `production-frontend`. Set them before switching the API to phone mode, then rerun the deploy.
 - **Domains:** `sa7sa7.cc` and `www.sa7sa7.cc` are Worker custom domains declared in `routes`. Wrangler creates and owns their DNS records and certificates, so don't add A or CNAME records for them.
 - **CI** (`.github/workflows/web-app.yml`):
   - The `changes` job decides which application a push touched.
