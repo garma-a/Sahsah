@@ -6,6 +6,7 @@ Review baseline 2026-11-06. The user accepted all 19 interview decisions and inv
 | --- | --- |
 | [Gameplay contract](gameplay-contract.md) | Scope, all 27 HTTP operations, authority/projection/durability rules and selected libraries |
 | [OpenAPI 3.0.3](openapi.json) | Exact HTTP request/response schemas, operation IDs, limits, typed receipts/errors and examples |
+| [Player phone sign-in](sign-in.md) | WhatsApp code, Firebase session, and current account |
 | [Question lifecycle](question-lifecycle.md) | All 12 commands, ten formats, memory phases, reveal/timer/award guards |
 | [Realtime protocol](realtime-protocol.md) and [JSON Schema](realtime.schema.json) | Authenticated native WS framing, one-stream handover, ordered current-state delivery, audio telemetry and recovery |
 | [Schema/transactions](schema-and-transactions.md) | Two planned tables plus focused column/guard/grant changes, lock order, source-based retry recovery and deadline semantics |

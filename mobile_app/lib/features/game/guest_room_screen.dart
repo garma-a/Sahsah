@@ -136,8 +136,8 @@ class PlayerLobby extends StatelessWidget {
                     me == null
                         ? lang.t('بنجهّز مكانك…', 'Bengahhez makanak…')
                         : lang.t(
-                            'أهلًا ${me.displayName}! اختار فريقك',
-                            'Ahlan ${me.displayName}! Ekhtar fare2ak',
+                            'أهلًا ${me.displayName}، اختار فريقك',
+                            'Ahlan ${me.displayName}, ekhtar fare2ak',
                           ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

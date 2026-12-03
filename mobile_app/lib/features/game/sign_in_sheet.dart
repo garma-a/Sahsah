@@ -1,22 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/api/sahsah_api.dart';
+import '../../core/api/wire.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/session/host_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/play_button.dart';
+import '../../data/shop.dart';
 import '../shared/form_widgets.dart';
 
-/// Asks once per phone for the shared passcode and the host's name, then
-/// signs in (the website's "قبل ما نبدأ"). Pops true when signed in.
-Future<bool> showSignInSheet(BuildContext context, HostSession session) async {
+/// Signs this phone in, the way the server asks (ADR 0026). Preview: the
+/// shared passcode and the host's name, once per phone (the website's
+/// "قبل ما نبدأ"). Phone: a name and a number, then the WhatsApp code; a
+/// [name] and [phone] already typed send the code straight away. Pops true
+/// when signed in.
+Future<bool> showSignInSheet(
+  BuildContext context,
+  HostSession session, {
+  String? name,
+  String? phone,
+}) async {
   final done = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (_) => _SignInSheet(session: session),
+    builder: (_) => session.phoneMode
+        ? _PhoneSheet(session: session, name: name, phone: phone)
+        : _SignInSheet(session: session),
   );
   return done ?? false;
 }
@@ -74,6 +88,313 @@ class _SignInSheetState extends State<_SignInSheet> {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
+    return _SheetFrame(
+      title: lang.t('قبل ما نبدأ', '2abl ma nebda2'),
+      subtitle: lang.t(
+        'بنسألك مرة واحدة بس على الموبايل ده.',
+        'Bens2alak marra wa7da bas 3al mobile da.',
+      ),
+      children: [
+        SahsahField(
+          fieldKey: const ValueKey('sign-in-passcode'),
+          label: lang.t('الكود السري', 'El code el serry'),
+          controller: _passcode,
+          obscure: true,
+          ltr: true,
+          maxLength: 200,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 14),
+        SahsahField(
+          fieldKey: const ValueKey('sign-in-name'),
+          label: lang.t('اسمك', 'Esmak'),
+          hint: lang.t('اسمك كمضيف', 'Esmak ka host'),
+          controller: _name,
+          maxLength: 80,
+          autofillHints: const [AutofillHints.nickname],
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+        ),
+        FormError(_error),
+        const SizedBox(height: 18),
+        _SubmitButton(
+          label: lang.t('يلا', 'Yalla'),
+          busy: _busy,
+          onPressed: _submit,
+        ),
+      ],
+    );
+  }
+}
+
+/// Phone sign-in: name and number, then the 6-digit WhatsApp code. The
+/// name only names a new account; a known number keeps its own.
+class _PhoneSheet extends StatefulWidget {
+  const _PhoneSheet({required this.session, this.name, this.phone});
+
+  final HostSession session;
+  final String? name;
+  final String? phone;
+
+  @override
+  State<_PhoneSheet> createState() => _PhoneSheetState();
+}
+
+class _PhoneSheetState extends State<_PhoneSheet> {
+  late final _name = TextEditingController(
+    text: widget.name ?? widget.session.displayName,
+  );
+  late final _phone = TextEditingController(text: widget.phone);
+  final _code = TextEditingController();
+  SignInCode? _challenge;
+  Timer? _tick;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.name != null && widget.phone != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _send();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _name.dispose();
+    _phone.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  /// Seconds until another code may be asked for (the server's
+  /// `resendAfter`, never a constant of ours).
+  int get _wait {
+    final at = _challenge?.resendAfter;
+    if (at == null) return 0;
+    final left = at.difference(DateTime.now()).inMilliseconds;
+    return left > 0 ? (left / 1000).ceil() : 0;
+  }
+
+  Future<void> _run(Future<void> Function() step) async {
+    final lang = context.lang;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await step();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message(lang));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final lang = context.lang;
+    String? error;
+    if (_name.text.trim().length < 2) {
+      error = lang.t('اكتب اسمك.', 'Ekteb esmak.');
+    } else if (!isEgyptianMobile(_phone.text)) {
+      error = lang.t(
+        'رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠',
+        'Raqam mobile masry mesh sa7. Masalan: 0120 000 0000',
+      );
+    }
+    if (error != null) return setState(() => _error = error);
+    await _run(() async {
+      // shortcut: Egyptian numbers only, though the API takes any country;
+      // add a country picker when players abroad ask.
+      final challenge = await widget.session.sendCode(
+        '+20${normalizeEgyptianMobile(_phone.text)}',
+      );
+      if (!mounted) return;
+      _code.clear();
+      setState(() => _challenge = challenge);
+      _tick?.cancel();
+      _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted || _wait == 0) t.cancel();
+        if (mounted) setState(() {});
+      });
+    });
+  }
+
+  Future<void> _verify() async {
+    final lang = context.lang;
+    final challenge = _challenge!;
+    final code = westernDigits(_code.text).replaceAll(RegExp(r'\D'), '');
+    if (code.length != challenge.codeLength) {
+      return setState(
+        () => _error = lang.t(
+          'الكود ${lang.toAr(challenge.codeLength)} أرقام.',
+          'El code ${challenge.codeLength} ar2am.',
+        ),
+      );
+    }
+    await _run(() async {
+      await widget.session.verifyCode(
+        challenge: challenge,
+        code: code,
+        displayName: _name.text,
+        locale: lang.ar ? 'ar' : 'franco',
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    final challenge = _challenge;
+    final wait = _wait;
+    final link = AppText.sans(
+      14,
+      weight: FontWeight.w700,
+      color: AppColors.sun,
+    );
+    return _SheetFrame(
+      title: challenge == null
+          ? lang.t('سجّل دخولك', 'Sagel dokhoolak')
+          : lang.t('اكتب الكود', 'Ekteb el code'),
+      subtitle: challenge == null
+          ? lang.t('هنبعتلك كود على واتساب.', 'Hanb3atlak code 3al WhatsApp.')
+          : lang.t(
+              'بعتنا الكود على واتساب لـ ${_phone.text.trim()}.',
+              'Ba3atna el code 3al WhatsApp le ${_phone.text.trim()}.',
+            ),
+      children: [
+        if (challenge == null) ...[
+          SahsahField(
+            fieldKey: const ValueKey('sign-in-name'),
+            label: lang.t('اسمك', 'Esmak'),
+            controller: _name,
+            maxLength: 80,
+            autofillHints: const [AutofillHints.name],
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: 14),
+          SahsahField(
+            fieldKey: const ValueKey('sign-in-phone'),
+            label: lang.t('رقم الموبايل', 'Raqam el mobile'),
+            hint: '010 000 0000',
+            controller: _phone,
+            ltr: true,
+            keyboardType: TextInputType.phone,
+            maxLength: 16,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _send(),
+          ),
+        ] else ...[
+          SahsahField(
+            fieldKey: const ValueKey('sign-in-code'),
+            label: lang.t('الكود', 'El code'),
+            controller: _code,
+            ltr: true,
+            keyboardType: TextInputType.number,
+            maxLength: challenge.codeLength,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _verify(),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton(
+                key: const ValueKey('sign-in-resend'),
+                onPressed: _busy || wait > 0 ? null : _send,
+                child: Text(
+                  wait > 0
+                      ? lang.t(
+                          'ابعت تاني بعد ${lang.toAr(wait)} ثانية',
+                          'Eb3at tany ba3d $wait sanya',
+                        )
+                      : lang.t('ابعت كود تاني', 'Eb3at code tany'),
+                  style: wait > 0
+                      ? link.copyWith(
+                          color: AppColors.ivory.withValues(alpha: 0.7),
+                        )
+                      : link,
+                ),
+              ),
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                        _challenge = null;
+                        _error = null;
+                      }),
+                child: Text(
+                  lang.t('غيّر الرقم', 'Ghayar el raqam'),
+                  style: link,
+                ),
+              ),
+            ],
+          ),
+        ],
+        FormError(_error),
+        const SizedBox(height: 18),
+        _SubmitButton(
+          key: const ValueKey('sign-in-submit'),
+          label: challenge == null
+              ? lang.t('ابعت الكود على واتساب', 'Eb3at el code 3al WhatsApp')
+              : lang.t('ادخل', 'Odkhol'),
+          busy: _busy,
+          onPressed: challenge == null ? _send : _verify,
+        ),
+      ],
+    );
+  }
+}
+
+class _SubmitButton extends StatelessWidget {
+  const _SubmitButton({
+    super.key,
+    required this.label,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return PlayButton(
+      height: 56,
+      onPressed: busy ? null : onPressed,
+      child: Text(
+        busy ? context.lang.t('ثانية…', 'Sanya…') : label,
+        style: const TextStyle(
+          fontFamily: AppFonts.sans,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// The sheets' shared frame: a title, a line under it, then [children].
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
     final insets = MediaQuery.viewInsetsOf(context).bottom;
     final safe = MediaQuery.paddingOf(context).bottom;
     return Padding(
@@ -94,56 +415,17 @@ class _SignInSheetState extends State<_SignInSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  lang.t('قبل ما نبدأ', '2abl ma nebda2'),
-                  style: AppText.display(28, height: 1.2),
-                ),
+                Text(title, style: AppText.display(28, height: 1.2)),
                 const SizedBox(height: 4),
                 Text(
-                  lang.t(
-                    'بنسألك مرة واحدة بس على الموبايل ده.',
-                    'Bens2alak marra wa7da bas 3al mobile da.',
-                  ),
+                  subtitle,
                   style: AppText.sans(
                     14,
                     color: AppColors.ivory.withValues(alpha: 0.7),
                   ),
                 ),
                 const SizedBox(height: 18),
-                SahsahField(
-                  fieldKey: const ValueKey('sign-in-passcode'),
-                  label: lang.t('الكود السري', 'El code el serry'),
-                  controller: _passcode,
-                  obscure: true,
-                  ltr: true,
-                  maxLength: 200,
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: 14),
-                SahsahField(
-                  fieldKey: const ValueKey('sign-in-name'),
-                  label: lang.t('اسمك', 'Esmak'),
-                  hint: lang.t('اسمك كمضيف', 'Esmak ka host'),
-                  controller: _name,
-                  maxLength: 80,
-                  autofillHints: const [AutofillHints.nickname],
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                ),
-                FormError(_error),
-                const SizedBox(height: 18),
-                PlayButton(
-                  height: 56,
-                  onPressed: _busy ? null : _submit,
-                  child: Text(
-                    _busy ? lang.t('ثانية…', 'Sanya…') : lang.t('يلا', 'Yalla'),
-                    style: const TextStyle(
-                      fontFamily: AppFonts.sans,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+                ...children,
               ],
             ),
           ),

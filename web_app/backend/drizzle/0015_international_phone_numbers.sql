@@ -1,0 +1,6 @@
+ALTER TABLE "accounts" DROP CONSTRAINT "accounts_egypt_e164_shape";--> statement-breakpoint
+ALTER TABLE "phone_verification_challenges" DROP CONSTRAINT "phone_verification_challenges_egypt_shape";--> statement-breakpoint
+ALTER TABLE "token_orders" DROP CONSTRAINT "token_orders_gift_fields";--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_e164_shape" CHECK (phone_e164 IS NULL OR phone_e164 ~ '^\+[1-9][0-9]{7,14}$');--> statement-breakpoint
+ALTER TABLE "phone_verification_challenges" ADD CONSTRAINT "phone_verification_challenges_e164_shape" CHECK (phone_e164 IS NULL OR phone_e164 ~ '^\+[1-9][0-9]{7,14}$');--> statement-breakpoint
+ALTER TABLE "token_orders" ADD CONSTRAINT "token_orders_gift_fields" CHECK ((order_kind = 'personal' AND recipient_phone_e164 IS NULL AND gift_note IS NULL AND recipient_bound_at IS NULL AND recipient_phone_redacted_at IS NULL AND gift_note_redacted_at IS NULL) OR (order_kind = 'gift' AND ((beneficiary_account_id IS NULL) = (recipient_bound_at IS NULL)) AND ((recipient_phone_redacted_at IS NULL AND recipient_phone_e164 IS NOT NULL AND recipient_phone_e164 ~ '^\+[1-9][0-9]{7,14}$') OR (recipient_phone_redacted_at IS NOT NULL AND recipient_phone_e164 IS NULL AND beneficiary_account_id IS NOT NULL))));

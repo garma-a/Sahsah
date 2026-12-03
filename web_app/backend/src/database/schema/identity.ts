@@ -36,7 +36,7 @@ export const accounts = t.pgTable("accounts", {
     foreignColumns: [gamePlayers.gameId, gamePlayers.accountId],
   }).onDelete("no action").onUpdate("no action"),
   t.check("accounts_verified_phone_pair", sql`(phone_e164 IS NULL) = (phone_verified_at IS NULL)`),
-  t.check("accounts_egypt_e164_shape", sql`phone_e164 IS NULL OR (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$' AND left(phone_e164, 3) = '+20')`),
+  t.check("accounts_e164_shape", sql`phone_e164 IS NULL OR phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'`),
   t.check("accounts_live_profile_required", sql`state = 'deleted' OR (display_name IS NOT NULL AND length(btrim(display_name)) > 0 AND phone_e164 IS NOT NULL)`),
   t.check("accounts_deleted_time_pair", sql`(state = 'deleted') = (deleted_at IS NOT NULL)`),
   t.check("accounts_deleted_profile_cleared", sql`state <> 'deleted' OR (display_name IS NULL AND phone_e164 IS NULL AND phone_verified_at IS NULL)`),
@@ -67,6 +67,9 @@ export const phoneVerificationChallenges = t.pgTable("phone_verification_challen
   invalidatedAt: t.timestamp("invalidated_at", { withTimezone: true, mode: "string" }),
   redactedAt: t.timestamp("redacted_at", { withTimezone: true, mode: "string" }),
 }, (table): t.PgTableExtraConfigValue[] => [
+  t.index("phone_verification_challenges_sign_in_sends").on(table.createdAt).where(sql`purpose = 'sign_in'`),
+  t.index("phone_verification_challenges_sign_in_redaction").on(sql`coalesce(${table.consumedAt}, ${table.expiresAt})`, table.id)
+    .where(sql`purpose = 'sign_in' AND redacted_at IS NULL`),
   t.index("phone_verification_challenges_cleanup").on(table.expiresAt, table.id),
   t.index("phone_verification_challenges_phone_history").on(table.phoneE164, table.createdAt, table.id).where(sql`phone_e164 IS NOT NULL`),
   t.foreignKey({
@@ -77,7 +80,7 @@ export const phoneVerificationChallenges = t.pgTable("phone_verification_challen
   t.check("phone_verification_challenges_fresh_consumption", sql`consumed_at IS NULL OR consumed_at < expires_at`),
   t.check("phone_verification_challenges_redaction_order", sql`redacted_at IS NULL OR redacted_at >= created_at`),
   t.check("phone_verification_challenges_redaction_shape", sql`(redacted_at IS NULL AND phone_e164 IS NOT NULL AND otp_mac IS NOT NULL) OR (redacted_at IS NOT NULL AND phone_e164 IS NULL AND otp_mac IS NULL AND provider_message_id IS NULL)`),
-  t.check("phone_verification_challenges_egypt_shape", sql`phone_e164 IS NULL OR (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$' AND left(phone_e164, 3) = '+20')`),
+  t.check("phone_verification_challenges_e164_shape", sql`phone_e164 IS NULL OR phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'`),
   t.check("phone_verification_challenges_change_owner", sql`purpose = 'sign_in' OR account_id IS NOT NULL`),
   t.check("phone_verification_challenges_mac_shape", sql`(otp_mac IS NULL OR octet_length(otp_mac) = 32) AND mac_key_version > 0`),
   t.check("phone_verification_challenges_attempt_bounds", sql`max_attempts > 0 AND attempts BETWEEN 0 AND max_attempts`),
@@ -167,4 +170,14 @@ export const accountDeletionRequests = t.pgTable("account_deletion_requests", {
   t.check("account_deletion_requests_confirmation_order", sql`confirmed_at IS NULL OR confirmed_at >= requested_at`),
   t.check("account_deletion_requests_completion_order", sql`completed_at IS NULL OR (confirmed_at IS NOT NULL AND completed_at >= confirmed_at)`),
   t.check("account_deletion_requests_cancellation_order", sql`cancelled_at IS NULL OR cancelled_at >= requested_at`),
+]);
+
+export const signInReceipts = t.pgTable("sign_in_receipts", {
+  operationId: t.uuid("operation_id").primaryKey(),
+  requestMac: bytea("request_mac").notNull(),
+  macKeyVersion: t.smallint("mac_key_version").notNull(),
+  result: t.jsonb("result").notNull(),
+  expiresAt: t.timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+}, (table) => [
+  t.index("sign_in_receipts_expiry").on(table.expiresAt, table.operationId),
 ]);

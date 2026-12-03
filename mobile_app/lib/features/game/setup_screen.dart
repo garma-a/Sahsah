@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
@@ -20,7 +19,12 @@ import 'lobby_screen.dart';
 import 'game_controller.dart';
 import 'ui/game_ui.dart';
 import '../../core/ui/motion.dart';
-import '../../core/ui/cover_image.dart';
+import '../../core/ui/backdrops.dart';
+import '../home/promo_banner.dart';
+import '../../core/ui/category_cover.dart';
+import '../../core/ui/game_button.dart';
+import '../shell/header.dart';
+import '../shell/hud.dart';
 
 /// Opens game setup. [categoryId] preselects a category (from its sheet).
 Future<void> openSetup(
@@ -65,6 +69,10 @@ class _SetupScreenState extends State<SetupScreen> {
       if (context.catalog.byId(id)?.playable ?? false) id,
   ];
   bool _starting = false;
+
+  /// The shelf's chosen section (-1: all) and the search words.
+  int _shelf = -1;
+  String _query = '';
   late int _step = widget.startOnTeams ? 1 : 0;
   late final List<TextEditingController> _teams;
 
@@ -237,161 +245,124 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
+    final teams = _step == 1;
     return PopScope(
       canPop: _step == 0 || widget.startOnTeams,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _step = 0);
       },
       child: GameScaffold(
-        bottom: _step == 0 ? _categoriesBar(lang) : _teamsBar(lang),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Row(
-                children: [
-                  RoundIconButton(
-                    icon: _step == 0 || widget.startOnTeams
-                        ? LucideIcons.x
-                        : (lang.ar
-                              ? LucideIcons.arrowRight
-                              : LucideIcons.arrowLeft),
-                    label: lang.t('رجوع', 'Rogoo3'),
-                    onTap: _back,
-                  ),
-                  const Spacer(),
-                  _StepDots(step: _step),
-                ],
-              ),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: motionFor(context, const Duration(milliseconds: 220)),
-                child: _step == 0
-                    ? _CategoryStep(
-                        key: const ValueKey('categories'),
-                        selected: _selected,
-                        onToggle: _toggle,
-                        onRandom: _random,
-                      )
-                    : _TeamsStep(
-                        key: const ValueKey('teams'),
-                        controllers: _teams,
-                        selected: _selected,
-                        onEditCategories: widget.startOnTeams
-                            ? null
-                            : () => setState(() => _step = 0),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _categoriesBar(LangController lang) {
-    final n = _selected.length;
-    return Row(
-      children: [
-        Expanded(
+        backdrop: Backdrop.setup,
+        ticker: true,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16 + MediaQuery.paddingOf(context).left,
+            8,
+            16 + MediaQuery.paddingOf(context).right,
+            12,
+          ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text.rich(
-                TextSpan(
-                  children: [
-                    // A lone Arabic zero is a dot, so it's said in words,
-                    // as on the board.
-                    n == 0 && lang.ar
-                        ? TextSpan(
-                            text: 'صفر',
-                            style: AppText.sans(16, weight: FontWeight.w700),
-                          )
-                        : TextSpan(
-                            text: lang.toAr(n),
-                            style: AppText.num(22, height: 1.1),
-                          ),
-                    TextSpan(
-                      text: lang.t(
-                        ' من ${lang.toAr(boardCategories)} فئات',
-                        ' men $boardCategories fe2at',
-                      ),
-                      style: AppText.sans(15, weight: FontWeight.w600),
+              PillBar(
+                title: teams
+                    ? lang.t('سمّوا الفريقين', 'Sammo el fare2een')
+                    : lang.t('اختاروا ٦ فئات', 'Ekhtaro 6 fe2at'),
+                close: _step == 0 || widget.startOnTeams,
+                onBack: _back,
+                trailing: [
+                  if (!teams)
+                    _SearchField(
+                      onChanged: (q) => setState(() => _query = q.trim()),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  for (var i = 0; i < boardCategories; i++) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    Expanded(
-                      child: AnimatedContainer(
-                        duration: motionFor(
-                          context,
-                          const Duration(milliseconds: 180),
-                        ),
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: i < n
-                              ? AppColors.gold
-                              : Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                    ),
-                  ],
+                  if (teams) const LangToggle(),
                 ],
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: motionFor(
+                    context,
+                    const Duration(milliseconds: 220),
+                  ),
+                  child: !teams
+                      ? _CategoryStep(
+                          key: const ValueKey('categories'),
+                          selected: _selected,
+                          shelf: _shelf,
+                          query: _query,
+                          onShelf: (i) => setState(() => _shelf = i),
+                          onToggle: _toggle,
+                          onRandom: _random,
+                          onNext: _full
+                              ? () => setState(() => _step = 1)
+                              : null,
+                        )
+                      : _TeamsStep(
+                          key: const ValueKey('teams'),
+                          controllers: _teams,
+                          selected: _selected,
+                          starting: _starting,
+                          onStart: _full && !_starting ? _start : null,
+                          onEditCategories: widget.startOnTeams
+                              ? null
+                              : () => setState(() => _step = 0),
+                        ),
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 16),
-        SizedBox(
-          width: 150,
-          child: GoldButton(
-            height: 54,
-            label: lang.t('التالي', 'El taly'),
-            icon: lang.ar
-                ? LucideIcons600.arrowLeft
-                : LucideIcons600.arrowRight,
-            onTap: _full ? () => setState(() => _step = 1) : null,
-          ),
-        ),
-      ],
+      ),
     );
   }
+}
 
-  Widget _teamsBar(LangController lang) {
-    return PlayButton(
-      height: 60,
-      onPressed: _full && !_starting ? _start : null,
+/// The top bar's search: narrows the shelf to names that contain it.
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.onChanged});
+
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return Container(
+      width: 220,
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.ink, width: 3),
+      ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          if (_starting)
-            const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 3,
-                color: Colors.white,
+          const Icon(LucideIcons.search, size: 16, color: AppColors.inkMuted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('category-search'),
+              onChanged: onChanged,
+              textInputAction: TextInputAction.search,
+              style: AppText.sans(
+                14,
+                weight: FontWeight.w700,
+                color: AppColors.ink,
+                height: 1.2,
               ),
-            )
-          else
-            const Icon(Icons.play_arrow_rounded, size: 28),
-          const SizedBox(width: 8),
-          Text(
-            _starting
-                ? lang.t('بنجهّز اللعبة…', 'Bengahhez el le3ba…')
-                : lang.t('ابدأ اللعبة', 'Ebda2 el le3ba'),
-            style: AppText.sans(
-              20,
-              weight: FontWeight.w700,
-              color: Colors.white,
+              cursorColor: AppColors.ink,
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                hintText: lang.t('دوّر على فئة', 'Dawwar 3ala fe2a'),
+                hintStyle: AppText.sans(
+                  14,
+                  weight: FontWeight.w600,
+                  color: AppColors.inkMuted,
+                  height: 1.2,
+                ),
+              ),
             ),
           ),
         ],
@@ -400,236 +371,363 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 }
 
-class _StepDots extends StatelessWidget {
-  const _StepDots({required this.step});
+/// A flat white panel with a navy outline and drop.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, this.padding = EdgeInsets.zero});
 
-  final int step;
+  final Widget child;
+  final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
-    final lang = context.lang;
-    return Row(
-      children: [
-        Text(
-          lang.t(
-            'خطوة ${lang.toAr(step + 1)} من ${lang.toAr(2)}',
-            'Khatwa ${step + 1} men 2',
-          ),
-          style: AppText.sans(
-            13,
-            weight: FontWeight.w600,
-            color: AppColors.ivory.withValues(alpha: 0.6),
-          ),
-        ),
-        const SizedBox(width: 10),
-        for (var i = 0; i < 2; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
-          AnimatedContainer(
-            duration: motionFor(context, const Duration(milliseconds: 180)),
-            width: i == step ? 22 : 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: i == step
-                  ? AppColors.gold
-                  : Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: sheetDecoration(radius: BorderRadius.circular(20)),
+    child: child,
+  );
 }
 
+/// Step one, as the design lays it out: the shelf (section chips over one
+/// row of posters) and, at the end, "your picks" in a light-bulb frame.
 class _CategoryStep extends StatelessWidget {
   const _CategoryStep({
     super.key,
     required this.selected,
+    required this.shelf,
+    required this.query,
+    required this.onShelf,
     required this.onToggle,
     required this.onRandom,
+    required this.onNext,
   });
 
   final List<String> selected;
+
+  /// The chosen section, or -1 for all.
+  final int shelf;
+  final String query;
+  final ValueChanged<int> onShelf;
   final ValueChanged<String> onToggle;
   final VoidCallback onRandom;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    // One line, shrinking to fit: with big system text it would otherwise
-    // take two tall lines and push the quick picks off a small screen.
-    final title = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: AlignmentDirectional.centerStart,
-      child: Text(
-        lang.t('اختاروا ٦ فئات', 'Ekhtaro 6 fe2at'),
-        style: AppText.display(32, height: 1.15),
-      ),
-    );
-    final intro = [
-      title,
-      const SizedBox(height: 4),
-      Text(
-        lang.t(
-          'كل فئة فيها ٦ أسئلة من ٢٠٠ لـ٦٠٠ نقطة.',
-          'Kol fe2a feeha 6 as2ela men 200 le 600 no2ta.',
-        ),
-        style: AppText.sans(14, color: AppColors.ivory.withValues(alpha: 0.65)),
-      ),
-    ];
-    if (context.catalog.status != CatalogStatus.ready) {
-      return const CatalogStatusView();
+    final catalog = context.catalog;
+    if (catalog.status != CatalogStatus.ready) {
+      return const _Panel(child: Center(child: CatalogStatusView()));
     }
-    final picks = [
-      _QuickPick(
-        icon: LucideIcons.shuffle,
-        label: lang.t('عشوائي', '3ashwa2y'),
-        onTap: onRandom,
-      ),
+    final shelves = catalog.shelves;
+    final shown = [
+      for (final (i, s) in shelves.indexed)
+        if (shelf < 0 || shelf == i)
+          for (final c in s.categories)
+            if (query.isEmpty ||
+                c.name.toLowerCase().contains(query.toLowerCase()))
+              c,
+    ];
+    final chips = [
+      lang.t('الكل', 'El Kol'),
+      for (final s in shelves) s.title(lang),
     ];
 
-    return LayoutBuilder(
-      builder: (context, box) {
-        // Landscape: title and quick picks in a side column so the posters
-        // start at the top of the screen instead of under the fold.
-        if (box.maxWidth > 700) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 230,
-                child: ListView(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 0, 16),
-                  // The quick picks right under the title, where a short
-                  // screen still shows them; the explanation follows.
-                  children: [
-                    title,
-                    const SizedBox(height: 14),
-                    for (final pick in picks) ...[
-                      pick,
-                      const SizedBox(height: 8),
-                    ],
-                    const SizedBox(height: 4),
-                    ...intro.skip(2),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: ListView(
-                  key: const ValueKey('category-posters'),
-                  padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 16, 24),
-                  children: _sections(context, lang, first: 0),
-                ),
-              ),
-            ],
-          );
-        }
-        return ListView(
-          key: const ValueKey('category-posters'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            ...intro,
-            const SizedBox(height: 14),
-            Wrap(spacing: 8, runSpacing: 8, children: picks),
-            ..._sections(context, lang, first: 22),
-          ],
-        );
-      },
-    );
-  }
-
-  /// Each section's posters; [first] is the gap above the first title.
-  List<Widget> _sections(
-    BuildContext context,
-    LangController lang, {
-    required double first,
-  }) {
-    return [
-      for (final (i, section) in context.catalog.shelves.indexed) ...[
-        SizedBox(height: i == 0 ? first : 22),
-        Text(section.title(lang), style: AppText.display(22, height: 1.2)),
-        const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, box) {
-            // Posters about 120px wide: 3 on a phone held upright, 5–6 beside the side column.
-            final columns = (box.maxWidth / 120).floor().clamp(3, 8);
-            const gap = 10.0;
-            final width = (box.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _Panel(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (t, c) in section.categories.indexed)
-                  SizedBox(
-                    width: width,
-                    height: Poster.heightFor(width),
-                    child: _SelectablePoster(
-                      category: c,
-                      tone: t,
-                      delay: Rise.step(t, ms: 50),
-                      order: selected.indexOf(c.id),
-                      full: selected.length == boardCategories,
-                      onTap: () => onToggle(c.id),
-                    ),
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final (i, label) in chips.indexed) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        _Chip(
+                          label: label,
+                          on: shelf == i - 1,
+                          onTap: () => onShelf(i - 1),
+                        ),
+                      ],
+                    ],
                   ),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: shown.isEmpty
+                      ? Center(
+                          child: Text(
+                            lang.t(
+                              'مفيش فئة بالاسم ده',
+                              'Mafeesh fe2a bel esm da',
+                            ),
+                            style: AppText.sans(
+                              15,
+                              weight: FontWeight.w700,
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
+                        )
+                      : LayoutBuilder(
+                          builder: (context, box) {
+                            final width = Poster.widthFor(box.maxHeight);
+                            return ListView.separated(
+                              key: const ValueKey('category-posters'),
+                              scrollDirection: Axis.horizontal,
+                              itemCount: shown.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(width: 12),
+                              itemBuilder: (context, i) {
+                                final c = shown[i];
+                                return SizedBox(
+                                  width: width,
+                                  child: _SelectablePoster(
+                                    category: c,
+                                    tone: i,
+                                    delay: Rise.step(i, ms: 50),
+                                    order: selected.indexOf(c.id),
+                                    full: selected.length == boardCategories,
+                                    onTap: () => onToggle(c.id),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                ),
               ],
-            );
-          },
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        SizedBox(
+          width: 236,
+          child: _PicksPanel(
+            selected: selected,
+            onRemove: onToggle,
+            onRandom: onRandom,
+            onNext: onNext,
+          ),
         ),
       ],
-    ];
+    );
   }
 }
 
-class _QuickPick extends StatelessWidget {
-  const _QuickPick({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+/// A section chip: navy outline, yellow when chosen.
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.on, required this.onTap});
 
-  final IconData icon;
   final String label;
+  final bool on;
   final VoidCallback onTap;
 
   @override
+  Widget build(BuildContext context) => Pressable(
+    semanticLabel: label,
+    selected: on,
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: on ? AppColors.sun : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.ink, width: 2),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: AppText.sans(
+          13,
+          weight: FontWeight.w800,
+          color: AppColors.ink,
+          height: 1.2,
+        ),
+      ),
+    ),
+  );
+}
+
+/// "Your picks": the six places in order, each a yellow number and a name
+/// (tap to take it out), a shuffle, and the way on once all six are in.
+class _PicksPanel extends StatelessWidget {
+  const _PicksPanel({
+    required this.selected,
+    required this.onRemove,
+    required this.onRandom,
+    required this.onNext,
+  });
+
+  final List<String> selected;
+  final ValueChanged<String> onRemove;
+  final VoidCallback onRandom;
+  final VoidCallback? onNext;
+
+  @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: Pressable(
-        onTap: onTap,
-        child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          // The website's outline button: cream, ink edge, ink drop.
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            color: AppColors.paper,
-            border: Border.all(color: AppColors.ink, width: 2.5),
-            boxShadow: [inkDrop(3)],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    final lang = context.lang;
+    final catalog = context.catalog;
+    final n = selected.length;
+    final cream = AppColors.brandCream;
+    return BulbFrame(
+      fill: AppColors.navy,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: cream),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 6, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(icon, size: 16, color: AppColors.ink),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(
-                    14,
-                    weight: FontWeight.w600,
-                    color: AppColors.ink,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      lang.t('اختياراتك', 'Ekhtiaratak'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.display(17, height: 1.2, color: cream),
+                    ),
                   ),
+                  Text(
+                    // A lone Arabic zero is a dot, so it's said in words.
+                    n == 0 && lang.ar
+                        ? 'صفر/${lang.toAr(boardCategories)}'
+                        : '${lang.toAr(n)}/${lang.toAr(boardCategories)}',
+                    textDirection: TextDirection.ltr,
+                    style: AppText.sans(
+                      15,
+                      weight: FontWeight.w800,
+                      color: AppColors.sun,
+                    ),
+                  ),
+                  Pressable(
+                    semanticLabel: lang.t('عشوائي', '3ashwa2y'),
+                    onTap: onRandom,
+                    child: const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(
+                        LucideIcons.shuffle,
+                        size: 18,
+                        color: AppColors.sun,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              for (var i = 0; i < boardCategories; i++)
+                Expanded(
+                  child: i < n
+                      ? Pressable(
+                          semanticLabel: lang.t(
+                            'شيل ${catalog.byId(selected[i])?.name ?? ''}',
+                            'Sheel ${catalog.byId(selected[i])?.name ?? ''}',
+                          ),
+                          onTap: () => onRemove(selected[i]),
+                          child: _PickRow(
+                            number: lang.toAr(i + 1),
+                            name: catalog.byId(selected[i])?.name ?? '',
+                          ),
+                        )
+                      : const _PickRow(),
+                ),
+              const SizedBox(height: 8),
+              PlayButton(
+                height: 44,
+                onPressed: onNext,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      lang.t('التالي', 'El taly'),
+                      style: AppText.sans(
+                        16,
+                        weight: FontWeight.w800,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      lang.ar ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
+                      size: 18,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One place in the picks: a yellow number and the name, or an empty ring.
+class _PickRow extends StatelessWidget {
+  const _PickRow({this.number, this.name});
+
+  final String? number;
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = number != null;
+    return Row(
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: filled ? AppColors.sun : null,
+            border: Border.all(
+              color: filled
+                  ? AppColors.sun
+                  : AppColors.brandCream.withValues(alpha: 0.5),
+              width: 2,
+            ),
+          ),
+          child: filled
+              ? Text(
+                  number!,
+                  style: AppText.sans(
+                    12,
+                    weight: FontWeight.w800,
+                    color: AppColors.ink,
+                    height: 1,
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            name ?? '…',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.sans(
+              13,
+              weight: FontWeight.w700,
+              color: filled
+                  ? AppColors.brandCream
+                  : AppColors.brandCream.withValues(alpha: 0.6),
+              height: 1.2,
+            ),
+          ),
+        ),
+        if (filled)
+          Icon(
+            LucideIcons.x,
+            size: 14,
+            color: AppColors.brandCream.withValues(alpha: 0.8),
+          ),
+      ],
     );
   }
 }
@@ -692,191 +790,270 @@ class _SelectablePoster extends StatelessWidget {
   }
 }
 
+/// Step two, as the design lays it out: the two teams face each other
+/// across a light-bulb "ضد", a note, then the game's categories and the
+/// big "open the room" button.
 class _TeamsStep extends StatelessWidget {
   const _TeamsStep({
     super.key,
     required this.controllers,
     required this.selected,
+    required this.starting,
+    required this.onStart,
     required this.onEditCategories,
   });
 
   final List<TextEditingController> controllers;
   final List<String> selected;
+  final bool starting;
+  final VoidCallback? onStart;
   final VoidCallback? onEditCategories;
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
     final chosen = [for (final id in selected) ?context.catalog.byId(id)];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Text(
-          lang.t('سمّوا الفريقين', 'Sammo el fare2een'),
-          style: AppText.display(32, height: 1.15),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          lang.t(
-            'اسم حلو للفريق نص المكسب.',
-            'Esm 7elw lel fare2 nos el maksab.',
-          ),
-          style: AppText.sans(
-            14,
-            color: AppColors.ivory.withValues(alpha: 0.65),
-          ),
-        ),
-        const SizedBox(height: 18),
-        LayoutBuilder(
-          builder: (context, box) {
-            // A sticker between the teams, like the posters' ones: faint
-            // text got lost on the poster wall.
-            final vs = Transform.rotate(
-              angle: -0.08,
-              child: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.sun,
-                  border: Border.all(color: AppColors.ink, width: 3),
-                  boxShadow: [inkDrop(3)],
-                ),
-                child: Text(
-                  'VS',
-                  style: AppText.display(18, color: AppColors.ink, height: 1),
-                ),
-              ),
-            );
-            // Wide (landscape): the two teams face each other side by side.
-            if (box.maxWidth > 560) {
-              return Row(
-                children: [
-                  Expanded(
-                    child: _TeamField(index: 0, controller: controllers[0]),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: vs,
-                  ),
-                  Expanded(
-                    child: _TeamField(index: 1, controller: controllers[1]),
-                  ),
-                ],
-              );
-            }
-            return Column(
+    // Scrolls only when the keyboard takes the room.
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 112,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _TeamField(index: 0, controller: controllers[0]),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: vs,
+                Expanded(
+                  child: _TeamField(index: 0, controller: controllers[0]),
                 ),
-                _TeamField(index: 1, controller: controllers[1]),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Center(child: _Versus()),
+                ),
+                Expanded(
+                  child: _TeamField(index: 1, controller: controllers[1]),
+                ),
               ],
-            );
-          },
-        ),
-        const SizedBox(height: 26),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                lang.t('فئاتكم', 'Fe2atkom'),
-                style: AppText.display(22, height: 1.2),
-              ),
             ),
-            if (onEditCategories != null)
-              Semantics(
-                button: true,
-                child: Pressable(
-                  onTap: onEditCategories,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(
-                      lang.t('غيّر', 'Ghayyar'),
-                      style: AppText.sans(
-                        14,
-                        weight: FontWeight.w700,
-                        color: AppColors.gold,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in chosen)
-              Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 12, 4),
-                decoration: glassDecoration(
-                  radius: BorderRadius.circular(999),
-                  shadow: false,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ClipOval(
-                      child: SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: switch (coverOf(c)) {
-                          final cover? => CoverPicture(
-                            cover,
-                            errorBuilder: (_, _, _) =>
-                                const ColoredBox(color: AppColors.card),
-                          ),
-                          null => const ColoredBox(color: AppColors.card),
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      c.name,
-                      style: AppText.sans(13, weight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        Glass(
-          radius: 18,
-          shadow: false,
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(LucideIcons.info, size: 18, color: AppColors.gold),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  lang.t(
-                    'اللعبة محفوظة على سيرفر صحصح، فتقدروا تكملوها لو التطبيق اتقفل. دعوة الشلة بالكود من موبايلاتهم جاية قريب.',
-                    'El le3ba ma7fooza 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal. Da3wet el shella bel code men mobilathom gaya 2orayeb.',
-                  ),
-                  style: AppText.sans(
-                    13,
-                    height: 1.6,
-                    color: AppColors.ivory.withValues(alpha: 0.7),
-                  ),
-                ),
-              ),
-            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.green, width: 3),
+            ),
+            child: Row(
+              children: [
+                const Icon(LucideIcons.info, size: 16, color: AppColors.ink),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    lang.t(
+                      'اللعبة بتتحفظ على سيرفر صحصح، فتقدروا تكمّلوها لو التطبيق اتقفل، والشلة تدخل بالكود أو الـQR من موبايلاتهم.',
+                      'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
+                    ),
+                    style: AppText.sans(
+                      12,
+                      weight: FontWeight.w700,
+                      color: AppColors.ink,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 100,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Panel(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+                    child: Row(
+                      children: [
+                        // A button needs a bounded width, and a row's
+                        // fixed child gets none of its own.
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 170),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                lang.t('فئات اللعبة', 'Fe2at el le3ba'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.display(
+                                  17,
+                                  height: 1.2,
+                                  color: AppColors.ink,
+                                ),
+                              ),
+                              if (onEditCategories != null) ...[
+                                const SizedBox(height: 6),
+                                GameButton(
+                                  height: 32,
+                                  radius: 999,
+                                  depth: 3,
+                                  color: AppColors.sun,
+                                  semanticLabel: lang.t('غيّر', 'Ghayyar'),
+                                  onTap: onEditCategories,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          LucideIcons.pencil,
+                                          size: 14,
+                                          color: AppColors.ink,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          lang.t('غيّر', 'Ghayyar'),
+                                          style: AppText.sans(
+                                            13,
+                                            weight: FontWeight.w800,
+                                            color: AppColors.ink,
+                                            height: 1,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, box) {
+                              const gap = 6.0;
+                              final w = math.min(
+                                (box.maxWidth - gap * 5) / 6,
+                                box.maxHeight * 0.8,
+                              );
+                              return Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  for (final (i, c) in chosen.indexed) ...[
+                                    if (i > 0) const SizedBox(width: gap),
+                                    Semantics(
+                                      label: c.name,
+                                      child: Container(
+                                        width: w,
+                                        height: w / 0.8,
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                            color: coverBorders[toneOf(i)],
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: ExcludeSemantics(
+                                          child: CategoryCover(
+                                            image: coverOf(c),
+                                            name: c.name,
+                                            tone: i,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                SizedBox(
+                  width: 236,
+                  child: PlayButton(
+                    onPressed: onStart,
+                    radius: 22,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (starting)
+                          const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: Colors.white,
+                            ),
+                          )
+                        else
+                          Icon(
+                            lang.ar
+                                ? LucideIcons.arrowLeft
+                                : LucideIcons.arrowRight,
+                            size: 22,
+                          ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            starting
+                                ? lang.t('بنجهّز الغرفة…', 'Bengahhez el oda…')
+                                : lang.t('افتح الغرفة', 'Efta7 el oda'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.sans(
+                              22,
+                              weight: FontWeight.w800,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
+/// The light-bulb "against" between the teams.
+class _Versus extends StatelessWidget {
+  const _Versus();
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: BulbFrame(
+        child: Center(
+          child: Text(
+            lang.t('ضد', 'DED'),
+            style: AppText.display(15, color: AppColors.brandCream, height: 1),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A team's card in its colour: its name in the heading face and a white
+/// field to rename it.
 class _TeamField extends StatelessWidget {
   const _TeamField({required this.index, required this.controller});
 
@@ -887,55 +1064,69 @@ class _TeamField extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final color = teamColors[index];
+    final label = index == 0
+        ? lang.t('الفريق الأول', 'El Fare2 El Awal')
+        : lang.t('الفريق التاني', 'El Fare2 El Tany');
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      // A printed name card, like the website's team setup: cream with an
-      // ink edge, the team's number on a sticker of its colour.
-      decoration: paperDecoration(radius: BorderRadius.circular(18), drop: 5),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.ink, width: 4),
+        boxShadow: [inkDrop(6)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.display(20, height: 1.2, color: AppColors.ink),
+          ),
           Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.ink, width: 3),
             ),
-            child: Text(
-              lang.toAr(index + 1),
-              style: AppText.num(18, color: AppColors.ink),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              key: ValueKey('team-$index'),
-              controller: controller,
-              maxLength: 20,
-              textInputAction: index == 0
-                  ? TextInputAction.next
-                  : TextInputAction.done,
-              style: AppText.display(24, height: 1.3, color: AppColors.ink),
-              cursorColor: AppColors.ink,
-              decoration: InputDecoration(
-                isDense: true,
-                counterText: '',
-                border: InputBorder.none,
-                labelText: index == 0
-                    ? lang.t('الفريق الأول', 'El fare2 el awel')
-                    : lang.t('الفريق التاني', 'El fare2 el tany'),
-                labelStyle: AppText.sans(
-                  13,
-                  weight: FontWeight.w600,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: ValueKey('team-$index'),
+                    controller: controller,
+                    maxLength: 20,
+                    textInputAction: index == 0
+                        ? TextInputAction.next
+                        : TextInputAction.done,
+                    style: AppText.sans(
+                      17,
+                      weight: FontWeight.w800,
+                      color: AppColors.ink,
+                      height: 1.2,
+                    ),
+                    cursorColor: AppColors.ink,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      counterText: '',
+                      border: InputBorder.none,
+                      semanticCounterText: '',
+                      hintText: label,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  LucideIcons.pencil,
+                  size: 16,
                   color: AppColors.inkMuted,
                 ),
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-              ),
+              ],
             ),
           ),
-          Icon(LucideIcons.pencil, size: 16, color: AppColors.inkMuted),
         ],
       ),
     );

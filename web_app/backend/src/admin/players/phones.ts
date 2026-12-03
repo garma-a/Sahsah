@@ -1,16 +1,12 @@
-/** An Egyptian mobile number in any common spelling, as +20XXXXXXXXXX; undefined when it is none. */
+/** An international phone or a common Egyptian spelling, normalized to E.164 shape. */
 export function normalizePhone(raw: string): string | undefined {
   const cleaned = raw.trim().replace(/[\s\-().]/g, "");
-  const international = cleaned.startsWith("+");
-  const digits = international ? cleaned.slice(1) : cleaned;
-  if (!/^\d+$/.test(digits)) return undefined;
-  let full: string | undefined;
-  if (international) full = digits;
-  else if (digits.startsWith("0020")) full = digits.slice(2);
-  else if (digits.startsWith("20") && digits.length === 12) full = digits;
-  else if (digits.startsWith("01") && digits.length === 11) full = `2${digits}`;
-  else if (digits.startsWith("1") && digits.length === 10) full = `20${digits}`;
-  return full && /^20\d{10}$/.test(full) ? `+${full}` : undefined;
+  let phone = cleaned;
+  if (cleaned.startsWith("00")) phone = `+${cleaned.slice(2)}`;
+  else if (/^20\d{10}$/.test(cleaned)) phone = `+${cleaned}`;
+  else if (/^01\d{9}$/.test(cleaned)) phone = `+2${cleaned}`;
+  else if (/^1\d{9}$/.test(cleaned)) phone = `+20${cleaned}`;
+  return /^\+[1-9][0-9]{7,14}$/.test(phone) ? phone : undefined;
 }
 
 /** Splits pasted text (one number per line, or separated by commas or spaces). */

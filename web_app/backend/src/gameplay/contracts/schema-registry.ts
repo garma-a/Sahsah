@@ -189,5 +189,13 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     ComposedViewerQuestion: factory<WireTypes["ComposedViewerQuestion"]>("ComposedViewerQuestion"),
     HostComposedAnswerView: factory<WireTypes["HostComposedAnswerView"]>("HostComposedAnswerView"),
     ComposedHostQuestion: factory<WireTypes["ComposedHostQuestion"]>("ComposedHostQuestion"),
+    SignInCodeRequest: factory<WireTypes["SignInCodeRequest"]>("SignInCodeRequest"),
+    SignInCodeSent: factory<WireTypes["SignInCodeSent"]>("SignInCodeSent"),
+    SignInVerificationRequest: factory<WireTypes["SignInVerificationRequest"]>("SignInVerificationRequest"),
+    SignedInAccount: factory<WireTypes["SignedInAccount"]>("SignedInAccount"),
+    SignInSignedIn: factory<WireTypes["SignInSignedIn"]>("SignInSignedIn"),
+    SignInProfileRequired: factory<WireTypes["SignInProfileRequired"]>("SignInProfileRequired"),
+    SignInVerification: factory<WireTypes["SignInVerification"]>("SignInVerification"),
+    SignUpRequest: factory<WireTypes["SignUpRequest"]>("SignUpRequest"),
   };
 }

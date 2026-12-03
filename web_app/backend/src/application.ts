@@ -31,17 +31,6 @@ export async function createApplication(
   const gameplay =
       options.gameplay?.enabled ?? process.env.GAMEPLAY_ENABLED === "true",
     local = gameplay ? localMedia(process.env) : undefined;
-  app.get(GameplayRuntime).configure({
-    ...options.gameplay,
-    signMedia:
-      options.gameplay?.signMedia ??
-      (gameplay ? (local?.sign ?? r2Signer(process.env)) : undefined),
-    publicMediaBaseUrl:
-      options.gameplay?.publicMediaBaseUrl ??
-      (gameplay
-        ? (local?.publicBaseUrl ?? publicMediaBaseUrl(process.env))
-        : undefined),
-  });
   if (local) app.use("/api/dev-media", local.serve);
   app.setGlobalPrefix("api");
   app.useWebSocketAdapter(
@@ -76,6 +65,17 @@ export async function createApplication(
     new StandardSchemaValidationPipe(),
   );
   try {
+    app.get(GameplayRuntime).configure({
+      ...options.gameplay,
+      signMedia:
+        options.gameplay?.signMedia ??
+        (gameplay ? (local?.sign ?? r2Signer(process.env)) : undefined),
+      publicMediaBaseUrl:
+        options.gameplay?.publicMediaBaseUrl ??
+        (gameplay
+          ? (local?.publicBaseUrl ?? publicMediaBaseUrl(process.env))
+          : undefined),
+    });
     app.use("/api/v1", json({ limit: "16kb", strict: true }));
     const bodyError: ErrorRequestHandler = (error, _req, res, next) => {
       if (!error) return next();

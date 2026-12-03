@@ -1,5 +1,3 @@
-import 'game_rules.dart';
-
 /// Token packs (`TOKEN_PRESETS` in the prototype). One token is one game.
 /// The production price is 100 EGP a token
 /// (`docs/database/commerce-design.md`), not the prototype's 10 EGP.
@@ -9,18 +7,19 @@ const tokenPacks = [1, 2, 5];
 /// The pack marked "most popular".
 const featuredPack = 2;
 
-/// Price of a pack in EGP. Gifts are always [giftDiscount] off. Rounded to
-/// piastres like the prototype's `orderTotal`.
-double packPrice(int count, {bool gift = false}) {
-  final list = count * tokenPrice * (gift ? 1 - giftDiscount : 1);
-  return (list * 100).round() / 100;
-}
+/// Price of a bundle in EGP, as the website charges it. In the app the
+/// store's verified price is the one charged (ADR 0009); this is what the
+/// store prices aim to match.
+double packPrice(int count) => (count * tokenPrice).toDouble();
 
-/// Price without any discount, for the struck-through "was" price.
-int packListPrice(int count) => count * tokenPrice;
+/// Eastern Arabic digits (٠–٩) as ASCII, the way the API wants them.
+String westernDigits(String raw) => raw.replaceAllMapped(
+  RegExp('[٠-٩]'),
+  (m) => '${m[0]!.codeUnitAt(0) - 0x0660}',
+);
 
 /// Digits only, without the +20 country code or the leading 0.
-String normalizeEgyptianMobile(String raw) => raw
+String normalizeEgyptianMobile(String raw) => westernDigits(raw)
     .replaceAll(RegExp(r'\D'), '')
     .replaceFirst(RegExp(r'^20'), '')
     .replaceFirst(RegExp(r'^0'), '');

@@ -1,53 +1,38 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'backdrops.dart';
 import 'surfaces.dart';
 
-/// The fixed page background: the website's cinema lobby wall
-/// (`components/room/cinema-wall.tsx`), a photographed wall of layered,
-/// torn painted film posters, faded and grained. Phones get the painted
-/// wall only, as on the website.
-///
-/// Menus pass `decorated: true` for the warmer lobby light; game screens
-/// use the dimmer stage light so the TV glows in front of it.
+/// The fixed page background, as the final design lays it: a sketched
+/// Cairo scene ([Backdrop]) under a cream wash behind the menus and a navy
+/// one behind the game. Without a [backdrop], plain cream (menus,
+/// `decorated: true`) or plain navy (the game).
 class BrandBackground extends StatelessWidget {
-  const BrandBackground({super.key, this.decorated = true});
+  const BrandBackground({super.key, this.decorated = true, this.backdrop});
 
   final bool decorated;
+  final Backdrop? backdrop;
 
   @override
   Widget build(BuildContext context) {
+    final art = backdrop;
+    final ground =
+        art?.ground ?? (decorated ? AppColors.brandCream : AppColors.navy);
     return IgnorePointer(
       child: RepaintBoundary(
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: Color(0xFF3A2418),
-            image: DecorationImage(
-              image: AssetImage('assets/cinema/wall-posters.webp'),
-              repeat: ImageRepeat.repeat,
-              fit: BoxFit.none,
-              alignment: Alignment.topCenter,
-              // 1500px artwork drawn 750 wide, the website's tile size.
-              scale: 2,
-            ),
+          decoration: BoxDecoration(
+            color: ground,
+            image: art == null
+                ? null
+                : DecorationImage(
+                    image: AssetImage(art.image),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(art.wash, BlendMode.srcOver),
+                  ),
           ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0, -0.1),
-                radius: 1.1,
-                colors: decorated
-                    // Warm lobby light pooling in the middle.
-                    ? const [Color(0x8C1A0E08), Color(0xD91A0E08)]
-                    // The stage: darker, so the game is the brightest thing.
-                    : const [Color(0xB3140E0A), Color(0xF00E0A08)],
-              ),
-            ),
-            child: const DecoratedBox(
-              decoration: BoxDecoration(image: grainImage),
-              child: SizedBox.expand(),
-            ),
-          ),
+          child: const SizedBox.expand(),
         ),
       ),
     );
@@ -63,7 +48,7 @@ class RetroScreen extends StatelessWidget {
 
   final Widget child;
 
-  static const teal = Color(0xFF4FBDBA);
+  static const teal = AppColors.retroTeal;
 
   @override
   Widget build(BuildContext context) {
@@ -73,14 +58,14 @@ class RetroScreen extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF3B4240), AppColors.ui, Color(0xFF1F2624)],
+          colors: [AppColors.retroTop, AppColors.ui, AppColors.retroBottom],
           stops: [0, 0.2, 1],
         ),
         border: Border.all(color: AppColors.ink, width: 3),
         boxShadow: [
           inkDrop(6),
-          const BoxShadow(
-            color: Color(0x99000000),
+          BoxShadow(
+            color: AppColors.shadow.withAlpha(0x99),
             offset: Offset(0, 18),
             blurRadius: 30,
           ),
@@ -91,7 +76,7 @@ class RetroScreen extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            color: const Color(0xFF151B19),
+            color: AppColors.retroFace,
             border: Border.all(color: AppColors.ink, width: 2),
             boxShadow: const [
               BoxShadow(color: AppColors.ink, spreadRadius: 4),
@@ -122,13 +107,16 @@ class _Scanlines extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = const RadialGradient(
+        ..shader = RadialGradient(
           center: Alignment(0, -0.2),
           radius: 0.9,
-          colors: [Color(0x1F4FBDBA), Color(0x004FBDBA)],
+          colors: [
+            AppColors.retroTeal.withAlpha(0x1F),
+            AppColors.retroTeal.withAlpha(0x00),
+          ],
         ).createShader(rect),
     );
-    final line = Paint()..color = const Color(0x09E8DFC6);
+    final line = Paint()..color = AppColors.retroScanline.withAlpha(0x09);
     for (var y = 0.0; y < size.height; y += 4) {
       canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
     }

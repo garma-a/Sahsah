@@ -1,10 +1,10 @@
 # Player identity, invitation and replay design
 
-Status: Q68–Q75 accepted. Egypt-only launch phones override the proposed international scope. These are proposed schema/transaction mechanisms, not an implemented authentication service.
+Status: Q68–Q75 accepted. International mobile sign-in superseded the original Egypt-only launch rule on 2026-12-01. This document records the proposed schema and transaction mechanisms. [ADR 0026](../adr/0026-phone-sign-in-whatsapp-firebase.md)
 
 ## Stable player identity
 
-The profile contains display name, verified Egypt WhatsApp number and Arabic/Franco preference. No player email, date of birth, gender or avatar is required. `accounts.id` remains stable across phone/device changes; staff identities are separate. Canonical phone uniqueness prevents two current accounts owning one number. Syntax/+20 checks are only a broad database bound; number metadata validation plus successful OTP verifies actual eligibility/ownership.
+The profile contains display name, verified WhatsApp phone number and Arabic/Franco preference. No player email, date of birth, gender or avatar is required. `accounts.id` remains stable across phone and device changes. Staff identities are separate. Canonical phone uniqueness prevents two current accounts owning one number. The database checks E.164 shape. Mobile number metadata establishes eligibility and a successful OTP verifies ownership.
 
 `accounts.firebase_project_id` and `accounts.firebase_uid` map the configured Firebase project/UID to the local account, with composite uniqueness. The backend verifies Meta-delivered WhatsApp OTP and issues a Firebase custom token; the client exchanges it for Firebase-managed sessions, then sends Firebase **ID tokens** to NestJS. This applies Firebase's documented custom-auth flow to the selected external OTP mechanism; Firebase does not deliver the WhatsApp code in this design. [Custom authentication](https://firebase.google.com/docs/auth/web/custom-auth), [creating custom tokens](https://firebase.google.com/docs/auth/admin/create-custom-tokens), [ID-token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens).
 

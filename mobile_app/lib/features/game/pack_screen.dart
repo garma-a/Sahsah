@@ -228,12 +228,15 @@ class _PackCover extends StatelessWidget {
             tone: tone,
             showName: false,
           ),
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
-                colors: [Color(0xF2120A06), Color(0x00120A06)],
+                colors: [
+                  AppColors.coverShade.withAlpha(0xF2),
+                  AppColors.coverShade.withAlpha(0x00),
+                ],
                 stops: [0.3, 0.8],
               ),
             ),
