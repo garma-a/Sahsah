@@ -1,14 +1,16 @@
-import 'support/fake_api.dart';
-import 'package:sahsah_mobile/core/i18n/lang.dart';
-import 'package:sahsah_mobile/core/api/problems.dart';
-import 'package:http/http.dart' as http;
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:sahsah_mobile/core/api/problems.dart';
+import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/data/shop.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'home_test.dart' show openShopFromHome, pumpApp, settle, tapText;
+import 'home_test.dart'
+    show openMoreFromHome, openShopFromHome, pumpApp, settle, tapText;
+import 'support/fake_api.dart';
 
 const landscape = Size(892, 412);
 
@@ -177,5 +179,84 @@ void main() {
     // Feedback needs a rating or a comment, not an email.
     await tapText(tester, 'شاركنا تجربتك');
     expect(find.text('إيه رأيك في صح صح؟'), findsOneWidget);
+  });
+
+  http.Response ok(Object body) => http.Response(
+    jsonEncode(body),
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  testWidgets('staff announcements lead the home slides and the ticker', (
+    tester,
+  ) async {
+    final api = fakeApi(
+      handler: (request) async => request.url.path == '/api/v1/announcements'
+          ? ok({
+              'items': [
+                {
+                  'id': 'a1',
+                  'title': 'باقة رمضان نزلت',
+                  'body': 'أسئلة عن المسلسلات والفوازير',
+                  'linkLabel': 'شوف التفاصيل',
+                  'linkUrl': 'https://sa7sa7.cc/ramadan',
+                  'startsAt': '2026-12-01T00:00:00.000Z',
+                },
+              ],
+            })
+          : null,
+    );
+    await pumpApp(tester, size: landscape, api: api);
+
+    // The first slide, with its tag and the link's words on its button.
+    expect(find.text('إعلان'), findsOneWidget);
+    expect(find.text('أسئلة عن المسلسلات والفوازير'), findsOneWidget);
+    expect(find.bySemanticsLabel('شوف التفاصيل'), findsOneWidget);
+    // And the news strip says it first.
+    expect(find.textContaining('باقة رمضان نزلت'), findsWidgets);
+  });
+
+  testWidgets('More opens the published FAQ, and says when a page is not', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    final api = fakeApi(
+      handler: (request) async {
+        final path = request.url.path;
+        if (!path.startsWith('/api/v1/pages/')) return null;
+        asked.add(
+          '${path.split('/').last}:${request.url.queryParameters['language']}',
+        );
+        return path.endsWith('/faq')
+            ? ok({
+                'slug': 'faq',
+                'title': 'أسئلة بتتكرر',
+                'items': [
+                  {
+                    'question': 'اللعب مجاني؟',
+                    'answer': 'أيوه، لحد ما المتجر يفتح.',
+                  },
+                ],
+                'updatedAt': '2026-12-02T10:00:00.000Z',
+              })
+            : null; // The fake answers 404, as for an unpublished page.
+      },
+    );
+    await pumpApp(tester, size: landscape, api: api);
+    await openMoreFromHome(tester);
+
+    await tapText(tester, 'أسئلة بتتكرر');
+    await settle(tester);
+    expect(find.text('اللعب مجاني؟'), findsOneWidget);
+    expect(find.text('أيوه، لحد ما المتجر يفتح.'), findsOneWidget);
+    expect(asked, ['faq:ar']);
+
+    // Back returns to More, where the page was opened from.
+    await tester.tap(find.byKey(const ValueKey('hud-back')));
+    await settle(tester);
+    await tapText(tester, 'سياسة الخصوصية');
+    await settle(tester);
+    expect(find.text('الصفحة دي لسه مش جاهزة'), findsOneWidget);
+    expect(asked.last, 'privacy:ar');
   });
 }

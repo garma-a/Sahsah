@@ -27,6 +27,8 @@ List<String> tickerMessages(LangController lang, CatalogController catalog) {
         if (c.playable) c,
   ].length;
   return [
+    // Staff's live news leads the strip.
+    for (final a in catalog.announcements) a.title,
     lang.t(
       'العبوا ببلاش لحد ما المتجر يفتح',
       'El3abo bebalash le7ad ma el matgar yeftah',

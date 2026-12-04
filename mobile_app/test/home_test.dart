@@ -43,8 +43,8 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await settle(tester);
 }
 
-/// The home's ways to the shop and More: the tokens badge, and "?" then
-/// its settings link.
+/// The home's ways to the shop and More: the tokens badge, and the menu
+/// button beside "?".
 Future<void> openShopFromHome(WidgetTester tester) async {
   await tester.tap(find.bySemanticsLabel(RegExp(r'المتجر$')).first);
   await tester.pump();
@@ -55,11 +55,7 @@ Future<void> openMoreFromHome(WidgetTester tester) async {
   // A note from the last question may still float over the strip.
   await tester.pump(const Duration(seconds: 5));
   await tester.pump(const Duration(milliseconds: 600));
-  await tester.tap(find.byKey(const ValueKey('home-help')));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 600));
-  await tester.ensureVisible(find.byKey(const ValueKey('how-to-settings')));
-  await tester.tap(find.byKey(const ValueKey('how-to-settings')));
+  await tester.tap(find.bySemanticsLabel('المزيد'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
 }

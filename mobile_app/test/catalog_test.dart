@@ -70,7 +70,9 @@ void main() {
     final catalog = CatalogController(
       fakeApi(
         handler: (request) async {
-          languages.add(request.url.queryParameters['language']);
+          if (request.url.path.endsWith('/categories')) {
+            languages.add(request.url.queryParameters['language']);
+          }
           return null;
         },
       ),

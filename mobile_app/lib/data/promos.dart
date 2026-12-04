@@ -16,18 +16,22 @@ enum PromoAction {
 
   /// Show the three "how to play" steps.
   howTo,
+
+  /// Open [Promo.url]: an announcement's link.
+  link,
 }
 
 /// A banner on the lobby's stage, and possibly the one that pops up when
-/// the app opens. Only what is true in the app today: the backend has no
-/// announcements yet, so they live here until it does.
+/// the app opens: staff's announcements first, then the app's own.
 class Promo {
   const Promo({
     required this.id,
     required this.title,
     required this.body,
-    required this.cta,
+    this.cta,
     required this.action,
+    this.url,
+    this.announcement = false,
     this.image,
     this.imageAlignment = Alignment.center,
     this.textAtStart = true,
@@ -40,9 +44,15 @@ class Promo {
   final String title;
   final String body;
 
-  /// The button's words.
-  final String cta;
+  /// The button's words; none for an announcement without a link.
+  final String? cta;
   final PromoAction action;
+
+  /// Where [PromoAction.link] goes (a web address).
+  final String? url;
+
+  /// Written by staff in the dashboard (`GET /v1/announcements`).
+  final bool announcement;
 
   /// A full-bleed picture behind the words, or none for a poster fan.
   final String? image;
@@ -71,6 +81,16 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
       if (c.playable) c,
   ];
   return [
+    for (final a in catalog.announcements)
+      Promo(
+        id: 'announcement-${a.id}',
+        title: a.title,
+        body: a.body,
+        cta: a.linkLabel,
+        action: PromoAction.link,
+        url: a.linkUrl,
+        announcement: true,
+      ),
     if (shelf != null && playable.length >= 2)
       Promo(
         id: 'new-pack',

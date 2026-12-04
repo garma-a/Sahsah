@@ -77,7 +77,7 @@ class GameHud extends StatelessWidget {
                       ? LucideIcons.arrowRight
                       : LucideIcons.arrowLeft,
                   label: lang.t('رجوع', 'Rogoo3'),
-                  onTap: () => nav.go(AppRoute.home),
+                  onTap: () => nav.go(backFrom(route)),
                 ),
                 const SizedBox(width: 10),
                 const Logo(size: 34),
@@ -183,6 +183,10 @@ String routeTitle(LangController lang, AppRoute route) => switch (route) {
   AppRoute.contact => lang.t('ألو.. صحصح معاك', 'Allo.. Sa7Sa7 ma3ak'),
   AppRoute.business => lang.t('بيزنس ووظائف', 'Business w Wazayef'),
   AppRoute.experience => lang.t('شاركنا تجربتك', 'Sharekna tagrobtak'),
+  AppRoute.about => lang.t('عن صح صح', '3an Sa7Sa7'),
+  AppRoute.faq => lang.t('أسئلة بتتكرر', 'As2ela betetkarrar'),
+  AppRoute.privacy => lang.t('سياسة الخصوصية', 'Seyaset el khososeya'),
+  AppRoute.terms => lang.t('الشروط والأحكام', 'El shoroot wel a7kam'),
 };
 
 /// Guest profile pill. Accounts aren't in the backend yet, so it leads to
