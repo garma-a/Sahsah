@@ -8,6 +8,7 @@ import '../../core/ui/brand_art.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../game/game_controller.dart';
+import '../home/home_page.dart' show showHowToPlay;
 import '../shell/app_route.dart';
 import '../shell/link_opener.dart';
 import '../../core/ui/motion.dart';
@@ -66,6 +67,11 @@ class MorePage extends StatelessWidget {
       _GroupTitle(lang.t('مساعدة', 'Mosa3da')),
       _Group(
         children: [
+          _Row(
+            icon: LucideIcons.circlePlay,
+            title: lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
+            onTap: () => showHowToPlay(context),
+          ),
           _Row(
             icon: LucideIcons.headset,
             title: lang.t('تواصل معنا', 'Kalemna'),
