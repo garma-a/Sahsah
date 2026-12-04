@@ -17,8 +17,7 @@ import { GameplayScheduler } from "./scheduler.js";
 import { GameplayMetrics } from "./metrics.js";
 import {
   existingIdentity,
-  previewPressure,
-  resourcePressure,
+  gameplayPressure,
 } from "./integrations.js";
 import { configureSignIn, type SignInConfig } from "../sign-in/config.js";
 import { previewIdentity, previewMode } from "../preview/identity.js";
@@ -63,14 +62,15 @@ export class GameplayRuntime implements OnModuleInit, OnModuleDestroy {
       "GAMEPLAY_POOL_TOO_SMALL",
       500,
     );
-    this.options.pressure ??= preview
-      ? previewPressure(process.env, this.metrics, this.scheduler)
-      : resourcePressure(process.env, this.metrics, this.scheduler);
+    this.options.pressure ??= gameplayPressure(
+      process.env,
+      this.metrics,
+      this.scheduler,
+      Boolean(preview),
+    );
     if (process.env.NODE_ENV === "production") {
       requireState(
-        this.options.verifyAccount &&
-          this.options.pressure &&
-          this.options.signMedia,
+        this.options.verifyAccount && this.options.signMedia,
         "GAMEPLAY_CONFIGURATION_MISSING",
         500,
       );

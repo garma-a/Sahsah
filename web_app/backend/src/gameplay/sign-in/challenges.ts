@@ -9,6 +9,7 @@ export function account(db: Tx, key: "phoneE164" | "id", value: string) {
   return db.select({
     accountId: accounts.id,
     displayName: accounts.displayName,
+    avatarKey: accounts.avatarKey,
     phone: accounts.phoneE164,
     preferredLocale: accounts.preferredLocale,
     state: accounts.state,

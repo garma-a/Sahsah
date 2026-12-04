@@ -7,8 +7,8 @@
 // Checks:   R2 with R2_ACCOUNT_ID + R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY (the
 //           API's read key) and GAMEPLAY_PUBLIC_MEDIA_BASE_URL for covers; or
 //           GAMEPLAY_LOCAL_MEDIA_DIR when the media was uploaded locally.
-// Safe to rerun: identifiers derive from names; existing questions are kept and
-// category presentation is refreshed.
+// Safe to rerun: identifiers derive from names, staff deletions are respected,
+// existing questions are kept and category presentation is refreshed.
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
@@ -79,13 +79,7 @@ function pinsFor(q, base, has) {
   return pins;
 }
 
-async function main() {
-  if (!env.MIGRATION_DATABASE_URL) throw new Error("Set MIGRATION_DATABASE_URL to the migration-owner connection.");
-  const catalog = JSON.parse(await readFile(new URL("packs.json", contentDir), "utf8"));
-  const manifest = JSON.parse(await readFile(new URL("assets.json", contentDir), "utf8"));
-  await verify(manifest);
-  const client = new pg.Client({ connectionString: env.MIGRATION_DATABASE_URL, statement_timeout: 60000 });
-  await client.connect();
+export async function seedContent(client, catalog, manifest) {
   const inserted = new Set();
   const asset = async (name) => {
     const a = manifest.assets[name];
@@ -113,9 +107,37 @@ async function main() {
         "INSERT INTO categories(id,name_ar,display_order,section_id,description_ar,cover_media_asset_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO UPDATE SET name_ar=EXCLUDED.name_ar,description_ar=EXCLUDED.description_ar,cover_media_asset_id=EXCLUDED.cover_media_asset_id",
         [categoryId, category.name, order + 1, sectionId, category.description, await asset(`${category.key}/cover`)],
       );
-      for (const pack of category.packs) {
-        const packId = uuid(`pack:${category.key}:${pack.number}`);
-        await client.query("INSERT INTO question_packs(id,category_id,pack_number,publication_state) VALUES($1,$2,$3,'published') ON CONFLICT DO NOTHING", [packId, categoryId, pack.number]);
+      const packs = category.packs.map((pack) => ({ ...pack, id: uuid(`pack:${category.key}:${pack.number}`) }));
+      // Wait for any in-flight pack deletion before reading its committed audit row.
+      const { rows: storedPacks } = await client.query(
+        "SELECT id, pack_number FROM question_packs WHERE category_id=$1 AND pack_number=ANY($2::int[]) FOR KEY SHARE",
+        [categoryId, packs.map((pack) => pack.number)],
+      );
+      const { rows: deletions } = await client.query(
+        "SELECT DISTINCT target_key FROM staff_audit_events WHERE target_kind='pack' AND target_key=ANY($1::text[]) AND action_code='content.pack.delete'",
+        [packs.map((pack) => pack.id)],
+      );
+      const storedIds = new Map(storedPacks.map((pack) => [pack.pack_number, pack.id]));
+      const deletedIds = new Set(deletions.map((event) => event.target_key));
+      for (const pack of packs) {
+        const packId = pack.id;
+        if (deletedIds.has(packId)) {
+          console.log(`Skipping pack ${category.key} #${pack.number}: deleted by staff.`);
+          continue;
+        }
+        let storedId = storedIds.get(pack.number);
+        if (!storedId) {
+          const { rows: [created] } = await client.query(
+            `INSERT INTO question_packs(id,category_id,pack_number,publication_state) VALUES($1,$2,$3,'published')
+             ON CONFLICT (category_id,pack_number) DO NOTHING RETURNING id`,
+            [packId, categoryId, pack.number],
+          );
+          storedId = created?.id;
+        }
+        if (storedId !== packId) {
+          console.log(`Skipping pack ${category.key} #${pack.number}: pack number belongs to a different pack.`);
+          continue;
+        }
         for (const q of pack.questions) {
           const base = `${category.key}/p${pack.number}/q${q.slot}`, questionId = uuid(`question:${base}`);
           await client.query(
@@ -136,12 +158,24 @@ async function main() {
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;
+  }
+}
+
+async function main() {
+  if (!env.MIGRATION_DATABASE_URL) throw new Error("Set MIGRATION_DATABASE_URL to the migration-owner connection.");
+  const catalog = JSON.parse(await readFile(new URL("packs.json", contentDir), "utf8"));
+  const manifest = JSON.parse(await readFile(new URL("assets.json", contentDir), "utf8"));
+  await verify(manifest);
+  const client = new pg.Client({ connectionString: env.MIGRATION_DATABASE_URL, statement_timeout: 60000 });
+  await client.connect();
+  try {
+    await seedContent(client, catalog, manifest);
   } finally {
     await client.end();
   }
 }
 
-main().catch((error) => {
+if (import.meta.main) main().catch((error) => {
   // Connection strings and keys never reach the output.
   console.error(error instanceof Error ? error.message : "Seeding failed.");
   process.exitCode = 1;

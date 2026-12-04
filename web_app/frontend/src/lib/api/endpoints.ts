@@ -1,4 +1,4 @@
-import { LANGUAGE, request, type Auth } from "./client";
+import { ApiError, LANGUAGE, request, setApiIdentityMode, type Auth } from "./client";
 import type {
   AccountProfile,
   AnnouncementList,
@@ -12,6 +12,8 @@ import type {
   Id,
   Invitation,
   InvitationPreview,
+  JoinAccount,
+  JoinAnonymous,
   MediaLinks,
   MediaRef,
   Pack,
@@ -21,6 +23,13 @@ import type {
   Selection,
   Snapshot,
   SiteSettings,
+  SignedInAccount,
+  SignInCodeRequest,
+  SignInCodeSent,
+  SignInSuccess,
+  SignInVerification,
+  SignInVerificationRequest,
+  SignUpRequest,
   TeamNumber,
 } from "./types";
 
@@ -67,6 +76,8 @@ export function currentOwnedRoom(auth: Auth): Promise<{ room?: CurrentRoom }> {
   return request("/rooms/current", { auth });
 }
 
+const repeatConsentHeaders = { "X-Sahsah-Repeat-Consent": "1" };
+
 export function createRoom(
   auth: Auth,
   operationId: string,
@@ -78,7 +89,7 @@ export function createRoom(
     proposedControlSecret: string;
   },
 ): Promise<Receipt> {
-  return request("/rooms", { method: "POST", auth, operationId, body });
+  return request("/rooms", { method: "POST", auth, operationId, body, headers: repeatConsentHeaders });
 }
 
 export function getRoom(roomId: Id, auth: Auth, signal?: AbortSignal): Promise<Snapshot> {
@@ -101,13 +112,26 @@ export function charadesCard(gameId: string, board: number, question: number, to
 export function joinRoom(
   code: string,
   operationId: string,
-  body: { displayName: string; teamNumber: TeamNumber; reconnectSecret: string },
+  body: JoinAnonymous | JoinAccount,
+  auth?: Auth,
 ): Promise<Receipt> {
-  return request(`/room-invitations/${code}/memberships`, {
-    method: "POST",
-    operationId,
-    body: { identity: "anonymous", ...body },
-  });
+  return request(`/room-invitations/${code}/memberships`, { method: "POST", operationId, body, auth });
+}
+
+export function sendSignInCode(body: SignInCodeRequest, operationId: string): Promise<SignInCodeSent> {
+  return request("/sign-in/codes", { method: "POST", body, operationId });
+}
+
+export function verifySignInCode(body: SignInVerificationRequest, operationId: string): Promise<SignInVerification> {
+  return request("/sign-in/verifications", { method: "POST", body, operationId });
+}
+
+export function signUp(body: SignUpRequest, operationId: string): Promise<SignInSuccess> {
+  return request("/sign-in/accounts", { method: "POST", body, operationId });
+}
+
+export function getMe(auth: Auth, signal?: AbortSignal): Promise<SignedInAccount> {
+  return request("/me", { auth, signal });
 }
 
 // Every mutating call below takes its Idempotency-Key from the caller, which creates and keeps one key per
@@ -156,7 +180,7 @@ export function startGame(
   operationId: string,
   input: { expectedRoomVersion: string; expectedReadyGeneration: number },
 ): Promise<Receipt> {
-  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input });
+  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input, headers: repeatConsentHeaders });
 }
 
 export function executeCommand(gameId: Id, auth: Auth, operationId: string, command: GameCommand): Promise<Receipt> {
@@ -194,8 +218,13 @@ export function listAnnouncements(signal?: AbortSignal): Promise<AnnouncementLis
   return request("/announcements", { query: { language: LANGUAGE }, signal });
 }
 
-export function getSiteSettings(signal?: AbortSignal): Promise<SiteSettings> {
-  return request("/site", { signal });
+export async function getSiteSettings(signal?: AbortSignal): Promise<SiteSettings> {
+  const settings = await request<SiteSettings>("/site", { signal });
+  if (settings.identityMode !== "preview" && settings.identityMode !== "phone") {
+    throw new ApiError(500, "INTERNAL_ERROR");
+  }
+  if (typeof window !== "undefined") setApiIdentityMode(settings.identityMode);
+  return settings;
 }
 
 /** `auth` links the message to the signed-in account; an anonymous visitor sends none. */

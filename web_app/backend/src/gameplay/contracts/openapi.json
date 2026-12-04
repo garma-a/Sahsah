@@ -335,6 +335,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/OperationId"
+          },
+          {
+            "$ref": "#/components/parameters/RepeatConsent"
           }
         ],
         "requestBody": {
@@ -1745,6 +1748,9 @@
           },
           {
             "$ref": "#/components/parameters/ControlGeneration"
+          },
+          {
+            "$ref": "#/components/parameters/RepeatConsent"
           }
         ],
         "requestBody": {
@@ -4149,6 +4155,15 @@
       }
     },
     "parameters": {
+      "RepeatConsent": {
+        "name": "X-Sahsah-Repeat-Consent",
+        "in": "header",
+        "required": false,
+        "description": "Clients that support explicit repeat consent send 1. If absent, the server accepts a repeat pack for this Create or Start request.",
+        "schema": {
+          "type": "string"
+        }
+      },
       "OperationId": {
         "name": "Idempotency-Key",
         "in": "header",
@@ -11804,6 +11819,9 @@
           "displayName": {
             "type": "string"
           },
+          "avatarKey": {
+            "$ref": "#/components/schemas/ProfileAvatar"
+          },
           "phone": {
             "type": "string",
             "pattern": "^\\+[1-9][0-9]{7,14}$"
@@ -11815,6 +11833,7 @@
         "required": [
           "accountId",
           "displayName",
+          "avatarKey",
           "phone",
           "preferredLocale"
         ]

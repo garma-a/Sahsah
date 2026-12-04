@@ -60,7 +60,7 @@ test("lobby resolves fresh substitutes and fences repeat consent against the ros
     return call("POST", `${path}/games`, {
       expectedRoomVersion: current.source.roomVersion,
       expectedReadyGeneration: current.view.readyGeneration,
-    }, host);
+    }, { ...host, repeatConsent: true });
   };
   assert.equal((await ready()).status, 200);
   assert.equal((await start()).body.code, "REPEAT_CONSENT_REQUIRED");
@@ -134,8 +134,10 @@ test("a host can create a free lobby with explicit consent against their own cat
   assert.equal(pack.repeatRequired, true);
   const control = secret();
   const body = { teamOneName: "A", teamTwoName: "B", hostTeamNumber: null, selections, proposedControlSecret: control };
-  assert.equal((await call("POST", "/rooms", body)).body.code, "REPEAT_CONSENT_REQUIRED");
-  const headers = { operationId: randomUUID() };
+  const refused = await call("POST", "/rooms", body, { repeatConsent: true });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "REPEAT_CONSENT_REQUIRED");
+  const headers = { operationId: randomUUID(), repeatConsent: true };
   const accepted = { ...body, selections: [{ ...first, repeatConsentBasis: pack.eligibilityBasis }, ...selections.slice(1)] };
   const created = await call("POST", "/rooms", accepted, headers);
   assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -148,6 +150,48 @@ test("a host can create a free lobby with explicit consent against their own cat
   const started = await call("POST", `/rooms/${created.body.roomId}/games`, {
     expectedRoomVersion: created.body.roomVersion,
     expectedReadyGeneration: created.body.readyGeneration,
-  }, { control });
+  }, { control, repeatConsent: true });
   assert.equal(started.status, 201, JSON.stringify(started.body));
+});
+
+
+test("clients without repeat-consent support can create and start a repeat pack with a single debit", async (t) => {
+  const f = await gameplayFixture(t);
+  const { call, owner, accounts, selections } = f;
+  const [first] = selections;
+  await owner.query(
+    "INSERT INTO account_question_exposures(account_id,question_id) SELECT $1,id FROM questions WHERE pack_id=$2 AND slot_number=1",
+    [accounts[0], first.packId],
+  );
+
+  const room = await f.create();
+  const recoveredRoom = await call("POST", "/rooms", room.body, { operationId: room.operationId });
+  assert.equal(recoveredRoom.status, 201);
+  assert.equal(recoveredRoom.body.roomId, room.roomId);
+  const path = `/rooms/${room.roomId}/games`;
+  const body = { expectedRoomVersion: room.roomVersion, expectedReadyGeneration: room.readyGeneration };
+  const control = { control: room.control };
+  const refused = await call("POST", path, body, { ...control, repeatConsent: true });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "REPEAT_CONSENT_REQUIRED");
+
+  const headers = { ...control, operationId: randomUUID() };
+  const started = await call("POST", path, body, headers);
+  assert.equal(started.status, 201, JSON.stringify(started.body));
+  const replay = await call("POST", path, body, headers);
+  assert.equal(replay.status, 201);
+  assert.deepEqual(replay.body, started.body);
+
+  const debits = await owner.query(
+    "SELECT game_id, amount FROM token_ledger_entries WHERE account_id=$1 AND entry_kind='game_debit'",
+    [accounts[0]],
+  );
+  assert.deepEqual(debits.rows, [{ game_id: started.body.gameId, amount: -1 }]);
+  const accepted = await owner.query(
+    "SELECT pack_id, repeat_accepted_at, repeat_accepted_by_seat FROM game_packs WHERE game_id=$1 AND repeat_accepted_at IS NOT NULL",
+    [started.body.gameId],
+  );
+  assert.deepEqual(accepted.rows, [{
+    pack_id: first.packId, repeat_accepted_at: new Date(started.body.acceptedAt), repeat_accepted_by_seat: 1,
+  }]);
 });

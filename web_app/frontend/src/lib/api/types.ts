@@ -304,6 +304,18 @@ export type PreviewSession = AccountProfile & {
   accountId: Id;
 };
 
+export type IdentityMode = "preview" | "phone";
+export type SignedInAccount = AccountProfile & { accountId: Id; phone: string; preferredLocale: Language };
+export type SignInCodeRequest = { phone: string };
+export type SignInCodeSent = { challengeId: Id; expiresAt: string; resendAfter: string; codeLength: number };
+export type SignInVerificationRequest = { challengeId: Id; code: string };
+export type SignInSuccess = { outcome: "signed_in"; customToken: string; account: SignedInAccount };
+export type SignInVerification = SignInSuccess | { outcome: "profile_required"; signUpTicket: string; ticketExpiresAt: string };
+export type SignUpRequest = { signUpTicket: string; displayName: string; preferredLocale?: Language };
+
+export type JoinAccount = { identity: "account"; displayName: string; teamNumber: TeamNumber };
+export type JoinAnonymous = { identity: "anonymous"; displayName: string; teamNumber: TeamNumber; reconnectSecret: string };
+
 export type SelectionConflict = {
   boardPosition: number;
   categoryId: Id;
@@ -327,6 +339,7 @@ export type FaqItem = { question: string; answer: string };
 /** About, privacy and terms carry plain-text `body`; the FAQ carries `items`. Never HTML. */
 export type PublicPage = { slug: PublicPageSlug; title: string; body?: string; items?: FaqItem[]; updatedAt: string };
 export type SiteSettings = {
+  identityMode: IdentityMode;
   logoUrl?: string;
   logoWidth?: number;
   logoHeight?: number;
@@ -350,6 +363,8 @@ export type ProblemBody = {
   code: string;
   requestId: string;
   detail?: string;
+  retryAt?: string;
+  attemptsRemaining?: number;
   existingRoomId?: Id;
   unreadyMembershipIds?: Id[];
   currentRoomVersion?: Revision;

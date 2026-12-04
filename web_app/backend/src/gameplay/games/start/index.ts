@@ -18,6 +18,7 @@ export async function startGame(
   roomId: string,
   operationId: string,
   body: Contract<"StartGame">,
+  requireRepeatConsent: boolean,
 ): Promise<Contract<"Receipt">> {
   const hash = digest("startGame", roomId, body);
   const original = (
@@ -68,7 +69,7 @@ export async function startGame(
     hash,
     () =>
       operations.transactions.transaction((db) =>
-        startLocked(operations, db, actor, roomId, operationId, body, hash),
+        startLocked(operations, db, actor, roomId, operationId, body, hash, requireRepeatConsent),
       ),
   );
 }
@@ -81,6 +82,7 @@ async function startLocked(
   operationId: string,
   body: Contract<"StartGame">,
   hash: Buffer,
+  requireRepeatConsent: boolean,
 ) {
   const room = await operations.access.room(db, roomId);
   operations.identity.host(room, actor);
@@ -108,7 +110,7 @@ async function startLocked(
     accounts,
     now,
   };
-  await validateStart(state);
+  await validateStart(state, requireRepeatConsent);
   const game = await createGameSnapshot(state);
   await copyQuestionSnapshots(state, game.id);
   return finishStart(state, game);

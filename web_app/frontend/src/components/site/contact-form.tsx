@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 import { useRadioGroup } from "@/lib/use-radio-group";
 import { useSiteSettings } from "@/lib/use-site-settings";
-import { useIdentity } from "@/providers/game-store-provider";
+import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
 
 type Kind = ContactRequest["kind"];
 const KINDS = ["support", "experience", "business"] as const;
@@ -29,7 +29,7 @@ const field = "flex h-14 w-full rounded-panel border-[3px] border-navy bg-white 
 
 /** The three contact forms. Success is shown only after the API stored the message; a retry reuses the same key. */
 export default function ContactForm() {
-  const host = useIdentity((s) => s.host);
+  const host = usePlayerIdentity();
   const settings = useSiteSettings();
   const whatsapp = settings?.whatsapp ? whatsappLink(settings.whatsapp) : null;
   const keys = useIntentKeys();
@@ -75,7 +75,7 @@ export default function ContactForm() {
       setError(body);
       return;
     }
-    const auth: Auth = host ? { kind: "account", credential: host.credential } : { kind: "none" };
+    const auth: Auth = host ? accountAuth(host) : { kind: "none" };
     // The same message from the same sender keeps one key until it is stored, so a retry never sends it twice.
     const signature = JSON.stringify([body, host?.accountId ?? null]);
     setBusy(true);
@@ -85,7 +85,7 @@ export default function ContactForm() {
       keys.done(signature);
       setSent(true);
     } catch (cause) {
-      setError(cause instanceof ApiError ? contactProblemMessage(cause.code, cause.status) : GENERIC_ERROR);
+      setError(cause instanceof ApiError ? contactProblemMessage(cause.code, cause.status, settings?.identityMode) : GENERIC_ERROR);
     } finally {
       setBusy(false);
     }

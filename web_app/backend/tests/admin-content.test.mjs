@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,8 @@ import { createAdminApplication } from "../dist/admin/app.js";
 import { createApplication } from "../dist/application.js";
 import { localMedia } from "../dist/gameplay/media/media.js";
 import { hashPassword } from "../dist/admin/passwords.js";
+import { uuid } from "../scripts/content/media.mjs";
+import { seedContent } from "../scripts/content/seed.mjs";
 import { cluster } from "./database/cluster.mjs";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 import { mp3, png } from "./fixtures/media-files.mjs";
@@ -61,6 +63,65 @@ function client(base, cookie) {
 }
 
 const standard = (n) => ({ format: "STANDARD", promptAr: `سؤال ${n}`, answerAr: `جواب ${n}` });
+
+const catalog = JSON.parse(await readFile(new URL("../content/packs.json", import.meta.url), "utf8"));
+const manifest = JSON.parse(await readFile(new URL("../content/assets.json", import.meta.url), "utf8"));
+const seededCategory = { ...catalog.categories[0], packs: catalog.categories[0].packs.slice(0, 2) };
+const seedCatalog = { section: catalog.section, categories: [seededCategory] };
+const categoryId = uuid(`category:${seededCategory.key}`);
+const seededPack = seededCategory.packs[0];
+const packId = uuid(`pack:${seededCategory.key}:${seededPack.number}`);
+
+test("content seed keeps an audited staff deletion in effect", { timeout: 120000 }, async (t) => {
+  const pg = await cluster(t);
+  const dbName = "sahsah_seed_deleted_pack";
+  const owner = await pg.database(dbName);
+  const base = await startAdmin(t, pg.url("sahsah_app", dbName));
+  const c = client(base, await login(base));
+
+  const pack = () => owner.query("SELECT publication_state FROM question_packs WHERE id=$1", [packId]);
+  const questions = () => owner.query("SELECT id FROM questions WHERE pack_id=$1", [packId]);
+  await seedContent(owner, seedCatalog, manifest);
+  assert.deepEqual((await pack()).rows, [{ publication_state: "published" }]);
+  const questionIds = (await questions()).rows.map(({ id }) => id);
+  assert.equal(questionIds.length, seededPack.questions.length);
+  const media = () => owner.query("SELECT question_id FROM question_media WHERE question_id=ANY($1::uuid[])", [questionIds]);
+  assert.ok((await media()).rowCount > 0);
+  assert.equal((await c.post({ op: "pack.delete", id: packId })).status, 200);
+  const audit = await owner.query("SELECT details FROM staff_audit_events WHERE action_code='content.pack.delete' AND target_key=$1", [packId]);
+  assert.deepEqual(audit.rows, [{ details: { categoryId, packNumber: seededPack.number } }]);
+
+  const log = t.mock.method(console, "log", () => {});
+  await seedContent(owner, seedCatalog, manifest);
+  assert.equal((await pack()).rowCount, 0);
+  assert.equal((await questions()).rowCount, 0);
+  assert.equal((await media()).rowCount, 0);
+  assert.match(log.mock.calls[0].arguments[0], /Skipping pack pack1 #1: deleted by staff/);
+});
+
+test("content seed skips a pack number occupied by a different pack", { timeout: 120000 }, async (t) => {
+  const pg = await cluster(t);
+  const owner = await pg.database("sahsah_seed_occupied_pack");
+  const otherId = randomUUID();
+  await seedContent(owner, { ...seedCatalog, categories: [{ ...seededCategory, packs: [] }] }, manifest);
+  const otherPack = await owner.query(
+    "INSERT INTO question_packs(id,category_id,pack_number) VALUES($1,$2,$3) RETURNING *", [otherId, categoryId, seededPack.number],
+  );
+  const otherQuestion = await owner.query(
+    "INSERT INTO questions(id,pack_id,slot_number,format,prompt_ar,answer_ar) VALUES($1,$2,1,'STANDARD','سؤال جديد','جواب جديد') RETURNING *",
+    [randomUUID(), otherId],
+  );
+
+  const log = t.mock.method(console, "log", () => {});
+  await seedContent(owner, seedCatalog, manifest);
+  assert.deepEqual((await owner.query("SELECT * FROM question_packs WHERE id=$1", [otherId])).rows, otherPack.rows);
+  assert.deepEqual((await owner.query("SELECT * FROM questions WHERE pack_id=$1", [otherId])).rows, otherQuestion.rows);
+  assert.equal((await owner.query("SELECT id FROM question_packs WHERE id=$1", [packId])).rowCount, 0);
+  const skippedAsset = manifest.assets[`${seededCategory.key}/p${seededPack.number}/q2/prompt`];
+  assert.equal((await owner.query("SELECT id FROM media_assets WHERE id=$1", [skippedAsset.id])).rowCount, 0);
+  assert.equal((await owner.query("SELECT id FROM question_packs WHERE category_id=$1", [categoryId])).rowCount, 2);
+  assert.match(log.mock.calls[0].arguments[0], /Skipping pack pack1 #1: pack number belongs to a different pack/);
+});
 
 test("category detail can page past 100 packs in pack number order", { timeout: 120000 }, async (t) => {
   const pg = await cluster(t);

@@ -157,9 +157,9 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     await app.listen(0, "127.0.0.1");
     base = `${await app.getUrl()}/api/v1`;
   };
-  const request = async (path, body, { key = randomUUID(), address = "192.0.2.1", token } = {}) => {
+  const request = async (path, body, { key = randomUUID(), address = "192.0.2.1", token, method = body === undefined ? "GET" : "POST" } = {}) => {
     const response = await fetch(base + path, {
-      method: body === undefined ? "GET" : "POST",
+      method,
       headers: {
         "Content-Type": "application/json", "X-Forwarded-For": address,
         ...(key && { "Idempotency-Key": key }),
@@ -229,7 +229,7 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     const first = await verify(issued, undefined, { key: verifyKey });
     assert.equal(first.status, 200, JSON.stringify(first.body));
     assert.equal(first.body.outcome, "signed_in");
-    assert.deepEqual(first.body.account, { accountId, displayName: "Known", phone: phone(1), preferredLocale: "ar" });
+    assert.deepEqual(first.body.account, { accountId, displayName: "Known", avatarKey: null, phone: phone(1), preferredLocale: "ar" });
     const replay = await verify(issued, undefined, { key: verifyKey });
     assert.equal(replay.status, 200);
     assert.deepEqual(replay.body.account, first.body.account);
@@ -323,7 +323,12 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     const token = await idToken(accountId);
     const me = await request("/me", undefined, { token });
     assert.equal(me.status, 200, JSON.stringify(me.body));
-    assert.deepEqual(me.body, { accountId, displayName: "Known", phone: phone(1), preferredLocale: "ar" });
+    assert.deepEqual(me.body, { accountId, displayName: "Known", avatarKey: null, phone: phone(1), preferredLocale: "ar" });
+    const profile = { displayName: "Renamed", avatarKey: "cat" };
+    const saved = await request("/accounts/me", profile, { token, method: "PATCH" });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual(saved.body, profile);
+    assert.deepEqual((await request("/me", undefined, { token })).body, { ...me.body, ...profile });
 
     const staff = randomUUID(), audit = randomUUID();
     await owner.query("INSERT INTO staff_accounts(id,role,normalized_email,password_hash) VALUES($1,'admin','mock@example.invalid','dummy')", [staff]);

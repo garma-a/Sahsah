@@ -46,3 +46,17 @@ The player sees a status, warning or error only when it is true for them right n
 ## Done means verified
 
 Run `check`, `build` and `test` in each application you touched, plus `test:database` for schema or query changes, and add a test for every new rule or limit. CI runs the same commands (`.github/workflows/web-app.yml`).
+
+## Production changes are rehearsed first
+
+Tests and a local run do not prove a production change. Production differs in its startup checks (`NODE_ENV=production`), its data (applied migrations) and its platform: Railway stops the old API container before the new one boots, so a failed boot takes the whole API down. Before calling a change production-ready, merging it, or changing production variables:
+
+1. **List what production does differently.** Read the boot path for production-only checks and list everything the change needs: services, variables, migrations and build-time values (`NEXT_PUBLIC_*`).
+2. **Rehearse like production.** Build and start the API locally with `NODE_ENV=production` and the exact variable set production will have. It must boot and answer `/api/health/ready`.
+3. **Migrations before the merge.** Apply a new migration to production before merging the PR that adds it (`docs/deployment/README.md`).
+4. **Keep a rollback that works.** Know the current values before overwriting or deleting them (the user keeps the secrets), and write the exact steps back.
+5. **Operator scripts validate input and stop on failure.** Check values against the application's own rules (lengths, formats) before saving them.
+6. **Check health right after every deploy** and restore at once if it fails.
+7. **Give the user the whole chain up front:** every step, dependency and risk across code, configuration, data and hosting.
+
+Example (2026-12-03): enabling phone sign-in took the API down three times. Migrations 0014/0015 were not applied before #83 merged. Non-preview mode refuses to boot in production without `GAMEPLAY_DB_PRESSURE_URL`, which a non-production local run never checks. The rollback relied on preview values the switch had deleted. The restore script accepted a passcode shorter than the 6-character minimum.

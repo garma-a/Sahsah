@@ -91,7 +91,7 @@ _Avoid_: Preview mode, the passcode-gated pre-login site.
 Content hidden from selection in new games while existing games and progress are preserved. Archiving a category hides its packs without changing their own publication status.
 
 **Deleted pack**:
-A pack permanently removed by staff. Only a pack never chosen for any room or game can be deleted; any other pack can only be archived.
+A pack permanently removed by staff. Staff can delete a pack that is not currently selected in a room and never used in a game.
 
 **Hint stage**:
 One of three progressively clearer blur/zoom views with positive decreasing suggested points, beginning at the tile's original value.

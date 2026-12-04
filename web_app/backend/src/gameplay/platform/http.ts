@@ -8,6 +8,8 @@ import { context as loggingContext, log } from "./logging.js";
 import { GameplayRates, sourceKey } from "./rates.js";
 import { requireState, sendProblem } from "./problem.js";
 
+export const REPEAT_CONSENT_HEADER = "X-Sahsah-Repeat-Consent";
+
 /** Number of platform proxies in front of the API; 0 trusts no forwarded address. */
 export function trustedProxyHops(env: NodeJS.ProcessEnv) {
   const raw = env.TRUSTED_PROXY_HOPS ?? "0";
