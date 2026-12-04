@@ -1,1 +1,1 @@
-ALTER TYPE "public"."staff_role" ADD VALUE 'editor';
+ALTER TYPE "public"."staff_role" ADD VALUE IF NOT EXISTS 'editor';
