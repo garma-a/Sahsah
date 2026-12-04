@@ -24,6 +24,9 @@ _Avoid_: Guest, when the host is included in the count.
 A participant other than the host who watches the shared gameplay without operating game controls or playing question audio. A viewer may join anonymously or with an account and counts toward the six-player limit.
 _Avoid_: Guest, when describing viewing permissions rather than sign-in status.
 
+**Sign-up ticket**:
+Short-lived proof that a player verified a phone number and may finish creating an account for it.
+
 **Lobby**:
 The room's preparation stage before its next game, where participants choose teams and confirm readiness while the host prepares the board.
 

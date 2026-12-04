@@ -1,36 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../api/wire.dart';
 import '../i18n/lang.dart';
 import '../theme/app_theme.dart';
 import 'category_cover.dart';
-import 'retro.dart';
 import 'motion.dart';
 
 abstract final class BrandImages {
   static const plaque = 'assets/logo/plaque.png';
   static const divider = 'assets/logo/divider.png';
   static const herowide = 'assets/img/herowide.webp';
-  static const coins = 'assets/img/coins.webp';
+
+  /// The ahwa: café tables with a backgammon board (also the lobby's
+  /// backdrop).
+  static const ahwa = 'assets/backdrops/ahwa.webp';
   static const contact = 'assets/img/contact.webp';
 }
 
-/// The brand mark: the stacked retro "صح صح" ([RetroLogo]), [size] tall.
+/// The brand mark: the final design's Logo B, as the website shows it
+/// (`public/brand/logo-b.webp`, 640×692), [size] tall.
 class Logo extends StatelessWidget {
   const Logo({super.key, this.size = 40});
 
   /// Height of the mark.
   final double size;
 
-  /// The client's retro logo, as the website shows it
-  /// (`public/brand/logo-retro.svg`), turned a little like a sticker.
   @override
-  Widget build(BuildContext context) => Transform.rotate(
-    angle: -0.05,
-    child: SvgPicture.asset(
-      'assets/logo/logo-retro.svg',
+  Widget build(BuildContext context) => Semantics(
+    label: 'صحصح',
+    image: true,
+    child: Image.asset(
+      'assets/logo/logo-b.webp',
       height: size,
-      semanticsLabel: 'صحصح',
+      width: size * 640 / 692,
+      // Drawn at the size it shows, not the file's 640px.
+      cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
     ),
   );
 }
@@ -58,32 +63,41 @@ class Arch extends StatelessWidget {
 }
 
 enum Social {
-  instagram('Instagram', 'https://instagram.com/', '''
+  instagram('Instagram', '''
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#000" stroke-width="2">
   <rect x="3" y="3" width="18" height="18" rx="5"/>
   <circle cx="12" cy="12" r="4"/>
   <circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/>
 </svg>'''),
-  tiktok('TikTok', 'https://tiktok.com/', '''
+  tiktok('TikTok', '''
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#000">
   <path d="M16.5 3c.3 2.2 1.6 3.7 3.8 3.9v3a7 7 0 0 1-3.8-1.2v6.2a5.6 5.6 0 1 1-5.6-5.6c.3 0 .6 0 .9.1v3.1a2.6 2.6 0 1 0 1.8 2.5V3h2.9Z"/>
 </svg>'''),
-  youtube('YouTube', 'https://youtube.com/', '''
-<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#000">
-  <path d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2 27 27 0 0 0 2 12a27 27 0 0 0 .4 4.8 2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8A27 27 0 0 0 22 12a27 27 0 0 0-.4-4.8ZM10 15V9l5.2 3L10 15Z"/>
-</svg>'''),
-  facebook('Facebook', 'https://facebook.com/', '''
+  facebook('Facebook', '''
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#000">
   <path d="M13.5 21v-7.5H16l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9Z"/>
 </svg>''');
 
-  const Social(this.label, this.url, this.svg);
+  const Social(this.label, this.svg);
 
-  /// Placeholder handles, as on the web; swap for the real accounts.
   final String label;
-  final String url;
   final String svg;
+
+  /// This account's address in the site's settings, if staff set one.
+  String? urlIn(SiteSettings site) => switch (this) {
+    instagram => site.instagramUrl,
+    tiktok => site.tiktokUrl,
+    facebook => site.facebookUrl,
+  };
 }
+
+/// The team's accounts the site lists, in order: none while the settings
+/// haven't loaded, rather than links to nowhere.
+List<(Social, String)> socialLinks(SiteSettings? site) => [
+  if (site != null)
+    for (final social in Social.values)
+      if (social.urlIn(site) case final url?) (social, url),
+];
 
 class SocialIcon extends StatelessWidget {
   const SocialIcon(this.social, {super.key, this.size = 20, this.color});
@@ -172,15 +186,18 @@ class Poster extends StatelessWidget {
         border: Border.all(color: coverBorders[toneOf(t)], width: 4),
         borderRadius: BorderRadius.circular(4),
         boxShadow: selected
-            ? [const BoxShadow(color: AppColors.ink, offset: Offset(6, 6))]
-            : const [
+            ? [BoxShadow(color: AppColors.ink, offset: Offset(6, 6))]
+            : [
                 BoxShadow(
-                  color: Color(0x8C1D2321),
+                  color: AppColors.artCast.withAlpha(0x8C),
                   offset: Offset(0, 10),
                   blurRadius: 14,
                   spreadRadius: -8,
                 ),
-                BoxShadow(color: Color(0x401D2321), offset: Offset(0, 2)),
+                BoxShadow(
+                  color: AppColors.artCast.withAlpha(0x40),
+                  offset: Offset(0, 2),
+                ),
               ],
       ),
       child: AspectRatio(
@@ -191,7 +208,7 @@ class Poster extends StatelessWidget {
             ColorFiltered(
               colorFilter: soon
                   ? const ColorFilter.matrix(_greyscale)
-                  : const ColorFilter.mode(Color(0x00000000), BlendMode.dst),
+                  : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
               child: CategoryCover(
                 image: cover,
                 name: name,
@@ -201,10 +218,13 @@ class Poster extends StatelessWidget {
               ),
             ),
             if (selected)
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   border: Border.fromBorderSide(
-                    BorderSide(color: Color(0xCC1D2321), width: 3),
+                    BorderSide(
+                      color: AppColors.artCast.withAlpha(0xCC),
+                      width: 3,
+                    ),
                   ),
                 ),
               ),

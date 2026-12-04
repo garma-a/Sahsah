@@ -3,6 +3,7 @@ import Backdrop from "@/components/brand/backdrop";
 import Logo from "@/components/brand/logo";
 import Ticker from "@/components/home/ticker";
 import AnnouncementBanner from "@/components/site/announcement-banner";
+import AccountPill from "@/components/site/account-pill";
 import SiteFooter from "@/components/site/site-footer";
 import Button from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ export default function InfoShell({ children, page = "info" }: { children: React
             <Logo eager className="w-14 sm:w-20" />
           </Link>
           <div className="col-start-2 row-start-2 flex flex-wrap justify-end gap-2 sm:col-start-3 sm:row-start-1">
+            <AccountPill />
             <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
               <Link href="/settings">الإعدادات</Link>
             </Button>

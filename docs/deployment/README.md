@@ -31,6 +31,7 @@ Both Railway services run one replica in **EU West, Amsterdam** (`europe-west4-d
   - Prerendered pages are served from the Worker's assets (`static-assets-incremental-cache`), because nothing revalidates. If a page starts using ISR or `revalidate`, switch to an R2 incremental cache first.
   - `next/image` uses the `IMAGES` binding.
 - **API address:** `NEXT_PUBLIC_API_URL` is inlined at build time. The deploy job sets it to `https://api.sa7sa7.cc/api`, and a production build without it fails on purpose.
+- **Firebase Web config:** the deploy job inlines `NEXT_PUBLIC_FIREBASE_*` from the variables (not secrets; the values are public) of the GitHub environment `production-frontend`. Set them before switching the API to phone mode, then rerun the deploy.
 - **Domains:** `sa7sa7.cc` and `www.sa7sa7.cc` are Worker custom domains declared in `routes`. Wrangler creates and owns their DNS records and certificates, so don't add A or CNAME records for them.
 - **CI** (`.github/workflows/web-app.yml`):
   - The `changes` job decides which application a push touched.
@@ -65,6 +66,7 @@ Both Railway services run one replica in **EU West, Amsterdam** (`europe-west4-d
     - Hosts type `GAMEPLAY_PREVIEW_PASSCODE` (the "الكود السري" dialog) once per device.
     - `GAMEPLAY_PREVIEW_SECRET` signs preview credentials.
     - Real identity (`GAMEPLAY_IDENTITY_*`) replaces this later; the two never coexist.
+    - Phone mode is pending the live WhatsApp number. Enabling it requires the `GAMEPLAY_IDENTITY_*` settings, `FIREBASE_SERVICE_ACCOUNT_JSON`, the `WHATSAPP_*` sender settings, `OTP_MAC_KEYS`, `OTP_MAC_KEY_VERSION`, and the frontend's `NEXT_PUBLIC_FIREBASE_*` settings. No database exporter is needed: without `GAMEPLAY_DB_PRESSURE_URL`, admission measures pressure inside the API. See the [phone sign-in configuration](../api/sign-in.md#configuration).
   - `GAMEPLAY_JOIN_BASE_URL=https://sa7sa7.cc/join`
   - `R2_*` holds the read-only key. `GAMEPLAY_PUBLIC_MEDIA_BASE_URL` is the public bucket address.
   - `ADMIN_ENABLED=false`: AdminJS sessions are in memory and need a persistent store before production use.

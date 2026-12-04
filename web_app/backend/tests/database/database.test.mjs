@@ -12,6 +12,7 @@ import { readDatabaseConfig } from "../../dist/database/config.js";
 import { applyMigrations, migrationStatus, migrationsFolder } from "../../dist/database/migrations.js";
 import { grantRuntime } from "../../dist/database/permissions.js";
 import * as schema from "../../dist/database/schema/index.js";
+import { cleanSignIn } from "../../dist/gameplay/maintenance/queries.js";
 import { cluster, exec } from "./cluster.mjs";
 
 // The checked-in journal is the source of truth for how many migrations exist.
@@ -43,6 +44,41 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
   const database = new DatabaseConnection(config(pg.url()));
   t.after(() => database.close());
   await database.initialize();
+
+  await t.test("sign-in maintenance uses the restricted role and redacts old challenges in batches", async () => {
+    const account = randomUUID();
+    await owner.query("INSERT INTO accounts(id,display_name,phone_e164,phone_verified_at) VALUES($1,'Retention Test','+201020000000',now())", [account]);
+    const add = async (id, days, purpose, consumed) => {
+      await owner.query(`INSERT INTO phone_verification_challenges
+         (id,account_id,phone_e164,purpose,otp_mac,mac_key_version,created_at,expires_at,
+          verified_at,consumed_at,provider_message_id)
+         VALUES($1,$2,'+201020000000',$3,$4,1,now()-interval '35 days',
+           now()-make_interval(days=>$5), CASE WHEN $6 THEN now()-interval '31 days' END,
+           CASE WHEN $6 THEN now()-interval '31 days' END,'wamid.mock')`,
+        [id, account, purpose, randomBytes(32), days, consumed]);
+    };
+    const expired = randomUUID(), consumed = randomUUID(), recent = randomUUID(), change = randomUUID();
+    await add(expired, 31, "sign_in", false);
+    await add(consumed, 29, "sign_in", true);
+    await add(recent, 29, "sign_in", false);
+    await add(change, 31, "phone_change_new", false);
+    const receipt = randomUUID();
+    await runtime.query(`INSERT INTO sign_in_receipts (operation_id,request_mac,mac_key_version,result,expires_at)
+      VALUES($1,$2,1,'{}',now()-interval '1 day')`, [receipt, randomBytes(32)]);
+
+    await database.transaction(cleanSignIn);
+    const { rows } = await runtime.query(`SELECT id, phone_e164, otp_mac, provider_message_id, redacted_at
+      FROM phone_verification_challenges WHERE id=ANY($1)`, [[expired,consumed,recent,change]]);
+    assert.equal(rows.length, 4);
+    for (const row of rows) {
+      const redacted = [expired, consumed].includes(row.id);
+      assert.equal(Boolean(row.redacted_at), redacted);
+      assert.equal(row.phone_e164, redacted ? null : "+201020000000");
+      assert.equal(row.otp_mac?.length, redacted ? undefined : 32);
+      assert.equal(row.provider_message_id, redacted ? null : "wamid.mock");
+    }
+    assert.equal((await runtime.query("SELECT 1 FROM sign_in_receipts WHERE operation_id=$1", [receipt])).rowCount, 0);
+  });
 
   await t.test(
       "gameplay process handoff drains transactions and fences work after lease loss",
@@ -177,16 +213,64 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
       (SELECT count(*)::int FROM pg_indexes WHERE schemaname='public') AS indexes,
       (SELECT count(*)::int FROM pg_index i JOIN pg_class c ON c.oid=i.indrelid
         WHERE c.relnamespace='public'::regnamespace AND indpred IS NOT NULL) AS partial_indexes`);
-    assert.deepEqual(counts, { tables: 48, enums: 37, foreign_keys: 114, checks: 341, indexes: 200, partial_indexes: 30 });
+    assert.deepEqual(counts, { tables: 49, enums: 37, foreign_keys: 114, checks: 341, indexes: 204, partial_indexes: 32 });
     const tables = Object.values(schema).filter((entry) => is(entry, PgTable)).map(getTableConfig);
-    assert.equal(tables.length, 48);
-    assert.equal(tables.flatMap((table) => table.columns).length, 611);
+    assert.equal(tables.length, counts.tables);
+    assert.equal(tables.flatMap((table) => table.columns).length, 616);
     assert.equal(tables.flatMap((table) => table.foreignKeys).length, 114);
     assert.equal(tables.flatMap((table) => table.checks).length, 341);
     assert.equal((await owner.query("SELECT count(*)::int AS count FROM pg_constraint WHERE connamespace='public'::regnamespace AND contype='f' AND condeferrable AND NOT condeferred")).rows[0].count, 95);
     assert.equal((await owner.query("SELECT count(*)::int AS count FROM pg_proc WHERE pronamespace='sahsah_internal'::regnamespace AND prosecdef AND proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']")).rows[0].count, 37);
     assert.equal((await owner.query("SELECT count(*)::int AS count FROM shop_settings")).rows[0].count, 0);
     await assert.rejects(runtime.query("INSERT INTO shop_settings(id) VALUES (1)"), /gift_discount_bps/);
+  });
+
+  await t.test("international phone constraints upgrade existing Egyptian rows and enforce E.164 shape", async () => {
+    const name = "sahsah_phone_upgrade";
+    const target = await pg.database(name, false);
+    t.after(() => target.end());
+    const previous = await mkdtemp(path.join(tmpdir(), "sahsah-phone-upgrade-"));
+    try {
+      await cp(migrationsFolder, previous, { recursive: true });
+      const journalPath = path.join(previous, "meta", "_journal.json");
+      const journal = JSON.parse(await readFile(journalPath, "utf8"));
+      journal.entries = journal.entries.filter(({ idx }) => idx < 15);
+      await writeFile(journalPath, JSON.stringify(journal));
+      await applyMigrations(target, previous);
+    } finally {
+      await rm(previous, { recursive: true, force: true });
+    }
+
+    const buyer = randomUUID();
+    const egyptian = "+201000000001";
+    const insertAccount = (id, phone) => target.query(`INSERT INTO accounts
+      (id, display_name, phone_e164, phone_verified_at) VALUES ($1, 'Player', $2, now()) RETURNING phone_e164`, [id, phone]);
+    const insertChallenge = (phone) => target.query(`INSERT INTO phone_verification_challenges
+      (id, phone_e164, purpose, otp_mac, mac_key_version, created_at, expires_at)
+      VALUES ($1, $2, 'sign_in', $3, 1, now(), now() + interval '5 minutes')`, [randomUUID(), phone, randomBytes(32)]);
+    const insertGift = (phone) => target.query(`INSERT INTO token_orders
+      (id, buyer_account_id, order_kind, token_quantity, currency, pricing_version,
+       base_unit_price_minor, quantity_discount_bps, list_subtotal_minor, quantity_discount_minor,
+       offer_subtotal_minor, additional_discount_kind, additional_discount_bps, additional_discount_minor,
+       total_minor, idempotency_key, request_digest, recipient_phone_e164)
+      VALUES ($1, $2, 'gift', 1, 'EGP', 1, 10000, 0, 10000, 0, 10000, 'none', 0, 0, 10000, $3, $4, $5)`,
+    [randomUUID(), buyer, randomUUID(), randomBytes(32), phone]);
+    await insertAccount(buyer, egyptian);
+    await insertChallenge(egyptian);
+    await insertGift(egyptian);
+
+    const international = "+966501234567";
+    await assert.rejects(insertAccount(randomUUID(), international), { code: "23514", constraint: "accounts_egypt_e164_shape" });
+    await applyMigrations(target);
+    assert.equal((await target.query("SELECT phone_e164 FROM accounts WHERE id=$1", [buyer])).rows[0].phone_e164, egyptian);
+    assert.equal((await insertAccount(randomUUID(), international)).rows[0].phone_e164, international);
+    await insertChallenge(international);
+    await insertGift(international);
+
+    const malformed = "966501234567";
+    await assert.rejects(insertAccount(randomUUID(), malformed), { code: "23514", constraint: "accounts_e164_shape" });
+    await assert.rejects(insertChallenge(malformed), { code: "23514", constraint: "phone_verification_challenges_e164_shape" });
+    await assert.rejects(insertGift(malformed), { code: "23514", constraint: "token_orders_gift_fields" });
   });
 
   await t.test("the runtime role cannot own, alter, truncate or bypass the financial guards", async () => {

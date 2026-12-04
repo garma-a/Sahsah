@@ -7,6 +7,7 @@ import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
+import 'screen_reader_test.dart' show pickBoard;
 import 'sound_test.dart' show FakeSound;
 
 import 'support/fake_server.dart';
@@ -63,23 +64,22 @@ void main() {
     );
     await settle(tester);
 
-    await tapNow(tester, RegExp('^ابدأ لعبة'));
+    await tapNow(tester, RegExp('^العب!'));
     still('اختاروا ٦ فئات');
-    for (final name in fakeBoardNames) {
-      await tapNow(tester, name);
-    }
+    await pickBoard(tester);
     await tapNow(tester, 'التالي');
     still('سمّوا الفريقين');
-    await tapNow(tester, 'ابدأ اللعبة');
-    still('غرفة اللعب');
+    await tapNow(tester, 'افتح الغرفة');
+    still('ابدأ اللعبة');
     await tapNow(tester, 'ابدأ اللعبة');
     await tapNow(tester, RegExp('^نوستالجيا التسعينات، باقي'));
-    still('اختاروا سؤال');
+    still('اختار دي');
     await tapNow(tester, RegExp('^سؤال ١،'));
     still('إظهار الإجابة');
     await tapNow(tester, 'إظهار الإجابة');
-    still('مين جاوب صح؟');
-    await tapNow(tester, RegExp(r'^الفراعنة\n'));
+    still('الإجابة الصحيحة');
+    await tapNow(tester, RegExp('^الفراعنة، معاهم'));
+    await tapNow(tester, 'أكّد');
     // The "+200" shows where it lands, at once.
     still('+٢٠٠');
     await tester.pump(const Duration(seconds: 5));
@@ -91,7 +91,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
     // The winner's score is already 200, not counting up, and no confetti.
-    still('الفراعنة كسبوا!');
+    still('الفايز هو');
     expect(find.text('٢٠٠'), findsWidgets);
     expect(
       find.byWidgetPredicate(

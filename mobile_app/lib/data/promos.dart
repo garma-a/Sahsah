@@ -3,7 +3,6 @@ import 'package:flutter/painting.dart';
 import '../core/i18n/lang.dart';
 import '../core/ui/brand_art.dart';
 import 'catalog.dart';
-import 'game_rules.dart';
 
 /// What a promo's button does.
 enum PromoAction {
@@ -11,26 +10,28 @@ enum PromoAction {
   newPack,
 
   /// Open the shop's gift tab.
-  gifts,
 
   /// Start setting up a game.
   play,
 
   /// Show the three "how to play" steps.
   howTo,
+
+  /// Open [Promo.url]: an announcement's link.
+  link,
 }
 
 /// A banner on the lobby's stage, and possibly the one that pops up when
-/// the app opens. Only what is true in the app today: the backend has no
-/// announcements yet, so they live here until it does. The gift discount
-/// is the website ticker's "خصم ٢٠٪ على كل الهدايا", from [giftDiscount].
+/// the app opens: staff's announcements first, then the app's own.
 class Promo {
   const Promo({
     required this.id,
     required this.title,
     required this.body,
-    required this.cta,
+    this.cta,
     required this.action,
+    this.url,
+    this.announcement = false,
     this.image,
     this.imageAlignment = Alignment.center,
     this.textAtStart = true,
@@ -43,9 +44,15 @@ class Promo {
   final String title;
   final String body;
 
-  /// The button's words.
-  final String cta;
+  /// The button's words; none for an announcement without a link.
+  final String? cta;
   final PromoAction action;
+
+  /// Where [PromoAction.link] goes (a web address).
+  final String? url;
+
+  /// Written by staff in the dashboard (`GET /v1/announcements`).
+  final bool announcement;
 
   /// A full-bleed picture behind the words, or none for a poster fan.
   final String? image;
@@ -73,8 +80,17 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
     for (final c in shelf?.categories ?? const <Category>[])
       if (c.playable) c,
   ];
-  final off = (giftDiscount * 100).round();
   return [
+    for (final a in catalog.announcements)
+      Promo(
+        id: 'announcement-${a.id}',
+        title: a.title,
+        body: a.body,
+        cta: a.linkLabel,
+        action: PromoAction.link,
+        url: a.linkUrl,
+        announcement: true,
+      ),
     if (shelf != null && playable.length >= 2)
       Promo(
         id: 'new-pack',
@@ -91,20 +107,6 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
         popup: true,
       ),
     Promo(
-      id: 'gift-discount',
-      title: lang.t(
-        'خصم ${lang.toAr(off)}٪ على كل الهدايا',
-        '$off% off kol el hadaya',
-      ),
-      body: lang.t(
-        'اهدوا ألعاب لصحابكم، والهدية عليها خصم ${lang.toAr(off)}٪.',
-        'Ehdo al3ab le so7abkom, wel hedeya 3aleiha khasm $off%.',
-      ),
-      cta: lang.t('شوفوا الهدايا', 'Shoofo el hadaya'),
-      action: PromoAction.gifts,
-      stamp: lang.t('${lang.toAr(off)}٪', '$off%'),
-    ),
-    Promo(
       id: 'free-play',
       title: lang.t('العبوا ببلاش', 'El3abo bebalash'),
       body: lang.t(
@@ -113,10 +115,11 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
       ),
       cta: lang.t('ابدأ لعبة', 'Ebda2 le3ba'),
       action: PromoAction.play,
-      image: BrandImages.coins,
-      // The coins sit at the picture's right, so the words go left.
-      imageAlignment: Alignment.centerRight,
-      textAtStart: !lang.ar,
+      // A game night at the ahwa, not a pile of coins: free play is about
+      // friends round a table, and coins said "pay".
+      image: BrandImages.ahwa,
+      // The scene's right side: towels, the backgammon table, a mirror.
+      imageAlignment: const Alignment(0.7, 0),
     ),
     Promo(
       id: 'how-to',

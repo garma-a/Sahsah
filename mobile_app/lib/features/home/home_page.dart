@@ -19,11 +19,17 @@ import '../game/room_route.dart';
 import '../game/game_controller.dart';
 import '../game/ui/game_ui.dart';
 import '../shell/app_route.dart';
+import '../shell/header.dart';
+import '../shell/link_opener.dart';
 import 'promo_banner.dart';
 import '../../core/ui/motion.dart';
 import '../../core/ui/cover_image.dart';
 
 part 'lobby.dart';
+
+/// "How to play" as a pop-up, for screens outside the home (the room's
+/// lobby).
+Future<void> showHowToPlay(BuildContext context) => _showHowTo(context);
 
 /// Game lobby: start or join first, then browse categories.
 /// See `docs/mobile-game-design.md`.
@@ -133,7 +139,9 @@ class _PlayCard extends StatelessWidget {
         borderRadius: radius,
         color: AppColors.card,
         border: Border.all(color: AppColors.gold.withValues(alpha: 0.25)),
-        boxShadow: [cssShadow(const Color(0x73000000), y: 24, blur: 60)],
+        boxShadow: [
+          cssShadow(AppColors.shadow.withAlpha(0x73), y: 24, blur: 60),
+        ],
       ),
       child: ClipRRect(
         borderRadius: radius,
@@ -145,7 +153,7 @@ class _PlayCard extends StatelessWidget {
                 alignment: const Alignment(-0.6, -0.4),
               ),
             ),
-            const Positioned.fill(
+            Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -153,8 +161,8 @@ class _PlayCard extends StatelessWidget {
                     end: Alignment.topCenter,
                     colors: [
                       AppColors.card,
-                      Color(0xE622160E),
-                      Color(0x3322160E),
+                      AppColors.homeSmoke.withAlpha(0xE6),
+                      AppColors.homeSmoke.withAlpha(0x33),
                     ],
                     stops: [0, 0.45, 1],
                   ),
@@ -210,7 +218,7 @@ class _PlayCard extends StatelessWidget {
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  lang.t('ابدأ لعبة', 'Ebda2 le3ba'),
+                                  lang.t('العب!', 'EL3AB!'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppText.sans(
@@ -255,7 +263,10 @@ class _PlayCard extends StatelessWidget {
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text(
-                                        lang.t('ادخل بكود', 'Bel code'),
+                                        lang.t(
+                                          'معاك كود؟ ادخل',
+                                          '3andak code? Khosh',
+                                        ),
                                         maxLines: 1,
                                         style: AppText.sans(
                                           16,
@@ -361,7 +372,7 @@ class _ResumeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      lang.t('كمّلوا لعبتكم', 'Kammelo le3betkom'),
+                      lang.t('كمّلوا', 'Kammelo'),
                       style: AppText.display(20, height: 1.2),
                     ),
                     const SizedBox(height: 2),

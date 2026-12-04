@@ -17,9 +17,9 @@ import { GameplayScheduler } from "./scheduler.js";
 import { GameplayMetrics } from "./metrics.js";
 import {
   existingIdentity,
-  previewPressure,
-  resourcePressure,
+  gameplayPressure,
 } from "./integrations.js";
+import { configureSignIn, type SignInConfig } from "../sign-in/config.js";
 import { previewIdentity, previewMode } from "../preview/identity.js";
 
 const METRICS_INTERVAL_MS = 60000;
@@ -31,6 +31,8 @@ export class GameplayRuntime implements OnModuleInit, OnModuleDestroy {
     private config: ConfigService,
   ) {}
   options: GameplayOptions = {};
+  signIn?: SignInConfig;
+  get identityMode() { return this.signIn ? "phone" : "preview"; }
   readonly admission = new Admission();
   readonly scheduler = new GameplayScheduler();
   readonly metrics = new GameplayMetrics();
@@ -42,6 +44,14 @@ export class GameplayRuntime implements OnModuleInit, OnModuleDestroy {
       enabled:
         options.enabled ?? this.config.get("GAMEPLAY_ENABLED") === "true",
     };
+    if (process.env.GAMEPLAY_IDENTITY_JWKS_URL) {
+      const verify = existingIdentity(process.env);
+      // Reject mixed configuration even when a caller injects a verifier.
+      previewMode(process.env);
+      requireState(!this.options.preview, "INVALID_PREVIEW_CONFIGURATION", 500);
+      this.signIn = configureSignIn(process.env);
+      this.options.verifyAccount ??= verify;
+    }
     if (!this.options.enabled) return;
     const preview = (this.options.preview ??= previewMode(process.env));
     this.options.verifyAccount ??= preview
@@ -52,14 +62,15 @@ export class GameplayRuntime implements OnModuleInit, OnModuleDestroy {
       "GAMEPLAY_POOL_TOO_SMALL",
       500,
     );
-    this.options.pressure ??= preview
-      ? previewPressure(process.env, this.metrics, this.scheduler)
-      : resourcePressure(process.env, this.metrics, this.scheduler);
+    this.options.pressure ??= gameplayPressure(
+      process.env,
+      this.metrics,
+      this.scheduler,
+      Boolean(preview),
+    );
     if (process.env.NODE_ENV === "production") {
       requireState(
-        this.options.verifyAccount &&
-          this.options.pressure &&
-          this.options.signMedia,
+        this.options.verifyAccount && this.options.signMedia,
         "GAMEPLAY_CONFIGURATION_MISSING",
         500,
       );
@@ -160,10 +171,11 @@ export class GameplayRuntime implements OnModuleInit, OnModuleDestroy {
       admission: this.admission.availability().admission,
     });
   }
-  onModuleDestroy() {
+  async onModuleDestroy() {
     if (this.pressureTimer) clearInterval(this.pressureTimer);
     if (this.metricsTimer) clearInterval(this.metricsTimer);
     this.metrics.close();
+    await this.signIn?.close();
   }
   enabled() {
     requireState(this.options.enabled, "GAMEPLAY_DISABLED", 503);

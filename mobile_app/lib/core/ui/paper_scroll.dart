@@ -9,8 +9,9 @@ import 'motion.dart';
 import 'pressable.dart';
 
 /// A paper sheet's scrolling page that shows it scrolls: an ink scrollbar,
-/// the words fading into the paper at an edge with more past it, and, until
-/// the reader first scrolls, a "scroll down" tab on the sheet's bottom edge.
+/// the words fading into the paper at an edge with more past it, and, while
+/// there's more below, a round "scroll down" arrow at the foot of the
+/// scrollbar, in a rail of its own beside the content.
 /// Without them a landscape page cut off at a card's edge looked finished.
 ///
 /// [frame] draws the sheet around the scroll view; the tab sits half over
@@ -33,13 +34,18 @@ class PaperScroll extends StatefulWidget {
 
   static Widget _bare(Widget scroll) => scroll;
 
+  /// How far the words fade into the paper at an edge with more past it.
+  static const fade = 36.0;
+
+  /// The width of the end-side rail a scrolling page keeps for its
+  /// scrollbar and "more below" arrow (a 48px target).
+  static const rail = 48.0;
+
   @override
   State<PaperScroll> createState() => _PaperScrollState();
 }
 
 class _PaperScrollState extends State<PaperScroll> {
-  static const _fade = 36.0;
-
   double _before = 0;
   double _after = 0;
   double _viewport = 0;
@@ -80,19 +86,31 @@ class _PaperScrollState extends State<PaperScroll> {
     final lang = context.lang;
     // Each fade grows in over its first few pixels of overflow, so a page
     // that only just doesn't fit isn't smudged.
-    final top = (_before / _fade).clamp(0.0, 1.0);
-    final bottom = (_after / _fade).clamp(0.0, 1.0);
-    final hint = _before < 1 && _after > 24;
+    final top = (_before / PaperScroll.fade).clamp(0.0, 1.0);
+    final bottom = (_after / PaperScroll.fade).clamp(0.0, 1.0);
+    // A page that scrolls keeps a rail on its end side: the scrollbar, and
+    // the arrow at its foot, beside the content rather than over it.
+    final rail = _before + _after > 0;
+    final hint = _after > 24;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final padding = widget.padding.resolve(Directionality.of(context));
+    final end = rtl ? padding.left : padding.right;
 
     Widget scroll = SingleChildScrollView(
       controller: widget.controller,
-      padding: widget.padding,
+      padding: rail
+          ? padding.add(
+              EdgeInsetsDirectional.only(
+                end: math.max(0, PaperScroll.rail - end),
+              ),
+            )
+          : padding,
       child: widget.child,
     );
     scroll = ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (rect) {
-        final edge = (_fade / rect.height).clamp(0.0, 0.5);
+        final edge = (PaperScroll.fade / rect.height).clamp(0.0, 0.5);
         return LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -133,17 +151,21 @@ class _PaperScrollState extends State<PaperScroll> {
                     radius: const Radius.circular(3),
                     thumbColor: AppColors.ink.withValues(alpha: 0.5),
                     mainAxisMargin: 14,
-                    crossAxisMargin: 9, // clear of the sheet's 4px ink border
+                    // Centred in the rail, over the arrow; clear of the
+                    // sheet's 4px ink border without one.
+                    crossAxisMargin: rail ? (PaperScroll.rail - 5) / 2 : 9,
+                    padding: EdgeInsets.only(
+                      bottom: rail && hint ? PaperScroll.rail : 0,
+                    ),
                     child: scroll,
                   ),
                 ),
               ),
             ),
-            // Below the scrollbar, half over the sheet's edge: off the
-            // content, and not centred, where a two-column page's tab sat
-            // on both columns.
+            // At the foot of the rail, under the scrollbar: beside the
+            // content, never over a card or a field.
             PositionedDirectional(
-              end: 24,
+              end: 0,
               bottom: math.max(0, widget.footRoom - 20),
               child: Center(
                 widthFactor: 1,
@@ -179,7 +201,9 @@ class _PaperScrollState extends State<PaperScroll> {
   }
 }
 
-/// An ink tab, like the website's stamps: "there's more below".
+/// A small round ink button with an arrow: "there's more below". Round
+/// and in the corner, so it covers little of the card under it (a worded
+/// pill hid the next card's title). The words stay for screen readers.
 class _MoreBelow extends StatelessWidget {
   const _MoreBelow({required this.label, required this.onTap});
 
@@ -192,41 +216,29 @@ class _MoreBelow extends StatelessWidget {
       key: const ValueKey('more-below'),
       semanticLabel: label,
       onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+      // A 48px target around the 36px button.
+      child: SizedBox.square(
+        dimension: 48,
         child: Center(
-          widthFactor: 1,
           child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 7, 10, 7),
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: AppColors.ink,
-              borderRadius: BorderRadius.circular(999),
-              boxShadow: const [
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.sheet, width: 2),
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x33000000),
+                  color: AppColors.shadow.withAlpha(0x33),
                   offset: Offset(0, 3),
                   blurRadius: 8,
                 ),
               ],
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: AppText.sans(
-                    13,
-                    weight: FontWeight.w700,
-                    color: AppColors.sheet,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Icon(
-                  LucideIcons.chevronDown,
-                  size: 17,
-                  color: AppColors.gold,
-                ),
-              ],
+            child: const Icon(
+              LucideIcons.chevronDown,
+              size: 20,
+              color: AppColors.gold,
             ),
           ),
         ),

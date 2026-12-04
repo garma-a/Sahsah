@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -8,7 +9,14 @@ import '../core/api/sahsah_api.dart';
 import '../core/api/wire.dart';
 import '../core/i18n/lang.dart';
 
-export '../core/api/wire.dart' show Category, CategorySection, ContentLanguage;
+export '../core/api/wire.dart'
+    show
+        Announcement,
+        Category,
+        CategorySection,
+        ContentLanguage,
+        PageSlug,
+        PublicPage;
 
 enum CatalogStatus { loading, ready, error }
 
@@ -43,6 +51,7 @@ class CatalogController extends ChangeNotifier {
   List<Category> _categories = const [];
   Map<String, Category> _byId = const {};
   List<Shelf> _shelves = const [];
+  List<Announcement> _announcements = const [];
   ApiError? _error;
   int _attempt = 0;
   bool _disposed = false;
@@ -52,6 +61,14 @@ class CatalogController extends ChangeNotifier {
   /// Every category, in the server's order.
   List<Category> get categories => _categories;
   List<Shelf> get shelves => _shelves;
+
+  /// A public page staff published. Throws [ApiError] (404 until then).
+  Future<PublicPage> page(PageSlug slug, ContentLanguage language) =>
+      _api.page(slug, language);
+
+  /// Staff's live announcements, newest first; none until they load, or
+  /// offline (they're timely, so no old copy is kept).
+  List<Announcement> get announcements => _announcements;
 
   /// Why the last load failed; set only while there's nothing to show.
   ApiError? get error => _error;
@@ -88,6 +105,7 @@ class CatalogController extends ChangeNotifier {
   Future<void> _fetch() async {
     final language = _language!;
     final attempt = ++_attempt;
+    unawaited(_fetchAnnouncements(language, attempt));
     try {
       final fresh = await _api.listCategories(language);
       if (_disposed || attempt != _attempt) return;
@@ -103,6 +121,20 @@ class CatalogController extends ChangeNotifier {
       _status = CatalogStatus.error;
       _error = e;
       _notify();
+    }
+  }
+
+  Future<void> _fetchAnnouncements(
+    ContentLanguage language,
+    int attempt,
+  ) async {
+    try {
+      final fresh = await _api.announcements(language);
+      if (_disposed || attempt != _attempt) return;
+      _announcements = List.unmodifiable(fresh);
+      _notify();
+    } on ApiError {
+      // Optional: the home simply shows its own banners.
     }
   }
 
@@ -168,8 +200,12 @@ ImageProvider<Object>? coverOf(Category? category) {
 
 /// "فئة" or "فئات" after an Arabic count: plural from 3 to 10.
 String categoryCount(LangController lang, int n) {
-  final arabic = n >= 3 && n <= 10 ? 'فئات' : 'فئة';
-  return lang.t('${lang.toAr(n)} $arabic', '$n fe2a${n == 1 ? '' : 't'}');
+  // Franco follows the Arabic: plural only for 3 to 10 ("19 fe2a").
+  final plural = n >= 3 && n <= 10;
+  return lang.t(
+    '${lang.toAr(n)} ${plural ? 'فئات' : 'فئة'}',
+    '$n ${plural ? 'fe2at' : 'fe2a'}',
+  );
 }
 
 /// Where category covers come from: the server's public pictures, kept on

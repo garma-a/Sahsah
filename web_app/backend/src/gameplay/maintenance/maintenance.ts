@@ -90,9 +90,10 @@ export class GameplayMaintenance implements OnModuleInit, OnModuleDestroy {
               await this.outbox.hint(db, room.id, room.stateVersion);
             }
           });
-          await this.database.transaction((db) =>
-            queries.deleteOldReceipts(db),
-          );
+          await this.database.transaction(async (db) => {
+            await queries.deleteOldReceipts(db);
+            await queries.cleanSignIn(db);
+          });
           await this.runtime.reconcileOccupancy();
         });
       }

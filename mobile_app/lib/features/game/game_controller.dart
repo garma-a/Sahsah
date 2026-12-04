@@ -553,6 +553,7 @@ class GameController extends ChangeNotifier {
     Map<String, String> names = const {},
   }) async {
     assert(categoryIds.length == 6 && teams.length == 2);
+    await _session.renewIfDue();
     final auth = _session.auth;
     if (auth == null) throw const SignInNeeded();
     _setBusy(true);
@@ -1273,7 +1274,8 @@ class GameController extends ChangeNotifier {
             _forget();
             _notify();
           } else {
-            _session.signOut();
+            // A phone token may just have run out: renew it, or sign out.
+            _session.renewIfDue(force: true);
           }
         } else if (fetching) {
           _report(e);

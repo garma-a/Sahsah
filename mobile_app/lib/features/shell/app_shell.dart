@@ -1,36 +1,32 @@
 import 'package:flutter/material.dart';
 
-import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/backdrops.dart';
 import '../../core/ui/brand_background.dart';
 import '../../core/ui/paper_scroll.dart';
 import '../../core/ui/surfaces.dart';
-import '../../data/catalog.dart';
-import '../../data/promos.dart';
 import '../account/account_page.dart';
 import '../categories/categories_page.dart';
 import '../contact/contact_page.dart';
 import '../game/setup_screen.dart';
 import '../home/home_page.dart';
-import '../home/promo_banner.dart';
 import '../join/join_sheet.dart';
 import '../more/more_page.dart';
 import '../shop/shop_page.dart';
 import 'app_route.dart';
 import 'bottom_nav.dart';
+import '../more/public_page_view.dart';
+import '../../data/catalog.dart' show PageSlug;
 import 'header.dart';
 import 'hud.dart';
+import 'ticker.dart';
 import '../../core/ui/motion.dart';
 
 /// App frame. Landscape (the app's orientation): a game top bar over the
 /// lobby or the current screen. Portrait fallback: floating top bar, the
 /// scrolling page and the floating bottom bar. See `docs/mobile-game-design.md`.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.launchPromo = false});
-
-  /// Pops up the featured promo once the lobby shows (`main` turns it on;
-  /// tests leave it off so it doesn't cover what they tap).
-  final bool launchPromo;
+  const AppShell({super.key});
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -49,38 +45,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
 
   /// Local balance until the backend exposes accounts and tokens.
   final int _tokens = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.launchPromo) {
-      // Once per launch, a moment after the lobby has come in.
-      Future.delayed(const Duration(milliseconds: 700), _showLaunchPromo);
-    }
-  }
-
-  Future<void> _showLaunchPromo() async {
-    if (!mounted || _route != AppRoute.home) return;
-    // Not over a game, the setup or another sheet.
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    final promo = homePromos(
-      context.lang,
-      context.catalog,
-    ).where((p) => p.popup).firstOrNull;
-    if (promo == null) return;
-    final chosen = await showPromoPopup(context, promo);
-    if (!mounted || chosen == null) return;
-    switch (chosen.action) {
-      case PromoAction.newPack:
-        _go(AppRoute.categories);
-      case PromoAction.gifts:
-        _go(AppRoute.gift);
-      case PromoAction.play:
-        _go(AppRoute.play);
-      case PromoAction.howTo:
-        break; // The lobby's banner shows the steps.
-    }
-  }
 
   @override
   void dispose() {
@@ -121,16 +85,28 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
 
   void _openJoin() => showJoinSheet(context);
 
+  /// Each page's sketched scene, as the website hangs them.
+  static Backdrop _backdrop(AppRoute route) => switch (route) {
+    AppRoute.home => Backdrop.home,
+    AppRoute.contact ||
+    AppRoute.experience ||
+    AppRoute.business => Backdrop.contact,
+    _ => Backdrop.info,
+  };
+
   Widget _page() => switch (_route) {
     AppRoute.home => HomePage(tokens: _tokens),
     AppRoute.categories => const CategoriesPage(),
     AppRoute.more => const MorePage(),
     AppRoute.shop => const ShopPage(),
-    AppRoute.gift => const ShopPage(gift: true),
     AppRoute.account => const AccountPage(),
     AppRoute.contact => const ContactPage(),
     AppRoute.experience => const ContactPage(tab: ContactTab.experience),
     AppRoute.business => const ContactPage(tab: ContactTab.business),
+    AppRoute.about => const PublicPageView(slug: PageSlug.about),
+    AppRoute.faq => const PublicPageView(slug: PageSlug.faq),
+    AppRoute.privacy => const PublicPageView(slug: PageSlug.privacy),
+    AppRoute.terms => const PublicPageView(slug: PageSlug.terms),
     // Play opens the game setup over the tabs (see [_go]); never shown.
     AppRoute.play => const SizedBox.shrink(),
   };
@@ -150,6 +126,15 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           child: CategoriesPage(),
         ),
       ),
+    ),
+    // The design's panel pages lay out their own panels on the scene.
+    AppRoute.account ||
+    AppRoute.contact ||
+    AppRoute.experience ||
+    AppRoute.business ||
+    AppRoute.shop => Padding(
+      padding: EdgeInsets.fromLTRB(0, 4, 8, 14 + bottomInset),
+      child: _page(),
     ),
     _ => Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 8, 0),
@@ -196,53 +181,73 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       // Back goes home first, like browser history on the web.
       canPop: _route == AppRoute.home,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _go(AppRoute.home);
+        if (!didPop) _go(backFrom(_route));
       },
       child: ShellNav(
         route: _route,
         go: _go,
         openJoin: _openJoin,
         child: Scaffold(
-          backgroundColor: AppColors.deep,
+          backgroundColor: AppColors.brandCream,
           body: Stack(
             children: [
-              const Positioned.fill(child: BrandBackground()),
+              Positioned.fill(
+                child: BrandBackground(backdrop: _backdrop(_route)),
+              ),
               if (landscape)
                 // Landscape game frame: top bar, then a fixed screen (the
                 // lobby, the category shelf) or a scrolling panel. Side
                 // padding keeps clear of camera cutouts.
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    padding.left + 16,
-                    padding.top + 8,
-                    padding.right + 16,
-                    0,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      GameHud(route: _route, tokens: _tokens),
-                      const SizedBox(height: 10),
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: motionFor(
-                            context,
-                            const Duration(milliseconds: 220),
-                          ),
-                          switchInCurve: Curves.easeOut,
-                          switchOutCurve: Curves.easeIn,
-                          layoutBuilder: (current, previous) => Stack(
-                            fit: StackFit.expand,
-                            children: [...previous, ?current],
-                          ),
-                          child: KeyedSubtree(
-                            key: ValueKey(_route),
-                            child: _landscapePage(padding.bottom),
-                          ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // The design's news strip, edge to edge.
+                    Padding(
+                      padding: EdgeInsets.only(top: padding.top),
+                      child: const NewsTicker(),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          padding.left + 16,
+                          8,
+                          padding.right + 16,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // The home carries its own logo, tokens and
+                            // language (the design's side panel); other
+                            // pages get the bar.
+                            if (_route != AppRoute.home) ...[
+                              GameHud(route: _route, tokens: _tokens),
+                              const SizedBox(height: 10),
+                            ] else
+                              const SizedBox(height: 6),
+                            Expanded(
+                              child: AnimatedSwitcher(
+                                duration: motionFor(
+                                  context,
+                                  const Duration(milliseconds: 220),
+                                ),
+                                switchInCurve: Curves.easeOut,
+                                switchOutCurve: Curves.easeIn,
+                                layoutBuilder: (current, previous) => Stack(
+                                  fit: StackFit.expand,
+                                  children: [...previous, ?current],
+                                ),
+                                child: KeyedSubtree(
+                                  key: ValueKey(_route),
+                                  child: _landscapePage(padding.bottom),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 )
               else ...[
                 // Portrait fallback (tablets that ignore the lock). The scroll

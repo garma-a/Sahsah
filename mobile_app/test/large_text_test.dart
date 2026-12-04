@@ -52,24 +52,25 @@ void main() {
       await pump(tester, size, Lang.ar);
       await everyBanner(tester);
 
-      await press(tester, RegExp('^ابدأ لعبة'));
+      await press(tester, RegExp('^العب!'));
       await pickBoard(tester);
       await press(tester, 'التالي');
-      await press(tester, 'ابدأ اللعبة');
+      await press(tester, 'افتح الغرفة');
       // The lobby: no players joined, so the game starts at once.
       await press(tester, 'ابدأ اللعبة');
       await press(tester, RegExp('باقي ٦ أسئلة'));
       await press(tester, RegExp('^سؤال ١،'));
       await press(tester, 'إظهار الإجابة');
       // The award button (name, then the points), not the score pill.
-      await press(tester, RegExp(r'^الفراعنة\n'));
+      await press(tester, RegExp('^الفراعنة، معاهم'));
+      await press(tester, 'أكّد');
       await tester.pump(const Duration(seconds: 5));
       await settle(tester);
       await press(tester, 'رجوع للوحة');
       await press(tester, 'أنهي اللعبة');
       await tester.tap(find.byKey(const ValueKey('confirm-ok')));
       await settle(tester);
-      expect(find.textContaining('كسبوا'), findsOneWidget);
+      expect(find.text('الفايز هو'), findsOneWidget);
       semantics.dispose();
     });
   }

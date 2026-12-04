@@ -195,6 +195,151 @@ class SahsahApi {
     PreviewSession.fromJson,
   );
 
+  /// The public site settings: the team's accounts, and which sign-in
+  /// the server runs (`preview` or `phone`, never both; ADR 0026).
+  Future<SiteSettings> site() async =>
+      _read(await _request('GET', '/v1/site'), SiteSettings.fromJson);
+
+  /// The live announcements, newest first (at most a handful).
+  Future<List<Announcement>> announcements(ContentLanguage language) async =>
+      _read(
+        await _request(
+          'GET',
+          '/v1/announcements',
+          query: {'language': language.name},
+        ),
+        (j) => [
+          for (final a in j['items'] as List)
+            Announcement.fromJson(a as Map<String, dynamic>),
+        ],
+      );
+
+  /// A published public page; 404 `NOT_FOUND` until staff publish it.
+  Future<PublicPage> page(PageSlug slug, ContentLanguage language) async =>
+      _read(
+        await _request(
+          'GET',
+          '/v1/pages/${slug.name}',
+          query: {'language': language.name},
+        ),
+        PublicPage.fromJson,
+      );
+
+  /// Sends a message to the team (a problem, feedback, or business).
+  /// [body] is a `ContactRequest`; signed in, it's linked to the account.
+  Future<ContactReceipt> sendContact(
+    Map<String, Object?> body,
+    String operationId, {
+    Auth auth = const NoAuth(),
+  }) async => _read(
+    await _request(
+      'POST',
+      '/v1/contact',
+      auth: auth,
+      operationId: operationId,
+      body: body,
+    ),
+    ContactReceipt.fromJson,
+  );
+
+  /// Sends a WhatsApp code to [phone] (E.164).
+  Future<SignInCode> sendSignInCode(String phone, String operationId) async =>
+      _read(
+        await _request(
+          'POST',
+          '/v1/sign-in/codes',
+          operationId: operationId,
+          body: {'phone': phone},
+        ),
+        SignInCode.fromJson,
+      );
+
+  /// Checks the [code] sent for [challengeId].
+  Future<SignInOutcome> verifySignInCode(
+    String challengeId,
+    String code,
+    String operationId,
+  ) async => _read(
+    await _request(
+      'POST',
+      '/v1/sign-in/verifications',
+      operationId: operationId,
+      body: {'challengeId': challengeId, 'code': code},
+    ),
+    SignInOutcome.fromJson,
+  );
+
+  /// Opens the account for a new number, with its [displayName].
+  Future<SignInOutcome> signUp(
+    String ticket,
+    String displayName,
+    String preferredLocale,
+    String operationId,
+  ) async => _read(
+    await _request(
+      'POST',
+      '/v1/sign-in/accounts',
+      operationId: operationId,
+      body: {
+        'signUpTicket': ticket,
+        'displayName': displayName,
+        'preferredLocale': preferredLocale,
+      },
+    ),
+    SignInOutcome.fromJson,
+  );
+
+  /// Trades the server's custom token for Firebase tokens (Firebase's REST
+  /// `signInWithCustomToken`; [apiKey] is the project's public web key).
+  Future<FirebaseTokens> firebaseSignIn(
+    String customToken,
+    String apiKey,
+  ) => _firebase(
+    'https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken',
+    apiKey,
+    {'token': customToken, 'returnSecureToken': true},
+    idToken: 'idToken',
+    refreshToken: 'refreshToken',
+    expiresIn: 'expiresIn',
+  );
+
+  /// The next hour's ID token. A 400 means the refresh token is dead.
+  Future<FirebaseTokens> firebaseRefresh(String refreshToken, String apiKey) =>
+      _firebase(
+        'https://securetoken.googleapis.com/v1/token',
+        apiKey,
+        {'grant_type': 'refresh_token', 'refresh_token': refreshToken},
+        idToken: 'id_token',
+        refreshToken: 'refresh_token',
+        expiresIn: 'expires_in',
+      );
+
+  Future<FirebaseTokens> _firebase(
+    String url,
+    String apiKey,
+    Object body, {
+    required String idToken,
+    required String refreshToken,
+    required String expiresIn,
+  }) async {
+    final json = await _request(
+      'POST',
+      '',
+      absolute: Uri.parse(url).replace(queryParameters: {'key': apiKey}),
+      body: body,
+    );
+    return _read(
+      json,
+      (j) => FirebaseTokens(
+        idToken: j[idToken] as String,
+        refreshToken: j[refreshToken] as String,
+        expiresAt: DateTime.now().add(
+          Duration(seconds: int.parse(j[expiresIn] as String)),
+        ),
+      ),
+    );
+  }
+
   // ---- Packs and rooms ---------------------------------------------------
 
   /// The first playable pack of [categoryId] this host hasn't played, or
@@ -508,10 +653,13 @@ class SahsahApi {
     Object? body,
     String? operationId,
     Map<String, String>? query,
+    Uri? absolute,
   }) async {
-    final uri = Uri.parse(
-      '$_baseUrl$path',
-    ).replace(queryParameters: query == null || query.isEmpty ? null : query);
+    final uri =
+        absolute ??
+        Uri.parse('$_baseUrl$path').replace(
+          queryParameters: query == null || query.isEmpty ? null : query,
+        );
     final request = http.Request(method, uri)
       ..headers['Accept'] = 'application/json, application/problem+json';
     if (auth.bearer case final bearer?) {

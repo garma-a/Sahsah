@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm";
 import * as s from "../../database/schema/index.js";
 import type { Tx } from "../platform/types.js";
+import { RETENTION_MS } from "../sign-in/proofs.js";
 
 // PostgreSQL wall-clock and calendar intervals must retain their database semantics.
 const wallClock = sql<string>`clock_timestamp()`;
@@ -207,4 +208,21 @@ export function purgeCandidates(db: Tx) {
     .orderBy(s.games.contentPurgeAfter, s.games.id)
     .for("update", { skipLocked: true })
     .limit(1);
+}
+
+export async function cleanSignIn(db: Tx) {
+  const receipts = s.signInReceipts;
+  await db.delete(receipts).where(inArray(receipts.operationId,
+    db.select({ id: receipts.operationId }).from(receipts)
+      .where(lte(receipts.expiresAt, sql`now()`))
+      .orderBy(receipts.expiresAt, receipts.operationId).limit(100)));
+
+  const c = s.phoneVerificationChallenges;
+  const finishedAt = sql<string>`coalesce(${c.consumedAt}, ${c.expiresAt})`;
+  await db.update(c).set({
+    phoneE164: null, otpMac: null, providerMessageId: null, redactedAt: wallClock,
+  }).where(inArray(c.id, db.select({ id: c.id }).from(c).where(and(
+    sql`${c.purpose} = 'sign_in'`, isNull(c.redactedAt),
+    lte(finishedAt, sql`now() - (${RETENTION_MS} * interval '1 millisecond')`),
+  )).orderBy(finishedAt, c.id).for("update", { skipLocked: true }).limit(100)));
 }

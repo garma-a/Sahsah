@@ -12,6 +12,8 @@ import { GameplayProblem, requireState } from "./problem.js";
 import type { VerifiedAccount } from "./ports.js";
 import type { Actor, Tx, Room } from "./types.js";
 
+export const accountIsBanned = sql<boolean>`EXISTS (SELECT 1 FROM account_bans b WHERE b.account_id = "accounts"."id" AND b.lifted_at IS NULL)`;
+
 @Injectable()
 export class GameplayIdentity {
   constructor(
@@ -93,7 +95,7 @@ export class GameplayIdentity {
       await this.database.db
         .select({
           account: s.accounts,
-          banned: sql<boolean>`EXISTS (SELECT 1 FROM account_bans b WHERE b.account_id = "accounts"."id" AND b.lifted_at IS NULL)`,
+          banned: accountIsBanned,
         })
         .from(s.accounts)
         .where(eq(s.accounts.id, account.accountId))

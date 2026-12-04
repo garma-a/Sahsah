@@ -1,5 +1,5 @@
 import { problemMessage } from "./problems";
-import type { Id, Language, ProblemBody } from "./types";
+import type { Id, IdentityMode, Language, ProblemBody } from "./types";
 
 /** The UI is Arabic only; the parameter is wired through so a later toggle needs no API change. */
 export const LANGUAGE: Language = "ar";
@@ -13,16 +13,26 @@ const apiBase = (configuredApi || "http://localhost:3001/api").replace(/\/$/, ""
 export const API_V1 = `${apiBase}/v1`;
 export const REALTIME_URL = `${API_V1.replace(/^http/, "ws")}/realtime`;
 
+export type AccountProof = { credential: string } | { getToken: (forceRefresh?: boolean) => Promise<string> };
+
 export type Auth =
   | { kind: "none" }
-  | { kind: "account"; credential: string }
+  | ({ kind: "account" } & AccountProof)
   | { kind: "guest"; membershipId: Id; secret: string }
-  | { kind: "host"; credential: string; controlSecret: string; generation: string };
+  | ({ kind: "host"; controlSecret: string; generation: string } & AccountProof);
 
-export function bearer(auth: Auth): string | undefined {
-  if (auth.kind === "account" || auth.kind === "host") return `Bearer ${auth.credential}`;
+export async function bearer(auth: Auth, forceRefresh = false): Promise<string | undefined> {
+  if (auth.kind === "account" || auth.kind === "host") {
+    const token = "credential" in auth ? auth.credential : await auth.getToken(forceRefresh);
+    return `Bearer ${token}`;
+  }
   if (auth.kind === "guest") return `Bearer g.${auth.membershipId}.${auth.secret}`;
   return undefined;
+}
+
+let identityMode: IdentityMode | undefined;
+export function setApiIdentityMode(mode: IdentityMode) {
+  identityMode = mode;
 }
 
 export class ApiError extends Error {
@@ -31,7 +41,7 @@ export class ApiError extends Error {
   readonly body?: ProblemBody;
   readonly retryAfter?: number;
   constructor(status: number, code: string, body?: ProblemBody, retryAfter?: number) {
-    super(problemMessage(code, status));
+    super(problemMessage(code, status, identityMode, body?.attemptsRemaining));
     this.status = status;
     this.code = code;
     this.body = body;
@@ -49,10 +59,10 @@ type RequestOptions = {
   signal?: AbortSignal;
 };
 
-function headers(options: RequestOptions): Headers {
+async function headers(options: RequestOptions): Promise<Headers> {
   const result = new Headers({ Accept: "application/json, application/problem+json" });
   const auth = options.auth ?? { kind: "none" };
-  const authorization = bearer(auth);
+  const authorization = await bearer(auth);
   if (authorization) result.set("Authorization", authorization);
   if (auth.kind === "host") {
     result.set("X-Control-Secret", auth.controlSecret);
@@ -70,11 +80,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
   const timeout = AbortSignal.timeout(15000);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const requestHeaders = await headers(options);
   let response: Response;
   try {
     response = await fetch(url, {
       method: options.method ?? "GET",
-      headers: headers(options),
+      headers: requestHeaders,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal,
       cache: "no-store",
