@@ -85,6 +85,26 @@ class MorePage extends StatelessWidget {
             ),
             onTap: () => nav.go(AppRoute.business),
           ),
+          _Row(
+            icon: LucideIcons.circleHelp,
+            title: lang.t('أسئلة بتتكرر', 'As2ela betetkarrar'),
+            onTap: () => nav.go(AppRoute.faq),
+          ),
+        ],
+      ),
+      _GroupTitle(lang.t('القانوني', 'El Qanouny')),
+      _Group(
+        children: [
+          _Row(
+            icon: LucideIcons.shieldCheck,
+            title: lang.t('سياسة الخصوصية', 'Seyaset el khososeya'),
+            onTap: () => nav.go(AppRoute.privacy),
+          ),
+          _Row(
+            icon: LucideIcons.scrollText,
+            title: lang.t('الشروط والأحكام', 'El shoroot wel a7kam'),
+            onTap: () => nav.go(AppRoute.terms),
+          ),
         ],
       ),
     ];
@@ -104,6 +124,16 @@ class MorePage extends StatelessWidget {
           'نكون الأرشيف الحي للثقافة المصرية: المكان اللي معرفة كل جيل بتفضل فيه عايشة ومتشاركة ومتحتفل بيها… سؤال ورا سؤال.',
           'Nekoon el arsheef el 7ay lel sa2afa el masreya: el makan elly ma3refet kol geel btefdal feeh 3aysha w metsharka w met7tefel beeha… so2al wara so2al.',
         ),
+      ),
+      const SizedBox(height: 12),
+      _Group(
+        children: [
+          _Row(
+            icon: LucideIcons.bookOpen,
+            title: lang.t('القصة كاملة', 'El 2esa kamla'),
+            onTap: () => nav.go(AppRoute.about),
+          ),
+        ],
       ),
       const SizedBox(height: 28),
       // The team's accounts as the site lists them; none until it loads.

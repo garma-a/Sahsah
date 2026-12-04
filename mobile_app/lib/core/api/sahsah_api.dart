@@ -200,6 +200,31 @@ class SahsahApi {
   Future<SiteSettings> site() async =>
       _read(await _request('GET', '/v1/site'), SiteSettings.fromJson);
 
+  /// The live announcements, newest first (at most a handful).
+  Future<List<Announcement>> announcements(ContentLanguage language) async =>
+      _read(
+        await _request(
+          'GET',
+          '/v1/announcements',
+          query: {'language': language.name},
+        ),
+        (j) => [
+          for (final a in j['items'] as List)
+            Announcement.fromJson(a as Map<String, dynamic>),
+        ],
+      );
+
+  /// A published public page; 404 `NOT_FOUND` until staff publish it.
+  Future<PublicPage> page(PageSlug slug, ContentLanguage language) async =>
+      _read(
+        await _request(
+          'GET',
+          '/v1/pages/${slug.name}',
+          query: {'language': language.name},
+        ),
+        PublicPage.fromJson,
+      );
+
   /// Sends a message to the team (a problem, feedback, or business).
   /// [body] is a `ContactRequest`; signed in, it's linked to the account.
   Future<ContactReceipt> sendContact(

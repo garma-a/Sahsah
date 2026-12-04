@@ -434,6 +434,8 @@ void runPromo(BuildContext context, Promo promo) {
       nav.go(AppRoute.play);
     case PromoAction.howTo:
       _showHowTo(context);
+    case PromoAction.link:
+      if (promo.url case final url?) openExternal(url);
   }
 }
 
