@@ -1,24 +1,42 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { getSiteSettings } from "@/lib/api/endpoints";
 import type { SiteSettings } from "@/lib/api/types";
 
-let shared: Promise<SiteSettings> | undefined;
+type SiteState = { status: "loading" } | { status: "ready"; settings: SiteSettings } | { status: "error" };
+const initial: SiteState = { status: "loading" };
+let state: SiteState = initial;
+let pending: Promise<void> | undefined;
+const listeners = new Set<() => void>();
 
-/** The footer's settings: one request per page load however many components ask. A failure leaves the footer with its fixed links. */
+function update(next: SiteState) {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function loadSiteSettings() {
+  if (pending || state.status === "ready") return;
+  update(initial);
+  pending = getSiteSettings()
+    .then((settings) => update({ status: "ready", settings }))
+    .catch(() => update({ status: "error" }))
+    .finally(() => { pending = undefined; });
+}
+
+/** One discovery request shared by the site chrome and identity entry points. */
+export function useSiteSettingsState() {
+  const site = useSyncExternalStore(subscribe, () => state, () => initial);
+  useEffect(() => { loadSiteSettings(); }, []);
+  return site;
+}
+
 export function useSiteSettings(): SiteSettings | null {
-  const [settings, setSettings] = useState<SiteSettings | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    shared ??= getSiteSettings().catch((error: unknown) => {
-      shared = undefined;
-      throw error;
-    });
-    shared.then((value) => !cancelled && setSettings(value)).catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return settings;
+  const site = useSiteSettingsState();
+  return site.status === "ready" ? site.settings : null;
 }

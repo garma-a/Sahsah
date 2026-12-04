@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import Cover from "@/components/brand/cover";
 import Backdrop from "@/components/brand/backdrop";
 import Bulbs from "@/components/brand/bulbs";
@@ -20,6 +20,9 @@ import { createRoom, firstFreshPack, hasPlayablePack } from "@/lib/api/endpoints
 import { messageOf, requireField } from "@/lib/api/errors";
 import { isIdentityRejected } from "@/lib/api/problems";
 import type { Selection } from "@/lib/api/types";
+import { accountAuth, playerIdentity, usePlayerIdentity } from "@/lib/player-identity";
+import { currentPath, signInHref } from "@/lib/safe-link";
+import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { formatDigits } from "@/lib/format";
 import { newOperationId, newSecret } from "@/lib/ids";
 import { useCategories } from "@/lib/use-categories";
@@ -40,7 +43,14 @@ export default function TeamSetup() {
   const identityReady = useIdentity((s) => s.hydrated);
   const draftReady = useDraft((s) => s.hydrated);
   const hydrated = identityReady && draftReady;
-  const host = useIdentity((s) => s.host);
+  const host = usePlayerIdentity();
+  const site = useSiteSettingsState();
+  const mode = site.status === "ready" ? site.settings.identityMode : undefined;
+  const accountReady = useIdentity((s) => s.accountReady);
+
+  useEffect(() => {
+    if (mode === "phone" && hydrated && accountReady && !host) router.replace(signInHref(currentPath()));
+  }, [mode, hydrated, accountReady, host, router]);
   const selected = useDraft((s) => s.selected);
   const teamNames = useDraft((s) => s.teamNames);
   const ids = { one: useId(), two: useId() };
@@ -63,9 +73,9 @@ export default function TeamSetup() {
       setProblem({ kind: "message", text: "الفريقين لازم يكون ليهم اسمين مختلفين." });
       return;
     }
-    const current = identity.getState().host;
+    const current = playerIdentity(identity.getState(), mode);
     if (!current) return;
-    const auth = { kind: "account" as const, credential: current.credential };
+    const auth = accountAuth(current);
     setBusy(true);
     setProblem(null);
     try {
@@ -110,7 +120,7 @@ export default function TeamSetup() {
       router.replace(`/room/${receipt.roomId}`);
     } catch (cause) {
       if (cause instanceof ApiError) {
-        if (isIdentityRejected(cause.code) && cause.status === 401) identity.getState().setHost(null);
+        if (mode === "preview" && isIdentityRejected(cause.code) && cause.status === 401) identity.getState().setHost(null);
         else if (cause.code === "ROOM_ALREADY_OPEN" && cause.body?.existingRoomId)
           setProblem({ kind: "open-room", roomId: cause.body.existingRoomId });
         else setProblem({ kind: "message", text: cause.message });
@@ -125,7 +135,13 @@ export default function TeamSetup() {
     router.push("/");
   }
 
-  if (!hydrated) return <Shell><p role="status" className="py-24 text-center font-heading text-3xl">ثانية…</p></Shell>;
+  if (site.status === "error") {
+    return <Shell><StatusCard title="مقدرناش نحمّل إعدادات تسجيل الدخول">
+      <Button onClick={loadSiteSettings}>جرّب تاني</Button>
+    </StatusCard></Shell>;
+  }
+
+  if (!hydrated || !mode || (mode === "phone" && (!accountReady || !host))) return <Shell><p role="status" className="py-24 text-center font-heading text-3xl">ثانية…</p></Shell>;
 
   if (selected.length !== BOARD_SIZE) {
     return (
