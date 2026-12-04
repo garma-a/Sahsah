@@ -3,11 +3,29 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
+import { readAdminConfig } from "../dist/admin/config.js";
 import { cluster } from "./database/cluster.mjs";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 const SECRET = "test-only-session-secret-with-at-least-32-characters";
 const BOOTSTRAP = { email: "owner@example.test", password: "owner-password-123" };
+
+test("staff pack previews require an explicit HTTPS website origin in production", () => {
+  const env = { DATABASE_URL: "postgresql://sahsah_app@localhost/test", ADMIN_SESSION_SECRET: SECRET };
+  for (const NODE_ENV of ["development", "test"]) {
+    assert.equal(readAdminConfig({ ...env, NODE_ENV }).websiteBaseUrl, "http://localhost:3000");
+  }
+
+  const prod = { ...env, NODE_ENV: "production" };
+  for (const url of [
+    undefined, " ", "http://website.example", "https:website.example",
+    "https://website.example/path", "https://website.example/?query",
+    "https://website.example/#fragment", "https://user:password@website.example",
+  ]) {
+    assert.throws(() => readAdminConfig({ ...prod, ADMIN_WEBSITE_BASE_URL: url }), /ADMIN_WEBSITE_BASE_URL/);
+  }
+  assert.equal(readAdminConfig({ ...prod, ADMIN_WEBSITE_BASE_URL: " https://website.example/ " }).websiteBaseUrl, "https://website.example");
+});
 
 async function setup(t, name) {
   const cleanup = [];

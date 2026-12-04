@@ -94,7 +94,7 @@ The staff dashboard is a separate entrypoint of this package (`src/admin/`, ADR 
 
 Staff sign in with `staff_accounts` (scrypt hashes) and sessions live in `staff_sessions` (the cookie's session id is stored hashed), so they survive the service sleeping. Set `ADMIN_SESSION_SECRET` (32+ characters); `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` (12+ characters) create the first Super Admin only while no staff account exists. Super Admins add, deactivate, reactivate and change roles of staff and reset passwords (a temporary password is shown once); deactivating or re-roling an account ends its sessions. Every staff change writes a `staff_audit_events` row in the same transaction, and the audit log page reads them. Cookies are HttpOnly, SameSite=Lax, scoped to `/admin` and Secure in production; set `TRUSTED_PROXY_HOPS` behind a proxy. The admin database pool is small (`ADMIN_DATABASE_POOL_MAX`, default 3).
 
-Set `ADMIN_WEBSITE_BASE_URL` to the public website origin for staff pack preview links. It defaults to `http://localhost:3000` for local work. The preview grant expires after 30 minutes.
+Set `ADMIN_WEBSITE_BASE_URL` to an explicit HTTPS website origin in production for staff pack preview links. Development and tests default to `http://localhost:3000`. The preview grant expires after 30 minutes.
 
 Database adapters/resources for content, players, shop and messages arrive in later releases.
 

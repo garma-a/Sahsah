@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/preview/:token",
+        source: "/preview",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/preview/:token",
+        source: "/preview",
         has: [{ type: "query", key: "frame", value: "phone|desktop" }],
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },

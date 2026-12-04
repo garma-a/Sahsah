@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, SerializeOptions, StandardSchemaSerializerInterceptor, UseFilters, UseInterceptors } from "@nestjs/common";
+import { Controller, Get, Headers, Query, SerializeOptions, StandardSchemaSerializerInterceptor, UseFilters, UseInterceptors } from "@nestjs/common";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { DatabaseService } from "../../database/database.module.js";
 import * as s from "../../database/schema/index.js";
@@ -8,20 +8,20 @@ import { answerView, hintStages, points, pointSettings, questionView, ref, setti
 import { readSnapshot } from "../games/rules/composed-format.js";
 import { questionContentIssues } from "../games/rules/question-content.js";
 import { freshTime, iso } from "../platform/clock.js";
-import { GameplayHttpInterceptor } from "../platform/http.js";
+import { GameplayHttpInterceptor, PREVIEW_TOKEN_HEADER } from "../platform/http.js";
 import { GameplayProblemFilter, requireState } from "../platform/problem.js";
 import { GameplayRuntime } from "../platform/runtime.js";
 import { packPreviewTokenHash } from "./token.js";
 
-@Controller("v1/content-previews")
+@Controller("v1")
 @UseFilters(GameplayProblemFilter)
 @UseInterceptors(GameplayHttpInterceptor, StandardSchemaSerializerInterceptor)
 export class ContentPreviewController {
   constructor(private readonly database: DatabaseService, private readonly runtime: GameplayRuntime) {}
 
-  @Get(":token")
+  @Get("content-previews")
   @SerializeOptions({ schema: schemas.ContentPreview })
-  async get(@Param("token") token: string, @Query() query: unknown) {
+  async get(@Headers(PREVIEW_TOKEN_HEADER) token: unknown, @Query() query: unknown) {
     input("ContentPreviewQuery", query);
     requireState(validator("ContentPreviewToken")(token), "PACK_PREVIEW_UNAVAILABLE", 404);
 

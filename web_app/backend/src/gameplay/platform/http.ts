@@ -9,6 +9,7 @@ import { GameplayRates, sourceKey } from "./rates.js";
 import { requireState, sendProblem } from "./problem.js";
 
 export const REPEAT_CONSENT_HEADER = "X-Sahsah-Repeat-Consent";
+export const PREVIEW_TOKEN_HEADER = "X-Preview-Token";
 
 /** Number of platform proxies in front of the API; 0 trusts no forwarded address. */
 export function trustedProxyHops(env: NodeJS.ProcessEnv) {
@@ -129,7 +130,7 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       path.endsWith("/v1/site") ||
       path.endsWith("/v1/contact") ||
       path.endsWith("/gameplay/availability") ||
-      (req.method === "GET" && path.startsWith("/api/v1/content-previews/")) ||
+      (req.method === "GET" && /^\/api\/v1\/content-previews\/?$/.test(path)) ||
       // ADR 0019: the card's code is its own credential; still rate limited per address.
       (req.method === "GET" && path.endsWith("/charades-card")) ||
       (invitation && req.method === "GET");

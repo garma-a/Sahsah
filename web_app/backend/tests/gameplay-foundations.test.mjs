@@ -33,10 +33,11 @@ test("structured log serializers omit private payloads and error messages", () =
   const secret = "never-record-this-private-value";
   const error = new Error(secret);
   withContext("platform.logging.test", () => logger.error({
-    req: { headers: { authorization: secret, "x-guest-proof": secret }, body: { passcode: secret } },
+    req: { headers: { authorization: secret, "x-guest-proof": secret, "x-preview-token": secret }, body: { passcode: secret } },
     res: { headers: { location: secret } }, body: { invitationCode: secret },
     authorization: secret, credential: secret, secret, passcode: secret,
     invitationCode: secret, phoneE164: secret, url: secret, err: error,
+    "X-Preview-Token": secret, "x-preview-token": secret,
   }), { requestId: "test-request" });
   assert.equal(captured.includes(secret), false);
   const record = JSON.parse(captured);
@@ -118,7 +119,7 @@ test("HTTP logging correlates requests while omitting paths, credentials and bod
     try {
       const response = await fetch(base + "/rooms/654321?url=private-signed-url", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Request-Id": "0b7d2f8e-6c1a-4f3e-9d2b-5a8c7e6f1d21", Authorization: "Bearer private-bearer", "X-Guest-Proof": "private-guest", "X-Control-Secret": "private-controller" },
+        headers: { "Content-Type": "application/json", "X-Request-Id": "0b7d2f8e-6c1a-4f3e-9d2b-5a8c7e6f1d21", Authorization: "Bearer private-bearer", "X-Guest-Proof": "private-guest", "X-Control-Secret": "private-controller", "X-Preview-Token": "private-preview-header" },
         body: JSON.stringify({ credential: "private-preview", passcode: "private-passcode", phone: "+201234567890", url: "private-signed-url" }),
       });
       assert.equal(response.headers.get("x-request-id"), "0b7d2f8e-6c1a-4f3e-9d2b-5a8c7e6f1d21");
@@ -129,7 +130,7 @@ test("HTTP logging correlates requests while omitting paths, credentials and bod
     } finally { await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); }
   `;
   const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", source], { env, timeout: 30000 });
-  for (const privateValue of ["654321", "private-signed-url", "private-bearer", "private-guest", "private-controller", "private-preview", "private-passcode", "+201234567890", "private-key", "private-signature"]) {
+  for (const privateValue of ["654321", "private-signed-url", "private-bearer", "private-guest", "private-controller", "private-preview", "private-preview-header", "private-passcode", "+201234567890", "private-key", "private-signature"]) {
     assert.equal(stdout.includes(privateValue), false, privateValue);
   }
   const records = stdout.trim().split("\n").map((line) => JSON.parse(line));

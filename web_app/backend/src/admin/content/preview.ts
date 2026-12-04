@@ -21,6 +21,7 @@ export async function createPackPreview(
   // interrupted request recover the URL from its audit receipt without storing the token.
   const tokenFor = (id: string) =>
     createHmac("sha256", config.sessionSecret).update(`${ACTION}:${id}`).digest("base64url");
+  const linkFor = (token: string) => ({ url: new URL(`/preview#${token}`, config.websiteBaseUrl).href });
 
   const grantId = randomUUID();
   const token = tokenFor(grantId);
@@ -36,7 +37,7 @@ export async function createPackPreview(
       staffAccountId: actorId,
       expiresAt: sql`now() + interval '30 minutes'`,
     });
-    return { url: new URL(`/preview/${token}`, config.websiteBaseUrl).href };
+    return linkFor(token);
   });
   if ("url" in issued) return issued;
 
@@ -54,5 +55,5 @@ export async function createPackPreview(
   const replayToken = tokenFor(grant.id);
   if (!packPreviewTokenHash(replayToken).equals(grant.hash))
     throw new StaffError("preview_replay_unavailable", 409);
-  return { url: new URL(`/preview/${replayToken}`, config.websiteBaseUrl).href };
+  return linkFor(replayToken);
 }

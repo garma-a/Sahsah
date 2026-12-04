@@ -7,8 +7,8 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default async function Page({ params, searchParams }: PageProps<"/preview/[token]">) {
-  const [{ token }, { frame }] = await Promise.all([params, searchParams]);
+export default async function Page({ searchParams }: PageProps<"/preview">) {
+  const { frame } = await searchParams;
   if (frame === "phone" || frame === "desktop") return <PackPreviewFrame />;
-  return <PackPreview token={token} />;
+  return <PackPreview />;
 }

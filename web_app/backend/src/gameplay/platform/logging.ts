@@ -164,6 +164,8 @@ export function loggerOptions(): LoggerOptions {
         "signedUrl",
         '["x-guest-proof"]',
         '["x-control-secret"]',
+        '["x-preview-token"]',
+        '["X-Preview-Token"]',
         "*.authorization",
         "*.credential",
         "*.secret",

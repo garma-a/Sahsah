@@ -38,7 +38,7 @@ test("Nest route, status, request and response contracts match the reviewed Open
     [GameplayController, ""],
     [SignInController, ""],
     [AccountProfileController, "accounts/"],
-    [ContentPreviewController, "content-previews/"],
+    [ContentPreviewController, ""],
   ];
   for (const [controller, prefix] of controllers) {
     for (const name of Object.getOwnPropertyNames(controller.prototype)) {

@@ -10,7 +10,7 @@ import RoomShell from "@/components/room/room-shell";
 import Scoreboard from "@/components/room/scoreboard";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
-import { request } from "@/lib/api/client";
+import { ApiError, request } from "@/lib/api/client";
 import { messageOf } from "@/lib/api/errors";
 import { problemMessage } from "@/lib/api/problems";
 import type { ContentPreview, ContentPreviewSlot, ContentPreviewStep, Team } from "@/lib/api/types";
@@ -62,7 +62,8 @@ function stepLabel(kind: ContentPreviewStep["kind"], index: number) {
   }
 }
 
-export function PackPreview({ token }: { token: string }) {
+export function PackPreview() {
+  const previewToken = useRef<string>(undefined);
   const [state, setState] = useState<{ preview?: ContentPreview; problem?: string }>({});
   const [reload, setReload] = useState(0);
   const [selection, setSelection] = useState(BOARD);
@@ -70,11 +71,22 @@ export function PackPreview({ token }: { token: string }) {
   const retry = () => setReload((count) => count + 1);
 
   useEffect(() => {
+    // Keep the grant in memory for retries and media renewal after clearing the address bar.
+    if (previewToken.current === undefined) {
+      const { hash, pathname, search } = window.location;
+      previewToken.current = hash.slice(1);
+      if (hash) window.history.replaceState(null, "", pathname + search);
+    }
+    const token = previewToken.current;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
-        const preview = await request<ContentPreview>(`/content-previews/${encodeURIComponent(token)}`, { signal: controller.signal });
+        if (!token) throw new ApiError(404, "PACK_PREVIEW_UNAVAILABLE");
+        const preview = await request<ContentPreview>("/content-previews", {
+          headers: { "X-Preview-Token": token },
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         setState({ preview });
         const now = Date.parse(preview.serverTime);
@@ -94,7 +106,7 @@ export function PackPreview({ token }: { token: string }) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [token, reload]);
+  }, [reload]);
 
   const { preview, problem } = state;
   const steps = stepsFor(preview?.slots[selection.slot - 1]);
@@ -150,8 +162,8 @@ export function PackPreview({ token }: { token: string }) {
           </div>
         ) : preview ? (
           <div className={view === "both" ? "grid grid-cols-[932fr_1440fr] items-start gap-2 sm:gap-4" : "grid justify-items-center"}>
-            {view !== "desktop" && <DeviceFrame device="phone" token={token} preview={preview} selection={active} onSelect={setSelection} onRetry={retry} />}
-            {view !== "phone" && <DeviceFrame device="desktop" token={token} preview={preview} selection={active} onSelect={setSelection} onRetry={retry} />}
+            {view !== "desktop" && <DeviceFrame device="phone" preview={preview} selection={active} onSelect={setSelection} onRetry={retry} />}
+            {view !== "phone" && <DeviceFrame device="desktop" preview={preview} selection={active} onSelect={setSelection} onRetry={retry} />}
           </div>
         ) : <p role="status" className="font-bold">بنحمّل المعاينة…</p>}
       </div>
@@ -159,9 +171,8 @@ export function PackPreview({ token }: { token: string }) {
   );
 }
 
-function DeviceFrame({ device, token, preview, selection, onSelect, onRetry }: {
+function DeviceFrame({ device, preview, selection, onSelect, onRetry }: {
   device: Device;
-  token: string;
   preview: ContentPreview;
   selection: Selection;
   onSelect: (value: Selection) => void;
@@ -202,7 +213,7 @@ function DeviceFrame({ device, token, preview, selection, onSelect, onRetry }: {
     <figure className="min-w-0 w-full" style={{ maxWidth: width }}>
       <figcaption className="mb-1 font-extrabold">{name}</figcaption>
       <div ref={viewport} className="relative overflow-hidden rounded-panel bg-navy ring-2 ring-navy sm:ring-[3px]" style={{ aspectRatio: `${width} / ${height}` }}>
-        <iframe ref={frame} title={`معاينة ${name}`} src={`/preview/${encodeURIComponent(token)}?frame=${device}`}
+        <iframe ref={frame} title={`معاينة ${name}`} src={`/preview?frame=${device}`}
           width={width} height={height} referrerPolicy="no-referrer" className="absolute left-0 top-0 origin-top-left max-w-none"
           style={{ transform: "scale(var(--preview-scale, 0))" }} />
       </div>

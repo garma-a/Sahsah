@@ -8,7 +8,7 @@ import FullscreenToggle from "@/components/ui/fullscreen-toggle";
 export default function SiteRuntime({ analyticsToken }: { analyticsToken?: string }) {
   const pathname = usePathname();
   // Preview links carry a credential and should never reach the analytics beacon.
-  if (pathname.startsWith("/preview/")) return null;
+  if (pathname === "/preview" || pathname.startsWith("/preview/")) return null;
   return (
     <>
       <SessionKeeper />

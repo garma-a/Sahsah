@@ -417,8 +417,10 @@ test("an Editor can issue and replay expiring pack previews without gameplay wri
   assert.deepEqual(replayed, issued);
   const url = new URL(issued.body.url);
   assert.equal(url.origin, "http://localhost:3000");
-  assert.match(url.pathname, /^\/preview\/[A-Za-z0-9_-]{43}$/);
-  const token = url.pathname.split("/").at(-1);
+  assert.ok(url.pathname === "/preview", "the preview link uses the fixed path");
+  assert.equal(url.search, "");
+  assert.ok(/^#[A-Za-z0-9_-]{43}$/.test(url.hash), "the grant is in the fragment");
+  const token = url.hash.slice(1);
   const audit = await owner.query(`
     SELECT a.action_code, a.details, a.target_key, g.token_hash,
            EXTRACT(epoch FROM g.expires_at-g.created_at)::int AS ttl
@@ -440,12 +442,30 @@ test("an Editor can issue and replay expiring pack previews without gameplay wri
   } });
   await app.listen(0, "127.0.0.1");
   const base = `${await app.getUrl()}/api/v1/content-previews`;
-  const readPreview = async (key = token) => {
-    const res = await fetch(`${base}/${key}`);
+  const preflight = await fetch(base, { method: "OPTIONS", headers: {
+    Origin: "http://localhost:3000",
+    "Access-Control-Request-Method": "GET",
+    "Access-Control-Request-Headers": "x-preview-token",
+  } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "http://localhost:3000");
+  assert.ok(preflight.headers.get("Access-Control-Allow-Headers")?.toLowerCase().split(/,\s*/).includes("x-preview-token"));
+  const readPreview = async (key, path = base) => {
+    const res = await fetch(path, key === undefined ? undefined : { headers: { "X-Preview-Token": key } });
     assert.equal(res.headers.get("Cache-Control"), "private, no-store");
     return { status: res.status, body: await res.json() };
   };
-  const draft = await readPreview();
+  const unavailable = async (key) => {
+    const response = await readPreview(key);
+    assert.equal(response.status, 404);
+    assert.equal(response.body.code, "PACK_PREVIEW_UNAVAILABLE");
+  };
+  await unavailable();
+  await unavailable("malformed");
+  await unavailable(randomBytes(32).toString("base64url"));
+  assert.equal((await fetch(`${base}/${token}`, { headers: { "X-Preview-Token": token } })).status, 404);
+  assert.equal((await readPreview(token, `${base}?unexpected=1`)).status, 400);
+  const draft = await readPreview(token);
   assert.equal(draft.status, 200, JSON.stringify(draft.body));
   assert.deepEqual(draft.body.slots.map(({ question }) => question), Array(6).fill(null));
 
@@ -468,11 +488,12 @@ test("an Editor can issue and replay expiring pack previews without gameplay wri
   const cover = await c.upload({ op: "category.cover", id: category.id }, png(400, 500), "cover.png");
   assert.equal(cover.status, 200);
   assert.equal((await c.post({ op: "pack.publish", id: pack.id })).status, 200);
-  assert.equal((await readPreview()).status, 200);
+  assert.equal((await readPreview(token)).status, 200);
   assert.equal((await c.post({ op: "pack.archive", id: pack.id })).status, 200);
   const archived = await c.post(intent);
   assert.equal(archived.status, 200);
-  const result = await readPreview(new URL(archived.body.url).pathname.split("/").at(-1));
+  const archivedToken = new URL(archived.body.url).hash.slice(1);
+  const result = await readPreview(archivedToken);
   assert.equal(result.status, 200, JSON.stringify(result.body));
   assert.equal(result.body.category.name, "أفلام");
   assert.match(result.body.category.coverUrl, /\/public\/covers\//);
@@ -493,14 +514,11 @@ test("an Editor can issue and replay expiring pack previews without gameplay wri
   }
   assert.equal(steps[3][0].question.cardUrl, result.body.links.find(({ ref }) => ref.questionPosition === 4 && ref.role === "prompt_image").url);
 
-  assert.equal((await fetch(base)).status, 404);
-  assert.equal((await fetch(`${base}/${token}?unexpected=1`)).status, 400);
-  assert.equal((await readPreview(randomBytes(32).toString("base64url"))).body.code, "PACK_PREVIEW_UNAVAILABLE");
   await owner.query("UPDATE pack_preview_grants SET created_at=now()-interval '31 minutes', expires_at=now()-interval '1 minute' WHERE token_hash=$1", [audit.rows[0].token_hash]);
-  assert.equal((await readPreview()).body.code, "PACK_PREVIEW_UNAVAILABLE");
+  await unavailable(token);
   assert.equal((await c.post(intent, requestKey)).body.error, "preview_replay_unavailable");
   await owner.query("UPDATE staff_accounts SET is_active=false WHERE normalized_email=$1", [EMAIL]);
-  assert.equal((await readPreview(new URL(archived.body.url).pathname.split("/").at(-1))).body.code, "PACK_PREVIEW_UNAVAILABLE");
+  await unavailable(archivedToken);
 
   for (const table of ["rooms", "games", "token_ledger_entries", "account_question_exposures", "account_pack_completions", "outbox_events"]) {
     assert.equal((await owner.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n, 0, table);

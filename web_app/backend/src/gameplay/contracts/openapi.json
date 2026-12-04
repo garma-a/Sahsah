@@ -3115,7 +3115,7 @@
         }
       }
     },
-    "/content-previews/{token}": {
+    "/content-previews": {
       "get": {
         "operationId": "getContentPreview",
         "summary": "Read a staff pack preview by its expiring grant",
@@ -3125,8 +3125,8 @@
         "security": [],
         "parameters": [
           {
-            "name": "token",
-            "in": "path",
+            "name": "X-Preview-Token",
+            "in": "header",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ContentPreviewToken"
