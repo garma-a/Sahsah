@@ -340,6 +340,7 @@ export type FaqItem = { question: string; answer: string };
 export type PublicPage = { slug: PublicPageSlug; title: string; body?: string; items?: FaqItem[]; updatedAt: string };
 export type SiteSettings = {
   identityMode: IdentityMode;
+  repeatConsent?: boolean;
   logoUrl?: string;
   logoWidth?: number;
   logoHeight?: number;

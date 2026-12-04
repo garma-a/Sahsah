@@ -10841,10 +10841,15 @@
               "preview",
               "phone"
             ]
+          },
+          "repeatConsent": {
+            "type": "boolean",
+            "description": "Whether this API accepts X-Sahsah-Repeat-Consent on room creation and game start."
           }
         },
         "required": [
-          "identityMode"
+          "identityMode",
+          "repeatConsent"
         ],
         "description": "Public site settings and the active identity mode."
       },

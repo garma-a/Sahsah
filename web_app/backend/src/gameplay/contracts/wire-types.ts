@@ -175,7 +175,7 @@ export interface WireTypes {
   AnnouncementList: ({ "items": (((WireTypes["Announcement"]))[]) });
   FaqItem: ({ "question": (string); "answer": (string) });
   PublicPage: ({ "slug": ("about" | "privacy" | "terms" | "faq"); "title": (string); "body"?: (string); "items"?: (((WireTypes["FaqItem"]))[]); "updatedAt": (string) });
-  SiteSettings: ({ "logoUrl"?: (string); "logoWidth"?: (number); "logoHeight"?: (number); "supportPhone"?: (string); "whatsapp"?: (string); "supportEmail"?: (string); "facebookUrl"?: (string); "instagramUrl"?: (string); "tiktokUrl"?: (string); "identityMode": ("preview" | "phone") });
+  SiteSettings: ({ "logoUrl"?: (string); "logoWidth"?: (number); "logoHeight"?: (number); "supportPhone"?: (string); "whatsapp"?: (string); "supportEmail"?: (string); "facebookUrl"?: (string); "instagramUrl"?: (string); "tiktokUrl"?: (string); "identityMode": ("preview" | "phone"); "repeatConsent": (boolean) });
   ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account"); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
   ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer"); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
   ContactExperience: ({ "kind": ("experience"); "rating"?: (number); "message"?: (string); "email"?: (string); "name"?: (string); "website"?: (string) }) & (((({ "rating": unknown })) | (({ "message": unknown }))));
