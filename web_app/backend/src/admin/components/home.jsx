@@ -46,7 +46,7 @@ const Bars = ({ title, rows, color }) => {
 };
 
 const Home = () => {
-  const { email, role } = useSelector((state) => state.session) ?? {};
+  const { email, title } = useSelector((state) => state.session) ?? {};
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -86,7 +86,7 @@ const Home = () => {
       <Box flex style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div>
           <H3 style={{ marginBottom: 0 }}>Home</H3>
-          <Text color="grey60">Signed in as {email} ({role === "super_admin" ? "Super Admin" : "Admin"}).{data ? ` Figures for ${data.cairoDate} (Cairo time).` : ""}</Text>
+          <Text color="grey60">Signed in as {email} ({title}).{data ? ` Figures for ${data.cairoDate} (Cairo time).` : ""}</Text>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {data && <span style={{ color: colors.muted, fontSize: 13, whiteSpace: "nowrap" }} aria-live="off">Updated {ageLabel} ago</span>}
@@ -101,6 +101,7 @@ const Home = () => {
           <div className="sahsah-home-grid" style={grid}>
             {QUEUES.map((queue) => {
               const count = data.queues[queue.key];
+              if (count === undefined) return null;
               return (
                 <a key={queue.key} href={queue.to} data-queue={queue.key} onClick={(e) => { e.preventDefault(); navigate(queue.to); }}
                   style={{ ...card, textDecoration: "none", color: "inherit", borderColor: count > 0 ? colors.gold : colors.line, borderWidth: count > 0 ? 2 : 1 }}>
@@ -112,20 +113,28 @@ const Home = () => {
             })}
           </div>
 
-          <H3 mt="xl">Today</H3>
-          <div className="sahsah-home-grid" style={grid}>
-            <Kpi label="Games started today" value={number(k.gamesToday)} />
-            <Kpi label="Sales today" value={money(k.salesTodayEgp)} hint={!k.anyOrder ? "Checkout not live: no orders yet" : `${k.paidOrdersToday} paid ${k.paidOrdersToday === 1 ? "order" : "orders"}`} />
-            <Kpi label="New accounts today" value={number(k.newAccountsToday)} />
-            <Kpi label="Tokens in all banks" value={number(k.tokensInBanks)} hint="Held by players right now" />
-            <Kpi label="Active games" value={number(k.activeGames)} hint="Being played right now" />
-            <Kpi label="Live rooms" value={number(k.liveRooms)} hint="Open lobbies and games" />
-          </div>
+          {k && (
+            <>
+              <H3 mt="xl">Today</H3>
+              <div className="sahsah-home-grid" style={grid}>
+                <Kpi label="Games started today" value={number(k.gamesToday)} />
+                <Kpi label="Sales today" value={money(k.salesTodayEgp)} hint={!k.anyOrder ? "Checkout not live: no orders yet" : `${k.paidOrdersToday} paid ${k.paidOrdersToday === 1 ? "order" : "orders"}`} />
+                <Kpi label="New accounts today" value={number(k.newAccountsToday)} />
+                <Kpi label="Tokens in all banks" value={number(k.tokensInBanks)} hint="Held by players right now" />
+                <Kpi label="Active games" value={number(k.activeGames)} hint="Being played right now" />
+                <Kpi label="Live rooms" value={number(k.liveRooms)} hint="Open lobbies and games" />
+              </div>
+            </>
+          )}
 
           <H3 mt="xl">Last 7 days</H3>
           <div style={{ ...card, display: "flex", gap: 32, flexWrap: "wrap" }}>
-            <Bars title="Games started per day" color={colors.forest} rows={data.trend.map((d) => ({ date: d.date, value: d.games }))} />
-            <Bars title="New accounts per day" color={colors.gold} rows={data.trend.map((d) => ({ date: d.date, value: d.accounts }))} />
+            {data.trend && (
+              <>
+                <Bars title="Games started per day" color={colors.forest} rows={data.trend.map((d) => ({ date: d.date, value: d.games }))} />
+                <Bars title="New accounts per day" color={colors.gold} rows={data.trend.map((d) => ({ date: d.date, value: d.accounts }))} />
+              </>
+            )}
             <div style={{ flex: "1 1 280px", minWidth: 0, overflowWrap: "anywhere" }}>
               <div style={{ fontWeight: 600, marginBottom: 8 }}>Top categories by games played</div>
               {data.topCategories.length === 0 ? <Text color="grey60">No games in the last 7 days.</Text> : (
@@ -136,12 +145,16 @@ const Home = () => {
             </div>
           </div>
 
-          <H3 mt="xl">Website traffic</H3>
-          <div style={card}>
-            {data.analyticsUrl
-              ? <Text>Visits and page views are measured by Cloudflare Web Analytics. <a href={data.analyticsUrl} target="_blank" rel="noopener noreferrer">Open website traffic</a></Text>
-              : <Text color="grey60">Website traffic is not configured. Set CLOUDFLARE_ANALYTICS_URL on this service to link Cloudflare Web Analytics here.</Text>}
-          </div>
+          {data.analyticsUrl !== undefined && (
+            <>
+              <H3 mt="xl">Website traffic</H3>
+              <div style={card}>
+                {data.analyticsUrl
+                  ? <Text>Visits and page views are measured by Cloudflare Web Analytics. <a href={data.analyticsUrl} target="_blank" rel="noopener noreferrer">Open website traffic</a></Text>
+                  : <Text color="grey60">Website traffic is not configured. Set CLOUDFLARE_ANALYTICS_URL on this service to link Cloudflare Web Analytics here.</Text>}
+              </div>
+            </>
+          )}
         </>
       )}
     </Box>

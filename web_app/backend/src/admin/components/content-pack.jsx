@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
-import { FORMAT_LABELS, Field, Notice, button, card, colors, get, input, useSend } from "./content-ui";
+import { FORMAT_LABELS, MESSAGES, Field, Notice, PackBadge, button, card, colors, get, input, useSend } from "./content-ui";
 
 const PAGE = "/admin/pages/content";
 const FORMATS = Object.keys(FORMAT_LABELS).filter((f) => f !== "COMPOSED");
-const STATES = { draft: "Draft", published: "Published", archived: "Archived" };
 
 // ---- preview as a player ---------------------------------------------------------------------
 
@@ -263,25 +262,48 @@ const PackView = ({ id, navigate, setNotice }) => {
   useEffect(() => { load(); }, [load]);
   if (!data) return <Text>Loading…</Text>;
   const { pack, category } = data;
+  const categoryUrl = `${PAGE}?view=category&id=${category.id}`;
   const state = pack.archived ? "archived" : pack.publicationState;
   const published = pack.publicationState === "published";
   const isPublic = published && !pack.archived && !category.archived;
   const act = async (op, success) => {
     if (await send({ op, id }, { success })) load();
   };
+  const preview = async () => {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    const result = await send({ op: "pack.preview", id });
+    if (!result?.url) {
+      tab?.close();
+      return;
+    }
+    if (tab && !tab.closed) tab.location.replace(result.url);
+    else setNotice({ kind: "ok", text: <a href={result.url} target="_blank" rel="noreferrer">Open pack preview</a> });
+  };
+  const remove = async () => {
+    if (!window.confirm(`Delete Pack ${pack.packNumber} permanently? This cannot be undone.`)) return;
+    if (await send({ op: "pack.delete", id })) {
+      navigate(categoryUrl, { replace: true, state: { notice: { kind: "ok", text: `Pack ${pack.packNumber} deleted.` } } });
+    }
+  };
   const issuesFor = (slot) => data.issues.filter((i) => i.slot === slot);
   return (
     <>
-      <p><a href={`${PAGE}?view=category&id=${category.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=category&id=${category.id}`); }}>← <span dir="rtl">{category.nameAr}</span></a></p>
+      <p><a href={categoryUrl} onClick={(e) => { e.preventDefault(); navigate(categoryUrl); }}>← <span dir="rtl">{category.nameAr}</span></a></p>
       <div style={{ ...card, marginBottom: 16 }}>
         <Box flex style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <H3>Pack {pack.packNumber} · <span data-testid="pack-state">{STATES[state]}</span></H3>
-          <div style={{ display: "flex", gap: 8 }}>
+          <H3>Pack {pack.packNumber} <PackBadge state={state} /></H3>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button style={button("secondary", busy)} disabled={busy} onClick={preview}>Preview</button>
             {!published && !pack.archived && <button style={button("primary", busy)} disabled={busy} onClick={() => act("pack.publish", category.archived ? "Pack published. Restore the category to make it available for new games." : "Pack published: hosts can now start games with it.")}>Publish</button>}
+            {published && <button style={button("secondary", busy)} disabled={busy} onClick={() => {
+              if (window.confirm("Players stop getting this pack in new games. Games already started keep it.")) act("pack.unpublish", "Pack moved back to draft.");
+            }}>Unpublish</button>}
             <button style={button(pack.archived ? "primary" : "danger", busy)} disabled={busy} onClick={() => {
               if (!pack.archived && !window.confirm(`Archive Pack ${pack.packNumber} in “${category.nameAr}”? It will be hidden from new games.`)) return;
               act(pack.archived ? "pack.unarchive" : "pack.archive", pack.archived ? "Pack restored." : "Pack archived: it is hidden from new games.");
             }}>{pack.archived ? "Restore pack" : "Archive pack"}</button>
+            {data.deletable && <button style={button("danger", busy)} disabled={busy} onClick={remove}>Delete pack</button>}
           </div>
         </Box>
         <Text>{pack.archived
@@ -291,6 +313,7 @@ const PackView = ({ id, navigate, setNotice }) => {
             : published
               ? "This pack is public: edits go live immediately and the whole pack must stay valid."
               : "A draft can stay incomplete. Publishing checks all six slots, the file types and the point bands."}</Text>
+        {!data.deletable && <p style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>{MESSAGES.pack_in_use}</p>}
         {data.issues.length > 0 && (
           <div style={{ marginTop: 12 }}>
             <Notice notice={{ kind: "danger", text: `${data.issues.length} thing${data.issues.length === 1 ? "" : "s"} to fix before this pack is playable:`, issues: data.issues }} />

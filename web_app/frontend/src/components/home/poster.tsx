@@ -11,24 +11,25 @@ type PosterProps = {
   selected: boolean;
   full: boolean;
   eager?: boolean;
+  disabled?: boolean;
   onToggle: (category: Category) => void;
 };
 
-export default function Poster({ category, toneIndex, selected, full, eager, onToggle }: PosterProps) {
+export default function Poster({ category, toneIndex, selected, full, eager, disabled, onToggle }: PosterProps) {
   const unavailable = category.publishedPackCount < 1;
 
   return (
     <button
       type="button"
       aria-pressed={unavailable ? undefined : selected}
-      aria-disabled={unavailable || undefined}
-      disabled={unavailable}
+      aria-disabled={unavailable || disabled || undefined}
+      disabled={unavailable || disabled}
       onClick={() => onToggle(category)}
       className={cn(
         "relative block w-full text-start",
-        unavailable ? "cursor-not-allowed" : "cursor-pointer motion-safe:transition-transform motion-safe:hover:-translate-y-1",
+        unavailable || disabled ? "cursor-not-allowed" : "cursor-pointer motion-safe:transition-transform motion-safe:hover:-translate-y-1",
         selected && "ring-4 ring-yellow",
-        full && !selected && !unavailable && "opacity-70",
+        (disabled || (full && !selected && !unavailable)) && "opacity-70",
       )}
     >
       {unavailable ? (

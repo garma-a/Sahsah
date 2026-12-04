@@ -1,12 +1,12 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import type { Id } from "@/lib/api/types";
+import type { Id, Selection } from "@/lib/api/types";
 
 export const BOARD_SIZE = 6;
 export const DEFAULT_TEAM_NAMES: [string, string] = ["الفريق الأول", "الفريق التاني"];
 
 /** A room creation saved before sending: a refresh retries the same intent and the same control secret. */
-export type PendingCreate = { operationId: string; controlSecret: string; signature: string };
+export type PendingCreate = { operationId: string; controlSecret: string; signature: string; selections?: Selection[] };
 
 type DraftState = {
   hydrated: boolean;

@@ -1,16 +1,21 @@
 // Database names and constraints follow the accepted v1.2 design.
 // Cyclic foreign keys are evaluated lazily in pgTable extra configuration.
 import * as t from "drizzle-orm/pg-core";
+import { avatarKeys } from "../../gameplay/contracts/avatar-keys.js";
 import { sql } from "drizzle-orm";
 import { accountState, deletionRequestState, phoneVerificationPurpose, playerLocale } from "./enums.js";
 import { bytea } from "./types.js";
 import { gamePlayers } from "./games.js";
 import { staffAuditEvents } from "./staff.js";
 
+type AvatarKey = (typeof avatarKeys)[number];
+const avatarList = sql.join(avatarKeys.map((key) => sql.raw("'" + key + "'")), sql`, `);
+
 export const accounts = t.pgTable("accounts", {
   id: t.uuid("id").primaryKey().notNull(),
   state: accountState("state").default("active").notNull(),
   displayName: t.text("display_name"),
+  avatarKey: t.text("avatar_key").$type<AvatarKey>(),
   phoneE164: t.text("phone_e164").unique(),
   phoneVerifiedAt: t.timestamp("phone_verified_at", { withTimezone: true, mode: "string" }),
   preferredLocale: playerLocale("preferred_locale").default("ar").notNull(),
@@ -35,6 +40,7 @@ export const accounts = t.pgTable("accounts", {
     columns: [table.activeGameId, table.id],
     foreignColumns: [gamePlayers.gameId, gamePlayers.accountId],
   }).onDelete("no action").onUpdate("no action"),
+  t.check("accounts_avatar_key", sql`avatar_key IN (${avatarList})`),
   t.check("accounts_verified_phone_pair", sql`(phone_e164 IS NULL) = (phone_verified_at IS NULL)`),
   t.check("accounts_e164_shape", sql`phone_e164 IS NULL OR phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'`),
   t.check("accounts_live_profile_required", sql`state = 'deleted' OR (display_name IS NOT NULL AND length(btrim(display_name)) > 0 AND phone_e164 IS NOT NULL)`),
@@ -47,6 +53,20 @@ export const accounts = t.pgTable("accounts", {
   t.check("accounts_active_claim_state", sql`active_game_id IS NULL OR state = 'active'`),
   t.check("accounts_nonnegative_bank", sql`token_balance >= 0`),
   t.check("accounts_deleted_bank_released", sql`state <> 'deleted' OR (token_balance = 0 AND active_game_id IS NULL)`),
+]);
+
+export const accountProfileActions = t.pgTable("account_profile_actions", {
+  accountId: t.uuid("account_id").notNull().references(() => accounts.id),
+  operationId: t.uuid("operation_id").notNull(),
+  requestDigest: bytea("request_digest").notNull(),
+  displayName: t.text("display_name").notNull(),
+  avatarKey: t.text("avatar_key").$type<AvatarKey>(),
+  expiresAt: t.timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+}, (table) => [
+  t.primaryKey({ columns: [table.accountId, table.operationId] }),
+  t.index("account_profile_actions_cleanup").on(table.expiresAt, table.accountId, table.operationId),
+  t.check("account_profile_actions_digest", sql`octet_length(request_digest) = 32`),
+  t.check("account_profile_actions_avatar_key", sql`avatar_key IN (${avatarList})`),
 ]);
 
 export const phoneVerificationChallenges = t.pgTable("phone_verification_challenges", {

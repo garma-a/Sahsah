@@ -2,7 +2,7 @@ import { DatabaseService } from "../../database/database.module.js";
 import { RoomAccess } from "../rooms/access.js";
 import { GameplayIdentity } from "../platform/identity.js";
 import { Injectable } from "@nestjs/common";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import * as s from "../../database/schema/index.js";
 import { freshTime, iso, plusDay } from "../platform/clock.js";
 import type { Actor, Game, Room, Tx } from "../platform/types.js";
@@ -10,6 +10,7 @@ import { GameOperations } from "./operations.js";
 import { language as validLanguage } from "../catalog/catalog.js";
 import {
   answerView,
+  cardUrl,
   hintStages,
   local,
   questionView,
@@ -17,7 +18,7 @@ import {
   timer,
 } from "./content.js";
 import { requireState } from "../platform/problem.js";
-import type { Contract } from "../contract.js";
+import { output, type Contract } from "../contract.js";
 import { invariant } from "../platform/invariant.js";
 
 function teamNumber(value: number | null): 1 | 2 | null {
@@ -117,9 +118,14 @@ export class ProjectionService {
         );
         requireState(now.getTime() < base + 86400000, "ROOM_EXPIRED", 410);
         const members = await this.access.members(db, roomId);
+        const accountIds = members.flatMap((member) => member.accountId ? [member.accountId] : []);
+        const accounts = await db.select({ id: s.accounts.id, avatarKey: s.accounts.avatarKey })
+          .from(s.accounts).where(inArray(s.accounts.id, accountIds));
+        const avatars = new Map(accounts.map((account) => [account.id, account.avatarKey]));
         const selections = await db
-          .select()
+          .select({ selection: s.roomPackSelections, nameAr: s.categories.nameAr, nameFranco: s.categories.nameFranco })
           .from(s.roomPackSelections)
+          .innerJoin(s.categories, eq(s.categories.id, s.roomPackSelections.categoryId))
           .where(eq(s.roomPackSelections.roomId, roomId))
           .orderBy(s.roomPackSelections.boardPosition);
         return {
@@ -135,16 +141,21 @@ export class ProjectionService {
             members: members.map((member) => ({
               id: member.id,
               displayName: member.displayName,
+              ...(member.accountId ? { avatarKey: output("ProfileAvatar", avatars.get(member.accountId) ?? null) } : {}),
               teamNumber: teamNumber(member.lobbyTeamNumber),
               host: member.accountId === room.ownerAccountId,
               memberVersion: String(member.stateVersion),
               ready: member.readyForGeneration === room.lobbyGeneration,
             })),
-            selections: selections.map((item) => ({
+            selections: selections.map(({ selection: item, nameAr, nameFranco }) => ({
+              categoryName: local(nameAr, nameFranco, language),
               boardPosition: item.boardPosition,
               categoryId: item.categoryId,
               packId: item.packId,
               observedRevision: String(item.observedRevision),
+              ...(item.substitution ? { substitution: item.substitution } : {}),
+              ...(item.decision ? { decision: item.decision } : {}),
+              ...(item.eligibilityBasis ? { eligibilityBasis: item.eligibilityBasis.toString("hex") } : {}),
               ...(item.repeatConsentBasis
                 ? {
                     repeatConsentBasis: item.repeatConsentBasis.toString("hex"),
@@ -405,7 +416,7 @@ export class ProjectionService {
         basePoints: q.basePoints,
         suggestedPoints: suggested(q),
         timer: timer(q, now),
-        question: questionView(q, media, host, language),
+        question: questionView(q, media, host, language, cardUrl(q)),
         ...(q.revealedAt
           ? { answer: answerView(q, media, host, language) }
           : {}),

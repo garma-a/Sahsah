@@ -30,12 +30,7 @@ export default function SessionForm({ onDone, onCancel, defaultName = "" }: Sess
     setError(null);
     try {
       const session = await previewSession({ passcode: passcode.trim(), displayName });
-      identity.getState().setHost({
-        credential: session.credential,
-        expiresAt: session.expiresAt,
-        accountId: session.accountId,
-        displayName: session.displayName,
-      });
+      identity.getState().setHost(session);
       onDone();
     } catch (cause) {
       setError(messageOf(cause));

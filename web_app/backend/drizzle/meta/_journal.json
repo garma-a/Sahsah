@@ -113,6 +113,34 @@
       "when": 1796159310759,
       "tag": "0015_international_phone_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796317356496,
+      "tag": "0016_pack_usage_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796317526135,
+      "tag": "0017_lobby_fresh_packs_and_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796317626594,
+      "tag": "0018_staff_editor_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796317784801,
+      "tag": "0019_pack_preview_grants",
+      "breakpoints": true
     }
   ]
 }

@@ -66,7 +66,8 @@ test("public site: live announcements, published pages, site settings", { timeou
   const settings = await call("GET", "/site");
   assert.match(settings.headers.get("cache-control"), /max-age=30/);
   assert.equal(settings.status, 200);
-  assert.deepEqual(Object.keys(settings.body).sort(), ["facebookUrl", "identityMode", "supportEmail", "supportPhone"]);
+  assert.equal(settings.body.repeatConsent, true);
+  assert.deepEqual(Object.keys(settings.body).sort(), ["facebookUrl", "identityMode", "repeatConsent", "supportEmail", "supportPhone"]);
 });
 
 const SUPPORT = { kind: "support", reason: "technical", email: "player@example.test", message: "The game froze on question two." };

@@ -149,8 +149,8 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
   const renew = useCallback(async () => {
     const held = identity.getState().host;
     if (!held) return null;
-    const session = await previewSession({ credential: held.credential, displayName: held.displayName });
-    identity.getState().setHost({ credential: session.credential, expiresAt: session.expiresAt, accountId: session.accountId, displayName: session.displayName });
+    const session = await previewSession({ credential: held.credential });
+    identity.getState().renewHost(held, session);
     return `Bearer ${session.credential}`;
   }, [identity]);
 

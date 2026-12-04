@@ -99,7 +99,7 @@ test("players: search, ledger history, credit, flags, bulk grant and deletion re
   assert.equal(detail.ledger[0].label, "Complimentary credit by admin@example.test: Apology for the outage");
   // The bank cannot be edited around the ledger (ADR 0010).
   await assert.rejects(o.query("UPDATE accounts SET token_balance = 99 WHERE id=$1", [a0]));
-  // Both roles are allowed (ADR 0008).
+  // Admins and Super Admins can both grant credits (ADR 0027).
   assert.equal((await superAdmin.post({ op: "credit", id: a1, quantity: 1, reason: "Super credit" })).status, 200);
 
   // Ledger history: game debits, restorations, gifts and purchases read in plain words, and it pages.

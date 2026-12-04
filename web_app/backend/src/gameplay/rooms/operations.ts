@@ -6,11 +6,11 @@ import { RoomReceipts } from "../platform/receipts.js";
 import { RoomAccess } from "./access.js";
 import { GameplayIdentity } from "../platform/identity.js";
 import { GameplayRuntime } from "../platform/runtime.js";
-import { written } from "../platform/invariant.js";
+import { resolveSelections } from "./selections.js";
 import { scoped } from "../platform/logging.js";
 import { single, invariant, versionIncrement } from "../platform/invariant.js";
 import { Injectable } from "@nestjs/common";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { randomInt, randomUUID } from "node:crypto";
 import * as s from "../../database/schema/index.js";
 import type { Contract } from "../contract.js";
@@ -42,11 +42,6 @@ export class RoomOperations {
     changes: Partial<typeof s.rooms.$inferInsert> = {},
     activity = true,
   ) {
-    if (semantic)
-      await db
-        .update(s.roomPackSelections)
-        .set({ repeatConsentBasis: null, repeatAcceptedAt: null })
-        .where(eq(s.roomPackSelections.roomId, room.id));
     const updated = single(
       await db
         .update(s.rooms)
@@ -305,6 +300,7 @@ export class RoomOperations {
             .returning(),
           "ROOMS_MEMBER_ROW",
         );
+        await this.resolveSelections(db, room, now);
         const updated = await this.bump(db, room, now, true);
         return this.receipts.saveReceipt(
           db,
@@ -465,6 +461,7 @@ export class RoomOperations {
         "ROOMS_UPDATEDMEMBER_ROW",
       );
       versionIncrement(member.stateVersion, updatedMember.stateVersion);
+      if (semantic) await this.resolveSelections(db, room, now);
       const updated = await this.bump(db, room, now, semantic);
       return this.receipts.saveReceipt(
         db,
@@ -478,14 +475,19 @@ export class RoomOperations {
       );
     });
   }
+  async resolveSelections(db: Tx, room: Room, now: Date, choices?: Contract<"Selection">[]) {
+    return resolveSelections(db, this.catalog, room.id, await this.access.members(db, room.id), now, choices);
+  }
   @scoped("rooms.saveSetup")
   async saveSetup(
     actor: Actor,
     roomId: string,
     operationId: string,
-    body: Contract<"SaveSetup">,
+    body: Contract<"SaveSetup"> | Contract<"RoomMutation">,
   ): Promise<Contract<"Receipt">> {
-    const hash = digest("saveRoomSetup", roomId, body);
+    const setup = "selections" in body ? body : undefined;
+    const operation = setup ? "saveRoomSetup" : "resolveRoomSetup";
+    const hash = digest(operation, roomId, body);
     return this.transactions.transaction(async (db) => {
       const room = await this.access.room(db, roomId);
       this.identity.host(room, actor);
@@ -500,146 +502,27 @@ export class RoomOperations {
         409,
         { currentRoomVersion: String(room.stateVersion) },
       );
-      const choices = body.selections;
-      requireState(
-        new Set(choices.map((item) => item.categoryId)).size ===
-          choices.length &&
-          new Set(choices.map((item) => item.boardPosition)).size ===
-            choices.length,
-        "INVALID_SELECTION",
-        400,
-      );
-      const packs = choices.length
-        ? await db
-            .select()
-            .from(s.questionPacks)
-            .where(
-              inArray(
-                s.questionPacks.id,
-                choices.map((item) => String(item.packId)),
-              ),
-            )
-        : [];
-      requireState(
-        choices.every((choice) =>
-          packs.some(
-            (pack) =>
-              pack.id === choice.packId &&
-              pack.categoryId === choice.categoryId &&
-              pack.publicationState === "published" &&
-              !pack.archivedAt &&
-              pack.contentRevision === BigInt(String(choice.observedRevision)),
-          ),
-        ),
-        "SELECTION_CHANGED",
-      );
-      const old = await db
-        .select()
-        .from(s.roomPackSelections)
-        .where(eq(s.roomPackSelections.roomId, roomId));
-      const members = await this.access.members(db, roomId);
-      const host = members.find(
-        (item) => item.accountId === room.ownerAccountId,
-      )!;
-      const eligibility = await this.catalog.eligibilities(
-        db,
-        packs,
-        members.map((m) =>
-          m.id === host.id ? { ...m, lobbyTeamNumber: body.hostTeamNumber } : m,
-        ),
-      );
-      for (const choice of choices)
-        if (choice.repeatConsentBasis)
-          requireState(
-            eligibility.get(String(choice.packId))?.basis ===
-              choice.repeatConsentBasis,
-            "REPEAT_BASIS_CHANGED",
-          );
-      const semantic =
-        host.lobbyTeamNumber !== body.hostTeamNumber ||
-        old.length !== choices.length ||
-        choices.some(
-          (choice) =>
-            !old.some(
-              (item) =>
-                item.boardPosition === choice.boardPosition &&
-                item.packId === choice.packId &&
-                String(item.observedRevision) === choice.observedRevision &&
-                (item.repeatConsentBasis?.toString("hex") ?? undefined) ===
-                  choice.repeatConsentBasis,
-            ),
-        );
-      const cosmetic =
-        room.teamOneName !== String(body.teamOneName).trim() ||
-        room.teamTwoName !== String(body.teamTwoName).trim();
-      if (!semantic && !cosmetic)
-        return this.receipts.saveReceipt(
-          db,
-          room,
-          actor,
-          operationId,
-          "saveRoomSetup",
-          hash,
-          now,
-          { ...this.fields(room), effect: "none" },
-        );
-      const updated = await this.bump(db, room, now, semantic, {
-        teamOneName: String(body.teamOneName).trim(),
-        teamTwoName: String(body.teamTwoName).trim(),
-      });
-      if (host.lobbyTeamNumber !== body.hostTeamNumber) {
-        const updatedHost = single(
-          await db
-            .update(s.roomMemberships)
-            .set({
-              lobbyTeamNumber: body.hostTeamNumber,
-              stateVersion: host.stateVersion + 1n,
-            })
-            .where(eq(s.roomMemberships.id, host.id))
-            .returning(),
-          "ROOMMEMBERSHIPS_WRITE_ROW",
-        );
-        versionIncrement(host.stateVersion, updatedHost.stateVersion);
+      const teamNames = setup ? { teamOneName: setup.teamOneName, teamTwoName: setup.teamTwoName } : {};
+      const namesChanged = setup &&
+        (room.teamOneName !== setup.teamOneName || room.teamTwoName !== setup.teamTwoName);
+      let teamChanged = false;
+      if (setup) {
+        const host = (await this.access.members(db, roomId)).find((member) => member.accountId === room.ownerAccountId);
+        invariant(host, "ROOM_HOST_MEMBERSHIP");
+        teamChanged = host.lobbyTeamNumber !== setup.hostTeamNumber;
+        if (teamChanged) {
+          await db.update(s.roomMemberships)
+            .set({ lobbyTeamNumber: setup.hostTeamNumber, stateVersion: host.stateVersion + 1n })
+            .where(eq(s.roomMemberships.id, host.id));
+        }
       }
-      await db
-        .delete(s.roomPackSelections)
-        .where(eq(s.roomPackSelections.roomId, roomId));
-      if (choices.length)
-        await written(
-          db
-            .insert(s.roomPackSelections)
-            .values(
-              choices.map((choice) => ({
-                roomId,
-                boardPosition: Number(choice.boardPosition),
-                categoryId: String(choice.categoryId),
-                packId: String(choice.packId),
-                observedRevision: BigInt(String(choice.observedRevision)),
-                ...(choice.repeatConsentBasis
-                  ? {
-                      repeatConsentBasis: Buffer.from(
-                        String(choice.repeatConsentBasis),
-                        "hex",
-                      ),
-                      repeatAcceptedAt: now.toISOString(),
-                    }
-                  : {}),
-              })),
-            )
-            .returning(),
-          choices.length,
-          "ROOMPACKSELECTIONS_WRITE_COUNT",
-        );
-      return this.receipts.saveReceipt(
-        db,
-        updated,
-        actor,
-        operationId,
-        "saveRoomSetup",
-        hash,
-        now,
-        this.fields(updated),
-      );
+      const selectionChanged = await this.resolveSelections(db, room, now, setup?.selections);
+      const semantic = teamChanged || selectionChanged;
+      const changed = semantic || !!namesChanged;
+      const updated = changed ? await this.bump(db, room, now, semantic, teamNames) : room;
+      return this.receipts.saveReceipt(db, updated, actor, operationId, operation, hash, now, {
+        ...this.fields(updated), effect: changed ? "changed" : "none",
+      });
     });
   }
 }

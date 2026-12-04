@@ -11,7 +11,7 @@ import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 const RENEW_WITHIN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * Keeps the host's 30-day preview credential fresh: sending the held credential with the display name
+ * Keeps the host's 30-day preview credential fresh: sending the held credential
  * renews it (ADR 0017). A credential the API no longer accepts is dropped, so the next "العب!" asks again.
  */
 export default function SessionKeeper() {
@@ -29,15 +29,10 @@ export default function SessionKeeper() {
     if (mode !== "preview") return;
     if (new Date(host.expiresAt).getTime() - Date.now() > RENEW_WITHIN_MS) return;
     let cancelled = false;
-    previewSession({ credential: host.credential, displayName: host.displayName })
+    previewSession({ credential: host.credential })
       .then((session) => {
         if (cancelled) return;
-        identity.getState().setHost({
-          credential: session.credential,
-          expiresAt: session.expiresAt,
-          accountId: session.accountId,
-          displayName: session.displayName,
-        });
+        identity.getState().renewHost(host, session);
       })
       .catch((error: unknown) => {
         if (cancelled || !(error instanceof ApiError)) return;
@@ -72,12 +67,13 @@ export default function SessionKeeper() {
         const controller = new AbortController();
         request = controller;
         getMe(firebaseAccountAuth(), controller.signal)
-          .then(({ accountId, displayName }) => {
+          .then(({ accountId, displayName, avatarKey }) => {
             if (!controller.signal.aborted) {
               identity.setState((state) => ({
-                account: state.account?.accountId === accountId && state.account.displayName === displayName
+                account: state.account?.accountId === accountId &&
+                  state.account.displayName === displayName && state.account.avatarKey === avatarKey
                   ? state.account
-                  : { accountId, displayName },
+                  : { accountId, displayName, avatarKey },
                 accountReady: true,
               }));
             }

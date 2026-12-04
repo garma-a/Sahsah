@@ -1,7 +1,8 @@
 import { DatabaseService } from "../../database/database.module.js";
 import { GameplayRuntime } from "../platform/runtime.js";
 import { writtenAtMost } from "../platform/invariant.js";
-import { single, invariant } from "../platform/invariant.js";
+import { output, schemas } from "../contract.js";
+import { single } from "../platform/invariant.js";
 import { Body, Controller, Header, HttpCode, Post, Req, UseFilters } from "@nestjs/common";
 import { createHash, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { Request } from "express";
@@ -19,7 +20,7 @@ const request = z
   .object({
     passcode: z.string().min(1).max(200).optional(),
     credential: z.string().min(1).max(2000).optional(),
-    displayName: z.string().trim().min(1).max(80),
+    displayName: z.preprocess((value) => typeof value === "string" ? value.trim() : value, schemas.DisplayName).optional(),
   })
   .strict();
 const sha = (value: string) => createHash("sha256").update(value).digest();
@@ -55,22 +56,15 @@ export class PreviewController {
       "UNAUTHENTICATED",
       401,
     );
-    const accountId = await this.database.transaction(async (db) => {
+    const account = await this.database.transaction(async (db) => {
       if (held) {
-        const renewed = await db
-          .update(s.accounts)
-          .set({ displayName })
-          .where(
-            and(
-              eq(s.accounts.id, held.accountId),
-              eq(s.accounts.state, "active"),
-            ),
-          )
-          .returning({ id: s.accounts.id });
-        requireState(renewed.length, "UNAUTHENTICATED", 401);
-        invariant(renewed.length === 1, "PREVIEW_RENEW_SINGLE_ACCOUNT");
-        return held.accountId;
+        const renewed = await db.select({
+          id: s.accounts.id, displayName: s.accounts.displayName, avatarKey: s.accounts.avatarKey,
+        }).from(s.accounts).where(and(eq(s.accounts.id, held.accountId), eq(s.accounts.state, "active")));
+        requireState(renewed[0], "UNAUTHENTICATED", 401);
+        return renewed[0];
       }
+      requireState(displayName !== undefined, "INVALID_INPUT", 400);
       const id = randomUUID(),
         audit = randomUUID();
       // Ledger credits require an active granting staff account; "disabled" is
@@ -133,12 +127,12 @@ export class PreviewController {
           .returning(),
         "TOKENLEDGERENTRIES_WRITE_ROW",
       );
-      return id;
+      return { id, displayName, avatarKey: null };
     });
     return {
-      ...(await previewCredential(preview, accountId)),
-      accountId,
-      displayName,
+      ...(await previewCredential(preview, account.id)),
+      accountId: account.id,
+      ...output("AccountProfile", { displayName: account.displayName, avatarKey: account.avatarKey }),
     };
   }
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import ProfileAvatar from "@/components/brand/profile-avatar";
 import Cover from "@/components/brand/cover";
 import Backdrop from "@/components/brand/backdrop";
 import Bulbs from "@/components/brand/bulbs";
@@ -16,15 +17,16 @@ import ErrorBanner from "@/components/ui/error-banner";
 import Input from "@/components/ui/input";
 import StatusCard from "@/components/ui/status-card";
 import { ApiError } from "@/lib/api/client";
-import { createRoom, firstFreshPack, hasPlayablePack } from "@/lib/api/endpoints";
+import { createRoom, firstPack } from "@/lib/api/endpoints";
 import { messageOf, requireField } from "@/lib/api/errors";
 import { isIdentityRejected } from "@/lib/api/problems";
-import type { Selection } from "@/lib/api/types";
+import type { Pack, Selection } from "@/lib/api/types";
 import { accountAuth, playerIdentity, usePlayerIdentity } from "@/lib/player-identity";
 import { currentPath, signInHref } from "@/lib/safe-link";
 import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { formatDigits } from "@/lib/format";
-import { newOperationId, newSecret } from "@/lib/ids";
+import { newSecret } from "@/lib/ids";
+import { useIntentKeys } from "@/lib/use-intent-keys";
 import { useCategories } from "@/lib/use-categories";
 import { useDraft, useDraftApi, useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 import { BOARD_SIZE } from "@/stores/draft-store";
@@ -32,8 +34,7 @@ import { BOARD_SIZE } from "@/stores/draft-store";
 type Problem =
   | { kind: "message"; text: string }
   | { kind: "open-room"; roomId: string }
-  /** `played`: every pack was played before by this host. `empty`: the category has no playable pack at all. */
-  | { kind: "no-pack"; played: string[]; empty: string[] };
+  | { kind: "no-pack"; repeats: Pack[]; empty: string[] };
 
 export default function TeamSetup() {
   const router = useRouter();
@@ -54,6 +55,8 @@ export default function TeamSetup() {
   const selected = useDraft((s) => s.selected);
   const teamNames = useDraft((s) => s.teamNames);
   const ids = { one: useId(), two: useId() };
+  const intents = useIntentKeys();
+  const [accepted, setAccepted] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
 
@@ -79,37 +82,34 @@ export default function TeamSetup() {
     setBusy(true);
     setProblem(null);
     try {
-      // The host only picks categories: each one plays its first pack this host has not played before.
-      const packs = await Promise.all(selected.map((categoryId) => firstFreshPack(categoryId, auth)));
-      const missing = selected.filter((_, i) => !packs[i]);
-      if (missing.length) {
-        // No fresh pack means either all were played, or there is no playable pack: ask which, so the text is true.
-        const playable = await Promise.all(missing.map((categoryId) => hasPlayablePack(categoryId, auth)));
-        setProblem({
-          kind: "no-pack",
-          played: missing.filter((_, i) => playable[i]),
-          empty: missing.filter((_, i) => !playable[i]),
-        });
-        return;
-      }
-      const selections: Omit<Selection, "repeatConsentBasis">[] = selected.map((categoryId, i) => ({
-        boardPosition: i + 1,
-        categoryId,
-        packId: packs[i]!.id,
-        observedRevision: packs[i]!.contentRevision,
-      }));
-      // Save the intent (key and secret) before sending, so a refresh retries exactly the same creation.
-      const signature = JSON.stringify([names, selections.map((s) => [s.packId, s.observedRevision])]);
-      let pending = draft.getState().pendingCreate;
-      if (!pending || pending.signature !== signature) {
-        pending = { operationId: newOperationId(), controlSecret: newSecret(), signature };
+      const signature = JSON.stringify([current.accountId, names, selected]);
+      const saved = draft.getState().pendingCreate;
+      let pending = saved?.signature === signature && saved.selections ? saved : null;
+      if (!pending) {
+        const checked = await Promise.all(selected.map(async (id) =>
+          await firstPack(id, auth, { freshOnly: true }) ?? await firstPack(id, auth)));
+        const empty = selected.filter((_, i) => !checked[i]);
+        const repeats = checked.filter((pack): pack is Pack => !!pack?.repeatRequired &&
+          accepted[pack.categoryId] !== pack.eligibilityBasis);
+        if (empty.length || repeats.length) {
+          setProblem({ kind: "no-pack", repeats, empty });
+          return;
+        }
+        const selections: Selection[] = checked.map((pack, i) => ({
+          boardPosition: i + 1,
+          categoryId: pack!.categoryId,
+          packId: pack!.id,
+          observedRevision: pack!.contentRevision,
+          ...(pack!.repeatRequired ? { repeatConsentBasis: requireField(pack!.eligibilityBasis) } : {}),
+        }));
+        pending = { operationId: intents.key(signature), controlSecret: newSecret(), signature, selections };
         draft.getState().setPendingCreate(pending);
       }
       const receipt = await createRoom(auth, pending.operationId, {
         teamOneName: names[0],
         teamTwoName: names[1],
         hostTeamNumber: null,
-        selections,
+        selections: requireField(pending.selections),
         proposedControlSecret: pending.controlSecret,
       });
       identity.getState().setHostRoom(receipt.roomId, {
@@ -120,6 +120,11 @@ export default function TeamSetup() {
       router.replace(`/room/${receipt.roomId}`);
     } catch (cause) {
       if (cause instanceof ApiError) {
+        if (cause.status >= 400 && cause.status < 500 && cause.status !== 429) {
+          const pending = draft.getState().pendingCreate;
+          if (pending) intents.done(pending.signature);
+          draft.getState().setPendingCreate(null);
+        }
         if (mode === "preview" && isIdentityRejected(cause.code) && cause.status === 401) identity.getState().setHost(null);
         else if (cause.code === "ROOM_ALREADY_OPEN" && cause.body?.existingRoomId)
           setProblem({ kind: "open-room", roomId: cause.body.existingRoomId });
@@ -172,7 +177,7 @@ export default function TeamSetup() {
       <form onSubmit={submit} className="flex flex-col gap-5 short:gap-1.5" noValidate>
         <div className="text-center short:flex short:flex-wrap short:items-center short:justify-center short:gap-x-3 short:gap-y-1">
           <h1 className="inline-block rounded-panel bg-navy px-7 py-1 font-heading text-5xl leading-tight text-cream shadow-[0_5px_0_var(--color-red)] short:text-xl">سمّوا الفريقين</h1>
-          <p className="mx-auto mt-3 w-fit max-w-full rounded-pill bg-cream px-3 text-sm font-bold short:m-0">أهلًا {host.displayName}. الغرفة بتتفتح بعد الخطوة دي.</p>
+          <p className="mx-auto mt-3 flex w-fit max-w-full items-center gap-2 rounded-pill bg-cream px-3 text-sm font-bold short:m-0"><ProfileAvatar avatarKey={host.avatarKey} className="size-8" />أهلًا {host.displayName}. الغرفة بتتفتح بعد الخطوة دي.</p>
         </div>
 
         <div className="relative grid grid-cols-2 gap-24 short:gap-16">
@@ -233,10 +238,12 @@ export default function TeamSetup() {
           </ol>
         </section>
 
-        {problem && <ProblemNotice problem={problem} byId={byId} onDropMissing={dropMissing} />}
+        {problem && <ProblemNotice problem={problem} byId={byId} onDropMissing={dropMissing}
+          accepted={accepted} busy={busy}
+          onAccept={(pack) => setAccepted((prior) => ({ ...prior, [pack.categoryId]: requireField(pack.eligibilityBasis) }))} />}
 
         <div className="flex justify-center pb-3 short:pb-2">
-          <Button type="submit" size="xl" disabled={busy} className="short:h-12 short:border-4 short:px-7 short:text-xl short:shadow-cta-sm">
+          <Button type="submit" size="xl" disabled={busy || (problem?.kind === "no-pack" && (problem.empty.length > 0 || problem.repeats.some((pack) => accepted[pack.categoryId] !== pack.eligibilityBasis)))} className="short:h-12 short:border-4 short:px-7 short:text-xl short:shadow-cta-sm">
             {busy ? "بنجهّز الغرفة…" : "افتح الغرفة"}
           </Button>
         </div>
@@ -249,10 +256,14 @@ function ProblemNotice({
   problem,
   byId,
   onDropMissing,
+  accepted, busy, onAccept,
 }: {
   problem: Problem;
   byId: Map<string, { category: { name: string } }>;
   onDropMissing: (ids: string[]) => void;
+  accepted: Record<string, string>;
+  busy: boolean;
+  onAccept: (pack: Pack) => void;
 }) {
   if (problem.kind === "open-room") {
     return (
@@ -266,25 +277,25 @@ function ProblemNotice({
     );
   }
   if (problem.kind === "no-pack") {
-    const names = (ids: string[]) => ids.map((id) => byId.get(id)?.category.name ?? "فئة").join("، ");
     return (
-      <div role="alert" className="space-y-3 rounded-panel border-[3px] border-navy bg-yellow p-4 shadow-chip short:space-y-1 short:p-2">
-        {problem.played.length > 0 && (
-          <div>
-            <p className="font-heading text-2xl">مفيش أسئلة جديدة في: {names(problem.played)}</p>
-            <p className="mt-1 font-medium">إنت لعبت كل الأسئلة المتاحة فيها.</p>
+      <div className="space-y-3 rounded-panel border-[3px] border-navy bg-yellow p-4 shadow-chip">
+        {problem.repeats.map((pack) => (
+          <div key={pack.categoryId} className="flex flex-wrap items-center gap-2">
+            <p className="me-auto font-bold">{byId.get(pack.categoryId)?.category.name} · {accepted[pack.categoryId] === pack.eligibilityBasis
+              ? "هتكمّل بأسئلة ممكن تكون شوفتها قبل كده."
+              : "ممكن تكون شوفت أسئلة من الفئة دي قبل كده."}</p>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onDropMissing([pack.categoryId])}>غيّر الفئة</Button>
+            {accepted[pack.categoryId] !== pack.eligibilityBasis && (
+              <Button type="button" variant="dark" size="sm" disabled={busy} onClick={() => onAccept(pack)}>كمّل بيها</Button>
+            )}
           </div>
-        )}
-        {problem.empty.length > 0 && (
-          <div>
-            <p className="font-heading text-2xl">مفيش أسئلة جاهزة في: {names(problem.empty)}</p>
-            <p className="mt-1 font-medium">الفئة دي لسه مش جاهزة للعب.</p>
+        ))}
+        {problem.empty.map((id) => (
+          <div key={id} className="flex flex-wrap items-center gap-2">
+            <p className="me-auto font-bold">مفيش أسئلة جاهزة في {byId.get(id)?.category.name ?? "الفئة دي"}.</p>
+            <Button type="button" variant="dark" size="sm" onClick={() => onDropMissing([id])}>غيّر الفئة</Button>
           </div>
-        )}
-        <p className="font-medium">اختار فئة تانية بدالها.</p>
-        <Button variant="dark" size="sm" onClick={() => onDropMissing([...problem.played, ...problem.empty])}>
-          اختار فئة تانية
-        </Button>
+        ))}
       </div>
     );
   }

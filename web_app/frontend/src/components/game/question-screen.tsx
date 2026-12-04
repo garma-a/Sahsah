@@ -12,18 +12,17 @@ import ErrorBanner from "@/components/ui/error-banner";
 import type { Auth } from "@/lib/api/client";
 import type { AudioRef, ImageRef, MediaRef, Playback, QuestionContent, QuestionView, TeamNumber } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
-import { mediaKey, useMediaLinks } from "@/lib/use-media-links";
+import { mediaKey, useMediaLinks, type MediaLinks } from "@/lib/use-media-links";
 import { cn } from "@/lib/utils";
 
 type QuestionScreenProps = {
-  view: QuestionView;
+  view: Omit<QuestionView, "gameId" | "roomId" | "idleExpiresAt">;
   /** Unknown when this device opened the room mid-question: the question view itself names no category. */
   categoryName?: string;
   tone: Tone;
   /** This device runs the game: it gets the controls and the audio. */
   isHost: boolean;
-  gameId: string;
-  auth: Auth;
+  mediaSource: { gameId: string; auth: Auth } | { links: MediaLinks };
   clockOffsetMs: number;
   /** The live connection is up (the host clip pauses when it is not). */
   live: boolean;
@@ -70,8 +69,7 @@ export default function QuestionScreen({
   categoryName,
   tone,
   isHost,
-  gameId,
-  auth,
+  mediaSource,
   clockOffsetMs,
   live,
   playback,
@@ -92,7 +90,7 @@ export default function QuestionScreen({
   const audio: AudioRef | undefined = hostView
     ? (answer?.forwardAudio ?? answer?.audio ?? ("audio" in question ? question.audio : undefined))
     : undefined;
-  const hasSound = "durationMs" in question && question.durationMs !== undefined;
+  const hasSound = audio !== undefined || ("durationMs" in question && question.durationMs !== undefined);
   // A composed answer clip has its own length; every other clip is the question's.
   const soundMs = (answer?.audio && audio === answer.audio ? answer.durationMs : undefined) ?? ("durationMs" in question ? (question.durationMs ?? 0) : 0);
   // Only the host, and only after the reveal, has the forward (original) clip of a reversed question.
@@ -105,7 +103,9 @@ export default function QuestionScreen({
   const clue = answering && question.format === "IMAGE_CLUES" ? question.clue : undefined;
   const cardUrl = answering && question.format === "CHARADES" ? question.cardUrl : undefined;
   const refs: MediaRef[] = [shown, clue, audio].filter((ref): ref is MediaRef => ref !== undefined);
-  const media = useMediaLinks(gameId, auth, refs);
+  const gameId = "gameId" in mediaSource ? mediaSource.gameId : null;
+  const liveMedia = useMediaLinks(gameId, "auth" in mediaSource ? mediaSource.auth : { kind: "none" }, refs);
+  const media = "links" in mediaSource ? mediaSource.links : liveMedia;
   const controls = view.controls ?? [];
   const stages = "stageSuggestions" in question && question.stageSuggestions ? { stageIndex: question.stageIndex, stageSuggestions: question.stageSuggestions } : undefined;
   const composedLabel = question.format === "COMPOSED" && question.prompt ? question.label : undefined;
@@ -139,7 +139,7 @@ export default function QuestionScreen({
                 timer={view.timer}
                 clockOffsetMs={clockOffsetMs}
                 note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined}
-                soundQuestionKey={hostView ? `${gameId}:${view.boardPosition}:${view.questionPosition}` : undefined}
+                soundQuestionKey={hostView && gameId ? `${gameId}:${view.boardPosition}:${view.questionPosition}` : undefined}
               />
             </div>
           )}

@@ -1,5 +1,6 @@
 import { ApiError, LANGUAGE, request, setApiIdentityMode, type Auth } from "./client";
 import type {
+  AccountProfile,
   AnnouncementList,
   Category,
   ContactReceipt,
@@ -46,34 +47,39 @@ export async function listCategories(signal?: AbortSignal): Promise<Category[]> 
   return items;
 }
 
-/** Whether the category has any playable pack at all, played before or not. */
-export async function hasPlayablePack(categoryId: Id, auth: Auth): Promise<boolean> {
-  const page = await request<Page<Pack>>(`/categories/${categoryId}/packs`, {
-    auth,
-    query: { language: LANGUAGE, limit: 1 },
-  });
-  return page.items.length > 0;
-}
-
-/** The first playable pack this host has not played before, or undefined when none is left. */
-export async function firstFreshPack(categoryId: Id, auth: Auth): Promise<Pack | undefined> {
-  const page = await request<Page<Pack>>(`/categories/${categoryId}/packs`, {
-    auth,
-    query: { language: LANGUAGE, freshOnly: true, limit: 1 },
-  });
-  return page.items[0];
+/** Follow scan cursors, including empty pages, until a playable pack is found. */
+export async function firstPack(categoryId: Id, auth: Auth, options: { freshOnly?: boolean; roomId?: Id } = {}): Promise<Pack | undefined> {
+  let cursor: string | undefined;
+  do {
+    const page: Page<Pack> = await request(`/categories/${categoryId}/packs`, {
+      auth,
+      query: { language: LANGUAGE, limit: 1, ...options, cursor },
+    });
+    if (page.items[0]) return page.items[0];
+    cursor = page.nextCursor;
+  } while (cursor);
 }
 
 export function previewSession(input: {
   passcode?: string;
   credential?: string;
-  displayName: string;
+  displayName?: string;
 }): Promise<PreviewSession> {
   return request<PreviewSession>("/preview/sessions", { method: "POST", body: input });
 }
 
+export function updateAccountProfile(auth: Auth, operationId: string, body: Partial<AccountProfile>): Promise<AccountProfile> {
+  return request("/accounts/me", { method: "PATCH", auth, operationId, body });
+}
+
 export function currentOwnedRoom(auth: Auth): Promise<{ room?: CurrentRoom }> {
   return request("/rooms/current", { auth });
+}
+
+let supportsRepeatConsent = false;
+
+function repeatConsentHeaders(): HeadersInit | undefined {
+  return supportsRepeatConsent ? { "X-Sahsah-Repeat-Consent": "1" } : undefined;
 }
 
 export function createRoom(
@@ -83,11 +89,11 @@ export function createRoom(
     teamOneName: string;
     teamTwoName: string;
     hostTeamNumber: TeamNumber | null;
-    selections: Omit<Selection, "repeatConsentBasis">[];
+    selections: Selection[];
     proposedControlSecret: string;
   },
 ): Promise<Receipt> {
-  return request("/rooms", { method: "POST", auth, operationId, body });
+  return request("/rooms", { method: "POST", auth, operationId, body, headers: repeatConsentHeaders() });
 }
 
 export function getRoom(roomId: Id, auth: Auth, signal?: AbortSignal): Promise<Snapshot> {
@@ -158,13 +164,27 @@ export function updateOwnMembership(
   return request(`/rooms/${roomId}/memberships/me`, { method: "PATCH", auth, operationId, body: input });
 }
 
+export function saveRoomSetup(roomId: Id, auth: Auth, operationId: string, body: {
+  expectedRoomVersion: string;
+  teamOneName: string;
+  teamTwoName: string;
+  hostTeamNumber: TeamNumber | null;
+  selections: Selection[];
+}): Promise<Receipt> {
+  return request(`/rooms/${roomId}/setup`, { method: "PUT", auth, operationId, body });
+}
+
+export function resolveRoomSetup(roomId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {
+  return request(`/rooms/${roomId}/setup/resolve`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
+}
+
 export function startGame(
   roomId: Id,
   auth: Auth,
   operationId: string,
   input: { expectedRoomVersion: string; expectedReadyGeneration: number },
 ): Promise<Receipt> {
-  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input });
+  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input, headers: repeatConsentHeaders() });
 }
 
 export function executeCommand(gameId: Id, auth: Auth, operationId: string, command: GameCommand): Promise<Receipt> {
@@ -207,7 +227,10 @@ export async function getSiteSettings(signal?: AbortSignal): Promise<SiteSetting
   if (settings.identityMode !== "preview" && settings.identityMode !== "phone") {
     throw new ApiError(500, "INTERNAL_ERROR");
   }
-  if (typeof window !== "undefined") setApiIdentityMode(settings.identityMode);
+  if (typeof window !== "undefined") {
+    setApiIdentityMode(settings.identityMode);
+    supportsRepeatConsent = settings.repeatConsent === true;
+  }
   return settings;
 }
 

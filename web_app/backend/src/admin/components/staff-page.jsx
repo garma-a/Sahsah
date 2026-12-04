@@ -15,7 +15,11 @@ const MESSAGES = {
   no_change: "Nothing to change.",
   not_found: "That staff account no longer exists.",
 };
-const ROLES = { admin: "Admin", super_admin: "Super Admin" };
+const ROLES = {
+  editor: { title: "Editor", description: "Manages content, support messages, announcements, About and FAQ." },
+  admin: { title: "Admin", description: "Runs dashboard operations including the shop, player accounts and audit log." },
+  super_admin: { title: "Super Admin", description: "Has Admin access and also manages staff accounts and roles." },
+};
 const heading = { color: colors.muted, textAlign: "left", padding: "6px 8px" };
 const cell = { borderTop: `1px solid ${colors.line}`, padding: "6px 8px" };
 const shortCell = { ...cell, whiteSpace: "nowrap" };
@@ -123,13 +127,15 @@ const StaffPage = () => {
         </MessageBox>
       )}
       <form onSubmit={create}>
-        <Box flex flexDirection="row" style={{ gap: 12, alignItems: "center" }} mb="xl">
+        <Box flex flexDirection="row" style={{ gap: 12, alignItems: "center" }} mb="md">
           <input style={{ ...field, minWidth: 260 }} type="email" required maxLength={maxEmailLength ?? undefined} placeholder="Email address" aria-label="Email address" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
-          <select style={field} aria-label="Role" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
-            <option value="admin">Admin</option>
-            <option value="super_admin">Super Admin</option>
+          <select style={field} aria-label="Role" aria-describedby="staff-role-descriptions" value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>
+            {Object.entries(ROLES).map(([role, { title }]) => <option key={role} value={role}>{title}</option>)}
           </select>
           <Button type="submit" variant="contained" disabled={busy || maxEmailLength === null}>Add staff account</Button>
+        </Box>
+        <Box id="staff-role-descriptions" mb="xl">
+          {Object.values(ROLES).map(({ title, description }) => <Text key={title} color="grey60"><strong>{title}.</strong> {description}</Text>)}
         </Box>
       </form>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -145,7 +151,7 @@ const StaffPage = () => {
           {staff.map((member) => (
             <tr key={member.id}>
               <td style={{ ...cell, overflowWrap: "anywhere" }}>{member.email}{member.id === me ? " (you)" : ""}</td>
-              <td style={shortCell}>{ROLES[member.role]}</td>
+              <td style={shortCell}>{ROLES[member.role].title}</td>
               <td style={shortCell}>{member.isActive ? "Active" : "Deactivated"}</td>
               <td style={shortCell}>
                 <div style={{ display: "inline-flex", gap: 8 }}>
@@ -154,9 +160,17 @@ const StaffPage = () => {
                     report(await send(`reset:${member.id}`, { op: "reset-password", id: member.id }), "Password reset.");
                   }}>Reset password</Button>
                   {member.id !== me && (
-                    <Button size="sm" variant="outlined" disabled={busy} onClick={() => send(`role:${member.id}:${member.role}`, { op: "role", id: member.id, role: member.role === "admin" ? "super_admin" : "admin" })}>
-                      Make {member.role === "admin" ? "Super Admin" : "Admin"}
-                    </Button>
+                    <form key={member.role} style={{ display: "inline-flex", gap: 8 }} onSubmit={(event) => {
+                      event.preventDefault();
+                      const role = new FormData(event.currentTarget).get("role");
+                      send(`role:${member.id}:${role}`, { op: "role", id: member.id, role });
+                    }}>
+                      <select name="role" required defaultValue="" style={field} disabled={busy} aria-label={`New role for ${member.email}`} aria-describedby="staff-role-descriptions">
+                        <option value="" disabled>Choose new role</option>
+                        {Object.entries(ROLES).filter(([role]) => role !== member.role).map(([role, { title }]) => <option key={role} value={role}>{title}</option>)}
+                      </select>
+                      <Button type="submit" size="sm" variant="outlined" disabled={busy}>Change role</Button>
+                    </form>
                   )}
                   {member.id !== me && (
                     <Button size="sm" variant={member.isActive ? "danger" : "contained"} disabled={busy} onClick={() => {

@@ -74,13 +74,24 @@ An authored set of exactly six questions within one category.
 _Avoid_: Package, when it could mean a token shop offering.
 
 **Draft pack**:
-A pack staff are still preparing, which may be incomplete and is unavailable for new games.
+A pack staff are still preparing or reviewing, which may be incomplete and is unavailable for new games. Every new or imported pack starts as a draft.
 
 **Published pack**:
 A playable pack whose six questions and required content/media are valid and ready. Staff may edit it after the public-edit warning.
 
+**Unpublish**:
+Returning a published pack to draft, so new games stop choosing it while games already started keep their copy.
+_Avoid_: Archive, which hides a pack without changing its publication status.
+
+**Pack preview**:
+A staff-only, read-only walk through a pack's questions as players would see them on a phone and on a desktop. It creates no game, spends no token and records no exposure.
+_Avoid_: Preview mode, the passcode-gated pre-login site.
+
 **Archived category or pack**:
 Content hidden from selection in new games while existing games and progress are preserved. Archiving a category hides its packs without changing their own publication status.
+
+**Deleted pack**:
+A pack permanently removed by staff. Staff can delete a pack that is not currently selected in a room and never used in a game.
 
 **Hint stage**:
 One of three progressively clearer blur/zoom views with positive decreasing suggested points, beginning at the tile's original value.
@@ -113,6 +124,9 @@ _Avoid_: Completed question, when only previous exposure is meant.
 **Group-fresh pack**:
 A pack whose current questions have not been exposed to any of the game's tracked signed-in players.
 _Avoid_: Uncompleted pack, which may already have partially encountered questions.
+
+**Fresh-pack substitution**:
+Replacing a chosen category's pack with another group-fresh pack of the same category when the room's players change, so the host keeps the category. When none exists, the host must change the category or accept repeated content.
 
 **Question edit**:
 A correction or change that preserves the logical question and its existing seen history.
@@ -197,6 +211,10 @@ _Avoid_: Game restoration, which returns a particular original game charge.
 **Staff account**:
 A separate identity authorized to use the staff dashboard under an assigned staff role.
 _Avoid_: Player account, even when the same person also plays Sahsah.
+
+**Editor**:
+A staff role for content and support work: it manages sections, categories and packs, including publishing, and answers contact messages. It cannot change prices, promotions or tokens, act on player accounts, see sales figures or manage staff.
+_Avoid_: Staff, which means every dashboard identity.
 
 **Admin**:
 A staff role authorized to manage content, prices, promotions, complimentary credits, support and financial operations.

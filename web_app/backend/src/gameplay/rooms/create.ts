@@ -3,7 +3,8 @@ import { GameplayOutbox } from "../platform/outbox.js";
 import { RoomReceipts } from "../platform/receipts.js";
 import { GameplayIdentity } from "../platform/identity.js";
 import { GameplayRuntime } from "../platform/runtime.js";
-import { written } from "../platform/invariant.js";
+import { CatalogService } from "../catalog/catalog.js";
+import { resolveSelections } from "./selections.js";
 import { scoped, enrichContext, log } from "../platform/logging.js";
 import type { Contract } from "../contract.js";
 import { single } from "../platform/invariant.js";
@@ -26,6 +27,7 @@ export class RoomCreation {
     readonly outbox: GameplayOutbox,
     readonly transactions: GameplayTransactions,
     readonly database: DatabaseService,
+    readonly catalog: CatalogService,
   ) {}
 
   @scoped("rooms.create.create")
@@ -33,6 +35,7 @@ export class RoomCreation {
     actor: Actor,
     operationId: string,
     body: Contract<"CreateRoom">,
+    requireRepeatConsent: boolean,
   ): Promise<Contract<"Receipt">> {
     requireState(actor.account, "UNAUTHENTICATED", 401);
     const hash = digest("createRoom", actor.account.accountId, body);
@@ -129,7 +132,7 @@ export class RoomCreation {
               .returning(),
             "SERVICE_ROOM_ROW",
           );
-          single(
+          const host = single(
             await db
               .insert(s.roomMemberships)
               .values({
@@ -144,24 +147,7 @@ export class RoomCreation {
             "ROOMMEMBERSHIPS_WRITE_ROW",
           );
           enrichContext({ roomId, accountId: actor.account!.accountId });
-          const selections = body.selections;
-          if (selections.length)
-            await written(
-              db
-                .insert(s.roomPackSelections)
-                .values(
-                  selections.map((item) => ({
-                    roomId,
-                    boardPosition: Number(item.boardPosition),
-                    categoryId: String(item.categoryId),
-                    packId: String(item.packId),
-                    observedRevision: BigInt(String(item.observedRevision)),
-                  })),
-                )
-                .returning(),
-              selections.length,
-              "ROOMPACKSELECTIONS_WRITE_COUNT",
-            );
+          await resolveSelections(db, this.catalog, roomId, [host], now, body.selections, { requireRepeatConsent });
           await this.outbox.hint(db, room.id, room.stateVersion);
           this.transactions.afterCommit(db, () =>
             log.info("rooms.create", { outcome: "created" }),

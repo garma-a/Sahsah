@@ -319,8 +319,9 @@ export class GameOperations {
     roomId: string,
     operationId: string,
     body: Contract<"StartGame">,
+    requireRepeatConsent: boolean,
   ): Promise<Contract<"Receipt">> {
-    return startGame(this, actor, roomId, operationId, body);
+    return startGame(this, actor, roomId, operationId, body, requireRepeatConsent);
   }
   slot(q: Pick<Question, "gameId" | "boardPosition" | "questionPosition">) {
     invariant(

@@ -10,10 +10,10 @@ import { formatDigits, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type CategoryCardProps = {
-  column: BoardCategory;
+  column: Omit<BoardCategory, "packId">;
   /** Place on the board, which staggers the deal-in when the board appears. */
   order: number;
-  entry?: { category: Category; index: number };
+  entry?: { category: Pick<Category, "coverUrl">; index: number };
   toneIndex: number;
   /** This card is held flipped by a click, tap or Enter (hover flips it too, without holding it). */
   flipped: boolean;

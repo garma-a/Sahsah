@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
-import { FORMAT_LABELS, Field, button, card, colors, get, input, useSend } from "./content-ui";
+import { FORMAT_LABELS, Field, PackBadge, button, card, colors, get, input, useSend } from "./content-ui";
 
 const PAGE = "/admin/pages/content";
 const th = { textAlign: "left", color: colors.muted, padding: "6px 8px", fontWeight: 600 };
 const td = { padding: "6px 8px", borderTop: `1px solid ${colors.line}`, verticalAlign: "top" };
 const fileCount = (count) => `${count} file${count === 1 ? "" : "s"}`;
 
-const download = (filename, text) => {
+const download = (filename, text, type = "text/csv;charset=utf-8") => {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  link.href = URL.createObjectURL(new Blob([text], { type }));
   link.download = filename;
   document.body.appendChild(link);
   link.click();
@@ -67,6 +67,7 @@ const ImportView = ({ id, navigate, setNotice }) => {
   const [options, setOptions] = useState(null);
   const [choice, setChoice] = useState("STANDARD");
   const [template, setTemplate] = useState(null);
+  const [briefLoading, setBriefLoading] = useState(false);
   const [zip, setZip] = useState(null);
   const [report, setReport] = useState(null);
   const [result, setResult] = useState(null);
@@ -82,6 +83,17 @@ const ImportView = ({ id, navigate, setNotice }) => {
   useEffect(() => { loadTemplate(choice); }, [choice, loadTemplate]);
 
   if (!options) return <Text>Loading…</Text>;
+  const downloadBrief = async () => {
+    setBriefLoading(true);
+    try {
+      const { filename, markdown } = await get({ view: "import-brief", id });
+      download(filename, markdown, "text/markdown;charset=utf-8");
+    } catch {
+      setNotice({ kind: "danger", text: "The AI brief could not be downloaded." });
+    } finally {
+      setBriefLoading(false);
+    }
+  };
   const check = async () => {
     setReport(null);
     setResult(null);
@@ -116,7 +128,9 @@ const ImportView = ({ id, navigate, setNotice }) => {
             </Field>
           </div>
           <div style={{ marginBottom: 12 }}><button type="button" style={button("primary", !template)} disabled={!template} onClick={() => download(template.filename, template.csv)}>Download CSV template</button></div>
+          <div style={{ marginBottom: 12 }}><button type="button" style={button("secondary", briefLoading)} disabled={briefLoading} aria-busy={briefLoading} onClick={downloadBrief}>Download AI brief (.md)</button></div>
         </div>
+        <Text mb="md">Give the AI brief to an outside AI agent to create a question pack ZIP with its media.</Text>
         {template && (
           <table style={{ width: "100%", borderCollapse: "collapse" }} aria-label="Template columns">
             <thead><tr><th style={th}>Column</th><th style={th}>Needed</th><th style={th}>What goes in it</th></tr></thead>
@@ -140,7 +154,7 @@ const ImportView = ({ id, navigate, setNotice }) => {
           <H3>{result.replayed ? "Already imported" : "Import finished"}</H3>
           <Text mb="md">{result.packs.length} draft pack{result.packs.length === 1 ? "" : "s"} created{result.replayed ? " by an earlier attempt of this import" : ` with ${result.questions} questions and ${fileCount(result.files)}`}. Nothing is published: open each draft to review it, then publish it.</Text>
           <ul>
-            {result.packs.map((p) => <li key={p.id}><a href={`${PAGE}?view=pack&id=${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=pack&id=${p.id}`); }}>Pack {p.packNumber}</a> — {p.label}</li>)}
+            {result.packs.map((p) => <li key={p.id}><a href={`${PAGE}?view=pack&id=${p.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=pack&id=${p.id}`); }}>Pack {p.packNumber}</a> — {p.label}{!result.replayed && <> <PackBadge state="draft" /></>}</li>)}
           </ul>
         </div>
       )}

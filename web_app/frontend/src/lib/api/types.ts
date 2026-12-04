@@ -26,6 +26,7 @@ export type Pack = {
   questionCount: 6;
   freshForGroup?: boolean;
   repeatRequired?: boolean;
+  eligibilityBasis?: string;
 };
 
 export type Selection = {
@@ -36,14 +37,26 @@ export type Selection = {
   repeatConsentBasis?: string;
 };
 
+export type LobbySelection = Selection & {
+  categoryName?: string;
+  substitution?: "fresh" | "catalog";
+  decision?: "repeat" | "unavailable";
+  eligibilityBasis?: string;
+};
+
 export type TeamPlayer = { membershipId: Id; displayName: string };
 /** `players` is absent from an API that predates the roster in game views; callers then fall back to the lobby roster. */
 export type Team = { number: number; name: string; score: string; players?: TeamPlayer[] };
+export type AvatarKey = "fanous" | "teapot" | "falafel" | "microphone" | "cassette" | "football"
+  | "felucca" | "pyramid" | "film-reel" | "oud" | "tarboosh" | "cat";
+export type AccountProfile = { displayName: string; avatarKey: AvatarKey | null };
+
 export type Member = {
   id: Id;
   displayName: string;
   teamNumber: TeamNumber | null;
   host: boolean;
+  avatarKey?: AvatarKey | null;
   memberVersion: Revision;
   ready: boolean;
 };
@@ -70,7 +83,7 @@ export type LobbyView = {
   teamOneName: string;
   teamTwoName: string;
   members: Member[];
-  selections: Selection[];
+  selections: LobbySelection[];
   readyGeneration: number;
   idleExpiresAt: string;
   previousGameId?: Id;
@@ -285,15 +298,14 @@ export type CurrentRoom = {
   currentGameId?: Id;
 };
 
-export type PreviewSession = {
+export type PreviewSession = AccountProfile & {
   credential: string;
   expiresAt: string;
   accountId: Id;
-  displayName: string;
 };
 
 export type IdentityMode = "preview" | "phone";
-export type SignedInAccount = { accountId: Id; displayName: string; phone: string; preferredLocale: Language };
+export type SignedInAccount = AccountProfile & { accountId: Id; phone: string; preferredLocale: Language };
 export type SignInCodeRequest = { phone: string };
 export type SignInCodeSent = { challengeId: Id; expiresAt: string; resendAfter: string; codeLength: number };
 export type SignInVerificationRequest = { challengeId: Id; code: string };
@@ -328,6 +340,7 @@ export type FaqItem = { question: string; answer: string };
 export type PublicPage = { slug: PublicPageSlug; title: string; body?: string; items?: FaqItem[]; updatedAt: string };
 export type SiteSettings = {
   identityMode: IdentityMode;
+  repeatConsent?: boolean;
   logoUrl?: string;
   logoWidth?: number;
   logoHeight?: number;
@@ -388,3 +401,28 @@ export type MediaLink = {
   height?: number;
 };
 export type MediaLinks = { links: MediaLink[]; serverTime: string };
+
+
+export type ContentPreviewStep = {
+  kind: "question" | "hint" | "clue" | "memory_show" | "memory_hide" | "answer";
+  question: QuestionContent;
+  suggestedPoints: number;
+  answer?: AnswerContent;
+};
+
+export type ContentPreviewSlot = {
+  questionPosition: number;
+  basePoints: BasePoints;
+  question: { steps: ContentPreviewStep[] }
+    | { incomplete: true; format: QuestionFormat; prompt: string; answer: string }
+    | null;
+};
+
+export type ContentPreview = {
+  category: Pick<Category, "id" | "name" | "coverUrl">;
+  packNumber: number;
+  slots: ContentPreviewSlot[];
+  links: MediaLink[];
+  expiresAt: string;
+  serverTime: string;
+};

@@ -25,9 +25,17 @@ export const LIMITS = {
   maxSide: 8192,
   minSide: 32,
   audioMs: 10 * 60 * 1000,
+  minAudioFrames: 10,
   // The category card is 4:5 (portrait).
   cover: { minWidth: 400, maxWidth: 2400, minRatio: 0.75, maxRatio: 0.85 },
 } as const;
+
+export const IMAGE_TYPES = {
+  PNG: { kind: "image", contentType: "image/png", extension: "png" },
+  JPEG: { kind: "image", contentType: "image/jpeg", extension: "jpg" },
+  WebP: { kind: "image", contentType: "image/webp", extension: "webp" },
+} as const;
+export const AUDIO_TYPE = "MP3 (MPEG-1 Layer III)";
 
 function png(b: Buffer) {
   if (b.length < 24 || b.toString("latin1", 12, 16) !== "IHDR") throw new MediaRefusal("corrupt_image");
@@ -85,7 +93,7 @@ function mp3(b: Buffer) {
     frames++;
     at += length;
   }
-  if (frames < 10) throw new MediaRefusal("corrupt_audio");
+  if (frames < LIMITS.minAudioFrames) throw new MediaRefusal("corrupt_audio");
   return { durationMs: Math.max(1, Math.round(seconds * 1000)) };
 }
 
@@ -111,9 +119,6 @@ export function inspectMedia(body: Buffer, purpose: "cover" | "logo" | "image" |
     const ratio = widthPx / heightPx;
     if (widthPx < LIMITS.cover.minWidth || widthPx > LIMITS.cover.maxWidth || ratio < LIMITS.cover.minRatio || ratio > LIMITS.cover.maxRatio) throw new MediaRefusal("cover_dimensions");
   }
-  return isPng
-    ? { kind: "image", contentType: "image/png", extension: "png", widthPx, heightPx }
-    : isJpeg
-      ? { kind: "image", contentType: "image/jpeg", extension: "jpg", widthPx, heightPx }
-      : { kind: "image", contentType: "image/webp", extension: "webp", widthPx, heightPx };
+  const type = isPng ? IMAGE_TYPES.PNG : isJpeg ? IMAGE_TYPES.JPEG : IMAGE_TYPES.WebP;
+  return { ...type, widthPx, heightPx };
 }

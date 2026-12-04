@@ -67,6 +67,12 @@ export function expiredInvitations(db: Tx) {
     .limit(100);
 }
 export async function deleteOldReceipts(db: Tx) {
+  const grants = s.packPreviewGrants;
+  await db.delete(grants).where(inArray(grants.id,
+    db.select({ id: grants.id }).from(grants)
+      .where(lte(grants.expiresAt, wallClock))
+      .orderBy(grants.expiresAt, grants.id).limit(100),
+  ));
   await db
     .delete(s.roomActions)
     .where(
@@ -80,6 +86,14 @@ export async function deleteOldReceipts(db: Tx) {
           .limit(100),
       ),
     );
+  const profiles = s.accountProfileActions;
+  const expiredProfiles = db.select({ accountId: profiles.accountId, operationId: profiles.operationId })
+    .from(profiles).where(lte(profiles.expiresAt, wallClock))
+    .orderBy(profiles.expiresAt, profiles.accountId, profiles.operationId).limit(100);
+  await db.delete(profiles).where(inArray(
+    sql<[string, string]>`(${profiles.accountId}, ${profiles.operationId})`,
+    expiredProfiles,
+  ));
   // Drizzle 0.45 has no tuple-column helper; keep the exact composite IN identity.
   await db.delete(s.gameActions).where(
     inArray(

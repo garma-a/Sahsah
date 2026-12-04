@@ -2,16 +2,18 @@
 
 import { Check, Clock } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import ProfileAvatar from "@/components/brand/profile-avatar";
+import Poster from "@/components/home/poster";
 import Icon from "@/components/brand/icon";
 import Cover from "@/components/brand/cover";
 import { teamTone, toneAt } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
-import { type Auth } from "@/lib/api/client";
-import { getInvitation, startGame } from "@/lib/api/endpoints";
+import { ApiError, type Auth } from "@/lib/api/client";
+import { firstPack, getInvitation, resolveRoomSetup, saveRoomSetup, startGame } from "@/lib/api/endpoints";
 import { isConflict, messageOf } from "@/lib/api/errors";
-import type { Category, Invitation, LobbyView } from "@/lib/api/types";
+import type { Category, Invitation, LobbySelection, LobbyView, Selection } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 import { cn } from "@/lib/utils";
@@ -32,6 +34,11 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [editing, setEditing] = useState<LobbySelection | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedVersion, setSavedVersion] = useState<string | null>(null);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const picker = useRef<HTMLDialogElement>(null);
   const intents = useIntentKeys();
 
   const credential = "credential" in auth ? auth.credential : null;
@@ -54,12 +61,38 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
 
   const players = view.members.filter((m) => !m.host);
   const waiting = players.filter((m) => !m.ready);
-  const canStart = waiting.length === 0;
+  const decisions = view.selections.filter((selection) => selection.decision);
+  const refreshing = savedVersion !== null && BigInt(savedVersion) > BigInt(roomVersion);
+  const busy = starting || saving || refreshing;
+  const canStart = waiting.length === 0 && decisions.length === 0 && view.selections.length === 6 && !needsRefresh;
+
+  async function resolve() {
+    const signature = `resolve:${roomVersion}`;
+    setNeedsRefresh(true);
+    const receipt = await resolveRoomSetup(roomId, auth, intents.key(signature), roomVersion);
+    intents.done(signature);
+    setNeedsRefresh(false);
+    setSavedVersion(receipt.roomVersion ?? null);
+    onRefresh();
+  }
+
+  async function refreshSelections() {
+    setSaving(true);
+    setProblem(null);
+    try {
+      if (refreshing) onRefresh();
+      else await resolve();
+    } catch (cause) {
+      setProblem(messageOf(cause));
+      if (isConflict(cause)) onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function start() {
     setStarting(true);
     setProblem(null);
-    // The same intent keeps the same key, so a lost response retries the same start instead of a second one.
     const signature = `start:${roomVersion}:${view.readyGeneration}`;
     try {
       await startGame(roomId, auth, intents.key(signature), {
@@ -69,10 +102,73 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       intents.done(signature);
       onRefresh();
     } catch (cause) {
-      setProblem(messageOf(cause));
-      if (isConflict(cause)) onRefresh();
+      if (cause instanceof ApiError && ["SELECTION_CHANGED", "REPEAT_CONSENT_REQUIRED"].includes(cause.code)) {
+        intents.done(signature);
+        try {
+          await resolve();
+        } catch (refreshError) {
+          setProblem(messageOf(refreshError));
+          onRefresh();
+        }
+      } else {
+        setProblem(messageOf(cause));
+        if (isConflict(cause)) onRefresh();
+      }
     } finally {
       setStarting(false);
+    }
+  }
+
+  async function changeSelection(position: LobbySelection, category?: Category) {
+    setSaving(true);
+    setProblem(null);
+    try {
+      let replacement: Selection;
+      if (category) {
+        const pack = await firstPack(category.id, auth, { freshOnly: true, roomId })
+          ?? await firstPack(category.id, auth, { roomId });
+        if (!pack) {
+          setProblem(`مفيش أسئلة جاهزة في ${category.name}.`);
+          return;
+        }
+        replacement = {
+          boardPosition: position.boardPosition, categoryId: category.id,
+          packId: pack.id, observedRevision: pack.contentRevision,
+        };
+      } else {
+        replacement = {
+          boardPosition: position.boardPosition, categoryId: position.categoryId,
+          packId: position.packId, observedRevision: position.observedRevision,
+          repeatConsentBasis: position.eligibilityBasis,
+        };
+      }
+      const selections = view.selections.map(({ boardPosition, categoryId, packId, observedRevision }) =>
+        boardPosition === position.boardPosition ? replacement : { boardPosition, categoryId, packId, observedRevision });
+      const body = {
+        expectedRoomVersion: roomVersion, teamOneName: view.teamOneName, teamTwoName: view.teamTwoName,
+        hostTeamNumber: view.members.find((member) => member.host)?.teamNumber ?? null, selections,
+      };
+      const signature = `setup:${JSON.stringify(body)}`;
+      const receipt = await saveRoomSetup(roomId, auth, intents.key(signature), body);
+      intents.done(signature);
+      setSavedVersion(receipt.roomVersion ?? null);
+      picker.current?.close();
+      onRefresh();
+    } catch (cause) {
+      if (cause instanceof ApiError && ["SELECTION_CHANGED", "REPEAT_BASIS_CHANGED"].includes(cause.code)) {
+        try {
+          await resolve();
+          picker.current?.close();
+        } catch (refreshError) {
+          setProblem(messageOf(refreshError));
+          onRefresh();
+        }
+      } else {
+        setProblem(messageOf(cause));
+        if (isConflict(cause)) onRefresh();
+      }
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -122,15 +218,21 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         )}
         <div className="flex w-full flex-col items-center gap-2 border-t-2 border-navy/15 pt-3 short:col-span-2 short:gap-1 short:pt-1.5">
           <p role="status" className="text-center text-base font-extrabold leading-snug short:text-xs">
-            {players.length === 0
+            {decisions.length > 0 ? "راجع الفئات اللي محتاجة اختيار قبل ما تبدأ."
+              : needsRefresh || refreshing ? "بنحتاج نحدّث الفئات قبل ما تبدأ."
+              : view.selections.length !== 6 ? "لازم تختار ست فئات قبل ما تبدأ."
+              : players.length === 0
               ? "لسه محدش دخل. استنى اللاعبين أو ابدأ."
               : waiting.length > 0
                 ? `لسه ${formatDigits(waiting.length)} من اللاعبين مش جاهزين`
                 : "كله جاهز. يلا نبدأ!"}
           </p>
-          <Button size="lg" onClick={start} disabled={!canStart || starting} className="short:h-11 short:border-4 short:px-4 short:text-lg short:shadow-cta-sm">
-            {starting ? "ثانية…" : "ابدأ اللعبة"}
+          <Button size="lg" onClick={start} disabled={!canStart || busy} className="short:h-11 short:border-4 short:px-4 short:text-lg short:shadow-cta-sm">
+            {busy ? "ثانية…" : "ابدأ اللعبة"}
           </Button>
+          {(needsRefresh || refreshing || decisions.length > 0) && (
+            <Button variant="outline" size="sm" disabled={starting || saving} onClick={refreshSelections}>حدّث الفئات</Button>
+          )}
           {problem && (
             <ErrorBanner className="w-full">{problem}</ErrorBanner>
           )}
@@ -150,13 +252,43 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                 return (
                   <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:max-w-[5.25rem]">
                     <div className={cn("border-[3px] bg-cream", toneAt(entry?.index ?? i).border.replace("border-logo-blue", "border-navy"))}>
-                      <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
+                      <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
                     </div>
+                    {selection.substitution && (
+                      <p className="mt-1 text-xs font-bold leading-snug">{selection.substitution === "fresh"
+                        ? "اتغيرت الباقة لواحدة محدش شاف أسئلتها."
+                        : "اتغيرت الباقة عشان الاختيار القديم اتغيّر."}</p>
+                    )}
                   </li>
                 );
               })}
           </ol>
+          {decisions.map((selection) => (
+            <div key={selection.boardPosition} className="mt-3 flex flex-wrap items-center gap-2 rounded-panel border-2 border-navy bg-yellow p-2 text-navy">
+              <p className="me-auto text-sm font-bold">
+                {categories.get(selection.categoryId)?.category.name ?? selection.categoryName ?? "الفئة"} · {selection.decision === "repeat"
+                  ? "في لاعبين ممكن يكونوا شافوا أسئلة من الفئة دي قبل كده"
+                  : "مفيش أسئلة جاهزة في الفئة دي."}
+              </p>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => {
+                setProblem(null);
+                setEditing(selection);
+                picker.current?.showModal();
+              }}>غيّر الفئة</Button>
+              {selection.decision === "repeat" && selection.eligibilityBasis && (
+                <Button variant="dark" size="sm" disabled={busy} onClick={() => changeSelection(selection)}>كمّل بيها</Button>
+              )}
+            </div>
+          ))}
         </section>
+
+        {view.members.filter((member) => member.host).map((member) => (
+          <div key={member.id} className="flex w-fit max-w-full items-center gap-2 rounded-pill border-[3px] border-navy bg-cream px-2 py-0.5 font-bold shadow-chip">
+            <ProfileAvatar avatarKey={member.avatarKey} className="size-8 short:size-6" />
+            <span className="truncate">{member.displayName}</span>
+            <span className="text-xs">المضيف</span>
+          </div>
+        ))}
 
         {/* Teams with joined players. */}
         <section aria-label="الفريقين">
@@ -179,6 +311,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                       <li key={member.id} className="flex min-w-0 items-center justify-between gap-1 rounded-pill border-2 border-navy bg-white px-2 py-1 short:px-1 short:py-0.5">
                         <span className="flex min-w-0 items-center gap-1">
                           <span aria-hidden className={cn("size-2 shrink-0 rounded-full", connected.has(member.id) ? "bg-green" : "bg-navy/30")} />
+                          <ProfileAvatar avatarKey={member.avatarKey} className="size-6" />
                           <span className="truncate text-sm font-bold short:text-xs">{member.displayName}</span>
                         </span>
                         <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
@@ -194,6 +327,27 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
           </div>
         </section>
       </div>
+      <dialog ref={picker} onClose={() => setEditing(null)} aria-labelledby="category-picker-title"
+        className="card-sa7 m-auto max-h-[90dvh] w-[min(92vw,44rem)] overscroll-contain p-4 text-navy backdrop:bg-navy/70 sm:p-6">
+        {editing && (
+          <>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 id="category-picker-title" className="font-heading text-3xl">اختار فئة تانية</h2>
+              <Button variant="outline" size="sm" onClick={() => picker.current?.close()}>رجوع</Button>
+            </div>
+            {problem && <ErrorBanner className="mb-4">{problem}</ErrorBanner>}
+            {busy && <p role="status" className="mb-4 font-bold">بنراجع الفئات…</p>}
+            <div className="grid grid-cols-3 gap-4 px-2 pb-3 sm:grid-cols-5">
+              {Array.from(categories.values(), ({ category, index }) => {
+                const onBoard = view.selections.some((selection) => selection.categoryId === category.id);
+                return <Poster key={category.id} category={category} toneIndex={index}
+                  selected={onBoard} full={false} disabled={busy || onBoard}
+                  onToggle={(next) => changeSelection(editing, next)} />;
+              })}
+            </div>
+          </>
+        )}
+      </dialog>
     </div>
   );
 }

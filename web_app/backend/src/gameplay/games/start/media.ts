@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import * as s from "../../../database/schema/index.js";
 import { requireState } from "../../platform/problem.js";
-import { settings, points } from "../content.js";
+import { settings, points, pointSettings } from "../content.js";
 import { questionContentIssues } from "../rules/question-content.js";
 import { snapshotOf, type ComposedDefinition } from "../rules/composed-format.js";
 import type { StartState } from "./types.js";
@@ -18,28 +18,11 @@ export function prepareQuestionMedia(
   const row = formats.find((f) => f.id === q.composedFormatId);
   const composed = row && snapshotOf({ ...row, baseKind: row.baseKind as ComposedDefinition["baseKind"], stageKinds: row.stageKinds as ComposedDefinition["stageKinds"], answerKind: row.answerKind as ComposedDefinition["answerKind"] });
   const pins: (typeof s.gameQuestionMedia.$inferInsert)[] = [];
-  const stages = qmedia
-    .filter((m) => m.mediaRole === "hint_image" || m.mediaRole === "hint_audio")
-    .sort((a, b) => a.variantNumber - b.variantNumber);
   const cfg = settings(
     q.format,
     {
       ...q.formatConfig,
-      ...(["IMAGE_BLUR", "IMAGE_ZOOM"].includes(q.format)
-        ? { stageSuggestions: stages.map((m) => m.suggestedPoints) }
-        : {}),
-      // Clue stage 0 is the bare picture at the tile's value; each card lowers it.
-      ...(q.format === "IMAGE_CLUES"
-        ? {
-            stageSuggestions: [
-              points(q.slotNumber),
-              ...stages.map((m) => m.suggestedPoints),
-            ],
-          }
-        : {}),
-      ...(q.format === "COMPOSED" && composed && composed.stageKinds.length
-        ? { stageSuggestions: [points(q.slotNumber), ...stages.map((m) => m.suggestedPoints)] }
-        : {}),
+      ...pointSettings(q.format, points(q.slotNumber), qmedia, composed?.stageKinds.length),
       // Each game gets its own card link, so an old code never opens a new game's card.
       ...(q.format === "CHARADES"
         ? { cardToken: randomBytes(16).toString("base64url") }

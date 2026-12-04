@@ -162,6 +162,9 @@
         },
         "ready": {
           "type": "boolean"
+        },
+        "avatarKey": {
+          "$ref": "#/$defs/ProfileAvatar"
         }
       },
       "required": [
@@ -1630,7 +1633,12 @@
           "maxItems": 6
         },
         "selections": {
-          "$ref": "#/$defs/Selections"
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LobbySelection"
+          },
+          "minItems": 0,
+          "maxItems": 6
         },
         "readyGeneration": {
           "type": "integer",
@@ -5300,6 +5308,84 @@
         "baseKind",
         "stageIndex",
         "mediaKind"
+      ]
+    },
+    "LobbySelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "boardPosition": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "categoryId": {
+          "$ref": "#/$defs/Id"
+        },
+        "packId": {
+          "$ref": "#/$defs/Id"
+        },
+        "observedRevision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "repeatConsentBasis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "substitution": {
+          "type": "string",
+          "enum": [
+            "fresh",
+            "catalog"
+          ]
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "repeat",
+            "unavailable"
+          ]
+        },
+        "eligibilityBasis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "boardPosition",
+        "categoryId",
+        "packId",
+        "observedRevision"
+      ]
+    },
+    "AvatarKey": {
+      "type": "string",
+      "enum": [
+        "fanous",
+        "teapot",
+        "falafel",
+        "microphone",
+        "cassette",
+        "football",
+        "felucca",
+        "pyramid",
+        "film-reel",
+        "oud",
+        "tarboosh",
+        "cat"
+      ]
+    },
+    "ProfileAvatar": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AvatarKey"
+        },
+        {
+          "type": "null"
+        }
       ]
     }
   },

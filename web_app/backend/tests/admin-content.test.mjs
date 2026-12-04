@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
+import { createApplication } from "../dist/application.js";
+import { localMedia } from "../dist/gameplay/media/media.js";
 import { hashPassword } from "../dist/admin/passwords.js";
+import { uuid } from "../scripts/content/media.mjs";
+import { seedContent } from "../scripts/content/seed.mjs";
 import { cluster } from "./database/cluster.mjs";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 import { mp3, png } from "./fixtures/media-files.mjs";
@@ -59,6 +63,65 @@ function client(base, cookie) {
 }
 
 const standard = (n) => ({ format: "STANDARD", promptAr: `سؤال ${n}`, answerAr: `جواب ${n}` });
+
+const catalog = JSON.parse(await readFile(new URL("../content/packs.json", import.meta.url), "utf8"));
+const manifest = JSON.parse(await readFile(new URL("../content/assets.json", import.meta.url), "utf8"));
+const seededCategory = { ...catalog.categories[0], packs: catalog.categories[0].packs.slice(0, 2) };
+const seedCatalog = { section: catalog.section, categories: [seededCategory] };
+const categoryId = uuid(`category:${seededCategory.key}`);
+const seededPack = seededCategory.packs[0];
+const packId = uuid(`pack:${seededCategory.key}:${seededPack.number}`);
+
+test("content seed keeps an audited staff deletion in effect", { timeout: 120000 }, async (t) => {
+  const pg = await cluster(t);
+  const dbName = "sahsah_seed_deleted_pack";
+  const owner = await pg.database(dbName);
+  const base = await startAdmin(t, pg.url("sahsah_app", dbName));
+  const c = client(base, await login(base));
+
+  const pack = () => owner.query("SELECT publication_state FROM question_packs WHERE id=$1", [packId]);
+  const questions = () => owner.query("SELECT id FROM questions WHERE pack_id=$1", [packId]);
+  await seedContent(owner, seedCatalog, manifest);
+  assert.deepEqual((await pack()).rows, [{ publication_state: "published" }]);
+  const questionIds = (await questions()).rows.map(({ id }) => id);
+  assert.equal(questionIds.length, seededPack.questions.length);
+  const media = () => owner.query("SELECT question_id FROM question_media WHERE question_id=ANY($1::uuid[])", [questionIds]);
+  assert.ok((await media()).rowCount > 0);
+  assert.equal((await c.post({ op: "pack.delete", id: packId })).status, 200);
+  const audit = await owner.query("SELECT details FROM staff_audit_events WHERE action_code='content.pack.delete' AND target_key=$1", [packId]);
+  assert.deepEqual(audit.rows, [{ details: { categoryId, packNumber: seededPack.number } }]);
+
+  const log = t.mock.method(console, "log", () => {});
+  await seedContent(owner, seedCatalog, manifest);
+  assert.equal((await pack()).rowCount, 0);
+  assert.equal((await questions()).rowCount, 0);
+  assert.equal((await media()).rowCount, 0);
+  assert.match(log.mock.calls[0].arguments[0], /Skipping pack pack1 #1: deleted by staff/);
+});
+
+test("content seed skips a pack number occupied by a different pack", { timeout: 120000 }, async (t) => {
+  const pg = await cluster(t);
+  const owner = await pg.database("sahsah_seed_occupied_pack");
+  const otherId = randomUUID();
+  await seedContent(owner, { ...seedCatalog, categories: [{ ...seededCategory, packs: [] }] }, manifest);
+  const otherPack = await owner.query(
+    "INSERT INTO question_packs(id,category_id,pack_number) VALUES($1,$2,$3) RETURNING *", [otherId, categoryId, seededPack.number],
+  );
+  const otherQuestion = await owner.query(
+    "INSERT INTO questions(id,pack_id,slot_number,format,prompt_ar,answer_ar) VALUES($1,$2,1,'STANDARD','سؤال جديد','جواب جديد') RETURNING *",
+    [randomUUID(), otherId],
+  );
+
+  const log = t.mock.method(console, "log", () => {});
+  await seedContent(owner, seedCatalog, manifest);
+  assert.deepEqual((await owner.query("SELECT * FROM question_packs WHERE id=$1", [otherId])).rows, otherPack.rows);
+  assert.deepEqual((await owner.query("SELECT * FROM questions WHERE pack_id=$1", [otherId])).rows, otherQuestion.rows);
+  assert.equal((await owner.query("SELECT id FROM question_packs WHERE id=$1", [packId])).rowCount, 0);
+  const skippedAsset = manifest.assets[`${seededCategory.key}/p${seededPack.number}/q2/prompt`];
+  assert.equal((await owner.query("SELECT id FROM media_assets WHERE id=$1", [skippedAsset.id])).rowCount, 0);
+  assert.equal((await owner.query("SELECT id FROM question_packs WHERE category_id=$1", [categoryId])).rowCount, 2);
+  assert.match(log.mock.calls[0].arguments[0], /Skipping pack pack1 #1: pack number belongs to a different pack/);
+});
 
 test("category detail can page past 100 packs in pack number order", { timeout: 120000 }, async (t) => {
   const pg = await cluster(t);
@@ -324,4 +387,140 @@ test("a content change never touches games already running; archiving hides cont
   assert.deepEqual(await publicPacks(), []);
   assert.equal((await c.post({ op: "category.unarchive", id: categoryId })).status, 200);
   assert.deepEqual(await publicPacks(), [packId]);
+});
+
+test("an Editor can issue and replay expiring pack previews without gameplay writes", { timeout: 120000 }, async (t) => {
+  const cleanup = [];
+  const pg = await cluster({ after: (fn) => cleanup.push(fn) });
+  const dbName = "sahsah_pack_preview";
+  const owner = await pg.database(dbName);
+  const runtimeUrl = pg.url("sahsah_app", dbName);
+  const dir = await mkdtemp(path.join(tmpdir(), "sahsah-pack-preview-"));
+  let app;
+  t.after(async () => {
+    await app?.close();
+    for (const fn of cleanup.reverse()) await fn();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  await owner.query("INSERT INTO staff_accounts(id,role,normalized_email,password_hash) VALUES($1,'editor',$2,$3)",
+    [randomUUID(), EMAIL, await hashPassword(PASSWORD)]);
+  const staffBase = await startAdmin({ after: (fn) => cleanup.push(fn) }, runtimeUrl, dir);
+  const c = client(staffBase, await login(staffBase));
+  const { body: section } = await c.post({ op: "section.create", nameAr: "قسم" });
+  const { body: category } = await c.post({ op: "category.create", nameAr: "أفلام", sectionId: section.id });
+  const { body: pack } = await c.post({ op: "pack.create", categoryId: category.id });
+  const intent = { op: "pack.preview", id: pack.id };
+  const requestKey = randomUUID();
+  const [issued, replayed] = await Promise.all([c.post(intent, requestKey), c.post(intent, requestKey)]);
+  assert.equal(issued.status, 200, JSON.stringify(issued.body));
+  assert.deepEqual(replayed, issued);
+  const url = new URL(issued.body.url);
+  assert.equal(url.origin, "http://localhost:3000");
+  assert.ok(url.pathname === "/preview", "the preview link uses the fixed path");
+  assert.equal(url.search, "");
+  assert.ok(/^#[A-Za-z0-9_-]{43}$/.test(url.hash), "the grant is in the fragment");
+  const token = url.hash.slice(1);
+  const audit = await owner.query(`
+    SELECT a.action_code, a.details, a.target_key, g.token_hash,
+           EXTRACT(epoch FROM g.expires_at-g.created_at)::int AS ttl
+    FROM staff_audit_events a JOIN pack_preview_grants g ON g.id=a.id AND g.staff_account_id=a.staff_account_id
+    WHERE a.request_key=$1`, [requestKey]);
+  assert.deepEqual(audit.rows, [{
+    action_code: "content.pack.preview", details: null, target_key: pack.id,
+    token_hash: createHash("sha256").update(token).digest(), ttl: 1800,
+  }]);
+  assert.equal((await owner.query("SELECT count(*)::int AS n FROM pack_preview_grants")).rows[0].n, 1);
+
+  process.env.DATABASE_URL = runtimeUrl;
+  const mediaRoot = localMedia({ NODE_ENV: "test", GAMEPLAY_LOCAL_MEDIA_DIR: dir });
+  app = await createApplication({ gameplay: {
+    enabled: true, verifyAccount: async () => undefined,
+    pressure: async () => ({ api: 0.1, database: 0.1, sampledAt: Date.now() }),
+    capacity: { rooms: 10, games: 10, members: 60 },
+    signMedia: mediaRoot.sign, publicMediaBaseUrl: mediaRoot.publicBaseUrl,
+  } });
+  await app.listen(0, "127.0.0.1");
+  const base = `${await app.getUrl()}/api/v1/content-previews`;
+  const preflight = await fetch(base, { method: "OPTIONS", headers: {
+    Origin: "http://localhost:3000",
+    "Access-Control-Request-Method": "GET",
+    "Access-Control-Request-Headers": "x-preview-token",
+  } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), "http://localhost:3000");
+  assert.ok(preflight.headers.get("Access-Control-Allow-Headers")?.toLowerCase().split(/,\s*/).includes("x-preview-token"));
+  const readPreview = async (key, path = base) => {
+    const res = await fetch(path, key === undefined ? undefined : { headers: { "X-Preview-Token": key } });
+    assert.equal(res.headers.get("Cache-Control"), "private, no-store");
+    return { status: res.status, body: await res.json() };
+  };
+  const unavailable = async (key) => {
+    const response = await readPreview(key);
+    assert.equal(response.status, 404);
+    assert.equal(response.body.code, "PACK_PREVIEW_UNAVAILABLE");
+  };
+  await unavailable();
+  await unavailable("malformed");
+  await unavailable(randomBytes(32).toString("base64url"));
+  assert.equal((await fetch(`${base}/${token}`, { headers: { "X-Preview-Token": token } })).status, 404);
+  assert.equal((await readPreview(token, `${base}?unexpected=1`)).status, 400);
+  const draft = await readPreview(token);
+  assert.equal(draft.status, 200, JSON.stringify(draft.body));
+  assert.deepEqual(draft.body.slots.map(({ question }) => question), Array(6).fill(null));
+
+  const image = async () => (await c.upload({ op: "media.upload", purpose: "image" }, png(300, 200), "picture.png")).body.asset;
+  const clip = (await c.upload({ op: "media.upload", purpose: "audio" }, mp3(), "clip.mp3")).body.asset;
+  const { body: format } = await c.post({ op: "format.create", nameEn: "Picture to sound", labelAr: "صورة وصوت", baseKind: "text", stageKinds: ["image"], answerKind: "audio", showPrompt: true });
+  const [hint, scene, memoryAnswer, card, charadesAnswer, clue, clueCard] = await Promise.all(Array.from({ length: 7 }, image));
+  const questions = [
+    standard(1),
+    { ...standard(2), format: "COMPOSED", composedFormatId: format.id, media: [{ key: "hint0", assetId: hint.id, points: 100 }, { key: "answer", assetId: clip.id }] },
+    { ...standard(3), format: "IMAGE_MEMORY", media: [{ key: "prompt", assetId: scene.id }, { key: "answer", assetId: memoryAnswer.id }] },
+    { ...standard(4), format: "CHARADES", media: [{ key: "prompt", assetId: card.id }, { key: "answer", assetId: charadesAnswer.id }] },
+    { ...standard(5), format: "IMAGE_CLUES", media: [{ key: "prompt", assetId: clue.id }, { key: "hint0", assetId: clueCard.id, points: 400 }] },
+    standard(6),
+  ];
+  for (const [index, q] of questions.entries()) {
+    const saved = await c.post({ op: "question.save", packId: pack.id, slot: index + 1, mode: "create", ...q });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  }
+  const cover = await c.upload({ op: "category.cover", id: category.id }, png(400, 500), "cover.png");
+  assert.equal(cover.status, 200);
+  assert.equal((await c.post({ op: "pack.publish", id: pack.id })).status, 200);
+  assert.equal((await readPreview(token)).status, 200);
+  assert.equal((await c.post({ op: "pack.archive", id: pack.id })).status, 200);
+  const archived = await c.post(intent);
+  assert.equal(archived.status, 200);
+  const archivedToken = new URL(archived.body.url).hash.slice(1);
+  const result = await readPreview(archivedToken);
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.category.name, "أفلام");
+  assert.match(result.body.category.coverUrl, /\/public\/covers\//);
+  assert.equal(result.body.packNumber, 1);
+  assert.deepEqual(result.body.slots.map(({ basePoints }) => basePoints), [200, 200, 400, 400, 600, 600]);
+  const steps = result.body.slots.map(({ question }) => question.steps);
+  assert.deepEqual(steps.map((stages) => stages.at(-1).answer.text), questions.map((q) => q.answerAr));
+  assert.deepEqual(steps[1].map(({ kind, suggestedPoints }) => [kind, suggestedPoints]), [["question", 200], ["hint", 100], ["answer", 100]]);
+  assert.equal(steps[1][1].question.mediaKind, "image");
+  assert.equal(steps[1][2].answer.audio.role, "answer_audio");
+  assert.deepEqual(steps[2].map(({ kind, question }) => [kind, question.memoryPhase]),
+    [["question", "ready"], ["memory_show", "viewing_first"], ["memory_hide", "recall"], ["answer", "recall"]]);
+  assert.equal(steps[4][1].question.clue.role, "hint_image");
+  assert.equal(result.body.links.length, 8);
+  for (const link of result.body.links) {
+    assert.match(link.url, /\/private\/.+[?&]signature=[0-9a-f]{64}$/);
+    assert.ok(Date.parse(link.expiresAt) - Date.parse(result.body.serverTime) <= 310000);
+  }
+  assert.equal(steps[3][0].question.cardUrl, result.body.links.find(({ ref }) => ref.questionPosition === 4 && ref.role === "prompt_image").url);
+
+  await owner.query("UPDATE pack_preview_grants SET created_at=now()-interval '31 minutes', expires_at=now()-interval '1 minute' WHERE token_hash=$1", [audit.rows[0].token_hash]);
+  await unavailable(token);
+  assert.equal((await c.post(intent, requestKey)).body.error, "preview_replay_unavailable");
+  await owner.query("UPDATE staff_accounts SET is_active=false WHERE normalized_email=$1", [EMAIL]);
+  await unavailable(archivedToken);
+
+  for (const table of ["rooms", "games", "token_ledger_entries", "account_question_exposures", "account_pack_completions", "outbox_events"]) {
+    assert.equal((await owner.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n, 0, table);
+  }
 });

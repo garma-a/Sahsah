@@ -7,7 +7,7 @@ import AppModule from "./app.module.js";
 
 import type { GameplayOptions } from "./gameplay/platform/ports.js";
 import { localMedia, publicMediaBaseUrl, r2Signer } from "./gameplay/media/media.js";
-import { edgeProtection, trustedProxyHops } from "./gameplay/platform/http.js";
+import { edgeProtection, PREVIEW_TOKEN_HEADER, REPEAT_CONSENT_HEADER, trustedProxyHops } from "./gameplay/platform/http.js";
 import { sendProblem } from "./gameplay/platform/problem.js";
 import { GameplayWsAdapter } from "./gameplay/realtime/gateway.js";
 import { json, type ErrorRequestHandler } from "express";
@@ -53,6 +53,8 @@ export async function createApplication(
       "X-Controller-Generation",
       "X-Guest-Proof",
       "X-Request-Id",
+      REPEAT_CONSENT_HEADER,
+      PREVIEW_TOKEN_HEADER,
     ],
     exposedHeaders: ["X-Request-ID", "Retry-After"],
   });

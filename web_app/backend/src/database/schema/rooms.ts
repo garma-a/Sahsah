@@ -117,14 +117,19 @@ export const roomPackSelections = t.pgTable("room_pack_selections", {
   categoryId: t.uuid("category_id").notNull(),
   packId: t.uuid("pack_id").notNull(),
   observedRevision: t.bigint("observed_revision", { mode: "bigint" }).notNull(),
+  substitution: t.text("substitution").$type<"fresh" | "catalog">(),
+  decision: t.text("decision").$type<"repeat" | "unavailable">(),
+  eligibilityBasis: bytea("eligibility_basis"),
   repeatConsentBasis: bytea("repeat_consent_basis"),
   repeatAcceptedAt: t.timestamp("repeat_accepted_at", { withTimezone: true, mode: "string" }),
 }, (table): t.PgTableExtraConfigValue[] => [
   t.primaryKey({ name: "room_pack_selections_pkey", columns: [table.roomId, table.boardPosition] }),
   t.uniqueIndex("room_pack_selections_category").on(table.roomId, table.categoryId),
+  t.index("room_pack_selections_pack").on(table.packId),
   t.foreignKey({ name: "room_selection_room", columns: [table.roomId], foreignColumns: [rooms.id] }),
   t.foreignKey({ name: "room_selection_category", columns: [table.categoryId], foreignColumns: [categories.id] }),
   t.foreignKey({ name: "room_selection_pack", columns: [table.packId], foreignColumns: [questionPacks.id] }),
+  t.check("room_selection_resolution", sql`(substitution IS NULL OR substitution IN ('fresh', 'catalog')) AND (decision IS NULL OR decision IN ('repeat', 'unavailable')) AND (decision IS NOT DISTINCT FROM 'repeat') = (eligibility_basis IS NOT NULL) AND (eligibility_basis IS NULL OR octet_length(eligibility_basis)=32)`),
   t.check("room_selection_shape", sql`board_position BETWEEN 1 AND 6 AND observed_revision > 0 AND ((repeat_consent_basis IS NULL AND repeat_accepted_at IS NULL) OR (octet_length(repeat_consent_basis)=32 AND repeat_accepted_at IS NOT NULL))`),
 ]);
 

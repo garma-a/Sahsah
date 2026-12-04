@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo, Rakkas } from "next/font/google";
-import Script from "next/script";
-import SessionKeeper from "@/components/setup/session-keeper";
-import FullscreenToggle from "@/components/ui/fullscreen-toggle";
+import SiteRuntime from "@/components/setup/site-runtime";
 import GameStoreProvider from "@/providers/game-store-provider";
 import "./globals.css";
 
@@ -31,14 +29,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="ar" dir="rtl" className={`${heading.variable} ${body.variable}`}>
       <body>
         <GameStoreProvider>
-          <SessionKeeper />
+          <SiteRuntime analyticsToken={cfAnalyticsToken} />
           {children}
-          <FullscreenToggle />
         </GameStoreProvider>
-        {/* Cloudflare Web Analytics: only when a token is configured at build time. */}
-        {cfAnalyticsToken && (
-          <Script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })} strategy="afterInteractive" />
-        )}
       </body>
     </html>
   );

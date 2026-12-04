@@ -1,7 +1,7 @@
 import { requireState } from "../../platform/problem.js";
 import { revision } from "../../contract.js";
 import type { StartState } from "./types.js";
-export async function validateStart(state: StartState) {
+export async function validateStart(state: StartState, requireRepeatConsent: boolean) {
   const {
     operations,
     db,
@@ -54,14 +54,15 @@ export async function validateStart(state: StartState) {
       "CONTENT_NOT_READY",
     );
     const e = eligibility.get(pack.id)!;
-    requireState(e.questions.length === 6, "CONTENT_NOT_READY");
-    requireState(
-      e.fresh ||
-        (choice.repeatAcceptedAt &&
-          choice.repeatConsentBasis?.toString("hex") === e.basis),
-      "REPEAT_CONSENT_REQUIRED",
-      409,
-      { packId: pack.id, eligibilityBasis: e.basis },
-    );
+    requireState(e.questions.length === 6, "SELECTION_CHANGED");
+    const consent = choice.repeatAcceptedAt && choice.repeatConsentBasis?.toString("hex") === e.basis;
+    if (!e.fresh && !consent) {
+      requireState(!requireRepeatConsent, "REPEAT_CONSENT_REQUIRED", 409, {
+        packId: pack.id,
+        eligibilityBasis: e.basis,
+      });
+      // Stamp the game snapshot for this Start without saving explicit consent in the lobby.
+      choice.repeatAcceptedAt = now.toISOString();
+    }
   }
 }

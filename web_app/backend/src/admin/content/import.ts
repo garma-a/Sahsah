@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
+import { inArray } from "drizzle-orm";
 import { questionFormats } from "../../database/schema/index.js";
 import type { SahsahDatabase } from "../../database/connection.js";
 import type { JsonObject } from "../../database/schema/types.js";
-import type { ComposedDefinition } from "../../gameplay/games/rules/composed-format.js";
-import { FORMAT_SLOTS, questionContentIssues, slotsFor, type SlotSpec } from "../../gameplay/games/rules/question-content.js";
+import { QUESTION_SETTING_LIMITS } from "../../gameplay/games/content.js";
+import { composedSlots, MAX_HINT_STAGES, type ComposedDefinition } from "../../gameplay/games/rules/composed-format.js";
+import { defaultPointStages, slotPoints } from "../../gameplay/games/rules/points.js";
+import { FORMAT_SLOTS, firstHintUsesTilePoints, questionContentIssues, slotsFor, type SlotSpec } from "../../gameplay/games/rules/question-content.js";
 import { CsvError, csvLine, decodeUtf8, parseCsv } from "./csv.js";
+import { BUILT_IN_FORMATS } from "./formats.js";
 import { inspectMedia, MediaRefusal, type Inspected } from "./inspect.js";
 import { cleanConfig, ContentError, definitionOf } from "./service.js";
 import { ZIP_LIMITS, ZipRefusal, type OpenZip } from "./zip.js";
@@ -13,38 +17,41 @@ type Format = keyof typeof FORMAT_SLOTS;
 type FormatRow = typeof questionFormats.$inferSelect;
 
 export const IMPORT_LIMITS = { rows: 600, packLabel: 80, fileName: 200 } as const;
+export const IMPORT_SLOTS = [1, 2, 3, 4, 5, 6] as const;
+const MAX_STAGE_POINTS = Math.max(...IMPORT_SLOTS.map(slotPoints));
 export const BASE_COLUMNS = ["pack", "slot", "format", "prompt_ar", "answer_ar", "prompt_franco", "answer_franco"] as const;
-const REQUIRED_COLUMNS = ["pack", "slot", "format", "prompt_ar", "answer_ar"];
+export const REQUIRED_COLUMNS = ["pack", "slot", "format", "prompt_ar", "answer_ar"] as const;
 
 /** Settings a format reads, as CSV columns. The key is what the editor stores. */
 const CONFIG_COLUMNS: Partial<Record<Format, { column: string; key: string; example: string; help: string }[]>> = {
   IMAGE_MEMORY: [
-    { column: "instruction_ar", key: "instructionAr", example: "احفظ أكبر عدد من الأشياء", help: "Arabic instruction shown with the scene (optional)." },
-    { column: "instruction_franco", key: "instructionFranco", example: "", help: "Franco instruction (optional)." },
+    { column: "instruction_ar", key: "instructionAr", example: "احفظ أكبر عدد من الأشياء", help: `Arabic instruction shown with the scene, up to ${QUESTION_SETTING_LIMITS.instruction} characters.` },
+    { column: "instruction_franco", key: "instructionFranco", example: "", help: `Franco instruction, up to ${QUESTION_SETTING_LIMITS.instruction} characters.` },
   ],
   AUDIO_VOICE: [
-    { column: "hint_ar", key: "hintAr", example: "", help: "Arabic hint line (optional)." },
-    { column: "hint_franco", key: "hintFranco", example: "", help: "Franco hint line (optional)." },
+    { column: "hint_ar", key: "hintAr", example: "", help: `Arabic hint line, up to ${QUESTION_SETTING_LIMITS.hint} characters.` },
+    { column: "hint_franco", key: "hintFranco", example: "", help: `Franco hint line, up to ${QUESTION_SETTING_LIMITS.hint} characters. Include the Arabic hint to display it.` },
   ],
-  AUDIO_REVERSE: [{ column: "allow_forward", key: "allowForward", example: "no", help: "yes to let the host play the forward clip on reveal; otherwise no or empty." }],
-  IMAGE_COLOR: [{ column: "color_hex", key: "colorHex", example: "#e7a72b", help: "Accent colour such as #e7a72b (optional)." }],
+  AUDIO_REVERSE: [{ column: "allow_forward", key: "allowForward", example: "no", help: "Use yes to let the host play the forward clip on reveal. Use no or leave it blank to disable playback." }],
+  IMAGE_COLOR: [{ column: "color_hex", key: "colorHex", example: "#e7a72b", help: "Accent colour with # followed by six hexadecimal digits, such as #e7a72b." }],
 };
-const configColumns = (format: Format) => CONFIG_COLUMNS[format] ?? [];
+export const configColumns = (format: Format) => CONFIG_COLUMNS[format] ?? [];
 
 /** The forward clip of a reverse question is its own source file, so the editor offers no upload for it. */
-const uploadSlots = (format: Format, composed?: ComposedDefinition): SlotSpec[] => slotsFor(format, composed).filter((s) => format === "COMPOSED" || s.role !== "answer_audio");
-const fileColumn = (spec: SlotSpec) => `${spec.key}_file`;
-const pointsColumn = (spec: SlotSpec) => `${spec.key}_points`;
+export const uploadSlots = (format: Format, composed?: ComposedDefinition): SlotSpec[] => slotsFor(format, composed).filter((s) => format === "COMPOSED" || s.role !== "answer_audio");
+export const fileColumn = (spec: SlotSpec) => `${spec.key}_file`;
+export const pointsColumn = (spec: SlotSpec) => `${spec.key}_points`;
 
 /** Every column any format may use; a header cell outside this set is a typo. */
-const KNOWN_COLUMNS = new Set<string>([...BASE_COLUMNS, ...Object.values(CONFIG_COLUMNS).flatMap((list) => list!.map((c) => c.column))]);
-for (const format of Object.keys(FORMAT_SLOTS) as Format[])
-  for (const spec of uploadSlots(format)) {
-    KNOWN_COLUMNS.add(fileColumn(spec));
-    if (spec.points) KNOWN_COLUMNS.add(pointsColumn(spec));
-  }
-for (const key of ["base", "hint0", "hint1", "hint2", "answer"]) KNOWN_COLUMNS.add(`${key}_file`);
-for (const key of ["hint0", "hint1", "hint2"]) KNOWN_COLUMNS.add(`${key}_points`);
+const allComposedSlots = composedSlots({ baseKind: "image", stageKinds: Array.from({ length: MAX_HINT_STAGES }, () => "image"), answerKind: "image" });
+const KNOWN_COLUMNS = new Set([
+  ...BASE_COLUMNS,
+  ...Object.values(CONFIG_COLUMNS).flatMap((list) => list!.map((c) => c.column)),
+  ...BUILT_IN_FORMATS.flatMap((format) => uploadSlots(format).flatMap((s) => [fileColumn(s), ...(s.points ? [pointsColumn(s)] : [])])),
+  ...allComposedSlots.map(fileColumn),
+  ...allComposedSlots.filter((s) => s.points).map(pointsColumn),
+]);
+export const IMPORT_COLUMNS = [...KNOWN_COLUMNS];
 
 // ---- messages ---------------------------------------------------------------------------------
 
@@ -80,7 +87,7 @@ const MESSAGES: Record<string, string> = {
   missing_file: "This file is not in the ZIP. File names must match exactly, including capitals.",
   unused_file: "This file is in the ZIP but no row uses it. Remove it or reference it.",
   outside_folder: "This file is not in the same folder as pack.csv, so it cannot be used.",
-  points_required: "Enter suggested points between 1 and 600 for this stage.",
+  points_required: `Enter suggested points between 1 and ${MAX_STAGE_POINTS} for this stage.`,
   points_without_file: "Points were given but there is no file for this stage.",
   config_invalid: "Suggested points must start at the slot's tile value (or, for clue and composed formats, below it) and keep decreasing.",
   storage_not_configured: "File storage is not set up on this service, so files cannot be imported.",
@@ -140,7 +147,7 @@ export function templateFor(choice: FormatChoice) {
   };
   for (const c of configColumns(choice.format)) values[c.column] = c.example;
   // Blur and zoom stages start at the slot's tile value; clue and composed stages start below it.
-  const stagePoints = choice.format === "IMAGE_BLUR" || choice.format === "IMAGE_ZOOM" ? [200, 150, 50] : [150, 100, 50, 25];
+  const stagePoints = firstHintUsesTilePoints(choice.format) ? defaultPointStages(slotPoints(1)) : [150, 100, 50, 25];
   let hint = 0;
   for (const spec of uploadSlots(choice.format, composed)) {
     values[fileColumn(spec)] = `q1_${spec.key}.${spec.kind === "audio" ? "mp3" : "png"}`;
@@ -243,7 +250,10 @@ export async function analyzeZip(input: Analyze): Promise<{ report: Report; plan
   if (!dataRows.length) return errors.push(error("no_rows")), empty();
   if (dataRows.length > IMPORT_LIMITS.rows) return errors.push(error("too_many_rows")), empty();
 
-  const formatRows = await input.db.select().from(questionFormats).limit(300);
+  const formatIndex = header.indexOf("format");
+  const composedCodes = [...new Set(dataRows.map((cells) => (cells[formatIndex] ?? "").trim().toLowerCase()))]
+    .filter((code) => code.toUpperCase() === "COMPOSED" || !Object.hasOwn(FORMAT_SLOTS, code.toUpperCase()));
+  const formatRows = composedCodes.length ? await input.db.select().from(questionFormats).where(inArray(questionFormats.code, composedCodes)) : [];
   const byCode = new Map(formatRows.map((r) => [r.code, r]));
   const referenced = new Set<string>();
   const inspected = new Map<string, Inspected | string>();
@@ -275,8 +285,9 @@ export async function analyzeZip(input: Analyze): Promise<{ report: Report; plan
     if (cells.length !== header.length) fail("row_shape");
     if (!label) fail("pack_missing", "pack");
     else if (label.length > IMPORT_LIMITS.packLabel) fail("pack_label_too_long", "pack");
-    if (/^[1-6]$/.test(cell("slot"))) row.slot = Number(cell("slot"));
-    else fail("invalid_slot", "slot");
+    const slot = cell("slot");
+    row.slot = IMPORT_SLOTS.find((n) => String(n) === slot) ?? null;
+    if (row.slot === null) fail("invalid_slot", "slot");
 
     // The format: a built-in code (any case) or a composed format's code.
     const code = cell("format");
@@ -351,7 +362,7 @@ export async function analyzeZip(input: Analyze): Promise<{ report: Report; plan
       let value: number | undefined;
       if (spec.points) {
         value = /^\d+$/.test(points) ? Number(points) : NaN;
-        if (!(value >= 1 && value <= 600)) {
+        if (!(value >= 1 && value <= MAX_STAGE_POINTS)) {
           fail("points_required", pointsColumn(spec));
           bad.add(spec.key);
           continue;
@@ -391,9 +402,9 @@ export async function analyzeZip(input: Analyze): Promise<{ report: Report; plan
     const counts = new Map<number, ReportRow[]>();
     for (const row of group.rows) if (row.slot) counts.set(row.slot, [...(counts.get(row.slot) ?? []), row]);
     for (const rows of counts.values()) if (rows.length > 1) for (const row of rows) row.errors.push(error("duplicate_slot", { row: row.row, column: "slot" }));
-    if (group.rows.length !== 6 || counts.size !== 6) {
-      const missing = [1, 2, 3, 4, 5, 6].filter((n) => !counts.has(n));
-      pack.errors.push({ ...error("wrong_row_count"), message: `Pack "${label || "(no label)"}" has ${group.rows.length} row${group.rows.length === 1 ? "" : "s"}; each pack needs exactly six, one for each slot 1 to 6${missing.length ? ` (no row for slot ${missing.join(", ")})` : ""}.` });
+    if (group.rows.length !== IMPORT_SLOTS.length || counts.size !== IMPORT_SLOTS.length) {
+      const missing = IMPORT_SLOTS.filter((n) => !counts.has(n));
+      pack.errors.push({ ...error("wrong_row_count"), message: `Pack "${label || "(no label)"}" has ${group.rows.length} row${group.rows.length === 1 ? "" : "s"}; each pack needs exactly ${IMPORT_SLOTS.length}, one per slot${missing.length ? ` (no row for slot ${missing.join(", ")})` : ""}.` });
     }
     pack.ok = pack.errors.length === 0 && group.rows.every((r) => r.errors.length === 0);
     questions += group.rows.length;

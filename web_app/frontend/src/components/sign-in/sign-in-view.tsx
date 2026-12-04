@@ -162,8 +162,8 @@ function SignInForm({ next }: { next: string }) {
 
   async function complete(result: SignInSuccess) {
     await exchangeCustomToken(result.customToken);
-    const { accountId, displayName } = await getMe(firebaseAccountAuth(result.account.accountId));
-    identity.setState({ account: { accountId, displayName }, accountReady: true });
+    const { accountId, displayName, avatarKey } = await getMe(firebaseAccountAuth(result.account.accountId));
+    identity.setState({ account: { accountId, displayName, avatarKey }, accountReady: true });
     router.replace(next);
   }
 

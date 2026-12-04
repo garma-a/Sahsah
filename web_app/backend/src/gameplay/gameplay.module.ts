@@ -1,3 +1,5 @@
+import { ContentPreviewController } from "./content-preview/content-preview.js";
+import { AccountProfileController } from "./accounts/profile.js";
 import { RoomCreation } from "./rooms/create.js";
 import { GameplayTransactions } from "./platform/transaction.js";
 import { GameplayOutbox } from "./platform/outbox.js";
@@ -24,7 +26,7 @@ import { SignInService } from "./sign-in/service.js";
 import { WhatsAppSender } from "./sign-in/whatsapp.js";
 
 @Module({
-  controllers: [GameplayController, PreviewController, SignInController],
+  controllers: [GameplayController, PreviewController, SignInController, AccountProfileController, ContentPreviewController],
   providers: [
     GameplayRuntime,
     GameplayIdentity,

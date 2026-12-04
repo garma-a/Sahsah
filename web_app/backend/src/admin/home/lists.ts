@@ -27,16 +27,17 @@ export async function incompleteDrafts(db: SahsahDatabase, cursor: string) {
 export async function dislikedQuestions(db: SahsahDatabase, cursor: string) {
   if (cursor && !UUID.test(cursor)) throw new StaffError("invalid_cursor");
   const rows = (await db.execute(sql`
-    SELECT q.id, q.slot_number, q.prompt_ar, v.votes, v.dislikes, p.id AS pack_id, p.pack_number, c.name_ar AS category_name_ar
+    SELECT q.id, q.slot_number, q.prompt_ar, v.votes, v.dislikes, p.id AS pack_id, p.pack_number, c.name_ar AS category_name_ar,
+           CASE WHEN p.archived_at IS NOT NULL THEN 'archived' ELSE p.publication_state::text END AS pack_state
     FROM (${dislikedQuestionVotes}) v
     JOIN questions q ON q.id = v.question_id AND q.retired_at IS NULL
     JOIN question_packs p ON p.id = q.pack_id
     JOIN categories c ON c.id = p.category_id
     ${cursor ? sql`WHERE v.question_id > ${cursor}::uuid` : sql``}
-    ORDER BY v.question_id LIMIT ${LIST_PAGE_SIZE + 1}`)).rows as { id: string; slot_number: number; prompt_ar: string; votes: number; dislikes: number; pack_id: string; pack_number: number; category_name_ar: string }[];
+    ORDER BY v.question_id LIMIT ${LIST_PAGE_SIZE + 1}`)).rows as { id: string; slot_number: number; prompt_ar: string; votes: number; dislikes: number; pack_id: string; pack_number: number; category_name_ar: string; pack_state: string }[];
   const page = rows.slice(0, LIST_PAGE_SIZE), last = page.at(-1);
   return {
-    rows: page.map((r) => ({ id: r.id, slot: r.slot_number, promptAr: r.prompt_ar.slice(0, 140), votes: r.votes, dislikes: r.dislikes, packId: r.pack_id, packNumber: r.pack_number, categoryNameAr: r.category_name_ar })),
+    rows: page.map((r) => ({ id: r.id, slot: r.slot_number, promptAr: r.prompt_ar.slice(0, 140), votes: r.votes, dislikes: r.dislikes, packId: r.pack_id, packNumber: r.pack_number, categoryNameAr: r.category_name_ar, packState: r.pack_state })),
     nextCursor: rows.length > LIST_PAGE_SIZE && last ? last.id : null,
   };
 }

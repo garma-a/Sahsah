@@ -18,6 +18,7 @@ export async function createGameSnapshot(state: StartState) {
     hash,
     now,
     roster,
+    accounts,
     selections,
     content: { packs, categories },
   } = state;
@@ -71,7 +72,7 @@ export async function createGameSnapshot(state: StartState) {
           seatNumber: i + 1,
           accountId: m.accountId,
           teamNumber: m.lobbyTeamNumber,
-          displayName: m.displayName,
+          displayName: accounts.find((account) => account.id === m.accountId)?.displayName ?? m.displayName,
           joinedAt: now.toISOString(),
         })),
       )

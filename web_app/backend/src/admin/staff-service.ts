@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import type { DatabaseConnection, SahsahDatabase } from "../database/connection.js";
-import { staffAccounts } from "../database/schema/index.js";
+import { staffAccounts, staffRole } from "../database/schema/index.js";
 import { log } from "../gameplay/platform/logging.js";
 import { recordAudit } from "./audit.js";
 import { hashPassword, MINIMUM_PASSWORD_LENGTH, temporaryPassword, verifyAgainstDecoy, verifyPassword } from "./passwords.js";
 import { revokeSessions } from "./session-store.js";
 
-export type StaffRole = "admin" | "super_admin";
+export type StaffRole = (typeof staffRole.enumValues)[number];
 export type CurrentStaff = { id: string; email: string; role: StaffRole; title: string };
+const ROLE_TITLES: Record<StaffRole, string> = { editor: "Editor", admin: "Admin", super_admin: "Super Admin" };
+
+function isStaffRole(value: unknown): value is StaffRole {
+  return staffRole.enumValues.some((role) => role === value);
+}
 
 /** A refusal with a stable code the page can show truthfully. */
 export class StaffError extends Error {
@@ -76,7 +81,7 @@ export class StaffService {
       return null;
     }
     this.limiter.clear(email);
-    return { id: account.id, email: account.normalizedEmail, role: account.role, title: account.role === "super_admin" ? "Super Admin" : "Admin" };
+    return { id: account.id, email: account.normalizedEmail, role: account.role, title: ROLE_TITLES[account.role] };
   }
 
   /** Re-read from the database so a role or activation change applies to the very next request. */
@@ -85,16 +90,22 @@ export class StaffService {
     return account?.isActive ? account : undefined;
   }
 
-  /** Any active staff member (Admin or Super Admin), checked against the database on every call. */
+  /** Any active staff member, checked against the database on every call. */
   async requireStaff(id: string | undefined) {
     const account = id ? await this.current(id) : undefined;
     if (!account) throw new StaffError("forbidden", 403);
     return account;
   }
 
+  async requireAdmin(id: string | undefined) {
+    const account = await this.requireStaff(id);
+    if (account.role !== "admin" && account.role !== "super_admin") throw new StaffError("forbidden", 403);
+    return account;
+  }
+
   async requireSuperAdmin(id: string | undefined) {
-    const account = id ? await this.current(id) : undefined;
-    if (!account || account.role !== "super_admin") throw new StaffError("forbidden", 403);
+    const account = await this.requireStaff(id);
+    if (account.role !== "super_admin") throw new StaffError("forbidden", 403);
     return account;
   }
 
@@ -156,8 +167,8 @@ export class StaffService {
     const email = normalizeEmail(input.email);
     if (email.length > MAX_STAFF_EMAIL_LENGTH) throw new StaffError("email_too_long");
     if (!EMAIL.test(email)) throw new StaffError("invalid_email");
-    if (input.role !== "admin" && input.role !== "super_admin") throw new StaffError("invalid_role");
-    const role: StaffRole = input.role;
+    if (!isStaffRole(input.role)) throw new StaffError("invalid_role");
+    const role = input.role;
     const password = temporaryPassword();
     const passwordHash = await hashPassword(password);
     const id = randomUUID();
@@ -201,8 +212,8 @@ export class StaffService {
   }
 
   async changeRole(input: { actorId: string; requestKey: string; targetId: unknown; role: unknown }) {
-    if (input.role !== "admin" && input.role !== "super_admin") throw new StaffError("invalid_role");
-    const role: StaffRole = input.role;
+    if (!isStaffRole(input.role)) throw new StaffError("invalid_role");
+    const role = input.role;
     return this.change(async (tx) => {
       const activeSuperAdmins = await this.lockSuperAdmins(tx);
       const target = await this.target(tx, input.targetId);

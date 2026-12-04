@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { DatabaseConnection, SahsahDatabase } from "../../database/connection.js";
-import { categories, categorySections, mediaAssets, questionFormats, questionMedia, questionPacks, questions } from "../../database/schema/index.js";
+import { accountQuestionExposures, categories, categorySections, gamePacks, gameQuestions, mediaAssets, questionFormats, questionMedia, questionPacks, questions, roomPackSelections, staffAuditEvents } from "../../database/schema/index.js";
 import type { JsonObject } from "../../database/schema/types.js";
+import { QUESTION_SETTING_LIMITS } from "../../gameplay/games/content.js";
 import { defaultPointStages, slotPoints } from "../../gameplay/games/rules/points.js";
 import { FORMAT_SLOTS, slotsFor, type SlotSpec } from "../../gameplay/games/rules/question-content.js";
 import type { ComposedDefinition } from "../../gameplay/games/rules/composed-format.js";
@@ -10,7 +11,8 @@ import { FormatService } from "./formats.js";
 import { applyOnce, recordAudit, requestKeySeen } from "../audit.js";
 import { StaffError } from "../staff-service.js";
 import { inspectMedia, MediaRefusal, type Inspected } from "./inspect.js";
-import { loadPackContent, packIssues, questionStats, retiredQuestions, type PackIssue } from "./packs.js";
+import { loadPackContent } from "../../gameplay/catalog/pack-content.js";
+import { packIssues, questionStats, retiredQuestions, type PackIssue } from "./packs.js";
 import { putOnce, type AdminMedia } from "./storage.js";
 
 /** A refusal with a stable code; `issues` lists what stops a pack from being published. */
@@ -67,12 +69,12 @@ export function cleanConfig(format: string, input: unknown): JsonObject {
     if (value) out[key] = value;
   };
   if (format === "IMAGE_MEMORY") {
-    put("instructionAr", 4000);
-    put("instructionFranco", 4000);
+    put("instructionAr", QUESTION_SETTING_LIMITS.instruction);
+    put("instructionFranco", QUESTION_SETTING_LIMITS.instruction);
   }
   if (format === "AUDIO_VOICE") {
-    put("hintAr", 500);
-    put("hintFranco", 500);
+    put("hintAr", QUESTION_SETTING_LIMITS.hint);
+    put("hintFranco", QUESTION_SETTING_LIMITS.hint);
   }
   if (format === "AUDIO_REVERSE" && raw.allowForward === true) out.allowForward = true;
   if (format === "IMAGE_COLOR") {
@@ -103,7 +105,7 @@ export const pendingAsset = (media: AdminMedia, o: { assetId: string; key: strin
 
 type MediaItem = { key: string; assetId: string; points?: number };
 type FormatRow = typeof questionFormats.$inferSelect;
-export const definitionOf = (row: FormatRow): ComposedDefinition => ({
+export const definitionOf = (row: Pick<FormatRow, keyof ComposedDefinition>): ComposedDefinition => ({
   code: row.code,
   nameEn: row.nameEn,
   labelAr: row.labelAr,
@@ -251,7 +253,10 @@ export class ContentService {
     const [pack] = await this.db.select().from(questionPacks).where(eq(questionPacks.id, key)).limit(1);
     if (!pack) throw new ContentError("not_found", 404);
     const [category] = await this.categoryRows(this.db, eq(categories.id, pack.categoryId), 1);
-    const content = await loadPackContent(this.db, [pack.id]);
+    const [content, used] = await Promise.all([
+      loadPackContent(this.db, [pack.id]),
+      this.packInUse(this.db, pack.id),
+    ]);
     const stats = await questionStats(this.db, content.questions.map((q) => q.id));
     const slots = await Promise.all(
       [1, 2, 3, 4, 5, 6].map(async (slot) => {
@@ -285,6 +290,7 @@ export class ContentService {
     );
     return {
       pack: { id: pack.id, packNumber: pack.packNumber, publicationState: pack.publicationState, archived: pack.archivedAt !== null, revision: String(pack.contentRevision) },
+      deletable: !used,
       category,
       slots,
       issues: packIssues(content, pack.id),
@@ -530,6 +536,48 @@ export class ContentService {
       if (pack.publicationState === "published") throw new ContentError("no_change", 409);
       await this.requireValid(tx, packId);
       await tx.update(questionPacks).set({ publicationState: "published", contentRevision: sql`${questionPacks.contentRevision} + 1`, updatedAt: sql`now()` }).where(eq(questionPacks.id, packId));
+      return { id: packId };
+    });
+  }
+
+  async unpublishPack(input: Actor & { packId: unknown }) {
+    const packId = id(input.packId);
+    return applyOnce(this.database, async (tx) => {
+      await recordAudit(tx, { staffId: input.actorId, action: "content.pack.unpublish", targetKind: "pack", targetKey: packId, requestKey: input.requestKey });
+      const pack = await this.lockPack(tx, packId);
+      if (pack.publicationState === "draft") throw new ContentError("no_change", 409);
+      await tx.update(questionPacks).set({ publicationState: "draft", contentRevision: sql`${questionPacks.contentRevision} + 1`, updatedAt: sql`now()` }).where(eq(questionPacks.id, packId));
+      return { id: packId };
+    });
+  }
+
+  private async packInUse(db: SahsahDatabase, packId: string) {
+    const packQuestions = db.select({ id: questions.id }).from(questions).where(eq(questions.packId, packId));
+    const { rows: [row] } = await db.execute<{ used: boolean }>(sql`
+      SELECT (
+        EXISTS (SELECT 1 FROM ${roomPackSelections} WHERE ${roomPackSelections.packId} = ${packId})
+        OR EXISTS (SELECT 1 FROM ${gamePacks} WHERE ${gamePacks.packId} = ${packId})
+        OR EXISTS (SELECT 1 FROM ${gameQuestions} WHERE ${gameQuestions.sourceQuestionId} IN (${packQuestions}))
+        OR EXISTS (SELECT 1 FROM ${accountQuestionExposures} WHERE ${accountQuestionExposures.questionId} IN (${packQuestions}))
+      ) AS used
+    `);
+    return row!.used;
+  }
+
+  async deletePack(input: Actor & { packId: unknown }) {
+    const packId = id(input.packId);
+    return applyOnce(this.database, async (tx) => {
+      const auditId = await recordAudit(tx, { staffId: input.actorId, action: "content.pack.delete", targetKind: "pack", targetKey: packId, requestKey: input.requestKey });
+      const pack = await this.lockPack(tx, packId);
+      // Lock current and retired questions too, so new exposure and snapshot FKs cannot race the usage check.
+      const packQuestions = tx.select({ id: questions.id }).from(questions).where(eq(questions.packId, packId));
+      await tx.select({ id: questions.id }).from(questions).where(eq(questions.packId, packId)).for("update");
+      if (await this.packInUse(tx, packId)) throw new ContentError("pack_in_use", 409);
+
+      await tx.delete(questionMedia).where(inArray(questionMedia.questionId, packQuestions));
+      await tx.delete(questions).where(eq(questions.packId, packId));
+      await tx.delete(questionPacks).where(eq(questionPacks.id, packId));
+      await tx.update(staffAuditEvents).set({ details: { categoryId: pack.categoryId, packNumber: pack.packNumber } }).where(eq(staffAuditEvents.id, auditId));
       return { id: packId };
     });
   }
