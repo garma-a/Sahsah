@@ -30,7 +30,7 @@ The SDK signs GET for 300 seconds at the account's S3 endpoint with region `auto
 
 Production enabling requires the real API/DB resource profile, verified identity integration, R2 signer and HTTPS join URL. Missing inputs fail closed. Development fixture ceilings are **not measured Railway limits**. API pressure samples use cgroup CPU/memory limits and current process/cgroup consumption, plus event-loop delay. An explicit API CPU/RAM limit is required if cgroups expose no finite limit.
 
-`GAMEPLAY_DB_PRESSURE_URL` is an operator-controlled HTTPS exporter endpoint, polled outside requests every five seconds, with a 2-second timeout. Its exact JSON is:
+`GAMEPLAY_DB_PRESSURE_URL` is optional. Without it, admission uses the in-API measure the preview uses: API resources, event-loop delay and the share of time every database work slot was busy (ADR 0017, ADR 0020). When set, it is an operator-controlled HTTPS exporter endpoint, polled outside requests every five seconds, with a 2-second timeout. Its exact JSON is:
 
 ```json
 {"cpuUsedCores":0.4,"cpuLimitCores":2,"memoryUsedBytes":536870912,"memoryLimitBytes":2147483648,"sampledAt":"2026-11-06T12:00:00Z"}
