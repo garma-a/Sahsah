@@ -71,6 +71,7 @@ Both Railway services run one replica in **EU West, Amsterdam** (`europe-west4-d
   - `R2_*` holds the read-only key. `GAMEPLAY_PUBLIC_MEDIA_BASE_URL` is the public bucket address.
   - `ADMIN_ENABLED=false`: AdminJS sessions are in memory and need a persistent store before production use.
   - Capacity follows the container's CPU and memory (ADR 0020), so no capacity variables are set.
+- **Audit exception:** the backend's `pnpm audit` ignores `GHSA-x8j4-g9rr-8j87` (`pnpm.auditConfig.ignoreGhsas` in `web_app/backend/package.json`). It is a ReDoS in `react-router` route matching, reached only through `adminjs`, in the staff dashboard's browser bundle behind sign-in; AdminJS has no release on a fixed `react-router` (>=7.18.3). Remove the ignore when AdminJS upgrades.
 - **Health:** `/api/health` is liveness. `/api/health/ready` returns 503 while the database is unreachable, and the frontend then shows "السيرفر مش متاح دلوقتي".
 
 ## Database
