@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../api/wire.dart';
 import '../i18n/lang.dart';
 import '../theme/app_theme.dart';
 import 'category_cover.dart';
@@ -62,32 +63,41 @@ class Arch extends StatelessWidget {
 }
 
 enum Social {
-  instagram('Instagram', 'https://instagram.com/', '''
+  instagram('Instagram', '''
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#000" stroke-width="2">
   <rect x="3" y="3" width="18" height="18" rx="5"/>
   <circle cx="12" cy="12" r="4"/>
   <circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/>
 </svg>'''),
-  tiktok('TikTok', 'https://tiktok.com/', '''
+  tiktok('TikTok', '''
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#000">
   <path d="M16.5 3c.3 2.2 1.6 3.7 3.8 3.9v3a7 7 0 0 1-3.8-1.2v6.2a5.6 5.6 0 1 1-5.6-5.6c.3 0 .6 0 .9.1v3.1a2.6 2.6 0 1 0 1.8 2.5V3h2.9Z"/>
 </svg>'''),
-  youtube('YouTube', 'https://youtube.com/', '''
-<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#000">
-  <path d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2 27 27 0 0 0 2 12a27 27 0 0 0 .4 4.8 2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8A27 27 0 0 0 22 12a27 27 0 0 0-.4-4.8ZM10 15V9l5.2 3L10 15Z"/>
-</svg>'''),
-  facebook('Facebook', 'https://facebook.com/', '''
+  facebook('Facebook', '''
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#000">
   <path d="M13.5 21v-7.5H16l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9Z"/>
 </svg>''');
 
-  const Social(this.label, this.url, this.svg);
+  const Social(this.label, this.svg);
 
-  /// Placeholder handles, as on the web; swap for the real accounts.
   final String label;
-  final String url;
   final String svg;
+
+  /// This account's address in the site's settings, if staff set one.
+  String? urlIn(SiteSettings site) => switch (this) {
+    instagram => site.instagramUrl,
+    tiktok => site.tiktokUrl,
+    facebook => site.facebookUrl,
+  };
 }
+
+/// The team's accounts the site lists, in order: none while the settings
+/// haven't loaded, rather than links to nowhere.
+List<(Social, String)> socialLinks(SiteSettings? site) => [
+  if (site != null)
+    for (final social in Social.values)
+      if (social.urlIn(site) case final url?) (social, url),
+];
 
 class SocialIcon extends StatelessWidget {
   const SocialIcon(this.social, {super.key, this.size = 20, this.color});

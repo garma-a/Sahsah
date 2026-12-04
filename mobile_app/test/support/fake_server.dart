@@ -209,6 +209,9 @@ class FakeServer {
   /// Every command name, in order.
   final commands = <String>[];
 
+  /// Contact messages received, with their idempotency keys.
+  final contacts = <(String, Map<String, dynamic>)>[];
+
   final _credentials = <String, String>{}; // credential → account
   final _rooms = <String, FakeRoom>{};
   final _sockets = <_FakeSocket>[];
@@ -271,6 +274,16 @@ class FakeServer {
     _push();
   }
 
+  http.Response _contact(http.Request request, Map<String, dynamic> body) {
+    final key = request.headers['idempotency-key'] ?? '';
+    final seen = contacts.indexWhere((c) => c.$1 == key);
+    if (seen < 0) contacts.add((key, body));
+    return _json({
+      'id': 'msg-${seen < 0 ? contacts.length : seen + 1}',
+      'receivedAt': '2026-12-04T10:00:00.000Z',
+    });
+  }
+
   Future<http.Response> _handle(http.Request request) async {
     if (offline) throw http.ClientException('offline');
     final path = request.url.path.replaceFirst('/api', '');
@@ -280,6 +293,13 @@ class FakeServer {
     final segments = path.split('/').where((s) => s.isNotEmpty).toList();
     try {
       return switch ((request.method, segments)) {
+        ('GET', ['v1', 'site']) => _json({
+          'identityMode': 'preview',
+          'instagramUrl': 'https://instagram.com/sa7sa7',
+          'tiktokUrl': 'https://tiktok.com/@sa7sa7',
+          'facebookUrl': 'https://facebook.com/sa7sa7',
+        }),
+        ('POST', ['v1', 'contact']) => _contact(request, body),
         ('GET', ['v1', 'categories']) => _json({'items': fakeCategories}),
         ('GET', ['v1', 'categories', final id, 'packs']) => _packs(request, id),
         ('POST', ['v1', 'preview', 'sessions']) => _session(body),

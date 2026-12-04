@@ -138,6 +138,7 @@ export function useRoomChannel(input: {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     let stopped = false;
+    let authorizing = false;
     let streamId: string | null = null;
     let lastSequence = BigInt(-1);
     let connectedBefore = false;
@@ -165,9 +166,9 @@ export function useRoomChannel(input: {
       timer = setTimeout(connect, delay);
     };
 
-    const authorize = (): { authorization: string; controllerSecret?: string } | null => {
+    const authorize = async (): Promise<{ authorization: string; controllerSecret?: string } | null> => {
       const current = authRef.current;
-      const authorization = current && bearer(current);
+      const authorization = current && await bearer(current);
       if (!current || !authorization) return null;
       return current.kind === "host" ? { authorization, controllerSecret: current.controlSecret } : { authorization };
     };
@@ -209,7 +210,8 @@ export function useRoomChannel(input: {
           setReloads((n) => n + 1);
           break;
         case "credential_expiring": {
-          const renewal = renewRef.current?.() ?? Promise.resolve(null);
+          const current = authRef.current;
+          const renewal = renewRef.current?.() ?? (current && "getToken" in current ? bearer(current, true) : Promise.resolve(null));
           renewal
             .then((authorization) => {
               if (!authorization) throw new ApiError(401, "CREDENTIAL_EXPIRED");
@@ -237,10 +239,21 @@ export function useRoomChannel(input: {
       }
     }
 
-    function connect() {
-      if (stopped) return;
-      const credentials = authorize();
-      if (!credentials) return;
+    async function connect() {
+      if (stopped || authorizing || socket) return;
+      authorizing = true;
+      let credentials;
+      try {
+        credentials = await authorize();
+      } catch (cause) {
+        if (stopped) return;
+        if (cause instanceof ApiError && cause.status === 401) stop("failed", cause);
+        else scheduleReconnect();
+        return;
+      } finally {
+        authorizing = false;
+      }
+      if (stopped || !credentials) return;
       streamId = null;
       const ws = new WebSocket(REALTIME_URL);
       socket = ws;

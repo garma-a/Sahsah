@@ -96,6 +96,22 @@ export function previewPressure(
   });
 }
 /**
+ * Chooses admission pressure. Without a database exporter, signed-in mode uses the same
+ * in-process measure as the preview: API resources plus the database work-slot saturation the
+ * API observes itself (ADR 0017, ADR 0020). The exporter, when configured, adds the database's
+ * own reported limits.
+ */
+export function gameplayPressure(
+  env: NodeJS.ProcessEnv,
+  metrics: GameplayMetrics,
+  scheduler: GameplayScheduler,
+  preview: boolean,
+): () => Promise<PressureSample> {
+  return preview || !env.GAMEPLAY_DB_PRESSURE_URL
+    ? previewPressure(env, metrics, scheduler)
+    : resourcePressure(env, metrics, scheduler)!;
+}
+/**
  * Production admission: API, database (from its exporter) and application pressure. Each is a
  * fraction of the limits reported at that moment, so a database plan change is followed, not
  * refused.

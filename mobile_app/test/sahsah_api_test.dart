@@ -185,4 +185,37 @@ void main() {
     );
     expect(newOperationId(), isNot(id));
   });
+
+  test('site settings keep only web links for the social accounts', () {
+    final site = SiteSettings.fromJson({
+      'identityMode': 'phone',
+      'instagramUrl': ' https://instagram.com/sa7sa7 ',
+      'tiktokUrl': 'javascript:alert(1)',
+      'facebookUrl': 'facebook.com/sa7sa7',
+    });
+    expect(site.identityMode, 'phone');
+    expect(site.instagramUrl, 'https://instagram.com/sa7sa7');
+    expect(site.tiktokUrl, isNull);
+    expect(site.facebookUrl, isNull);
+    expect(SiteSettings.fromJson({}).identityMode, 'preview');
+  });
+
+  test('an announcement keeps its link only with words and a web address', () {
+    Announcement read(Map<String, Object?> extra) => Announcement.fromJson({
+      'id': 'a',
+      'title': 't',
+      'body': 'b',
+      'startsAt': '2026-12-01T00:00:00.000Z',
+      ...extra,
+    });
+    final linked = read({'linkLabel': 'شوف', 'linkUrl': 'https://sa7sa7.cc'});
+    expect(linked.linkLabel, 'شوف');
+    expect(linked.linkUrl, 'https://sa7sa7.cc');
+    // A site path or another scheme has nowhere to go in the app.
+    for (final url in ['/tokens', 'javascript:alert(1)']) {
+      final a = read({'linkLabel': 'شوف', 'linkUrl': url});
+      expect((a.linkLabel, a.linkUrl), (null, null), reason: url);
+    }
+    expect(read({'linkUrl': 'https://sa7sa7.cc'}).linkUrl, isNull);
+  });
 }

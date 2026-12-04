@@ -1,30 +1,33 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import type { Id, PreviewSession, TeamNumber } from "@/lib/api/types";
+import type { Id, PreviewSession, SignedInAccount, TeamNumber } from "@/lib/api/types";
 import { clearRoster } from "@/lib/roster";
 
 /** localStorage key of the persisted identity; other tabs watch it (see the provider). */
 export const IDENTITY_STORAGE_KEY = "sahsah.identity.v1";
 
-export type HostIdentity = Omit<PreviewSession, "avatarKey"> & Pick<Partial<PreviewSession>, "avatarKey">;
+export type AccountSummary = Pick<SignedInAccount, "accountId" | "displayName"> & Partial<Pick<PreviewSession, "avatarKey">>;
+export type HostIdentity = Omit<PreviewSession, "avatarKey"> & Partial<Pick<PreviewSession, "avatarKey">>;
 /** What this browser needs to keep running a room it created. */
 export type HostRoom = { controlSecret: string; generation: string };
 /** A takeover saved before sending: key, new secret and the generation it replaces, so a retry is identical. */
 export type PendingTakeover = { roomId: Id; operationId: string; controlSecret: string; expectedGeneration: string };
 /** A guest's private seat proof, with the invitation code it was joined by. It lives only in this browser. */
-export type GuestSeat = { code: string; membershipId: Id; secret: string; displayName: string };
+export type GuestSeat = { code: string; membershipId: Id; displayName: string }
+  & ({ accountId?: undefined; secret: string } | { accountId: Id; secret?: undefined });
 /** A join saved before sending, so a lost response retries the same seat. */
 export type PendingJoin = {
   code: string;
   operationId: string;
-  secret: string;
   displayName: string;
   teamNumber: TeamNumber;
-};
+} & ({ accountId?: undefined; secret: string } | { accountId: Id; secret?: undefined });
 
 type IdentityState = {
   hydrated: boolean;
   host: HostIdentity | null;
+  account: AccountSummary | null;
+  accountReady: boolean;
   hostRooms: Record<Id, HostRoom>;
   guestSeats: Record<Id, GuestSeat>;
   guestName: string;
@@ -55,6 +58,8 @@ export const createIdentityStore = () =>
       (set) => ({
         hydrated: false,
         host: null,
+        account: null,
+        accountReady: false,
         hostRooms: {},
         guestSeats: {},
         guestName: "",
@@ -75,7 +80,7 @@ export const createIdentityStore = () =>
           set((s) => ({ hostRooms: without(s.hostRooms, roomId), guestSeats: without(s.guestSeats, roomId) }));
         },
         setGuestSeat: (roomId, seat) =>
-          set((s) => ({ guestSeats: { ...s.guestSeats, [roomId]: seat }, guestName: seat.displayName })),
+          set((s) => ({ guestSeats: { ...s.guestSeats, [roomId]: seat }, guestName: seat.accountId ? s.guestName : seat.displayName })),
         setGuestName: (guestName) => set({ guestName }),
         setPendingJoin: (pendingJoin) => set({ pendingJoin }),
       }),

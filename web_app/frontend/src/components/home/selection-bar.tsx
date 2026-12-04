@@ -11,9 +11,10 @@ type SelectionBarProps = {
   categories: Category[];
   notice: string | null;
   onStart: () => void;
+  startDisabled: boolean;
 };
 
-export default function SelectionBar({ selected, categories, notice, onStart }: SelectionBarProps) {
+export default function SelectionBar({ selected, categories, notice, onStart, startDisabled }: SelectionBarProps) {
   const count = selected.length;
   const ready = count >= BOARD_SIZE;
 
@@ -44,7 +45,7 @@ export default function SelectionBar({ selected, categories, notice, onStart }: 
         <p role="status" className={notice ? "col-span-full order-last text-sm font-bold text-yellow" : "sr-only"}>
           {notice ?? (count > 0 ? `اخترت ${formatDigits(count)}/${formatDigits(BOARD_SIZE)} فئات، يلا عشان نبتدي` : null)}
         </p>
-        <Button onClick={onStart} disabled={!ready} size="sm" aria-describedby={ready ? undefined : "bar-hint"} className="col-start-2 row-start-1 mb-1 sm:col-start-3 sm:min-w-36">
+        <Button onClick={onStart} disabled={!ready || startDisabled} size="sm" aria-describedby={ready ? undefined : "bar-hint"} className="col-start-2 row-start-1 mb-1 sm:col-start-3 sm:min-w-36">
           يلا نلعب
         </Button>
         {!ready && (

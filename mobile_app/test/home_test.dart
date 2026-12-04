@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sahsah_mobile/core/api/sahsah_api.dart';
 import 'package:http/http.dart' as http;
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
@@ -12,13 +13,14 @@ Future<void> pumpApp(
   WidgetTester tester, {
   Lang lang = Lang.ar,
   Size size = const Size(412, 892),
+  SahsahApi? api,
 }) async {
   // A phone-sized screen (portrait fallback unless a landscape size is given).
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    SahsahApp(api: fakeApi(), lang: LangController(lang)),
+    SahsahApp(api: api ?? fakeApi(), lang: LangController(lang)),
   );
   await settle(tester);
 }
@@ -41,8 +43,8 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await settle(tester);
 }
 
-/// The home's ways to the shop and More: the tokens badge, and "?" then
-/// its settings link.
+/// The home's ways to the shop and More: the tokens badge, and the menu
+/// button beside "?".
 Future<void> openShopFromHome(WidgetTester tester) async {
   await tester.tap(find.bySemanticsLabel(RegExp(r'المتجر$')).first);
   await tester.pump();
@@ -53,11 +55,7 @@ Future<void> openMoreFromHome(WidgetTester tester) async {
   // A note from the last question may still float over the strip.
   await tester.pump(const Duration(seconds: 5));
   await tester.pump(const Duration(milliseconds: 600));
-  await tester.tap(find.byKey(const ValueKey('home-help')));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 600));
-  await tester.ensureVisible(find.byKey(const ValueKey('how-to-settings')));
-  await tester.tap(find.byKey(const ValueKey('how-to-settings')));
+  await tester.tap(find.bySemanticsLabel('المزيد'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
 }

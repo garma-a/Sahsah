@@ -41,13 +41,15 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const picker = useRef<HTMLDialogElement>(null);
   const intents = useIntentKeys();
 
-  const credential = auth.kind === "host" ? auth.credential : null;
+  const credential = "credential" in auth ? auth.credential : null;
+  const getToken = "getToken" in auth ? auth.getToken : null;
   const controlSecret = auth.kind === "host" ? auth.controlSecret : null;
   const generation = auth.kind === "host" ? auth.generation : null;
   useEffect(() => {
-    if (!credential || !controlSecret || !generation) return;
+    if ((!credential && !getToken) || !controlSecret || !generation) return;
+    const proof = getToken ? { getToken } : { credential: credential! };
     const controller = new AbortController();
-    getInvitation(roomId, { kind: "host", credential, controlSecret, generation })
+    getInvitation(roomId, { kind: "host", ...proof, controlSecret, generation })
       .then((next) => {
         if (!controller.signal.aborted) setInvitation(next);
       })
@@ -55,7 +57,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         if (!controller.signal.aborted) setInvitationError(messageOf(cause, "تعذّر تحميل الكود."));
       });
     return () => controller.abort();
-  }, [roomId, credential, controlSecret, generation, view.readyGeneration]);
+  }, [roomId, credential, getToken, controlSecret, generation, view.readyGeneration]);
 
   const players = view.members.filter((m) => !m.host);
   const waiting = players.filter((m) => !m.ready);
