@@ -76,7 +76,11 @@ export function currentOwnedRoom(auth: Auth): Promise<{ room?: CurrentRoom }> {
   return request("/rooms/current", { auth });
 }
 
-const repeatConsentHeaders = { "X-Sahsah-Repeat-Consent": "1" };
+let supportsRepeatConsent = false;
+
+function repeatConsentHeaders(): HeadersInit | undefined {
+  return supportsRepeatConsent ? { "X-Sahsah-Repeat-Consent": "1" } : undefined;
+}
 
 export function createRoom(
   auth: Auth,
@@ -89,7 +93,7 @@ export function createRoom(
     proposedControlSecret: string;
   },
 ): Promise<Receipt> {
-  return request("/rooms", { method: "POST", auth, operationId, body, headers: repeatConsentHeaders });
+  return request("/rooms", { method: "POST", auth, operationId, body, headers: repeatConsentHeaders() });
 }
 
 export function getRoom(roomId: Id, auth: Auth, signal?: AbortSignal): Promise<Snapshot> {
@@ -180,7 +184,7 @@ export function startGame(
   operationId: string,
   input: { expectedRoomVersion: string; expectedReadyGeneration: number },
 ): Promise<Receipt> {
-  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input, headers: repeatConsentHeaders });
+  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input, headers: repeatConsentHeaders() });
 }
 
 export function executeCommand(gameId: Id, auth: Auth, operationId: string, command: GameCommand): Promise<Receipt> {
@@ -223,7 +227,10 @@ export async function getSiteSettings(signal?: AbortSignal): Promise<SiteSetting
   if (settings.identityMode !== "preview" && settings.identityMode !== "phone") {
     throw new ApiError(500, "INTERNAL_ERROR");
   }
-  if (typeof window !== "undefined") setApiIdentityMode(settings.identityMode);
+  if (typeof window !== "undefined") {
+    setApiIdentityMode(settings.identityMode);
+    supportsRepeatConsent = settings.repeatConsent === true;
+  }
   return settings;
 }
 
