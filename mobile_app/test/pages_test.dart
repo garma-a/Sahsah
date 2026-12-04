@@ -124,7 +124,8 @@ void main() {
       },
     );
     await pumpApp(tester, size: landscape, api: api);
-    await tapText(tester, 'كلّمنا');
+    await tapText(tester, 'المزيد');
+    await tapText(tester, 'تواصل معنا');
 
     expect(find.text('نوع المشكلة'), findsOneWidget);
     await tapText(tester, 'ابعت');

@@ -132,10 +132,11 @@ class _MenuPanel extends StatelessWidget {
         AppRoute.shop,
         AppColors.press,
       ),
+      // Settings, help and contact, the legal pages and about.
       (
-        LucideIcons600.messageCircle,
-        lang.t('كلّمنا', 'Kallemna'),
-        AppRoute.contact,
+        LucideIcons600.menu,
+        lang.t('المزيد', 'Aktar'),
+        AppRoute.more,
         AppColors.cyan,
       ),
     ];
@@ -259,7 +260,7 @@ class _Dashes extends CustomPainter {
   bool shouldRepaint(_Dashes oldDelegate) => false;
 }
 
-/// Under the menu: the tokens, the language and More.
+/// Under the menu: the tokens, the language and "how to play".
 class _QuickStrip extends StatelessWidget {
   const _QuickStrip({required this.tokens});
 
@@ -280,16 +281,36 @@ class _QuickStrip extends StatelessWidget {
             // The 48px tap areas already space the buttons apart.
             TokenWallet(tokens: tokens, compact: true),
             const LangToggle(),
-            // More: settings, how to play, help, the legal pages, about.
-            _RoundButton(
-              key: const ValueKey('home-more'),
-              label: lang.t('المزيد', 'Aktar'),
-              color: Colors.white,
-              onTap: () => ShellNav.of(context).go(AppRoute.more),
-              child: const Icon(
-                LucideIcons600.menu,
-                size: 18,
-                color: AppColors.ink,
+            // The design's yellow "?": how to play.
+            Pressable(
+              key: const ValueKey('home-help'),
+              semanticLabel: lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
+              onTap: () => _showHowTo(context),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.sun,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.ink, width: 3),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '?',
+                        style: AppText.sans(
+                          17,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -297,44 +318,6 @@ class _QuickStrip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A 34px ink-ringed circle in a 48px tap area.
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    super.key,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    required this.child,
-  });
-
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Pressable(
-    semanticLabel: label,
-    onTap: onTap,
-    child: SizedBox(
-      width: 48,
-      height: 48,
-      child: Center(
-        child: Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.ink, width: 3),
-          ),
-          child: Center(child: child),
-        ),
-      ),
-    ),
-  );
 }
 
 /// Centre stage: the ads slideshow in its light-bulb frame. A button on
