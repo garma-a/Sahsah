@@ -80,7 +80,9 @@ Before a room exists, the verified host's own history supplies the fresh-first d
 
 ## Game start and authoritative transitions
 
-Accepted Start creates exactly six board packs, 36 question snapshots/pins, the frozen roster, account claims, the game/controller identity, one game debit and post-commit work in one transaction. Validate complete ready content, actual roster freshness/repeat consent, existing account claims and token availability after locking. A refusal for a stale or repeated selection creates no game or debit. The host client calls Setup Resolve and takes the updated lobby snapshot before another Start attempt. A resolved old game's claim cleanup runs separately before a fresh Start attempt.
+Accepted Start creates exactly six board packs, 36 question snapshots/pins, the frozen roster, account claims, the game/controller identity, one game debit and post-commit work in one transaction. Validate complete ready content, actual roster freshness/repeat consent, existing account claims and token availability after locking. A stale selection or a refusal for missing repeat consent creates no game or debit. The host client calls Setup Resolve and takes the updated lobby snapshot before another Start attempt. A resolved old game's claim cleanup runs separately before a fresh Start attempt.
+
+Clients that support explicit repeat consent send `X-Sahsah-Repeat-Consent: 1` on Create and Start. Requests without the header can create rooms and start games with repeat packs. A successful Start records repeat acceptance in the game snapshot without changing lobby consent.
 
 Preserve question milestones: first opening/exposure is sticky; timeout never reveals/resolves; hint progress and reveal survive return/reopen. Open only unresolved copied slots from board; resolved tiles cannot reopen. Advance hints only for blur/zoom, exactly one stage up to 2. Memory's actual detail prompt remains absent until first hide; show/revisit and hide retain the accepted clock milestones. Reveal requires first hide for memory and stops current playback/clock.
 

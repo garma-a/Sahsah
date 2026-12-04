@@ -26,3 +26,20 @@ export function telLink(number: string): string | null {
   const cleaned = number.replace(/[^0-9+]/g, "");
   return /^\+?[0-9]{6,20}$/.test(cleaned) ? `tel:${cleaned}` : null;
 }
+
+/** Keep the return destination on this site, including after URL normalization. */
+export function signInDestination(next?: string): string {
+  if (!next || linkKind(next) !== "internal") return "/";
+  const parsed = new URL(next, "https://sahsah.invalid");
+  if (parsed.pathname.startsWith("//") || /^\/sign-in\/?$/.test(parsed.pathname)) return "/";
+  return parsed.pathname + parsed.search + parsed.hash;
+}
+
+export function signInHref(next: string): string {
+  return `/sign-in?next=${encodeURIComponent(signInDestination(next))}`;
+}
+
+export function currentPath(): string {
+  const { pathname, search, hash } = window.location;
+  return pathname + search + hash;
+}

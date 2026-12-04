@@ -61,6 +61,10 @@ class HostSession extends ChangeNotifier {
   /// The server signs in by phone (WhatsApp code) rather than passcode.
   bool phoneMode = false;
 
+  /// The site's public settings (the team's accounts); null until loaded
+  /// or while offline.
+  SiteSettings? site;
+
   bool get _phoneSession => _refreshToken != null;
 
   /// A phone session can always renew its token, so it counts as signed in.
@@ -82,7 +86,8 @@ class HostSession extends ChangeNotifier {
   /// can't work there, so it's dropped. Offline keeps what we have.
   Future<void> loadMode() async {
     try {
-      phoneMode = await _api.identityMode() == 'phone';
+      site = await _api.site();
+      phoneMode = site!.identityMode == 'phone';
     } on ApiError {
       return;
     }
@@ -213,6 +218,20 @@ class HostSession extends ChangeNotifier {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// Sends a contact message. The same message sent again after a lost
+  /// answer is the same operation; a changed one is a new one. Throws
+  /// [ApiError].
+  Future<ContactReceipt> sendContact(Map<String, Object?> body) async {
+    final intent = 'contact:${jsonEncode(body)}';
+    final receipt = await _api.sendContact(
+      body,
+      _key(intent),
+      auth: auth ?? const NoAuth(),
+    );
+    _keys.remove(intent);
+    return receipt;
   }
 
   String _key(String intent) => _keys.putIfAbsent(intent, newOperationId);

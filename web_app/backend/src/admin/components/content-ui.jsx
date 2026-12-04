@@ -26,7 +26,7 @@ export const MESSAGES = {
   pack_public: "A public pack must stay complete. Replace the question instead of retiring it.",
   pack_archived: "Restore the pack before publishing it.",
   pack_incomplete: "The pack is not ready. Fix the problems listed below.",
-  pack_in_use: "This pack has been used in a room or game, so it can only be archived.",
+  pack_in_use: "You can delete a pack only if it is not currently selected in a room and never used in a game.",
   media_not_configured: "File storage is not set up on this service, so files cannot be uploaded.",
   storage_unavailable: "The file could not be stored. Nothing was saved; try again.",
   file_required: "Choose a file.",

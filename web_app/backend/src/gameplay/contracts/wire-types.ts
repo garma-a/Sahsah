@@ -196,7 +196,7 @@ export interface WireTypes {
   SignInCodeRequest: ({ "phone": (string) });
   SignInCodeSent: ({ "challengeId": (WireTypes["Id"]); "expiresAt": (WireTypes["Time"]); "resendAfter": (WireTypes["Time"]); "codeLength": (6) });
   SignInVerificationRequest: ({ "challengeId": (WireTypes["Id"]); "code": (string) });
-  SignedInAccount: ({ "accountId": (WireTypes["Id"]); "displayName": (string); "phone": (string); "preferredLocale": (WireTypes["Language"]) });
+  SignedInAccount: ({ "accountId": (WireTypes["Id"]); "displayName": (string); "avatarKey": (WireTypes["ProfileAvatar"]); "phone": (string); "preferredLocale": (WireTypes["Language"]) });
   SignInSignedIn: ({ "outcome": ("signed_in"); "customToken": (string); "account": (WireTypes["SignedInAccount"]) });
   SignInProfileRequired: ({ "outcome": ("profile_required"); "signUpTicket": (string); "ticketExpiresAt": (WireTypes["Time"]) });
   SignInVerification: ((((WireTypes["SignInSignedIn"])) | ((WireTypes["SignInProfileRequired"]))));

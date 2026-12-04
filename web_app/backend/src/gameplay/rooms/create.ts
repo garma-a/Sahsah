@@ -35,6 +35,7 @@ export class RoomCreation {
     actor: Actor,
     operationId: string,
     body: Contract<"CreateRoom">,
+    requireRepeatConsent: boolean,
   ): Promise<Contract<"Receipt">> {
     requireState(actor.account, "UNAUTHENTICATED", 401);
     const hash = digest("createRoom", actor.account.accountId, body);
@@ -146,7 +147,7 @@ export class RoomCreation {
             "ROOMMEMBERSHIPS_WRITE_ROW",
           );
           enrichContext({ roomId, accountId: actor.account!.accountId });
-          await resolveSelections(db, this.catalog, roomId, [host], now, body.selections, true);
+          await resolveSelections(db, this.catalog, roomId, [host], now, body.selections, { requireRepeatConsent });
           await this.outbox.hint(db, room.id, room.stateVersion);
           this.transactions.afterCommit(db, () =>
             log.info("rooms.create", { outcome: "created" }),

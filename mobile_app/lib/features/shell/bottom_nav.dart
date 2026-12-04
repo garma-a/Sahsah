@@ -41,6 +41,10 @@ List<_Tab> _tabs(LangController lang, AppRoute route) => [
       AppRoute.contact,
       AppRoute.business,
       AppRoute.experience,
+      AppRoute.about,
+      AppRoute.faq,
+      AppRoute.privacy,
+      AppRoute.terms,
     }.contains(route),
   ),
 ];

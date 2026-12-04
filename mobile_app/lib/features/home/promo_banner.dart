@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
@@ -75,43 +76,49 @@ class PromoBanner extends StatelessWidget {
           ),
         ),
         // The 48px tap area adds 6 above the 36px button.
-        const SizedBox(height: 6),
-        GameButton(
-          height: 36,
-          tapHeight: 48,
-          radius: 999,
-          depth: 4,
-          color: AppColors.sun,
-          semanticLabel: promo.cta,
-          onTap: onAction,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    promo.cta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.sans(
-                      14,
-                      weight: FontWeight.w800,
-                      color: AppColors.ink,
-                      height: 1,
+        if (promo.cta case final cta?) ...[
+          const SizedBox(height: 6),
+          GameButton(
+            height: 36,
+            tapHeight: 48,
+            radius: 999,
+            depth: 4,
+            color: AppColors.sun,
+            semanticLabel: cta,
+            onTap: onAction,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      cta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.sans(
+                        14,
+                        weight: FontWeight.w800,
+                        color: AppColors.ink,
+                        height: 1,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  rtl ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
-                  size: 16,
-                  color: AppColors.ink,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Icon(
+                    promo.action == PromoAction.link
+                        ? LucideIcons.externalLink
+                        : rtl
+                        ? LucideIcons.arrowLeft
+                        : LucideIcons.arrowRight,
+                    size: 16,
+                    color: AppColors.ink,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+        ],
         if (count > 1) ...[
           const SizedBox(height: 12),
           ExcludeSemantics(
@@ -162,8 +169,9 @@ class PromoBanner extends StatelessWidget {
 
 /// A slide's small tag above its title: only where it adds something the
 /// title doesn't say (the design's "Fe2a gdeeda" on a new category).
-String? promoTag(LangController lang, Promo promo) =>
-    promo.action == PromoAction.newPack
+String? promoTag(LangController lang, Promo promo) => promo.announcement
+    ? lang.t('إعلان', 'E3lan')
+    : promo.action == PromoAction.newPack
     ? lang.t('فئة جديدة', 'Fe2a gdeeda')
     : null;
 
@@ -242,6 +250,14 @@ class _Art extends StatelessWidget {
         image,
         alignment: promo.imageAlignment,
         errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.ink),
+      );
+    } else if (promo.announcement) {
+      // Staff's news: the brand's megaphone on yellow, not a stock photo.
+      inside = const ColoredBox(
+        color: AppColors.sun,
+        child: Center(
+          child: Icon(LucideIcons600.megaphone, size: 44, color: AppColors.ink),
+        ),
       );
     } else if (stamp != null) {
       inside = ColoredBox(
