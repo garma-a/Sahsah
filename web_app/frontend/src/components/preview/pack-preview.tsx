@@ -18,7 +18,8 @@ import { formatNumber } from "@/lib/format";
 import { mediaKey } from "@/lib/use-media-links";
 
 const DEVICES = {
-  phone: { name: "موبايل", width: 390, height: 844 },
+  // Phones play landscape only (DESIGN.md: designed at 932×430).
+  phone: { name: "موبايل", width: 932, height: 430 },
   desktop: { name: "كمبيوتر", width: 1440, height: 900 },
 } as const;
 type Device = keyof typeof DEVICES;
@@ -148,7 +149,7 @@ export function PackPreview({ token }: { token: string }) {
             <Button variant="outline" size="sm" onClick={retry}>جرّب تاني</Button>
           </div>
         ) : preview ? (
-          <div className={view === "both" ? "grid grid-cols-[390fr_1440fr] items-start gap-2 sm:gap-4" : "grid justify-items-center"}>
+          <div className={view === "both" ? "grid grid-cols-[932fr_1440fr] items-start gap-2 sm:gap-4" : "grid justify-items-center"}>
             {view !== "desktop" && <DeviceFrame device="phone" token={token} preview={preview} selection={active} onSelect={setSelection} onRetry={retry} />}
             {view !== "phone" && <DeviceFrame device="desktop" token={token} preview={preview} selection={active} onSelect={setSelection} onRetry={retry} />}
           </div>
