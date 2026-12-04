@@ -15,6 +15,8 @@ import { type Auth } from "@/lib/api/client";
 import { closeRoom, getControlStatus, previewSession, takeControl } from "@/lib/api/endpoints";
 import { isConflict, messageOf, requireField } from "@/lib/api/errors";
 import type { Category, LobbyView } from "@/lib/api/types";
+import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
+import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { newOperationId, newSecret } from "@/lib/ids";
 import { saveRoster } from "@/lib/roster";
 import { useRoomChannel } from "@/lib/realtime/use-room-channel";
@@ -26,7 +28,11 @@ type CategoryIndex = ReadonlyMap<string, { category: Category; index: number }>;
 
 export default function RoomView({ roomId }: { roomId: string }) {
   const hydrated = useIdentity((s) => s.hydrated);
-  const host = useIdentity((s) => s.host);
+  const host = usePlayerIdentity();
+  const site = useSiteSettingsState();
+  const mode = site.status === "ready" ? site.settings.identityMode : undefined;
+  const accountReady = useIdentity((s) => s.accountReady);
+  const proof = useMemo(() => host && accountAuth(host), [host]);
   const hostRoom = useIdentity((s) => s.hostRooms[roomId]);
   const seat = useIdentity((s) => s.guestSeats[roomId]);
   const { state: catalog } = useCategories();
@@ -36,37 +42,45 @@ export default function RoomView({ roomId }: { roomId: string }) {
     [catalog],
   );
 
-  if (!hydrated) {
+  const anonymousSeat = seat && !seat.accountId;
+  if (hydrated && !anonymousSeat && site.status === "error") {
+    return <RoomShell><StatusCard title="مقدرناش نحمّل إعدادات تسجيل الدخول">
+      <Button onClick={loadSiteSettings}>جرّب تاني</Button>
+    </StatusCard></RoomShell>;
+  }
+  if (!hydrated || (!anonymousSeat && (!mode || (mode === "phone" && !accountReady)))) {
     return (
       <RoomShell>
         <StatusCard title="ثانية…" busy />
       </RoomShell>
     );
   }
-  if (host && hostRoom) {
-    const auth: Auth = { kind: "host", credential: host.credential, controlSecret: hostRoom.controlSecret, generation: hostRoom.generation };
-    return <LiveRoom key={`${roomId}:${hostRoom.controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} />;
+  if (host && proof && hostRoom) {
+    const auth: Auth = { ...proof, kind: "host", controlSecret: hostRoom.controlSecret, generation: hostRoom.generation };
+    return <LiveRoom key={`${roomId}:${host.accountId}:${hostRoom.controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} />;
   }
-  if (seat) {
-    const auth: Auth = { kind: "guest", membershipId: seat.membershipId, secret: seat.secret };
-    return <LiveRoom key={roomId} roomId={roomId} auth={auth} role="guest" membershipId={seat.membershipId} categories={categories} />;
+  if (seat && (!seat.accountId || seat.accountId === host?.accountId)) {
+    const auth: Auth = seat.accountId && proof
+      ? proof
+      : { kind: "guest", membershipId: seat.membershipId, secret: requireField(seat.secret) };
+    return <LiveRoom key={`${roomId}:${seat.membershipId}`} roomId={roomId} auth={auth} role="guest" membershipId={seat.membershipId} categories={categories} />;
   }
-  return <Claim roomId={roomId} signedIn={Boolean(host)} />;
+  return <Claim roomId={roomId} />;
 }
 
 /** A signed-in host opening a room this browser holds no control proof for: take control explicitly. */
-function Claim({ roomId, signedIn }: { roomId: string; signedIn: boolean }) {
+function Claim({ roomId }: { roomId: string }) {
+  const host = usePlayerIdentity();
   const identity = useIdentityApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function claim() {
-    const host = identity.getState().host;
     if (!host) return;
     setBusy(true);
     setError(null);
     try {
-      const account: Auth = { kind: "account", credential: host.credential };
+      const account = accountAuth(host);
       // The takeover (key, new secret and the generation it replaces) is saved before sending, so a lost
       // response is retried with the same values instead of installing a second secret.
       let pending = identity.getState().pendingTakeover;
@@ -96,7 +110,7 @@ function Claim({ roomId, signedIn }: { roomId: string; signedIn: boolean }) {
 
   return (
     <RoomShell>
-      {signedIn ? (
+      {host ? (
         <StatusCard title="الغرفة دي مفتوحة من جهاز تاني" text="لو دي غرفتك، كمّل منها هنا. الجهاز التاني هيفقد التحكم.">
           <Button onClick={claim} disabled={busy}>
             {busy ? "ثانية…" : "كمّل من هنا"}
@@ -140,7 +154,7 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
     return `Bearer ${session.credential}`;
   }, [identity]);
 
-  const channel = useRoomChannel({ roomId, auth, renew: isHost ? renew : undefined });
+  const channel = useRoomChannel({ roomId, auth, renew: isHost && "credential" in auth ? renew : undefined });
   const { snapshot, status, error } = channel;
 
   // Once the room is gone, or this browser's proof is no longer accepted, forget it. A host whose control

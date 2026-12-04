@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
+import '../../core/api/sahsah_api.dart' show ApiError;
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
@@ -9,6 +12,7 @@ import '../../core/ui/game_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../../data/shop.dart';
+import '../game/game_controller.dart';
 import '../shared/form_widgets.dart';
 import '../shell/link_opener.dart';
 import '../../core/ui/motion.dart';
@@ -16,9 +20,8 @@ import '../../core/ui/motion.dart';
 /// The three ways to reach the team (prototype `ContactPage`).
 enum ContactTab { support, experience, business }
 
-/// Contact: a problem, feedback, or business/influencers. The support
-/// inbox isn't in the backend yet, so sending explains that and points to
-/// the social accounts instead of losing the message silently.
+/// Contact: a problem, feedback, or business/influencers, sent to the
+/// team's inbox (`POST /v1/contact`), which staff read in the dashboard.
 class ContactPage extends StatefulWidget {
   const ContactPage({super.key, this.tab = ContactTab.support});
 
@@ -39,6 +42,9 @@ class _ContactPageState extends State<ContactPage> {
   final _message = TextEditingController();
   String? _error;
 
+  /// A message is on its way: the button waits rather than sending twice.
+  bool _sending = false;
+
   /// The error is about the email: it shows under that row instead of
   /// at the form's foot, under the message.
   bool _emailError = false;
@@ -55,41 +61,95 @@ class _ContactPageState extends State<ContactPage> {
     if (_error != null) setState(() => _error = null);
   }
 
-  void _send() {
+  Future<void> _send() async {
+    if (_sending) return;
     final lang = context.lang;
+    final name = _name.text.trim();
+    final email = _email.text.trim();
+    final message = _message.text.trim();
+    final handle = _handle.text.trim();
     String? error;
-    var email = false;
+    var emailError = false;
     if (_tab == ContactTab.experience) {
-      if (_rating == 0 && _message.text.trim().isEmpty) {
+      if (_rating == 0 && message.isEmpty) {
         error = lang.t(
           'قيّم التجربة أو اكتب رأيك.',
           'Qayyem el tagroba aw ekteb ra2yak.',
         );
+      } else if (email.isNotEmpty && !isEmail(email)) {
+        emailError = true;
+        error = lang.t(
+          'الإيميل ده مش صح. صلّحه أو سيبه فاضي.',
+          'El email da mesh sa7. Sala7o aw seebo fady.',
+        );
       }
-    } else if (!isEmail(_email.text)) {
-      email = true;
+    } else if (!isEmail(email)) {
+      emailError = true;
       error = lang.t(
         'اكتب إيميل صحيح عشان نرد عليك.',
         'Ekteb email sa7 3ashan nerod 3aleek.',
       );
-    } else if (_message.text.trim().length < 5) {
+    } else if (message.length < 5) {
       error = lang.t('اكتب رسالتك.', 'Ekteb resaltak.');
     }
     setState(() {
       _error = error;
-      _emailError = email;
+      _emailError = emailError;
     });
     if (error != null) return;
+
+    // The API's `ContactRequest`: empty optional fields are left out.
+    final body = <String, Object?>{
+      'kind': _tab.name,
+      if (name.isNotEmpty) 'name': name,
+      if (email.isNotEmpty) 'email': email,
+      ...switch (_tab) {
+        ContactTab.support => {'reason': _reason, 'message': message},
+        ContactTab.business => {
+          'businessKind': _kind,
+          if (handle.isNotEmpty) 'handle': handle,
+          'message': message,
+        },
+        ContactTab.experience => {
+          if (_rating > 0) 'rating': _rating,
+          if (message.isNotEmpty) 'message': message,
+        },
+      },
+    };
+    final tab = _tab;
+    setState(() => _sending = true);
+    try {
+      await context.game.session.sendContact(body);
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _error = e.message(lang);
+          _emailError = false;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _message.clear();
+      _handle.clear();
+      _rating = 0;
+    });
     showNoticeSheet(
       context,
-      icon: LucideIcons600.mail,
-      title: lang.t('الإرسال جاي قريب', 'El ersal gay 2orayeb'),
-      message: lang.t(
-        'صندوق الرسايل بتاع فريق صح صح لسه بيتجهز، فرسالتك ما اتبعتتش. لحد ما يشتغل، كلمنا على السوشيال.',
-        'Sandoo2 el rasayel bta3 team Sa7Sa7 lessa beyetgahez, fa resaltak mat-ba3atetsh. Le7ad ma yeshtaghal, kalemna 3al social.',
-      ),
-      actionLabel: Social.instagram.label,
-      onAction: () => openExternal(Social.instagram.url),
+      icon: LucideIcons600.mailCheck,
+      title: lang.t('وصلتنا رسالتك', 'Wesletna resaltak'),
+      message: tab == ContactTab.experience
+          ? lang.t(
+              'شكرًا إنك قلتلنا رأيك. فريق صح صح بيقرا كل رسالة.',
+              'Shokran enak 2oltelna ra2yak. Team Sa7Sa7 beye2ra kol resala.',
+            )
+          : lang.t(
+              'فريق صح صح هيقراها ويرد عليك على $email.',
+              'Team Sa7Sa7 haye2raha w yerod 3aleek 3ala $email.',
+            ),
     );
   }
 
@@ -182,12 +242,15 @@ class _ContactPageState extends State<ContactPage> {
       radius: 999,
       depth: 4,
       color: AppColors.press,
-      onTap: _send,
+      onTap: _sending ? null : _send,
+      semanticLabel: _sending ? lang.t('بيتبعت…', 'Beyetba3at…') : null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            lang.t('ابعت', 'Eb3at'),
+            _sending
+                ? lang.t('بيتبعت…', 'Beyetba3at…')
+                : lang.t('ابعت', 'Eb3at'),
             style: AppText.display(20, height: 1.1, color: Colors.white),
           ),
           const SizedBox(width: 8),
@@ -504,22 +567,28 @@ class _Rating extends StatelessWidget {
   }
 }
 
-/// Where to reach the team while the inbox isn't open: the social
-/// accounts, each a named link.
+/// The team's accounts as the site lists them, each a named link; nothing
+/// until the settings load.
 class _Socials extends StatelessWidget {
   const _Socials();
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
+    final session = context.game.session;
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => _links(lang, socialLinks(session.site)),
+    );
+  }
+
+  Widget _links(LangController lang, List<(Social, String)> links) {
+    if (links.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          lang.t(
-            'لحد ما صندوق الرسايل يشتغل، ابعتلنا هناك.',
-            'Le7ad ma sandoo2 el rasayel yeshtaghal, eb3atlena henak.',
-          ),
+          lang.t('أو كلمنا على السوشيال', 'Aw kalemna 3al social'),
           style: AppText.sans(
             13,
             weight: FontWeight.w700,
@@ -532,8 +601,8 @@ class _Socials extends StatelessWidget {
           builder: (context, box) {
             // Full 48px circles; the gaps give way first on a narrow panel.
             final gap =
-                ((box.maxWidth - Social.values.length * 48) /
-                        (Social.values.length - 1))
+                ((box.maxWidth - links.length * 48) /
+                        math.max(1, links.length - 1))
                     .clamp(0.0, 10.0);
             return FittedBox(
               fit: BoxFit.scaleDown,
@@ -541,12 +610,12 @@ class _Socials extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final social in Social.values) ...[
-                    if (social != Social.values.first) SizedBox(width: gap),
+                  for (final (i, (social, url)) in links.indexed) ...[
+                    if (i > 0) SizedBox(width: gap),
                     Pressable(
                       semanticLabel: social.label,
                       link: true,
-                      onTap: () => openExternal(social.url),
+                      onTap: () => openExternal(url),
                       child: Container(
                         width: 48,
                         height: 48,

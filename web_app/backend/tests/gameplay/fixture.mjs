@@ -105,6 +105,7 @@ export async function gameplayFixture(
       generation = "1",
       operationId = randomUUID(),
       guestProof,
+      repeatConsent,
     } = {},
   ) => {
     const started = performance.now();
@@ -121,6 +122,7 @@ export async function gameplayFixture(
             }
           : {}),
         ...(guestProof ? { "X-Guest-Proof": guestProof } : {}),
+        ...(repeatConsent ? { "X-Sahsah-Repeat-Consent": "1" } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });

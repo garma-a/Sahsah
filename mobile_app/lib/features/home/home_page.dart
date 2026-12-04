@@ -20,6 +20,7 @@ import '../game/game_controller.dart';
 import '../game/ui/game_ui.dart';
 import '../shell/app_route.dart';
 import '../shell/header.dart';
+import '../shell/link_opener.dart';
 import 'promo_banner.dart';
 import '../../core/ui/motion.dart';
 import '../../core/ui/cover_image.dart';

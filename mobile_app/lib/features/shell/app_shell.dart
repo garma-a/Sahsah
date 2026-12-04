@@ -15,6 +15,8 @@ import '../more/more_page.dart';
 import '../shop/shop_page.dart';
 import 'app_route.dart';
 import 'bottom_nav.dart';
+import '../more/public_page_view.dart';
+import '../../data/catalog.dart' show PageSlug;
 import 'header.dart';
 import 'hud.dart';
 import 'ticker.dart';
@@ -101,6 +103,10 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     AppRoute.contact => const ContactPage(),
     AppRoute.experience => const ContactPage(tab: ContactTab.experience),
     AppRoute.business => const ContactPage(tab: ContactTab.business),
+    AppRoute.about => const PublicPageView(slug: PageSlug.about),
+    AppRoute.faq => const PublicPageView(slug: PageSlug.faq),
+    AppRoute.privacy => const PublicPageView(slug: PageSlug.privacy),
+    AppRoute.terms => const PublicPageView(slug: PageSlug.terms),
     // Play opens the game setup over the tabs (see [_go]); never shown.
     AppRoute.play => const SizedBox.shrink(),
   };
@@ -175,7 +181,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       // Back goes home first, like browser history on the web.
       canPop: _route == AppRoute.home,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _go(AppRoute.home);
+        if (!didPop) _go(backFrom(_route));
       },
       child: ShellNav(
         route: _route,

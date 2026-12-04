@@ -16,9 +16,9 @@ export async function resolveSelections(
   roster: Member[],
   now: Date,
   choices?: Contract<"Selection">[],
-  creating = false,
+  creation?: { requireRepeatConsent: boolean },
 ) {
-  const old = creating ? [] : await db.select().from(roomPackSelections)
+  const old = creation ? [] : await db.select().from(roomPackSelections)
     .where(eq(roomPackSelections.roomId, roomId)).orderBy(roomPackSelections.boardPosition);
   const requested = choices
     ? [...choices].sort((a, b) => a.boardPosition - b.boardPosition)
@@ -42,7 +42,7 @@ export async function resolveSelections(
     (pack) => pack.categoryId,
   );
   // The host-only catalog uses the account ID as the provisional seat and has no team.
-  const initial = creating && requested.some((choice) => choice.repeatConsentBasis)
+  const initial = creation && requested.some((choice) => choice.repeatConsentBasis)
     ? await catalog.eligibilities(db, packs.filter((pack) =>
         requested.some((choice) => choice.packId === pack.id && choice.repeatConsentBasis)),
         roster.map((member) => ({ id: member.accountId!, accountId: member.accountId, lobbyTeamNumber: null })))
@@ -63,7 +63,7 @@ export async function resolveSelections(
     const newConsent = choice.repeatConsentBasis !== previousBasis ? choice.repeatConsentBasis : undefined;
     if (newConsent)
       requireState(currentEligibility &&
-        newConsent === (creating ? initial?.get(choice.packId)?.basis : currentEligibility.basis),
+        newConsent === (creation ? initial?.get(choice.packId)?.basis : currentEligibility.basis),
         "REPEAT_BASIS_CHANGED");
     const consent = currentEligibility && !currentEligibility.fresh && (priorConsent || newConsent);
     const chosen = current && (currentEligibility?.fresh || consent)
@@ -73,7 +73,7 @@ export async function resolveSelections(
     requireState(chosen || same, "SELECTION_CHANGED");
     const e = chosen && eligibility.get(chosen.id)!;
     const decision = !e ? "unavailable" : !e.fresh && !consent ? "repeat" : null;
-    if (creating && decision === "repeat")
+    if (creation?.requireRepeatConsent && decision === "repeat")
       requireState(false, "REPEAT_CONSENT_REQUIRED", 409, { packId: chosen!.id, eligibilityBasis: e!.basis });
     const substituted = chosen && chosen.id !== choice.packId;
     return {

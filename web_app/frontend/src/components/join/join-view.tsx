@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import JoinShell from "@/components/join/join-shell";
 import { teamTone } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
@@ -14,17 +14,25 @@ import { joinRoom, previewInvitation } from "@/lib/api/endpoints";
 import { asApiError, messageOf, requireField } from "@/lib/api/errors";
 import type { InvitationPreview, TeamNumber } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
+import { accountAuth } from "@/lib/player-identity";
+import { signInHref } from "@/lib/safe-link";
+import { useSiteSettings } from "@/lib/use-site-settings";
 import { newOperationId, newSecret } from "@/lib/ids";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 import { cn } from "@/lib/utils";
 
 type Preview = { status: "loading" } | { status: "error"; error: ApiError } | { status: "ready"; preview: InvitationPreview };
 
-/** /join/<code>: no account, just a name and a team. The seat proof stays in this browser. */
+/** Join with an account or with a guest seat proof kept in this browser. */
 export default function JoinView({ code }: { code: string }) {
   const router = useRouter();
   const identity = useIdentityApi();
   const hydrated = useIdentity((s) => s.hydrated);
+  const mode = useSiteSettings()?.identityMode;
+  const accountReady = useIdentity((s) => s.accountReady);
+  const account = useIdentity((s) => mode === "phone" ? s.account : null);
+  const accountId = account?.accountId;
+  const submitting = useRef(false);
   const savedName = useIdentity((s) => s.guestName);
   const pendingJoin = useIdentity((s) => s.pendingJoin);
   const guestSeats = useIdentity((s) => s.guestSeats);
@@ -47,51 +55,59 @@ export default function JoinView({ code }: { code: string }) {
   }, [code]);
 
   // A seat already held for this code goes straight to its room instead of joining twice.
-  const heldRoomId = Object.entries(guestSeats).find(([, seat]) => seat.code === code)?.[0];
+  const heldRoomId = Object.entries(guestSeats).find(([, seat]) => seat.code === code && (!seat.accountId || seat.accountId === accountId))?.[0];
   useEffect(() => {
     if (hydrated && heldRoomId) router.replace(`/room/${heldRoomId}`);
   }, [hydrated, heldRoomId, router]);
 
   // A join that was sent but never answered is retried with its own name and team, so the key and secret match.
-  const retry = pendingJoin?.code === code ? pendingJoin : null;
-  const shownName = name ?? retry?.displayName ?? savedName;
+  const retry = pendingJoin?.code === code && pendingJoin.accountId === accountId ? pendingJoin : null;
+  const shownName = account?.displayName ?? name ?? retry?.displayName ?? savedName;
   const shownTeam = team ?? retry?.teamNumber ?? null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (submitting.current) return;
     const displayName = shownName.trim();
     if (!displayName || shownTeam === null) {
       setProblem(!displayName ? "اكتب اسمك الأول." : "اختار فريقك.");
       return;
     }
+    submitting.current = true;
     setBusy(true);
     setProblem(null);
-    // Key and secret are saved before sending: if the answer is lost, the retry recovers the same seat.
+    // Save the key and any guest proof before sending, so a retry recovers the same seat.
     let pending = identity.getState().pendingJoin;
-    if (!pending || pending.code !== code || pending.displayName !== displayName || pending.teamNumber !== shownTeam) {
-      pending = { code, operationId: newOperationId(), secret: newSecret(), displayName, teamNumber: shownTeam };
+    if (!pending || pending.code !== code || pending.displayName !== displayName || pending.teamNumber !== shownTeam || pending.accountId !== accountId) {
+      pending = {
+        code, operationId: newOperationId(), displayName, teamNumber: shownTeam,
+        ...(accountId ? { accountId } : { secret: newSecret() }),
+      };
       identity.getState().setPendingJoin(pending);
     }
     try {
-      const receipt = await joinRoom(code, pending.operationId, {
-        displayName,
-        teamNumber: shownTeam,
-        reconnectSecret: pending.secret,
+      const fields = { displayName, teamNumber: shownTeam };
+      const receipt = account
+        ? await joinRoom(code, pending.operationId, { identity: "account", ...fields }, accountAuth(account))
+        : await joinRoom(code, pending.operationId, { identity: "anonymous", ...fields, reconnectSecret: requireField(pending.secret) });
+      identity.getState().setGuestSeat(receipt.roomId, {
+        code, membershipId: requireField(receipt.membershipId), displayName,
+        ...(accountId ? { accountId } : { secret: requireField(pending.secret) }),
       });
-      identity.getState().setGuestSeat(receipt.roomId, { code, membershipId: requireField(receipt.membershipId), secret: pending.secret, displayName });
       identity.getState().setPendingJoin(null);
       router.replace(`/room/${receipt.roomId}`);
     } catch (cause) {
       setProblem(messageOf(cause));
       setBusy(false);
+      submitting.current = false;
     }
   }
 
-  if (preview.status === "loading" || !hydrated || heldRoomId) {
+  if (preview.status === "loading" || !hydrated || heldRoomId || (mode === "phone" && !accountReady)) {
     return (
       <JoinShell>
         <p role="status" className="py-10 text-center font-heading text-3xl">
-          بندوّر على الغرفة…
+          {preview.status === "loading" ? "بندوّر على الغرفة…" : "ثانية…"}
         </p>
       </JoinShell>
     );
@@ -142,20 +158,24 @@ export default function JoinView({ code }: { code: string }) {
           </p>
         </div>
 
-        <div className="space-y-2">
-          <label htmlFor={ids.name} className="block text-lg font-extrabold">
-            اسمك
-          </label>
-          <Input
-            id={ids.name}
-            value={shownName}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={80}
-            autoComplete="nickname"
-            placeholder="الاسم اللي هيظهر لصحابك"
-            aria-invalid={problem && !shownName.trim() ? true : undefined}
-          />
-        </div>
+        {account ? (
+          <p className="text-center font-bold">هتدخل باسم <bdi>{account.displayName}</bdi></p>
+        ) : (
+          <div className="space-y-2">
+            <label htmlFor={ids.name} className="block text-lg font-extrabold">
+              اسمك
+            </label>
+            <Input
+              id={ids.name}
+              value={shownName}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+              autoComplete="nickname"
+              placeholder="الاسم اللي هيظهر لصحابك"
+              aria-invalid={problem && !shownName.trim() ? true : undefined}
+            />
+          </div>
+        )}
 
         <fieldset className="space-y-3">
           <legend className="mb-1 text-lg font-extrabold">اختار فريقك</legend>
@@ -198,6 +218,15 @@ export default function JoinView({ code }: { code: string }) {
           {busy ? "ثانية…" : "ادخل اللعبة"}
         </Button>
       </form>
+      {mode === "phone" && !account && (
+        <div className="mt-6 space-y-3 text-center">
+          <div className="flex items-center gap-3 font-extrabold before:h-px before:flex-1 before:bg-navy after:h-px after:flex-1 after:bg-navy">أو</div>
+          <p className="font-semibold">سجّل دخولك عشان نفتكر الباقات اللي لعبتها، ومتتكررش عليك تاني</p>
+          <Button asChild variant="outline" size="sm">
+            <Link href={signInHref(`/join/${code}`)}>سجّل دخول</Link>
+          </Button>
+        </div>
+      )}
     </JoinShell>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import ProfileAvatar, { profileIcons } from "@/components/brand/profile-avatar";
 import SessionDialog from "@/components/setup/session-dialog";
@@ -9,26 +11,47 @@ import Input from "@/components/ui/input";
 import { updateAccountProfile } from "@/lib/api/endpoints";
 import { messageOf } from "@/lib/api/errors";
 import type { AvatarKey } from "@/lib/api/types";
+import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
+import { signInHref } from "@/lib/safe-link";
 import { useIntentKeys } from "@/lib/use-intent-keys";
+import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
-import type { HostIdentity } from "@/stores/identity-store";
+import type { AccountSummary, HostIdentity } from "@/stores/identity-store";
 
 export default function AccountControls() {
-  const host = useIdentity((s) => s.host);
+  const next = usePathname();
+  const host = usePlayerIdentity();
+  const site = useSiteSettingsState();
+  const mode = site.status === "ready" ? site.settings.identityMode : undefined;
   const hydrated = useIdentity((s) => s.hydrated);
+  const accountReady = useIdentity((s) => s.accountReady);
   const [signIn, setSignIn] = useState(false);
-  if (!hydrated) return <p role="status">ثانية…</p>;
+  if (site.status === "error") {
+    return (
+      <div className="space-y-3">
+        <ErrorBanner>مقدرناش نحمّل إعدادات تسجيل الدخول</ErrorBanner>
+        <Button variant="dark" size="sm" onClick={loadSiteSettings}>جرّب تاني</Button>
+      </div>
+    );
+  }
+  if (!hydrated || !mode || (mode === "phone" && !accountReady)) return <p role="status">ثانية…</p>;
   if (host) return <ProfileForm key={host.accountId} host={host} />;
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="font-semibold">سجّل دخول عشان تختار اسمك وصورتك.</p>
-      <Button variant="dark" size="sm" onClick={() => setSignIn(true)}>العب!</Button>
-      <SessionDialog open={signIn} onClose={() => setSignIn(false)} onDone={() => setSignIn(false)} />
+      {mode === "phone" ? (
+        <Button asChild variant="dark" size="sm"><Link href={signInHref(next)}>سجّل دخول</Link></Button>
+      ) : (
+        <>
+          <Button variant="dark" size="sm" onClick={() => setSignIn(true)}>العب!</Button>
+          <SessionDialog open={signIn} onClose={() => setSignIn(false)} onDone={() => setSignIn(false)} />
+        </>
+      )}
     </div>
   );
 }
 
-function ProfileForm({ host }: { host: HostIdentity }) {
+function ProfileForm({ host }: { host: AccountSummary | HostIdentity }) {
   const identity = useIdentityApi();
   const intents = useIntentKeys();
   const nameId = useId();
@@ -50,10 +73,14 @@ function ProfileForm({ host }: { host: HostIdentity }) {
     setStatus("saving");
     setProblem(null);
     try {
-      const result = await updateAccountProfile({ kind: "account", credential: host.credential }, intents.key(signature), body);
+      const result = await updateAccountProfile(accountAuth(host), intents.key(signature), body);
       intents.done(signature);
-      const current = identity.getState().host;
-      if (current?.accountId === host.accountId) identity.getState().setHost({ ...current, ...result });
+      const current = identity.getState();
+      if ("credential" in host) {
+        if (current.host?.accountId === host.accountId) current.setHost({ ...current.host, ...result });
+      } else if (current.account?.accountId === host.accountId) {
+        identity.setState({ account: { ...current.account, ...result } });
+      }
       setName(undefined);
       setAvatar(undefined);
       setStatus("saved");
