@@ -305,7 +305,7 @@ export type PreviewSession = AccountProfile & {
 };
 
 export type IdentityMode = "preview" | "phone";
-export type SignedInAccount = { accountId: Id; displayName: string; phone: string; preferredLocale: Language };
+export type SignedInAccount = AccountProfile & { accountId: Id; phone: string; preferredLocale: Language };
 export type SignInCodeRequest = { phone: string };
 export type SignInCodeSent = { challengeId: Id; expiresAt: string; resendAfter: string; codeLength: number };
 export type SignInVerificationRequest = { challengeId: Id; code: string };

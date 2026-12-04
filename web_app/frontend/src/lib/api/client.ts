@@ -52,6 +52,7 @@ export class ApiError extends Error {
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH";
   auth?: Auth;
+  headers?: HeadersInit;
   body?: unknown;
   /** Stable per-intent key for effectful calls, saved before sending so a retry recovers the outcome. */
   operationId?: string;
@@ -60,7 +61,8 @@ type RequestOptions = {
 };
 
 async function headers(options: RequestOptions): Promise<Headers> {
-  const result = new Headers({ Accept: "application/json, application/problem+json" });
+  const result = new Headers(options.headers);
+  result.set("Accept", "application/json, application/problem+json");
   const auth = options.auth ?? { kind: "none" };
   const authorization = await bearer(auth);
   if (authorization) result.set("Authorization", authorization);

@@ -14,7 +14,7 @@ import { CatalogService } from "./catalog/catalog.js";
 import { RoomLifecycle } from "./rooms/lifecycle.js";
 import { MediaService } from "./media/media.js";
 import { SiteService } from "./site/site.js";
-import { GameplayHttpInterceptor } from "./platform/http.js";
+import { GameplayHttpInterceptor, REPEAT_CONSENT_HEADER } from "./platform/http.js";
 
 @Controller("v1")
 @UseFilters(GameplayProblemFilter)
@@ -92,7 +92,7 @@ export class GameplayController {
     const actor = await this.identity.actor(req),
       operationId = this.receipts.operation(req);
     await this.lifecycle.prepareCreate(actor, operationId);
-    return this.creation.create(actor, operationId, body);
+    return this.creation.create(actor, operationId, body, req.get(REPEAT_CONSENT_HEADER) !== undefined);
   }
   @Get("rooms/:roomId/invitation")
   @SerializeOptions({ schema: schemas.Invitation })
@@ -218,6 +218,7 @@ export class GameplayController {
       id(roomId),
       this.receipts.operation(req),
       body,
+      req.get(REPEAT_CONSENT_HEADER) !== undefined,
     );
   }
   @Get("games/:gameId")

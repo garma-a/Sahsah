@@ -76,6 +76,8 @@ export function currentOwnedRoom(auth: Auth): Promise<{ room?: CurrentRoom }> {
   return request("/rooms/current", { auth });
 }
 
+const repeatConsentHeaders = { "X-Sahsah-Repeat-Consent": "1" };
+
 export function createRoom(
   auth: Auth,
   operationId: string,
@@ -87,7 +89,7 @@ export function createRoom(
     proposedControlSecret: string;
   },
 ): Promise<Receipt> {
-  return request("/rooms", { method: "POST", auth, operationId, body });
+  return request("/rooms", { method: "POST", auth, operationId, body, headers: repeatConsentHeaders });
 }
 
 export function getRoom(roomId: Id, auth: Auth, signal?: AbortSignal): Promise<Snapshot> {
@@ -178,7 +180,7 @@ export function startGame(
   operationId: string,
   input: { expectedRoomVersion: string; expectedReadyGeneration: number },
 ): Promise<Receipt> {
-  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input });
+  return request(`/rooms/${roomId}/games`, { method: "POST", auth, operationId, body: input, headers: repeatConsentHeaders });
 }
 
 export function executeCommand(gameId: Id, auth: Auth, operationId: string, command: GameCommand): Promise<Receipt> {

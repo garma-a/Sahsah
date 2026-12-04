@@ -67,12 +67,13 @@ export default function SessionKeeper() {
         const controller = new AbortController();
         request = controller;
         getMe(firebaseAccountAuth(), controller.signal)
-          .then(({ accountId, displayName }) => {
+          .then(({ accountId, displayName, avatarKey }) => {
             if (!controller.signal.aborted) {
               identity.setState((state) => ({
-                account: state.account?.accountId === accountId && state.account.displayName === displayName
+                account: state.account?.accountId === accountId &&
+                  state.account.displayName === displayName && state.account.avatarKey === avatarKey
                   ? state.account
-                  : { accountId, displayName },
+                  : { accountId, displayName, avatarKey },
                 accountReady: true,
               }));
             }
