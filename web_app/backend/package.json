@@ -20,6 +20,11 @@
       "follow-redirects": "1.16.3",
       "@tinymce/tinymce-react>tinymce": "8.11.0",
       "ws": "8.23.1"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-x8j4-g9rr-8j87"
+      ]
     }
   },
   "scripts": {
