@@ -11833,6 +11833,11 @@
           },
           "preferredLocale": {
             "$ref": "#/components/schemas/Language"
+          },
+          "tokenBalance": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tokens the account holds. Starting a game spends one."
           }
         },
         "required": [
@@ -11840,7 +11845,8 @@
           "displayName",
           "avatarKey",
           "phone",
-          "preferredLocale"
+          "preferredLocale",
+          "tokenBalance"
         ]
       },
       "SignInSignedIn": {

@@ -19,6 +19,7 @@ import type { SignInCodeSent, SignInSuccess } from "@/lib/api/types";
 import { exchangeCustomToken, firebaseAccountAuth } from "@/lib/firebase-session";
 import { formatDigits, toLatinDigits } from "@/lib/format";
 import { formatInternationalPhone, normalizePhoneNumber, parseInternationalPhone } from "@/lib/phone-number";
+import { accountSummary } from "@/lib/player-identity";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
@@ -162,8 +163,8 @@ function SignInForm({ next }: { next: string }) {
 
   async function complete(result: SignInSuccess) {
     await exchangeCustomToken(result.customToken);
-    const { accountId, displayName, avatarKey } = await getMe(firebaseAccountAuth(result.account.accountId));
-    identity.setState({ account: { accountId, displayName, avatarKey }, accountReady: true });
+    const account = accountSummary(await getMe(firebaseAccountAuth(result.account.accountId)));
+    identity.setState({ account, accountReady: true });
     router.replace(next);
   }
 

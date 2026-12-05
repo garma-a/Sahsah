@@ -5,6 +5,7 @@ import { getMe, previewSession } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/client";
 import { isIdentityRejected } from "@/lib/api/problems";
 import { firebaseAccountAuth, mayHaveFirebaseSession, onFirebaseSessionAvailable, watchFirebaseSession } from "@/lib/firebase-session";
+import { accountSummary } from "@/lib/player-identity";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 
@@ -67,13 +68,14 @@ export default function SessionKeeper() {
         const controller = new AbortController();
         request = controller;
         getMe(firebaseAccountAuth(), controller.signal)
-          .then(({ accountId, displayName, avatarKey }) => {
+          .then((me) => {
             if (!controller.signal.aborted) {
-              identity.setState((state) => ({
-                account: state.account?.accountId === accountId &&
-                  state.account.displayName === displayName && state.account.avatarKey === avatarKey
-                  ? state.account
-                  : { accountId, displayName, avatarKey },
+              const next = accountSummary(me);
+              identity.setState(({ account }) => ({
+                account: account?.accountId === next.accountId && account.displayName === next.displayName &&
+                  account.avatarKey === next.avatarKey && account.tokenBalance === next.tokenBalance
+                  ? account
+                  : next,
                 accountReady: true,
               }));
             }

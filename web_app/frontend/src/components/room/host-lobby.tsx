@@ -15,7 +15,9 @@ import { firstPack, getInvitation, resolveRoomSetup, saveRoomSetup, startGame } 
 import { isConflict, messageOf } from "@/lib/api/errors";
 import type { Category, Invitation, LobbySelection, LobbyView, Selection } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
+import { refreshAccount } from "@/lib/player-identity";
 import { useIntentKeys } from "@/lib/use-intent-keys";
+import { useIdentityApi } from "@/providers/game-store-provider";
 import { cn } from "@/lib/utils";
 
 type HostLobbyProps = {
@@ -40,6 +42,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const picker = useRef<HTMLDialogElement>(null);
   const intents = useIntentKeys();
+  const identity = useIdentityApi();
 
   const credential = "credential" in auth ? auth.credential : null;
   const getToken = "getToken" in auth ? auth.getToken : null;
@@ -101,7 +104,9 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       });
       intents.done(signature);
       onRefresh();
+      void refreshAccount(identity);
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === "INSUFFICIENT_TOKENS") void refreshAccount(identity);
       if (cause instanceof ApiError && ["SELECTION_CHANGED", "REPEAT_CONSENT_REQUIRED"].includes(cause.code)) {
         intents.done(signature);
         try {

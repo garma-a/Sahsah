@@ -71,6 +71,7 @@ Bearer ID token required. `200` `SignedInAccount`:
 | `avatarKey` | Avatar key or `null` for the default avatar |
 | `phone` | string (E.164, the owner's own number, any country) |
 | `preferredLocale` | `"ar" \| "franco"` |
+| `tokenBalance` | integer ≥ 0: tokens the account holds now; starting a game spends one |
 
 ## Limits (server-enforced)
 

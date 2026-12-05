@@ -305,7 +305,8 @@ export type PreviewSession = AccountProfile & {
 };
 
 export type IdentityMode = "preview" | "phone";
-export type SignedInAccount = AccountProfile & { accountId: Id; phone: string; preferredLocale: Language };
+/** `tokenBalance` is what the account holds now; starting a game spends one token. */
+export type SignedInAccount = AccountProfile & { accountId: Id; phone: string; preferredLocale: Language; tokenBalance: number };
 export type SignInCodeRequest = { phone: string };
 export type SignInCodeSent = { challengeId: Id; expiresAt: string; resendAfter: string; codeLength: number };
 export type SignInVerificationRequest = { challengeId: Id; code: string };

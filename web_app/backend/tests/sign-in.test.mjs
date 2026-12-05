@@ -229,7 +229,7 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     const first = await verify(issued, undefined, { key: verifyKey });
     assert.equal(first.status, 200, JSON.stringify(first.body));
     assert.equal(first.body.outcome, "signed_in");
-    assert.deepEqual(first.body.account, { accountId, displayName: "Known", avatarKey: null, phone: phone(1), preferredLocale: "ar" });
+    assert.deepEqual(first.body.account, { accountId, displayName: "Known", avatarKey: null, phone: phone(1), preferredLocale: "ar", tokenBalance: 0 });
     const replay = await verify(issued, undefined, { key: verifyKey });
     assert.equal(replay.status, 200);
     assert.deepEqual(replay.body.account, first.body.account);
@@ -323,7 +323,13 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     const token = await idToken(accountId);
     const me = await request("/me", undefined, { token });
     assert.equal(me.status, 200, JSON.stringify(me.body));
-    assert.deepEqual(me.body, { accountId, displayName: "Known", avatarKey: null, phone: phone(1), preferredLocale: "ar" });
+    assert.deepEqual(me.body, { accountId, displayName: "Known", avatarKey: null, phone: phone(1), preferredLocale: "ar", tokenBalance: 0 });
+    const funded = randomUUID(), granter = randomUUID(), grant = randomUUID();
+    await owner.query("INSERT INTO accounts(id, display_name, phone_e164, phone_verified_at) VALUES($1,'Funded',$2,now())", [funded, phone(90)]);
+    await owner.query("INSERT INTO staff_accounts(id,role,normalized_email,password_hash) VALUES($1,'admin','sign-in@example.invalid','fixture')", [granter]);
+    await owner.query("INSERT INTO staff_audit_events(id,staff_account_id,action_code,target_kind,target_key,request_key,reason) VALUES($1,$2,'token_grant','account',$3,$4,'Balance fixture')", [grant, granter, funded, randomUUID()]);
+    await owner.query("INSERT INTO token_ledger_entries(id,account_id,entry_kind,amount,idempotency_key,staff_audit_event_id,reason_text) VALUES($1,$2,'credit',4,$3,$4,'Balance fixture')", [randomUUID(), funded, randomUUID(), grant]);
+    assert.equal((await request("/me", undefined, { token: await idToken(funded) })).body.tokenBalance, 4, "/me reads the ledger balance");
     const profile = { displayName: "Renamed", avatarKey: "cat" };
     const saved = await request("/accounts/me", profile, { token, method: "PATCH" });
     assert.equal(saved.status, 200, JSON.stringify(saved.body));

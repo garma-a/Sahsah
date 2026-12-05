@@ -6,7 +6,7 @@ import { clearRoster } from "@/lib/roster";
 /** localStorage key of the persisted identity; other tabs watch it (see the provider). */
 export const IDENTITY_STORAGE_KEY = "sahsah.identity.v1";
 
-export type AccountSummary = Pick<SignedInAccount, "accountId" | "displayName" | "avatarKey">;
+export type AccountSummary = Pick<SignedInAccount, "accountId" | "displayName" | "avatarKey" | "tokenBalance">;
 export type HostIdentity = Omit<PreviewSession, "avatarKey"> & Partial<Pick<PreviewSession, "avatarKey">>;
 /** What this browser needs to keep running a room it created. */
 export type HostRoom = { controlSecret: string; generation: string };
