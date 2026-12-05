@@ -531,7 +531,9 @@ class _CategoryStep extends StatelessWidget {
         ),
         const SizedBox(width: 16),
         SizedBox(
-          width: 236,
+          // A third of the screen: wider slots show more of each cover
+          // and name (about 300 on a normal phone, 252 on a small one).
+          width: (MediaQuery.sizeOf(context).width * 0.34).clamp(236.0, 340.0),
           child: _PicksPanel(
             selected: selected,
             onRemove: onToggle,
