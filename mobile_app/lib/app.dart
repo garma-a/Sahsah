@@ -119,7 +119,7 @@ class _SahsahAppState extends State<SahsahApp> {
                     // On a tablet, the phone's game scaled up to fill it.
                     builder: (context, child) => TabletScale(
                       child: MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1.3,
+                        maxScaleFactor: 1.5,
                         child: child!,
                       ),
                     ),

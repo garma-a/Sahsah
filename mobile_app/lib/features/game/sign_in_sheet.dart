@@ -15,12 +15,13 @@ import '../shared/form_widgets.dart';
 /// shared passcode and the host's name, once per phone (the website's
 /// "قبل ما نبدأ"). Phone: a name and a number, then the WhatsApp code; a
 /// [name] and [phone] already typed send the code straight away. Pops true
-/// when signed in.
+/// when signed in. [reason] says why it's asked, before how.
 Future<bool> showSignInSheet(
   BuildContext context,
   HostSession session, {
   String? name,
   String? phone,
+  String? reason,
 }) async {
   final done = await showModalBottomSheet<bool>(
     context: context,
@@ -29,16 +30,22 @@ Future<bool> showSignInSheet(
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.55),
     builder: (_) => session.phoneMode
-        ? _PhoneSheet(session: session, name: name, phone: phone)
-        : _SignInSheet(session: session),
+        ? _PhoneSheet(
+            session: session,
+            name: name,
+            phone: phone,
+            reason: reason,
+          )
+        : _SignInSheet(session: session, reason: reason),
   );
   return done ?? false;
 }
 
 class _SignInSheet extends StatefulWidget {
-  const _SignInSheet({required this.session});
+  const _SignInSheet({required this.session, this.reason});
 
   final HostSession session;
+  final String? reason;
 
   @override
   State<_SignInSheet> createState() => _SignInSheetState();
@@ -90,30 +97,34 @@ class _SignInSheetState extends State<_SignInSheet> {
     final lang = context.lang;
     return _SheetFrame(
       title: lang.t('قبل ما نبدأ', '2abl ma nebda2'),
-      subtitle: lang.t(
-        'بنسألك مرة واحدة بس على الموبايل ده.',
-        'Bens2alak marra wa7da bas 3al mobile da.',
-      ),
-      children: [
-        SahsahField(
-          fieldKey: const ValueKey('sign-in-passcode'),
-          label: lang.t('الكود السري', 'El code el serry'),
-          controller: _passcode,
-          obscure: true,
-          ltr: true,
-          maxLength: 200,
-          textInputAction: TextInputAction.next,
+      subtitle: [
+        ?widget.reason,
+        lang.t(
+          'بنسألك مرة واحدة بس على الموبايل ده.',
+          'Bens2alak marra wa7da bas 3al mobile da.',
         ),
-        const SizedBox(height: 14),
-        SahsahField(
-          fieldKey: const ValueKey('sign-in-name'),
-          label: lang.t('اسمك', 'Esmak'),
-          hint: lang.t('اسمك كمضيف', 'Esmak ka host'),
-          controller: _name,
-          maxLength: 80,
-          autofillHints: const [AutofillHints.nickname],
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _submit(),
+      ].join(' '),
+      children: [
+        _FieldPair(
+          first: SahsahField(
+            fieldKey: const ValueKey('sign-in-passcode'),
+            label: lang.t('الكود السري', 'El code el serry'),
+            controller: _passcode,
+            obscure: true,
+            ltr: true,
+            maxLength: 200,
+            textInputAction: TextInputAction.next,
+          ),
+          second: SahsahField(
+            fieldKey: const ValueKey('sign-in-name'),
+            label: lang.t('اسمك', 'Esmak'),
+            hint: lang.t('اسمك كمضيف', 'Esmak ka host'),
+            controller: _name,
+            maxLength: 80,
+            autofillHints: const [AutofillHints.nickname],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+          ),
         ),
         FormError(_error),
         const SizedBox(height: 18),
@@ -130,11 +141,17 @@ class _SignInSheetState extends State<_SignInSheet> {
 /// Phone sign-in: name and number, then the 6-digit WhatsApp code. The
 /// name only names a new account; a known number keeps its own.
 class _PhoneSheet extends StatefulWidget {
-  const _PhoneSheet({required this.session, this.name, this.phone});
+  const _PhoneSheet({
+    required this.session,
+    this.name,
+    this.phone,
+    this.reason,
+  });
 
   final HostSession session;
   final String? name;
   final String? phone;
+  final String? reason;
 
   @override
   State<_PhoneSheet> createState() => _PhoneSheetState();
@@ -254,40 +271,47 @@ class _PhoneSheetState extends State<_PhoneSheet> {
     final link = AppText.sans(
       14,
       weight: FontWeight.w700,
-      color: AppColors.sun,
+      color: AppColors.pressDeep,
     );
     return _SheetFrame(
       title: challenge == null
           ? lang.t('سجّل دخولك', 'Sagel dokhoolak')
           : lang.t('اكتب الكود', 'Ekteb el code'),
       subtitle: challenge == null
-          ? lang.t('هنبعتلك كود على واتساب.', 'Hanb3atlak code 3al WhatsApp.')
+          ? [
+              ?widget.reason,
+              lang.t(
+                'هنبعتلك كود على واتساب.',
+                'Hanb3atlak code 3al WhatsApp.',
+              ),
+            ].join(' ')
           : lang.t(
               'بعتنا الكود على واتساب لـ ${_phone.text.trim()}.',
               'Ba3atna el code 3al WhatsApp le ${_phone.text.trim()}.',
             ),
       children: [
         if (challenge == null) ...[
-          SahsahField(
-            fieldKey: const ValueKey('sign-in-name'),
-            label: lang.t('اسمك', 'Esmak'),
-            controller: _name,
-            maxLength: 80,
-            autofillHints: const [AutofillHints.name],
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 14),
-          SahsahField(
-            fieldKey: const ValueKey('sign-in-phone'),
-            label: lang.t('رقم الموبايل', 'Raqam el mobile'),
-            hint: '010 000 0000',
-            controller: _phone,
-            ltr: true,
-            keyboardType: TextInputType.phone,
-            maxLength: 16,
-            autofillHints: const [AutofillHints.telephoneNumber],
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _send(),
+          _FieldPair(
+            first: SahsahField(
+              fieldKey: const ValueKey('sign-in-name'),
+              label: lang.t('اسمك', 'Esmak'),
+              controller: _name,
+              maxLength: 80,
+              autofillHints: const [AutofillHints.name],
+              textInputAction: TextInputAction.next,
+            ),
+            second: SahsahField(
+              fieldKey: const ValueKey('sign-in-phone'),
+              label: lang.t('رقم الموبايل', 'Raqam el mobile'),
+              hint: '010 000 0000',
+              controller: _phone,
+              ltr: true,
+              keyboardType: TextInputType.phone,
+              maxLength: 16,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _send(),
+            ),
           ),
         ] else ...[
           SahsahField(
@@ -316,9 +340,7 @@ class _PhoneSheetState extends State<_PhoneSheet> {
                         )
                       : lang.t('ابعت كود تاني', 'Eb3at code tany'),
                   style: wait > 0
-                      ? link.copyWith(
-                          color: AppColors.ivory.withValues(alpha: 0.7),
-                        )
+                      ? link.copyWith(color: AppColors.inkMuted)
                       : link,
                 ),
               ),
@@ -381,6 +403,29 @@ class _SubmitButton extends StatelessWidget {
   }
 }
 
+/// Two fields side by side when there's room (a landscape phone), so the
+/// button stays in view; stacked when narrow.
+class _FieldPair extends StatelessWidget {
+  const _FieldPair({required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => box.maxWidth >= 420
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 12),
+              Expanded(child: second),
+            ],
+          )
+        : Column(children: [first, const SizedBox(height: 14), second]),
+  );
+}
+
 /// The sheets' shared frame: a title, a line under it, then [children].
 class _SheetFrame extends StatelessWidget {
   const _SheetFrame({
@@ -400,33 +445,47 @@ class _SheetFrame extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: insets),
       child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.forest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        // Paper and ink, like the account page's sign-in.
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
-            top: BorderSide(color: AppColors.gold.withValues(alpha: 0.3)),
+            top: BorderSide(color: AppColors.ink, width: 4),
+            left: BorderSide(color: AppColors.ink, width: 4),
+            right: BorderSide(color: AppColors.ink, width: 4),
           ),
         ),
         padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + safe),
         // Scrolls when the keyboard leaves little room (landscape).
         child: SingleChildScrollView(
-          child: AutofillGroup(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(title, style: AppText.display(28, height: 1.2)),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: AppText.sans(
-                    14,
-                    color: AppColors.ivory.withValues(alpha: 0.7),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: AppColors.ink),
+            child: AutofillGroup(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    style: AppText.display(
+                      28,
+                      height: 1.2,
+                      color: AppColors.ink,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 18),
-                ...children,
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: AppText.sans(
+                      14,
+                      weight: FontWeight.w600,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  ...children,
+                ],
+              ),
             ),
           ),
         ),

@@ -162,9 +162,9 @@ void main() {
       );
     }
 
-    // The buy button says what it buys and where.
+    // The buy button says buying isn't open yet, and where it will be.
     expect(
-      find.bySemanticsLabel('اشتري ٢ ألعاب من Google Play'),
+      find.bySemanticsLabel('الشراء من Google Play قريبًا'),
       findsOneWidget,
     );
     semantics.dispose();

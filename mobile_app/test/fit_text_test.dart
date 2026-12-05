@@ -57,7 +57,7 @@ void main() {
     for (final box in boxes) {
       for (var end = 20; end <= long.length; end += 7) {
         final text = long.substring(0, end);
-        for (final scale in [1.0, 1.3]) {
+        for (final scale in [1.0, 1.5]) {
           final area = await pumpFit(tester, text, box, scale: scale);
           final drawn = tester.getRect(find.text(text));
           // The text's own height at its width: more than it got means

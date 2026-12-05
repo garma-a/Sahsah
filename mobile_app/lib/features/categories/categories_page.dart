@@ -104,7 +104,18 @@ class _ShelfState extends State<_Shelf> {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final shelves = context.catalog.shelves;
+    final catalog = context.catalog;
+    // "All" first, like the picker, so the page never opens on a near-empty
+    // section.
+    final shelves = [
+      if (catalog.shelves.length > 1)
+        Shelf(
+          id: 'all',
+          name: lang.t('الكل', 'El Kol'),
+          categories: catalog.categories,
+        ),
+      ...catalog.shelves,
+    ];
     // A refresh can bring fewer sections than were on screen.
     final section = shelves[_section.clamp(0, shelves.length - 1)];
 

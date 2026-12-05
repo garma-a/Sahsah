@@ -12,7 +12,7 @@ import 'sound_test.dart' show FakeSound;
 
 import 'support/fake_server.dart';
 
-/// The app caps system text at 130%. At that size, on a phone and on a
+/// The app caps system text at 150%. At that size, on a phone and on a
 /// small phone, no screen may overflow: an overflow fails the test.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -20,7 +20,7 @@ void main() {
   Future<void> pump(WidgetTester tester, Size size, Lang lang) async {
     tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final server = FakeServer();
@@ -47,7 +47,7 @@ void main() {
     ('phone', const Size(892, 412)),
     ('small phone', const Size(740, 360)),
   ]) {
-    testWidgets('a whole game at 130% text on a $name', (tester) async {
+    testWidgets('a whole game at 150% text on a $name', (tester) async {
       final semantics = tester.ensureSemantics();
       await pump(tester, size, Lang.ar);
       await everyBanner(tester);
@@ -75,7 +75,7 @@ void main() {
     });
   }
 
-  testWidgets('the lobby at 130% text in Franco', (tester) async {
+  testWidgets('the lobby at 150% text in Franco', (tester) async {
     await pump(tester, const Size(740, 360), Lang.en);
     await everyBanner(tester);
   });

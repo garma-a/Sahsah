@@ -254,7 +254,8 @@ Future<bool> confirmDialog(
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: Padding(
+          // Scrolls when large system text makes it taller than the phone.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,

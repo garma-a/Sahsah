@@ -479,23 +479,29 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: AppColors.ink, width: 3),
-            ),
-            child: Text(
-              points,
-              maxLines: 1,
-              style: AppText.sans(
-                16,
-                weight: FontWeight.w800,
-                color: AppColors.ink,
-                height: 1.1,
+          // Shrinks rather than spill when system text is large.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.ink, width: 3),
+                ),
+                child: Text(
+                  points,
+                  maxLines: 1,
+                  style: AppText.sans(
+                    16,
+                    weight: FontWeight.w800,
+                    color: AppColors.ink,
+                    height: 1.1,
+                  ),
+                ),
               ),
             ),
           ),
@@ -718,8 +724,10 @@ class _AwardBar extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, box) {
-          // The bar's own words go first when the row is short.
-          final words = box.maxWidth >= 700;
+          // The bar's own words go first when the row is short (for its
+          // text size: large system text needs more room).
+          final words =
+              box.maxWidth >= MediaQuery.textScalerOf(context).scale(700);
           return Row(
             children: [
               if (words) ...[

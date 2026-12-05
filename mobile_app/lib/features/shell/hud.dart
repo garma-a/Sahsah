@@ -12,7 +12,7 @@ import 'header.dart';
 
 /// Height of the landscape top bar (the design's 50, plus room for the
 /// 44px touch targets inside its outline).
-const hudHeight = 54.0;
+const hudHeight = 56.0; // 48 inside the 4px ink border: tap targets stay 48 dp.
 
 /// Landscape top bar, as the final design draws it: a white pill with a
 /// navy outline and a hard navy drop. Logo and player badge on the home,
@@ -202,7 +202,7 @@ class _PlayerBadge extends StatelessWidget {
       child: Pressable(
         onTap: () => ShellNav.of(context).go(AppRoute.account),
         child: Container(
-          height: 44,
+          height: 48,
           // The ink outline takes 3px a side, so the padding is slim.
           padding: const EdgeInsetsDirectional.fromSTEB(2, 2, 14, 2),
           decoration: BoxDecoration(

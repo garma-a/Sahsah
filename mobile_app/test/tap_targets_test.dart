@@ -13,7 +13,8 @@ import 'sound_test.dart' show FakeSound;
 
 import 'support/fake_server.dart';
 
-/// Every control on home, the lobby and the board is at least 48×48 dp
+/// Every control on home, the menu's pages, setup, the lobby and the
+/// board is at least 48×48 dp
 /// (Android's tap-target guideline), on a landscape phone. With the app's
 /// real fonts: the test font's square glyphs are wider, and a strip that
 /// shrinks to fit would shrink its buttons with it.
@@ -35,7 +36,7 @@ void main() {
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('home, lobby and board meet the 48 dp tap target', (
+  testWidgets('home, its pages, setup, lobby and board meet 48 dp', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -54,7 +55,31 @@ void main() {
     await settle(tester);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
+    // Each page off the home menu, and contact from More.
+    for (final page in [
+      ['حسابي'],
+      ['الباقات'],
+      ['التوكنز'],
+      ['المزيد', 'تواصل معنا'],
+    ]) {
+      for (final label in page) {
+        await press(tester, label);
+        await settle(tester);
+      }
+      await expectLater(
+        tester,
+        meetsGuideline(androidTapTargetGuideline),
+        reason: page.last,
+      );
+      // Back goes home, from contact too.
+      await press(tester, 'رجوع');
+      await settle(tester);
+    }
+
     await press(tester, RegExp('^العب!'));
+    // Setup before picking: the six pick rows (25 dp, they share the
+    // panel) aren't held to it; each pick's big shelf card removes it too.
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await pickBoard(tester);
     await press(tester, 'التالي');
     await press(tester, 'افتح الغرفة');

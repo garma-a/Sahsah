@@ -17,7 +17,7 @@ import 'support/fake_server.dart';
 
 /// The screens group 3 of the design review looked at (the acting rules,
 /// More, contact) fit on a phone, a small phone and a tablet, at normal
-/// and 130% text: any overflow fails. Their social links are named links a
+/// and 150% text: any overflow fails. Their social links are named links a
 /// screen reader can open, and a tablet shows the game scaled up.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -54,10 +54,10 @@ void main() {
 
   for (final (name, size, text) in [
     ('phone', const Size(892, 412), 1.0),
-    ('phone at 130%', const Size(892, 412), 1.3),
-    ('small phone at 130%', const Size(740, 360), 1.3),
+    ('phone at 150%', const Size(892, 412), 1.5),
+    ('small phone at 150%', const Size(740, 360), 1.5),
     ('tablet', const Size(1280, 800), 1.0),
-    ('tablet at 130%', const Size(1280, 800), 1.3),
+    ('tablet at 150%', const Size(1280, 800), 1.5),
   ]) {
     testWidgets('the acting rules, More and contact fit: $name', (
       tester,
