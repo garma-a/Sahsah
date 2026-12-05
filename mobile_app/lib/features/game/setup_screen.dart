@@ -531,7 +531,9 @@ class _CategoryStep extends StatelessWidget {
         ),
         const SizedBox(width: 16),
         SizedBox(
-          width: 236,
+          // A third of the screen: wider slots show more of each cover
+          // and name (about 300 on a normal phone, 252 on a small one).
+          width: (MediaQuery.sizeOf(context).width * 0.34).clamp(236.0, 340.0),
           child: _PicksPanel(
             selected: selected,
             onRemove: onToggle,
@@ -600,6 +602,18 @@ class _PicksPanel extends StatelessWidget {
     final catalog = context.catalog;
     final n = selected.length;
     final cream = AppColors.brandCream;
+    Widget slot(int i) {
+      final number = lang.toAr(i + 1);
+      if (i >= n) return _PickSlot(number: number, index: i);
+      final category = catalog.byId(selected[i]);
+      final name = category?.name ?? '';
+      return Pressable(
+        semanticLabel: lang.t('شيل $name', 'Sheel $name'),
+        onTap: () => onRemove(selected[i]),
+        child: _PickSlot(number: number, index: i, category: category),
+      );
+    }
+
     return BulbFrame(
       fill: AppColors.navy,
       child: DefaultTextStyle.merge(
@@ -646,22 +660,23 @@ class _PicksPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              for (var i = 0; i < boardCategories; i++)
-                Expanded(
-                  child: i < n
-                      ? Pressable(
-                          semanticLabel: lang.t(
-                            'شيل ${catalog.byId(selected[i])?.name ?? ''}',
-                            'Sheel ${catalog.byId(selected[i])?.name ?? ''}',
-                          ),
-                          onTap: () => onRemove(selected[i]),
-                          child: _PickRow(
-                            number: lang.toAr(i + 1),
-                            name: catalog.byId(selected[i])?.name ?? '',
-                          ),
-                        )
-                      : const _PickRow(),
+              // Six slots, 3 by 2: each a 48 dp target even on a small
+              // phone, where six rows would be 16 dp apart.
+              Expanded(
+                child: Column(
+                  children: [
+                    for (var r = 0; r < 2; r++)
+                      Expanded(
+                        child: Row(
+                          children: [
+                            for (var c = 0; c < 3; c++)
+                              Expanded(child: slot(r * 3 + c)),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
+              ),
               const SizedBox(height: 8),
               PlayButton(
                 height: 48,
@@ -693,67 +708,117 @@ class _PicksPanel extends StatelessWidget {
   }
 }
 
-/// One place in the picks: a yellow number and the name, or an empty ring.
-class _PickRow extends StatelessWidget {
-  const _PickRow({this.number, this.name});
+/// One of the six places: the pick's cover with its number (the shelf's
+/// badge) and a cross, and its name when the slot is tall enough; empty,
+/// just the number in a faint ring.
+class _PickSlot extends StatelessWidget {
+  const _PickSlot({required this.number, required this.index, this.category});
 
-  final String? number;
-  final String? name;
+  final String number;
+  final int index;
+  final Category? category;
 
   @override
   Widget build(BuildContext context) {
-    final filled = number != null;
-    return Row(
-      children: [
-        Container(
-          width: 22,
-          height: 22,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: filled ? AppColors.sun : null,
-            border: Border.all(
-              color: filled
-                  ? AppColors.sun
-                  : AppColors.brandCream.withValues(alpha: 0.5),
-              width: 2,
-            ),
-          ),
-          child: filled
-              ? Text(
-                  number!,
+    final cream = AppColors.brandCream;
+    final category = this.category;
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: category == null
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: cream.withValues(alpha: 0.35),
+                  width: 2,
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  number,
                   style: AppText.sans(
-                    12,
+                    14,
                     weight: FontWeight.w800,
-                    color: AppColors.ink,
-                    height: 1,
+                    color: cream.withValues(alpha: 0.6),
                   ),
-                )
-              : null,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            name ?? '…',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.sans(
-              13,
-              weight: FontWeight.w700,
-              color: filled
-                  ? AppColors.brandCream
-                  : AppColors.brandCream.withValues(alpha: 0.6),
-              height: 1.2,
+                ),
+              ),
+            )
+          : LayoutBuilder(
+              builder: (context, box) {
+                // Room for the name only on a roomy phone.
+                final named = box.maxHeight >= 64;
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.sun, width: 2),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CategoryCover(
+                          image: coverOf(category),
+                          name: category.name,
+                          tone: index,
+                          showName: false,
+                        ),
+                        if (named)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: ColoredBox(
+                              color: AppColors.ink.withValues(alpha: 0.8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  category.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: AppText.sans(
+                                    12,
+                                    weight: FontWeight.w700,
+                                    color: cream,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        PositionedDirectional(
+                          top: 3,
+                          start: 3,
+                          child: PosterBadge(
+                            selected: true,
+                            order: number,
+                            size: 22,
+                          ),
+                        ),
+                        PositionedDirectional(
+                          top: 3,
+                          end: 3,
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: const BoxDecoration(
+                              color: AppColors.ink,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(LucideIcons.x, size: 12, color: cream),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-          ),
-        ),
-        if (filled)
-          Icon(
-            LucideIcons.x,
-            size: 14,
-            color: AppColors.brandCream.withValues(alpha: 0.8),
-          ),
-      ],
     );
   }
 }
@@ -963,34 +1028,82 @@ class _TeamsStep extends StatelessWidget {
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, box) {
+                              // Three by two: a small cover and the name in
+                              // real text, readable where a tiny poster's
+                              // painted title is not.
                               const gap = 6.0;
-                              final w = math.min(
-                                (box.maxWidth - gap * 5) / 6,
-                                box.maxHeight * 0.8,
-                              );
-                              return Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
+                              final h = (box.maxHeight - gap) / 2;
+                              Widget pick(int i) {
+                                final c = chosen[i];
+                                return Semantics(
+                                  label: c.name,
+                                  child: ExcludeSemantics(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: h * 0.8,
+                                          height: h,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            border: Border.all(
+                                              color: coverBorders[toneOf(i)],
+                                              width: 2,
+                                            ),
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                            child: CategoryCover(
+                                              image: coverOf(c),
+                                              name: c.name,
+                                              tone: i,
+                                              showName: false,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: ClipRect(
+                                            child: Text(
+                                              c.name,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppText.sans(
+                                                13,
+                                                weight: FontWeight.w800,
+                                                color: AppColors.ink,
+                                                height: 1.15,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return Column(
                                 children: [
-                                  for (final (i, c) in chosen.indexed) ...[
-                                    if (i > 0) const SizedBox(width: gap),
-                                    Semantics(
-                                      label: c.name,
-                                      child: Container(
-                                        width: w,
-                                        height: w / 0.8,
-                                        decoration: BoxDecoration(
-                                          border: Border.all(
-                                            color: coverBorders[toneOf(i)],
-                                            width: 2,
-                                          ),
-                                        ),
-                                        child: ExcludeSemantics(
-                                          child: CategoryCover(
-                                            image: coverOf(c),
-                                            name: c.name,
-                                            tone: i,
-                                          ),
-                                        ),
+                                  for (var r = 0; r < 2; r++) ...[
+                                    if (r > 0) const SizedBox(height: gap),
+                                    SizedBox(
+                                      height: h,
+                                      child: Row(
+                                        children: [
+                                          for (var col = 0; col < 3; col++) ...[
+                                            if (col > 0)
+                                              const SizedBox(width: 8),
+                                            Expanded(
+                                              child: r * 3 + col < chosen.length
+                                                  ? pick(r * 3 + col)
+                                                  : const SizedBox(),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                   ],
