@@ -44,7 +44,8 @@ export default function AccountPill() {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <bdi className="max-w-44 truncate rounded-pill border-[3px] border-cream bg-navy px-3 py-1.5 font-extrabold text-cream" title={account.displayName}>{account.displayName}</bdi>
-      <TokenChip balance={account.tokenBalance} />
+      {/* An API deployed before this field existed omits it; show no count rather than a wrong one. */}
+      {typeof account.tokenBalance === "number" && <TokenChip balance={account.tokenBalance} />}
       <Button variant="outline" size="sm" className="border-cream px-3 sm:px-5" onClick={signOut} disabled={busy}>
         {busy ? "ثانية…" : "اخرج من الحساب"}
       </Button>
