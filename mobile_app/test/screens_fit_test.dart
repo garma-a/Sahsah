@@ -66,7 +66,7 @@ void main() {
       await pump(tester, size, text);
 
       // A game with acting in it: "خمّن المكان" ends with charades.
-      await press(tester, RegExp('^العب!'));
+      await press(tester, RegExp(r'^العب. '));
       await pickBoard(tester);
       await press(tester, 'التالي');
       await press(tester, 'افتح الغرفة');

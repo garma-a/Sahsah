@@ -218,7 +218,7 @@ class _PlayCard extends StatelessWidget {
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  lang.t('العب!', 'EL3AB!'),
+                                  lang.t('العب', 'EL3AB'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppText.sans(

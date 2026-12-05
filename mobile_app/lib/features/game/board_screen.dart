@@ -673,7 +673,7 @@ class _TeamScoreState extends State<TeamScore>
                       border: Border.all(color: AppColors.ink, width: 3),
                     ),
                     child: Text(
-                      lang.t('دوركم!', 'Dorkom!'),
+                      lang.t('دوركم', 'Dorkom'),
                       style: AppText.sans(
                         13,
                         weight: FontWeight.w800,
@@ -1007,7 +1007,7 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// The board's panel: cream, in a glowing cyan frame, as the design draws
+/// The board's panel: cream, in a thick cyan frame, as the design draws
 /// the stage the categories stand on.
 class BoardPanel extends StatelessWidget {
   const BoardPanel({super.key, required this.child});
@@ -1020,12 +1020,6 @@ class BoardPanel extends StatelessWidget {
       color: AppColors.brandCream,
       borderRadius: BorderRadius.circular(24),
       border: Border.all(color: AppColors.cyan, width: 6),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.cyan.withValues(alpha: 0.45),
-          blurRadius: 18,
-        ),
-      ],
     ),
     padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
     child: DefaultTextStyle.merge(

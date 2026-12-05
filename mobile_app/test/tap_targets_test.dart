@@ -76,7 +76,7 @@ void main() {
       await settle(tester);
     }
 
-    await press(tester, RegExp('^العب!'));
+    await press(tester, RegExp(r'^العب. '));
     // Setup before picking: the six pick rows (25 dp, they share the
     // panel) aren't held to it; each pick's big shelf card removes it too.
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

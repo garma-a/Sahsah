@@ -72,7 +72,8 @@ void main() {
       Directionality.of(tester.element(find.text('يلا نلعب؟'))),
       TextDirection.rtl,
     );
-    expect(find.text('العب!'), findsOneWidget);
+    // The lobby's play title, and the play tab.
+    expect(find.text('العب'), findsNWidgets(2));
     expect(find.text('معاك كود؟ ادخل'), findsOneWidget);
     // The server's catalogue, by section.
     expect(find.text('باقات تجريبية'), findsOneWidget);
@@ -194,7 +195,7 @@ void main() {
     // Lobby fits the screen: no page scroll, play button at the end side
     // (left in Arabic), menu tiles at the start side.
     expect(find.byType(CustomScrollView), findsNothing);
-    final play = tester.getCenter(find.text('العب!'));
+    final play = tester.getCenter(find.bySemanticsLabel(RegExp(r'^العب\. ')));
     // The stage is a banner carousel, opening on the new challenges.
     final title = tester.getCenter(find.text('باقات تجريبية'));
     final menu = tester.getCenter(find.text('الباقات'));

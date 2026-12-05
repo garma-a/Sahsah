@@ -461,8 +461,8 @@ class _PlayColumn extends StatelessWidget {
     String score(int n) => n == 0 && lang.ar ? 'صفر' : lang.toAr(n);
 
     final title = !held
-        // The design's own words, with its exclamation.
-        ? lang.t('العب!', 'EL3AB!')
+        // The design's own words.
+        ? lang.t('العب', 'EL3AB')
         : game == null
         ? lang.t('ارجع للغرفة', 'Erga3 lel oda')
         : lang.t('كمّلوا', 'Kammelo');

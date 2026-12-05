@@ -64,7 +64,7 @@ void main() {
     );
     await settle(tester);
 
-    await tapNow(tester, RegExp('^العب!'));
+    await tapNow(tester, RegExp(r'^العب. '));
     still('اختاروا ٦ فئات');
     await pickBoard(tester);
     await tapNow(tester, 'التالي');
