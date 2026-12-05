@@ -41,7 +41,7 @@ void main() {
   }
 
   Future<void> toTeams(WidgetTester tester) async {
-    await press(tester, RegExp('^العب!'));
+    await press(tester, RegExp(r'^العب. '));
     await pickBoard(tester);
     await press(tester, 'التالي');
   }

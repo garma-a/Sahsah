@@ -71,7 +71,7 @@ void main() {
     ]);
 
     // Home → setup: six of the server's categories, then name teams.
-    await tapText(tester, 'العب!');
+    await tapText(tester, 'العب');
     expect(find.text('اختاروا ٦ فئات'), findsOneWidget);
     for (final name in [
       'نوستالجيا التسعينات',
@@ -208,7 +208,7 @@ void main() {
     expect(game.hasActiveGame, isTrue);
     expect(find.text('كمّلوا'), findsOneWidget);
     // Continuing is now the main button; starting over steps down.
-    expect(find.text('العب!'), findsNothing);
+    expect(find.text('العب'), findsNothing);
     expect(find.text('لعبة جديدة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('lobby-main')));
     await settle(tester);

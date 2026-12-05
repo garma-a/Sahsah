@@ -33,7 +33,7 @@ void main() {
     );
     await settle(tester);
 
-    await press(tester, RegExp('^العب!'));
+    await press(tester, RegExp(r'^العب. '));
     await pickBoard(tester);
     await press(tester, 'التالي');
     await press(tester, 'افتح الغرفة');

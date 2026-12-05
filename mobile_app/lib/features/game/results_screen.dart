@@ -148,9 +148,7 @@ class _Stage extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final win = leader;
-    final name = win == null
-        ? lang.t('تعادل!', 'Ta3adol!')
-        : game.teamNames[win];
+    final name = win == null ? lang.t('تعادل', 'Ta3adol') : game.teamNames[win];
     final title = Row(
       children: [
         const Icon(LucideIcons600.trophy, size: 44, color: AppColors.sun),
@@ -202,7 +200,7 @@ class _Stage extends StatelessWidget {
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.9, end: 1),
         duration: motionFor(context, const Duration(milliseconds: 600)),
-        curve: Curves.elasticOut,
+        curve: Curves.easeOutCubic,
         builder: (context, v, child) => Transform.scale(scale: v, child: child),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -154,8 +154,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
     final message = team == null
         ? lang.t('محدش كسب السؤال ده', 'Ma7adsh kesb el so2al da')
         : lang.t(
-            '✓ ${lang.toAr(points)} نقطة محسومة ${_forTeam(names[team])}',
-            '✓ $points no2ta ma7sooma le ${names[team]}',
+            '${lang.toAr(points)} نقطة محسومة ${_forTeam(names[team])}',
+            '$points no2ta ma7sooma le ${names[team]}',
           );
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -195,9 +195,19 @@ class _QuestionScreenState extends State<QuestionScreen> {
             side: const BorderSide(color: AppColors.ink, width: 3),
           ),
           padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 10, 12),
-          content: Text(
-            message,
-            style: AppText.sans(15, weight: FontWeight.w700, color: ink),
+          content: Row(
+            children: [
+              if (team != null) ...[
+                Icon(LucideIcons.check, size: 18, color: ink),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  message,
+                  style: AppText.sans(15, weight: FontWeight.w700, color: ink),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -2155,7 +2165,7 @@ class _MemoryPlaceholder extends StatelessWidget {
             Text(
               ready
                   ? lang.t('عيونكم معانا؟', '3eneekom ma3ana?')
-                  : lang.t('الصورة اختفت!', 'El soora ekhtafet!'),
+                  : lang.t('الصورة اختفت', 'El soora ekhtafet'),
               textAlign: TextAlign.center,
               style: AppText.display(22, height: 1.2),
             ),

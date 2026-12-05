@@ -76,7 +76,7 @@ void main() {
       await settle(tester);
     }
 
-    await press(tester, RegExp('^العب!'));
+    await press(tester, RegExp(r'^العب. '));
     // Setup, before and after picking (the six pick slots).
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await pickBoard(tester);
@@ -108,7 +108,7 @@ void main() {
       ),
     );
     await settle(tester);
-    await press(tester, RegExp('^العب!'));
+    await press(tester, RegExp(r'^العب. '));
     await pickBoard(tester);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     semantics.dispose();

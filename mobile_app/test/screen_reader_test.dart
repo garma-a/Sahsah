@@ -96,11 +96,11 @@ void main() {
     expect(lang.ar, isTrue);
 
     // A title that ends a sentence isn't read with a second stop.
-    expect(find.bySemanticsLabel(RegExp(r'^العب! ')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^العب. ')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'[!?؟]\.')), findsNothing);
 
     // Setup: posters can be picked and unpicked by ear.
-    await press(tester, RegExp('^العب!'));
+    await press(tester, RegExp(r'^العب. '));
     await pickBoard(tester);
     expect(find.text('٦/٦'), findsOneWidget);
     await press(tester, 'موسيقى مصرية');
