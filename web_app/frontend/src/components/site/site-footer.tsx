@@ -7,6 +7,7 @@ import { telLink, whatsappLink } from "@/lib/safe-link";
 import { useSiteSettings } from "@/lib/use-site-settings";
 
 const links = [
+  { href: "/tokens", label: "اشتري توكنز" },
   { href: "/about", label: "عن صحصح" },
   { href: "/faq", label: "الأسئلة الشائعة" },
   { href: "/privacy", label: "الخصوصية" },

@@ -55,6 +55,9 @@
     },
     {
       "name": "Sign-in"
+    },
+    {
+      "name": "Shop"
     }
   ],
   "paths": {
@@ -4141,6 +4144,67 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/shop/pricing": {
+      "get": {
+        "operationId": "getShopPricing",
+        "summary": "Get website token prices",
+        "tags": [
+          "Shop"
+        ],
+        "security": [
+          {}
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPricing"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
           }
         }
       }
@@ -11935,6 +11999,117 @@
           "signUpTicket",
           "displayName"
         ]
+      },
+      "ShopQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "EGP minor units (piastres)."
+          },
+          "tierMinimumQuantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "The quantity tier that applied, if any."
+          },
+          "tierDiscountBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "tierReductionMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "EGP minor units (piastres)."
+          },
+          "totalMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "EGP minor units (piastres)."
+          }
+        },
+        "required": [
+          "quantity",
+          "subtotalMinor",
+          "tierDiscountBps",
+          "tierReductionMinor",
+          "totalMinor"
+        ],
+        "description": "The server's price for one quantity with the quantity discount applied. Promo and gift reductions come later at checkout."
+      },
+      "ShopPricing": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EGP"
+            ]
+          },
+          "pricingVersion": {
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Changes whenever staff save pricing; \"0\" means the defaults."
+          },
+          "unitPriceMinor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minQuantity": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "maxQuantity": {
+            "type": "integer",
+            "enum": [
+              20
+            ]
+          },
+          "bundleQuantities": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                5
+              ]
+            },
+            "maxItems": 3,
+            "uniqueItems": true,
+            "description": "Active preset bundles in display order."
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopQuote"
+            },
+            "minItems": 20,
+            "maxItems": 20,
+            "description": "One quote for every quantity from minQuantity to maxQuantity, in order."
+          }
+        },
+        "required": [
+          "currency",
+          "pricingVersion",
+          "unitPriceMinor",
+          "minQuantity",
+          "maxQuantity",
+          "bundleQuantities",
+          "quotes"
+        ],
+        "description": "Website token prices as staff set them in AdminJS."
       }
     },
     "responses": {
