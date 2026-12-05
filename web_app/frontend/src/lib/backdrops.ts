@@ -15,6 +15,7 @@ export const backdrops = {
   contact: { image: "/backdrops/eid-dinner.webp", wash: "cream", strength: 0.6 },
   join: { image: "/backdrops/microbus.webp", wash: "cream", strength: 0.15 },
   info: { image: "/backdrops/rooftops.webp", wash: "cream", strength: 0.6 },
+  shop: { image: "/backdrops/stickers-beige.webp", wash: "cream", strength: 0.2 },
   charades: { image: "/backdrops/sahel.webp", wash: "navy", strength: 0.5 },
 } satisfies Record<string, BackdropSpec>;
 

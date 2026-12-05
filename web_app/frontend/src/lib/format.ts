@@ -24,3 +24,10 @@ export function toLatinDigits(value: string): string {
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
 }
+
+const money = new Intl.NumberFormat("ar-EG", { useGrouping: true, maximumFractionDigits: 2 });
+
+/** An EGP amount from piastres: ١٠٠ ج.م, or ٩٩٫٥ ج.م when there are piastres. */
+export function formatPrice(minor: number): string {
+  return `${money.format(minor / 100)} ج.م`;
+}

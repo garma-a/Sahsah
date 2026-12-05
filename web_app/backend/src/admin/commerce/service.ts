@@ -4,6 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { DatabaseConnection, SahsahDatabase } from "../../database/connection.js";
 import { accounts, paymentAttempts, paymentEvents, paymentReconciliationCases, promotions, shopSettings, staffAccounts, staffAuditEvents, storeProducts, storePurchases, tokenOrders } from "../../database/schema/index.js";
 import type { JsonObject, QuantityTier, ShopBundle } from "../../database/schema/types.js";
+import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY } from "../../gameplay/shop/pricing.js";
 import { applyOnce, recordAudit } from "../audit.js";
 import { normalizePhone } from "../players/phones.js";
 import { StaffError } from "../staff-service.js";
@@ -14,17 +15,10 @@ type Actor = { actorId: string; requestKey: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PAGE_SIZE = 25;
 export const MAX_TIERS = 20;
-export const MAX_TOKEN_QUANTITY = 20;
-const BUNDLE_QUANTITIES = [1, 2, 5] as const;
 const MAX_PRICE_MINOR = 100_000_00; // 100,000 EGP per token is far beyond any sane price
 const ORDER_STATES = ["pending", "paid", "not_required", "store_verified", "cancelled"] as const;
 const SETTLEMENTS = ["payment", "zero_cost", "native_store", "none"] as const;
 const PROMO_STATUSES = ["scheduled", "active", "ended", "inactive", "used_up"] as const;
-const DEFAULT_BUNDLES: ShopBundle[] = [
-  { quantity: 1, is_active: true, display_order: 0 },
-  { quantity: 2, is_active: true, display_order: 1 },
-  { quantity: 5, is_active: true, display_order: 2 },
-];
 
 const id = (value: unknown) => {
   if (typeof value !== "string" || !UUID.test(value)) throw new CommerceError("not_found", 404);
@@ -169,7 +163,7 @@ export class CommerceService {
     const [row] = await this.db.select().from(shopSettings).where(eq(shopSettings.id, 1)).limit(1);
     if (!row) {
       // Nothing has been saved yet; the first save creates the row at version 1.
-      return { configured: false, version: "0", baseUnitPriceMinor: 10000, maxBaseUnitPriceMinor: MAX_PRICE_MINOR, giftDiscountBps: 1000, tiers: [] as QuantityTier[], bundles: DEFAULT_BUNDLES, updatedAt: null };
+      return { configured: false, version: "0", baseUnitPriceMinor: DEFAULT_UNIT_PRICE_MINOR, maxBaseUnitPriceMinor: MAX_PRICE_MINOR, giftDiscountBps: DEFAULT_GIFT_DISCOUNT_BPS, tiers: [] as QuantityTier[], bundles: DEFAULT_BUNDLES, updatedAt: null };
     }
     return { configured: true, version: String(row.pricingVersion), baseUnitPriceMinor: Number(row.baseUnitPriceMinor), maxBaseUnitPriceMinor: MAX_PRICE_MINOR, giftDiscountBps: row.giftDiscountBps, tiers: normalizeTiers(row.quantityTiers), bundles: normalizeBundles(row.bundles), updatedAt: row.updatedAt };
   }

@@ -352,6 +352,25 @@ export type SiteSettings = {
   instagramUrl?: string;
   tiktokUrl?: string;
 };
+/** The server's price for one quantity, quantity discount applied. Money is in EGP piastres. */
+export type ShopQuote = {
+  quantity: number;
+  subtotalMinor: number;
+  tierMinimumQuantity?: number;
+  tierDiscountBps: number;
+  tierReductionMinor: number;
+  totalMinor: number;
+};
+/** Website token prices as staff set them; `quotes` holds every quantity from min to max, in order. */
+export type ShopPricing = {
+  currency: "EGP";
+  pricingVersion: string;
+  unitPriceMinor: number;
+  minQuantity: number;
+  maxQuantity: number;
+  bundleQuantities: (1 | 2 | 5)[];
+  quotes: ShopQuote[];
+};
 export type ContactRequest =
   | { kind: "support"; reason: "technical" | "purchase" | "account"; email: string; message: string; name?: string; website?: string }
   | { kind: "business"; businessKind: "business" | "influencer"; email: string; message: string; handle?: string; name?: string; website?: string }

@@ -85,5 +85,5 @@ test("Nest route, status, request and response contracts match the reviewed Open
     ),
   ).length;
   assert.equal(operations.length, expected);
-  assert.equal(expected, 39);
+  assert.equal(expected, 40);
 });

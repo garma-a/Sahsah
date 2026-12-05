@@ -128,6 +128,7 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       path.endsWith("/announcements") ||
       path.includes("/v1/pages/") ||
       path.endsWith("/v1/site") ||
+      path.endsWith("/v1/shop/pricing") ||
       path.endsWith("/v1/contact") ||
       path.endsWith("/gameplay/availability") ||
       (req.method === "GET" && /^\/api\/v1\/content-previews\/?$/.test(path)) ||
@@ -175,8 +176,8 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       // CDN may reuse a success briefly. Everything else stays uncached.
       if (path.endsWith("/categories"))
         req.res!.setHeader("Cache-Control", "public, max-age=60");
-      // Site content changes rarely and is the same for everyone.
-      if (req.method === "GET" && (path.endsWith("/announcements") || path.includes("/v1/pages/") || path.endsWith("/v1/site")))
+      // Site content and prices change rarely and are the same for everyone.
+      if (req.method === "GET" && (path.endsWith("/announcements") || path.includes("/v1/pages/") || path.endsWith("/v1/site") || path.endsWith("/v1/shop/pricing")))
         req.res!.setHeader("Cache-Control", "public, max-age=30");
       if (allocation && recoveryKey) {
         if (this.sources.size >= 4096)
