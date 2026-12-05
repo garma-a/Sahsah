@@ -8,7 +8,7 @@ import SiteFooter from "@/components/site/site-footer";
 import Button from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export default function InfoShell({ children, page = "info" }: { children: React.ReactNode; page?: "info" | "contact" }) {
+export default function InfoShell({ children, page = "info" }: { children: React.ReactNode; page?: "info" | "contact" | "shop" }) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
       <Backdrop page={page} />
@@ -24,6 +24,9 @@ export default function InfoShell({ children, page = "info" }: { children: React
           </Link>
           <div className="col-start-2 row-start-2 flex flex-wrap justify-end gap-2 sm:col-start-3 sm:row-start-1">
             <AccountPill />
+            <Button asChild variant="yellow" size="sm" className="border-cream px-3 sm:px-5">
+              <Link href="/tokens" aria-current={page === "shop" ? "page" : undefined}>توكنز</Link>
+            </Button>
             <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
               <Link href="/settings">الإعدادات</Link>
             </Button>
@@ -33,8 +36,8 @@ export default function InfoShell({ children, page = "info" }: { children: React
           </div>
         </nav>
       </header>
-      <main id="main" className={cn("mx-auto w-full flex-1 px-3 py-8 sm:px-6 sm:py-12", page === "contact" ? "max-w-[1328px]" : "max-w-4xl")}>
-        {page === "contact" ? children : <div className="card-sa7 p-5 sm:p-10">{children}</div>}
+      <main id="main" className={cn("mx-auto w-full flex-1 px-3 py-8 sm:px-6 sm:py-12", page === "info" ? "max-w-4xl" : "max-w-[1328px]")}>
+        {page !== "info" ? children : <div className="card-sa7 p-5 sm:p-10">{children}</div>}
       </main>
       <SiteFooter />
     </div>

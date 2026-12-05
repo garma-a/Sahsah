@@ -1,0 +1,75 @@
+import { Injectable } from "@nestjs/common";
+import { eq } from "drizzle-orm";
+import { DatabaseService } from "../../database/database.module.js";
+import * as s from "../../database/schema/index.js";
+import type { QuantityTier, ShopBundle } from "../../database/schema/types.js";
+import type { Contract } from "../contract.js";
+import { scoped } from "../platform/logging.js";
+import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote } from "./pricing.js";
+
+const PRICING_TTL_MS = 30_000;
+const whole = (value: unknown, min: number, max: number) => (typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined);
+
+/** Staff-written JSON read back as data: a malformed tier or bundle is dropped, never trusted. */
+function tiersOf(value: unknown): QuantityTier[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    const t = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const minimum = whole(t.minimum_quantity, MIN_TOKEN_QUANTITY, MAX_TOKEN_QUANTITY), bps = whole(t.discount_bps, 0, 10_000);
+    return minimum !== undefined && bps !== undefined && typeof t.is_active === "boolean" ? [{ minimum_quantity: minimum, discount_bps: bps, is_active: t.is_active }] : [];
+  });
+}
+function bundlesOf(value: unknown): ShopBundle[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const quantity = whole(b.quantity, 1, 5), order = whole(b.display_order, 0, 2);
+    return quantity !== undefined && (BUNDLE_QUANTITIES as readonly number[]).includes(quantity) && order !== undefined && typeof b.is_active === "boolean"
+      ? [{ quantity: quantity as ShopBundle["quantity"], is_active: b.is_active, display_order: order }]
+      : [];
+  });
+}
+
+/** Website token prices as staff set them in AdminJS; one row, kept in process briefly. */
+@Injectable()
+export class ShopService {
+  private cache?: { until: number; value: Contract<"ShopPricing"> };
+  constructor(readonly database: DatabaseService) {}
+
+  @scoped("shop.pricing")
+  async pricing(): Promise<Contract<"ShopPricing">> {
+    if (this.cache && this.cache.until > Date.now()) return this.cache.value;
+    const t = s.shopSettings;
+    const [row] = await this.database.db
+      .select({ version: t.pricingVersion, unit: t.baseUnitPriceMinor, tiers: t.quantityTiers, bundles: t.bundles })
+      .from(t)
+      .where(eq(t.id, 1))
+      .limit(1);
+    // Before staff first save, the accepted defaults apply (the same ones AdminJS shows).
+    const unit = row && row.unit > 0n ? row.unit : BigInt(DEFAULT_UNIT_PRICE_MINOR);
+    const tiers = row ? tiersOf(row.tiers) : [];
+    const bundles = row ? bundlesOf(row.bundles) : DEFAULT_BUNDLES;
+    const quotes = Array.from({ length: MAX_TOKEN_QUANTITY - MIN_TOKEN_QUANTITY + 1 }, (_, i) => {
+      const q = quote(unit, tiers, MIN_TOKEN_QUANTITY + i);
+      return {
+        quantity: q.quantity,
+        subtotalMinor: Number(q.subtotalMinor),
+        ...(q.tierMinimumQuantity === null ? {} : { tierMinimumQuantity: q.tierMinimumQuantity }),
+        tierDiscountBps: q.tierDiscountBps,
+        tierReductionMinor: Number(q.tierReductionMinor),
+        totalMinor: Number(q.totalMinor),
+      };
+    });
+    const value: Contract<"ShopPricing"> = {
+      currency: "EGP",
+      pricingVersion: row ? String(row.version) : "0",
+      unitPriceMinor: Number(unit),
+      minQuantity: MIN_TOKEN_QUANTITY,
+      maxQuantity: MAX_TOKEN_QUANTITY,
+      bundleQuantities: [...new Set(bundles.filter((b) => b.is_active).sort((a, b) => a.display_order - b.display_order).map((b) => b.quantity))],
+      quotes,
+    };
+    this.cache = { until: Date.now() + PRICING_TTL_MS, value };
+    return value;
+  }
+}

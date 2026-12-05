@@ -14,6 +14,7 @@ import { CatalogService } from "./catalog/catalog.js";
 import { RoomLifecycle } from "./rooms/lifecycle.js";
 import { MediaService } from "./media/media.js";
 import { SiteService } from "./site/site.js";
+import { ShopService } from "./shop/shop.js";
 import { GameplayHttpInterceptor, REPEAT_CONSENT_HEADER } from "./platform/http.js";
 
 @Controller("v1")
@@ -32,6 +33,7 @@ export class GameplayController {
     private lifecycle: RoomLifecycle,
     private media: MediaService,
     private site: SiteService,
+    private shop: ShopService,
   ) {}
   @Get("categories")
   @SerializeOptions({ schema: schemas.CategoryPage })
@@ -65,6 +67,11 @@ export class GameplayController {
   @SerializeOptions({ schema: schemas.SiteSettings })
   async siteSettings() {
     return this.site.settings();
+  }
+  @Get("shop/pricing")
+  @SerializeOptions({ schema: schemas.ShopPricing })
+  async shopPricing() {
+    return this.shop.pricing();
   }
   @Post("contact")
   @SerializeOptions({ schema: schemas.ContactReceipt })

@@ -52,6 +52,9 @@ export default function Hero({ categories, onPlay, playDisabled }: HeroProps) {
         </Button>
         <div className="flex flex-wrap gap-2">
           <AccountPill />
+          <Button asChild variant="yellow" size="sm" className="border-cream px-3 sm:px-5">
+            <Link href="/tokens">توكنز</Link>
+          </Button>
           <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
             <Link href="/settings">الإعدادات</Link>
           </Button>

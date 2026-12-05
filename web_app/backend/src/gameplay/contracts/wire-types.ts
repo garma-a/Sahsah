@@ -207,4 +207,6 @@ export interface WireTypes {
   SignInProfileRequired: ({ "outcome": ("profile_required"); "signUpTicket": (string); "ticketExpiresAt": (WireTypes["Time"]) });
   SignInVerification: ((((WireTypes["SignInSignedIn"])) | ((WireTypes["SignInProfileRequired"]))));
   SignUpRequest: ({ "signUpTicket": (string); "displayName": (string); "preferredLocale"?: ("ar" | "franco") });
+  ShopQuote: ({ "quantity": (number); "subtotalMinor": (number); "tierMinimumQuantity"?: (number); "tierDiscountBps": (number); "tierReductionMinor": (number); "totalMinor": (number) });
+  ShopPricing: ({ "currency": ("EGP"); "pricingVersion": (string); "unitPriceMinor": (number); "minQuantity": (1); "maxQuantity": (20); "bundleQuantities": (((1 | 2 | 5))[]); "quotes": (((WireTypes["ShopQuote"]))[]) });
 }
