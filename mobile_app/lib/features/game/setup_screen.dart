@@ -1028,34 +1028,82 @@ class _TeamsStep extends StatelessWidget {
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, box) {
+                              // Three by two: a small cover and the name in
+                              // real text, readable where a tiny poster's
+                              // painted title is not.
                               const gap = 6.0;
-                              final w = math.min(
-                                (box.maxWidth - gap * 5) / 6,
-                                box.maxHeight * 0.8,
-                              );
-                              return Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
+                              final h = (box.maxHeight - gap) / 2;
+                              Widget pick(int i) {
+                                final c = chosen[i];
+                                return Semantics(
+                                  label: c.name,
+                                  child: ExcludeSemantics(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: h * 0.8,
+                                          height: h,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            border: Border.all(
+                                              color: coverBorders[toneOf(i)],
+                                              width: 2,
+                                            ),
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                            child: CategoryCover(
+                                              image: coverOf(c),
+                                              name: c.name,
+                                              tone: i,
+                                              showName: false,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: ClipRect(
+                                            child: Text(
+                                              c.name,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppText.sans(
+                                                13,
+                                                weight: FontWeight.w800,
+                                                color: AppColors.ink,
+                                                height: 1.15,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return Column(
                                 children: [
-                                  for (final (i, c) in chosen.indexed) ...[
-                                    if (i > 0) const SizedBox(width: gap),
-                                    Semantics(
-                                      label: c.name,
-                                      child: Container(
-                                        width: w,
-                                        height: w / 0.8,
-                                        decoration: BoxDecoration(
-                                          border: Border.all(
-                                            color: coverBorders[toneOf(i)],
-                                            width: 2,
-                                          ),
-                                        ),
-                                        child: ExcludeSemantics(
-                                          child: CategoryCover(
-                                            image: coverOf(c),
-                                            name: c.name,
-                                            tone: i,
-                                          ),
-                                        ),
+                                  for (var r = 0; r < 2; r++) ...[
+                                    if (r > 0) const SizedBox(height: gap),
+                                    SizedBox(
+                                      height: h,
+                                      child: Row(
+                                        children: [
+                                          for (var col = 0; col < 3; col++) ...[
+                                            if (col > 0)
+                                              const SizedBox(width: 8),
+                                            Expanded(
+                                              child: r * 3 + col < chosen.length
+                                                  ? pick(r * 3 + col)
+                                                  : const SizedBox(),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                   ],
