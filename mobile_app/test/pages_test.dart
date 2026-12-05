@@ -55,14 +55,15 @@ void main() {
 
     expect(find.text('الأكثر طلبًا'), findsOneWidget);
     // In-app purchase only: the phone's store, no website payment or gifts.
-    expect(find.text('اشتري من Google Play'), findsOneWidget);
+    // Buying isn't open yet, and the button says so.
+    expect(find.text('الشراء من Google Play قريبًا'), findsOneWidget);
     expect(find.textContaining('فوري'), findsNothing);
     expect(find.textContaining('اهدي'), findsNothing);
 
     // Picking a bundle changes the order.
     await tapText(tester, 'لعبة');
     expect(find.text('لعبة واحدة'), findsOneWidget);
-    await tapText(tester, 'اشتري من Google Play');
+    await tapText(tester, 'الشراء من Google Play قريبًا');
     expect(find.text('الشراء جاي قريب'), findsOneWidget);
     expect(find.textContaining('Google Play جاي'), findsOneWidget);
   });

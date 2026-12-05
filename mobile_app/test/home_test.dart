@@ -220,8 +220,9 @@ void main() {
     await tester.tap(find.text('تمام'));
     await settle(tester);
 
-    // Category shelf with section tabs.
+    // Category shelf with section tabs, "All" first and open.
     await tapText(tester, 'الباقات');
+    expect(find.text('الكل'), findsOneWidget);
     expect(find.text('الكورة المصرية'), findsOneWidget);
     await tapText(tester, 'كلاسيكيات');
     expect(find.text('الكورة المصرية'), findsNothing);
@@ -229,7 +230,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('hud-back')));
     await settle(tester);
 
-    // More (settings, about) is under "?", after how to play.
+    // More (settings, about) is the home menu's last row.
     await openMoreFromHome(tester);
     expect(find.text('سجّل دخولك'), findsOneWidget);
     expect(find.text('عن صح صح'), findsOneWidget);

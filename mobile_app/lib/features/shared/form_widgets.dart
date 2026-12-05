@@ -188,7 +188,7 @@ class _Pill extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: motionFor(context, const Duration(milliseconds: 160)),
-          height: 44,
+          height: 48,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: selected
               ? BoxDecoration(

@@ -194,7 +194,14 @@ class _SetupScreenState extends State<SetupScreen> {
     }
     // Hosting needs this phone signed in (the passcode, once).
     if (!game.session.signedIn &&
-        !await showSignInSheet(context, game.session)) {
+        !await showSignInSheet(
+          context,
+          game.session,
+          reason: lang.t(
+            'عشان نحفظ اللعبة على السيرفر وتقدروا تكمّلوها لو التطبيق اتقفل.',
+            '3ashan ne7faz el le3ba 3al server w te2daro tkammeloha law el app et2afal.',
+          ),
+        )) {
       return;
     }
     if (!mounted) return;
@@ -327,42 +334,61 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    return Container(
+    // The pill is drawn 36 tall, but the field fills the bar's 48 so the
+    // whole height takes a tap.
+    return SizedBox(
       width: 220,
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.ink, width: 3),
-      ),
-      child: Row(
+      height: 48,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          const Icon(LucideIcons.search, size: 16, color: AppColors.inkMuted),
-          const SizedBox(width: 6),
-          Expanded(
-            child: TextField(
-              key: const ValueKey('category-search'),
-              onChanged: onChanged,
-              textInputAction: TextInputAction.search,
-              style: AppText.sans(
-                14,
-                weight: FontWeight.w700,
-                color: AppColors.ink,
-                height: 1.2,
-              ),
-              cursorColor: AppColors.ink,
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: lang.t('دوّر على فئة', 'Dawwar 3ala fe2a'),
-                hintStyle: AppText.sans(
-                  14,
-                  weight: FontWeight.w600,
+          Container(
+            height: 36,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.ink, width: 3),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            child: Row(
+              children: [
+                const Icon(
+                  LucideIcons.search,
+                  size: 16,
                   color: AppColors.inkMuted,
-                  height: 1.2,
                 ),
-              ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('category-search'),
+                    onChanged: onChanged,
+                    textInputAction: TextInputAction.search,
+                    expands: true,
+                    maxLines: null,
+                    textAlignVertical: TextAlignVertical.center,
+                    style: AppText.sans(
+                      14,
+                      weight: FontWeight.w700,
+                      color: AppColors.ink,
+                      height: 1.2,
+                    ),
+                    cursorColor: AppColors.ink,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: lang.t('دوّر على فئة', 'Dawwar 3ala fe2a'),
+                      hintStyle: AppText.sans(
+                        14,
+                        weight: FontWeight.w600,
+                        color: AppColors.inkMuted,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -609,8 +635,8 @@ class _PicksPanel extends StatelessWidget {
                     semanticLabel: lang.t('عشوائي', '3ashwa2y'),
                     onTap: onRandom,
                     child: const SizedBox(
-                      width: 40,
-                      height: 40,
+                      width: 48,
+                      height: 48,
                       child: Icon(
                         LucideIcons.shuffle,
                         size: 18,
@@ -638,7 +664,7 @@ class _PicksPanel extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
               PlayButton(
-                height: 44,
+                height: 48,
                 onPressed: onNext,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

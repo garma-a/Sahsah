@@ -358,88 +358,103 @@ class _Progress extends StatelessWidget {
         color: AppColors.sun,
       ),
     );
+    // Shrinks a little rather than spill when system text is large.
     return SizedBox(
       width: 200,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            lang.t(
-              // A lone Arabic zero is a small dot, so say it.
-              'سؤال ${done == 0 ? 'صفر' : lang.toAr(done)} من ${lang.toAr(total)}',
-              'So2al $done men $total',
-            ),
-            maxLines: 1,
-            style: AppText.sans(
-              14,
-              weight: FontWeight.w800,
-              color: AppColors.brandCream,
-            ),
-          ),
-          // The fix-score pill's tap area already spaces it.
-          SizedBox(height: host && !game.finished ? 0 : 4),
-          if (!host || game.finished)
-            bar
-          else
-            // The pill's 48px tap area reaches up over the bar (which isn't
-            // a control) rather than making the column taller.
-            Stack(
-              children: [
-                Column(children: [bar, const SizedBox(height: 40)]),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: Pressable(
-                      key: const ValueKey('fix-score'),
-                      semanticLabel: lang.t('صحّح النتيجة', 'Sa7a7 el nateega'),
-                      onTap: onFix,
-                      child: SizedBox(
-                        height: 48,
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          widthFactor: 1,
-                          child: Container(
-                            height: 30,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.pencil,
-                                  size: 14,
-                                  color: AppColors.ink,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 200,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                lang.t(
+                  // A lone Arabic zero is a small dot, so say it.
+                  'سؤال ${done == 0 ? 'صفر' : lang.toAr(done)} من ${lang.toAr(total)}',
+                  'So2al $done men $total',
+                ),
+                maxLines: 1,
+                style: AppText.sans(
+                  14,
+                  weight: FontWeight.w800,
+                  color: AppColors.brandCream,
+                ),
+              ),
+              // The fix-score pill's tap area already spaces it.
+              SizedBox(height: host && !game.finished ? 0 : 4),
+              if (!host || game.finished)
+                bar
+              else
+                // The pill's 48px tap area reaches up over the bar (which isn't
+                // a control) rather than making the column taller.
+                Stack(
+                  children: [
+                    Column(children: [bar, const SizedBox(height: 40)]),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: Pressable(
+                          key: const ValueKey('fix-score'),
+                          semanticLabel: lang.t(
+                            'صحّح النتيجة',
+                            'Sa7a7 el nateega',
+                          ),
+                          onTap: onFix,
+                          child: SizedBox(
+                            height: 48,
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              widthFactor: 1,
+                              child: Container(
+                                height: 30,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
                                 ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    lang.t('صحّح النتيجة', 'Sa7a7 el nateega'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppText.sans(
-                                      13,
-                                      weight: FontWeight.w800,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      LucideIcons.pencil,
+                                      size: 14,
                                       color: AppColors.ink,
-                                      height: 1.1,
                                     ),
-                                  ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        lang.t(
+                                          'صحّح النتيجة',
+                                          'Sa7a7 el nateega',
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.sans(
+                                          13,
+                                          weight: FontWeight.w800,
+                                          color: AppColors.ink,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

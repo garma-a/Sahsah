@@ -68,15 +68,17 @@ class _ShopPageState extends State<ShopPage> {
         ),
     ];
 
+    // Buying isn't open yet, so the button says so instead of looking
+    // live; a tap still explains when it opens.
     final buy = GameButton(
       key: const ValueKey('shop-pay'),
       height: 54,
       radius: 999,
       depth: 4,
-      color: AppColors.press,
+      color: Colors.white,
       semanticLabel: lang.t(
-        'اشتري ${_countWords(lang, _count)} من $store',
-        'Eshtery ${_countWords(lang, _count)} men $store',
+        'الشراء من $store قريبًا',
+        'El shera2 men $store 2orayeb',
       ),
       onTap: _buy,
       child: FittedBox(
@@ -84,15 +86,11 @@ class _ShopPageState extends State<ShopPage> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              lang.t('اشتري من $store', 'Eshtery men $store'),
-              style: AppText.display(19, height: 1.1, color: Colors.white),
-            ),
+            const Icon(LucideIcons.clock, size: 19, color: AppColors.ink),
             const SizedBox(width: 8),
-            Icon(
-              lang.ar ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
-              size: 19,
-              color: Colors.white,
+            Text(
+              lang.t('الشراء من $store قريبًا', 'El shera2 men $store 2orayeb'),
+              style: AppText.display(19, height: 1.1, color: AppColors.ink),
             ),
           ],
         ),
