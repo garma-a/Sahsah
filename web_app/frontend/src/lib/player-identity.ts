@@ -1,11 +1,12 @@
 "use client";
 
 import type { Auth } from "@/lib/api/client";
-import type { IdentityMode } from "@/lib/api/types";
+import { getMe } from "@/lib/api/endpoints";
+import type { IdentityMode, SignedInAccount } from "@/lib/api/types";
 import { firebaseAccountAuth } from "@/lib/firebase-session";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { useIdentity } from "@/providers/game-store-provider";
-import type { AccountSummary, HostIdentity, IdentityStore } from "@/stores/identity-store";
+import type { AccountSummary, createIdentityStore, HostIdentity, IdentityStore } from "@/stores/identity-store";
 
 export function playerIdentity(state: IdentityStore, mode?: IdentityMode) {
   return mode === "preview" ? state.host : mode === "phone" ? state.account : null;
@@ -20,4 +21,20 @@ export function accountAuth(player: AccountSummary | HostIdentity): Extract<Auth
   return "credential" in player
     ? { kind: "account", credential: player.credential }
     : firebaseAccountAuth(player.accountId);
+}
+
+export function accountSummary({ accountId, displayName, avatarKey, tokenBalance }: SignedInAccount): AccountSummary {
+  return { accountId, displayName, avatarKey, tokenBalance };
+}
+
+/** Re-reads `/me` for the signed-in account (e.g. after Start spends a token). A failed read keeps what is shown. */
+export async function refreshAccount(identity: ReturnType<typeof createIdentityStore>) {
+  const current = identity.getState().account;
+  if (!current) return;
+  try {
+    const me = await getMe(firebaseAccountAuth(current.accountId));
+    if (identity.getState().account?.accountId === me.accountId) identity.setState({ account: accountSummary(me) });
+  } catch {
+    // The balance stays as last read; the next sign-in check or page load reads it again.
+  }
 }

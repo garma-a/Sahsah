@@ -12,6 +12,7 @@ export function account(db: Tx, key: "phoneE164" | "id", value: string) {
     avatarKey: accounts.avatarKey,
     phone: accounts.phoneE164,
     preferredLocale: accounts.preferredLocale,
+    tokenBalance: accounts.tokenBalance,
     state: accounts.state,
     banned: accountIsBanned,
   }).from(accounts).where(eq(accounts[key], value)).limit(1).then(([row]) => row);

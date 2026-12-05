@@ -215,10 +215,10 @@ export class SignInService {
     return this.signedIn(outcome.accountId);
   }
 
-  private profile({ accountId, displayName, avatarKey, phone, preferredLocale, state, banned }: Account) {
+  private profile({ accountId, displayName, avatarKey, phone, preferredLocale, tokenBalance, state, banned }: Account) {
     requireState(state === "active", "UNAUTHENTICATED", 401);
     requireState(!banned, "ACCOUNT_BANNED", 403);
-    return output("SignedInAccount", { accountId, displayName, avatarKey, phone, preferredLocale });
+    return output("SignedInAccount", { accountId, displayName, avatarKey, phone, preferredLocale, tokenBalance });
   }
 
   async me(accountId: string) {
