@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Button from "@/components/ui/button";
 import type { ShopPricing } from "@/lib/api/types";
-import { formatDigits, formatPrice } from "@/lib/format";
+import { formatDigits, formatPrice, formatScore } from "@/lib/format";
+import { useSiteSettings } from "@/lib/use-site-settings";
 import { cn } from "@/lib/utils";
+import { useIdentity } from "@/providers/game-store-provider";
 
 /** "لعبة", "لعبتين", "ألعاب" or "لعبة" again from eleven, as Egyptian Arabic counts games. */
 function gamesWord(quantity: number) {
@@ -15,6 +17,24 @@ function gamesPhrase(quantity: number) {
   if (quantity === 1) return "لعبة واحدة";
   if (quantity === 2) return "لعبتين";
   return `${formatDigits(quantity)} ${gamesWord(quantity)}`;
+}
+
+/** The design's "رصيدك دلوقتي" chip: only for a signed-in player whose balance the API reported. */
+function BalanceChip() {
+  const mode = useSiteSettings()?.identityMode;
+  const accountReady = useIdentity((state) => state.accountReady);
+  const balance = useIdentity((state) => state.account?.tokenBalance);
+  if (mode !== "phone" || !accountReady || typeof balance !== "number") return null;
+  const tokens = balance === 1 ? "توكن واحد" : `${formatScore(balance)} ${balance === 0 || balance > 10 ? "توكن" : "توكنز"}`;
+  return (
+    <span className="inline-flex items-center gap-2 self-start rounded-pill border-[3px] border-navy bg-yellow px-4 py-0.5 text-lg font-extrabold text-navy">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v10M9 9.5h4.5a2 2 0 0 1 0 4H10a2 2 0 0 0 0 4h5" />
+      </svg>
+      رصيدك دلوقتي: {tokens}
+    </span>
+  );
 }
 
 const COINS = [
@@ -40,6 +60,7 @@ export default function ShopView({ pricing }: { pricing: ShopPricing }) {
           style={{ background: "repeating-conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--color-yellow) 12%, transparent) 0 6deg, transparent 6deg 16deg)" }}
         />
         <div className="flex flex-1 flex-col gap-4">
+          <BalanceChip />
           <h1 id="shop-title" className="font-heading text-5xl leading-[1.05] sm:text-6xl lg:text-[5rem]">
             توكن واحد
             <span className="block text-yellow">= لعبة واحدة</span>
