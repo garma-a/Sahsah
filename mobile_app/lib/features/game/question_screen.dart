@@ -550,8 +550,7 @@ class _AwardBar extends StatelessWidget {
     Widget team(int t) {
       final selected = choice == t;
       final score = game.scores[t];
-      // An Arabic zero is a dot, so none is said in words.
-      final said = score == 0 && lang.ar ? 'صفر' : lang.toAr(score);
+      final said = lang.count(score);
       return Pressable(
         key: ValueKey('award-team-$t'),
         semanticLabel: lang.t(

@@ -322,10 +322,8 @@ class _Podium extends StatelessWidget {
                       const Duration(milliseconds: 1200),
                     ),
                     curve: Curves.easeOutCubic,
-                    // An Arabic zero is a dot, so zero is written out, as on
-                    // the board.
                     builder: (context, v, _) => Text(
-                      v.round() == 0 && lang.ar ? 'صفر' : lang.toAr(v.round()),
+                      lang.count(v.round()),
                       textDirection: TextDirection.ltr,
                       style: AppText.num(40, color: AppColors.ink, height: 1.1),
                     ),
@@ -443,10 +441,9 @@ class _CategoryResult extends StatelessWidget {
               ? lang.t('محدش', 'Ma7adsh')
               : lang.t('تعادل', 'Ta3adol'))
         : game.teamNames[took];
-    String pts(int p) => p == 0 && lang.ar ? 'صفر' : lang.toAr(p);
     return Semantics(
       label: lang.t(
-        '$name: ${game.teamNames[0]} ${pts(totals[0])}، ${game.teamNames[1]} ${pts(totals[1])}',
+        '$name: ${game.teamNames[0]} ${lang.count(totals[0])}، ${game.teamNames[1]} ${lang.count(totals[1])}',
         '$name: ${game.teamNames[0]} ${totals[0]}, ${game.teamNames[1]} ${totals[1]}',
       ),
       excludeSemantics: true,
@@ -527,7 +524,7 @@ class _CategoryResult extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        pts(totals[t]),
+                        lang.count(totals[t]),
                         textDirection: TextDirection.ltr,
                         style: AppText.num(
                           14,

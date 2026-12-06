@@ -38,6 +38,12 @@ class LangController extends ChangeNotifier {
     return s.replaceAllMapped(RegExp(r'\d'), (m) => digits[int.parse(m[0]!)]);
   }
 
+  /// A count standing on its own (a score, a balance): "صفر" for zero in
+  /// Arabic, because a lone ٠ is a small dot that reads as nothing; [toAr]
+  /// otherwise. A count inside a figure ("٢/٦") or a sentence keeps its
+  /// digit or says it its own way.
+  String count(int n) => n == 0 && ar ? 'صفر' : toAr(n);
+
   void setLang(Lang next) {
     if (next == _lang) return;
     _lang = next;
