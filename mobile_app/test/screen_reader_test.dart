@@ -111,6 +111,11 @@ void main() {
 
     // Setup: posters can be picked and unpicked by ear.
     await press(tester, RegExp(r'^العب. '));
+    // The picking step has the language switch too.
+    await press(tester, 'Switch to Franco');
+    expect(find.text('Ekhtaro 6 fe2at'), findsOneWidget);
+    await press(tester, 'غيّر للعربي');
+    expect(find.text('اختاروا ٦ فئات'), findsOneWidget);
     await pickBoard(tester);
     expect(find.text('٦/٦'), findsOneWidget);
     await press(tester, 'موسيقى مصرية');

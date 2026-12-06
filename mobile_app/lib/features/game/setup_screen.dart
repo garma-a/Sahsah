@@ -284,7 +284,8 @@ class _SetupScreenState extends State<SetupScreen> {
                     _SearchField(
                       onChanged: (q) => setState(() => _query = q.trim()),
                     ),
-                  if (teams) const LangToggle(),
+                  // Both steps: the switch is where the host meets the words.
+                  const LangToggle(),
                 ],
               ),
               const SizedBox(height: 14),
