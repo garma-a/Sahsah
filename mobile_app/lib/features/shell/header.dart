@@ -150,12 +150,7 @@ class TokenWallet extends StatelessWidget {
     // spends a token each, so it shows the account's balance, once known.
     final free = !session.phoneMode;
     final tokens = session.tokens;
-    // A lone Arabic "٠" reads like a stray dot, so say it.
-    final count = tokens == null
-        ? null
-        : tokens == 0 && lang.ar
-        ? 'صفر'
-        : lang.toAr(tokens);
+    final count = tokens == null ? null : lang.count(tokens);
     return Pressable(
       semanticLabel: free
           ? lang.t(

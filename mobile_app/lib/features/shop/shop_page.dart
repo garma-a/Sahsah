@@ -229,7 +229,7 @@ class _ShopPageState extends State<ShopPage> {
                           'Kol le3ba bete7tag token',
                         )
                       : lang.t(
-                          'رصيدك ${balance == 0 ? 'صفر' : lang.toAr(balance)} توكن',
+                          'رصيدك ${lang.count(balance)} توكن',
                           'Rasidak $balance token',
                         ),
                   style: AppText.sans(15, weight: FontWeight.w800),

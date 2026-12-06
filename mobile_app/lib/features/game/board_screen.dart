@@ -677,11 +677,8 @@ class _TeamScoreState extends State<TeamScore>
                         const Duration(milliseconds: 600),
                       ),
                       curve: Curves.easeOutCubic,
-                      // A lone Arabic zero is a small dot, so say it.
                       builder: (context, v, _) => Text(
-                        v.round() == 0 && lang.ar
-                            ? 'صفر'
-                            : lang.toAr(v.round()),
+                        lang.count(v.round()),
                         textDirection: TextDirection.ltr,
                         // The word is wider and has a tail, so it's set smaller.
                         style: AppText.num(

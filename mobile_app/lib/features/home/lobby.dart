@@ -460,8 +460,6 @@ class _PlayColumn extends StatelessWidget {
     // A room is held: a game, its lobby, or a seat in someone's room.
     final held = game != null || controller.hasRoom;
     void resume() => openHeldRoom(context);
-    // A lone Arabic zero is a small dot, so say it.
-    String score(int n) => n == 0 && lang.ar ? 'صفر' : lang.toAr(n);
 
     final title = !held
         // The design's own words.
@@ -484,8 +482,8 @@ class _PlayColumn extends StatelessWidget {
       // Where the game stands; a dash, as a dot after a score reads as a
       // zero.
       sub =
-          '${game.teamNames[0]} ${score(game.scores[0])}  –  '
-          '${game.teamNames[1]} ${score(game.scores[1])}';
+          '${game.teamNames[0]} ${lang.count(game.scores[0])}  –  '
+          '${game.teamNames[1]} ${lang.count(game.scores[1])}';
     }
 
     final code = _StripButton(

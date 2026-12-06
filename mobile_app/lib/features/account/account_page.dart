@@ -500,7 +500,6 @@ class _GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    String said(int score) => score == 0 && lang.ar ? 'صفر' : lang.toAr(score);
 
     Widget team(int t) => Container(
       decoration: BoxDecoration(
@@ -527,7 +526,7 @@ class _GameCard extends StatelessWidget {
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
               child: Text(
-                said(game.scores[t]),
+                lang.count(game.scores[t]),
                 textDirection: TextDirection.ltr,
                 style: AppText.num(24, color: AppColors.ink, height: 1.2),
               ),

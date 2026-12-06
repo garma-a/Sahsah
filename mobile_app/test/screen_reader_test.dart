@@ -62,6 +62,16 @@ void main() {
     expect(sentences('كمّلوا', 'الفراعنة ١٠٠'), 'كمّلوا. الفراعنة ١٠٠');
   });
 
+  test('a count on its own says zero in Arabic, digits otherwise', () {
+    final ar = LangController(Lang.ar), franco = LangController(Lang.en);
+    // A lone Arabic ٠ is a dot a reader can miss.
+    expect(ar.count(0), 'صفر');
+    expect(ar.count(7), '٧');
+    expect(ar.count(1200), '١٢٠٠');
+    expect(franco.count(0), '0');
+    expect(franco.count(12), '12');
+  });
+
   test('a category count is plural only for 3 to 10, in Franco too', () {
     final franco = LangController(Lang.en);
     expect(categoryCount(franco, 1), '1 fe2a');
