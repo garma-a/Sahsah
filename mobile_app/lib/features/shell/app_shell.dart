@@ -44,7 +44,21 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   AppRoute _route = AppRoute.home;
 
   @override
+  void initState() {
+    super.initState();
+    shellRequest.addListener(_onRequest);
+  }
+
+  void _onRequest() {
+    final route = shellRequest.value;
+    if (route == null) return;
+    shellRequest.value = null;
+    _go(route);
+  }
+
+  @override
   void dispose() {
+    shellRequest.removeListener(_onRequest);
     _scroll.dispose();
     for (final c in _paperScrolls.values) {
       c.dispose();

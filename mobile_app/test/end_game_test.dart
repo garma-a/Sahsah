@@ -5,6 +5,7 @@ import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/theme/app_theme.dart';
+import 'package:sahsah_mobile/features/shop/shop_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -23,11 +24,12 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final server = FakeServer()..broke = true;
+    final game = await server.game();
     await tester.pumpWidget(
       SahsahApp(
         api: server.api,
         lang: LangController(Lang.ar),
-        game: await server.game(),
+        game: game,
         sound: SoundController(backend: FakeSound()),
       ),
     );
@@ -44,6 +46,13 @@ void main() {
     expect(find.byIcon(LucideIcons600.coins), findsWidgets);
     // Still in the lobby, ready to start once there's a token.
     expect(find.bySemanticsLabel('ابدأ اللعبة'), findsOneWidget);
+
+    // Pressing the note opens the token shop; the room waits on home.
+    await tester.tap(find.byKey(const ValueKey('low-balance-to-shop')));
+    await settle(tester);
+    expect(find.byType(ShopPage), findsOneWidget);
+    expect(find.bySemanticsLabel('ابدأ اللعبة'), findsNothing);
+    expect(game.hasRoom, isTrue);
     semantics.dispose();
   });
 

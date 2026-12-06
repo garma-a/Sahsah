@@ -28,6 +28,10 @@ AppRoute backFrom(AppRoute route) => switch (route) {
   _ => AppRoute.home,
 };
 
+/// A page asked for from outside the shell (a game screen over it): the
+/// shell opens it once the game screens are popped.
+final shellRequest = ValueNotifier<AppRoute?>(null);
+
 /// Lets any widget in the shell navigate and open shared sheets.
 class ShellNav extends InheritedWidget {
   const ShellNav({
