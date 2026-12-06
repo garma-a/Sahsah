@@ -150,9 +150,10 @@ void main() {
     // Three buttons, three different things, none just "buy".
     expect(find.bySemanticsLabel('اشتري'), findsNothing);
     for (final label in [
-      'اشتري لعبة واحدة، ١٠٠ جنيه',
-      'اشتري ٢ ألعاب، ٢٠٠ جنيه، الأكثر طلبًا',
-      'اشتري ٥ ألعاب، ٥٠٠ جنيه',
+      // The server's prices, its 10% off five included.
+      'اشتري لعبة واحدة، ١٢٠ جنيه',
+      'اشتري ٢ ألعاب، ٢٤٠ جنيه',
+      'اشتري ٥ ألعاب، ٥٤٠ جنيه',
     ]) {
       final node = tester.getSemantics(find.bySemanticsLabel(label));
       expect(

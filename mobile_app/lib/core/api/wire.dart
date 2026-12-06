@@ -141,6 +141,25 @@ class SiteSettings {
   final String? facebookUrl;
 }
 
+/// `GET /v1/shop/pricing`: token prices as staff set them in the dashboard.
+class ShopPricing {
+  const ShopPricing({required this.bundles, required this.totals});
+
+  factory ShopPricing.fromJson(Json j) => ShopPricing(
+    bundles: [for (final q in j['bundleQuantities'] as List) q as int],
+    totals: {
+      for (final q in (j['quotes'] as List).cast<Json>())
+        q['quantity'] as int: (q['totalMinor'] as int) / 100,
+    },
+  );
+
+  /// The bundles on sale, in the order staff set.
+  final List<int> bundles;
+
+  /// The price in EGP for each quantity, after any quantity discount.
+  final Map<int, double> totals;
+}
+
 /// Only a web address is opened from staff-written settings: anything else
 /// (another scheme, a site path, a typo) is dropped rather than handed to
 /// the phone.

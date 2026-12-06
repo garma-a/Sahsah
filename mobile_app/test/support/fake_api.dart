@@ -55,6 +55,16 @@ SahsahApi fakeApi({
     if (request.url.path == '/api/v1/categories') {
       return _json({'items': fakeCategories});
     }
+    if (request.url.path == '/api/v1/shop/pricing') {
+      // The server's defaults: 100 EGP a game, bundles 1, 2 and 5.
+      return _json({
+        'bundleQuantities': [1, 2, 5],
+        'quotes': [
+          for (var q = 1; q <= 20; q++)
+            {'quantity': q, 'totalMinor': q * 10000},
+        ],
+      });
+    }
     return _json({'code': 'NOT_FOUND', 'status': 404}, 404);
   }),
 );
