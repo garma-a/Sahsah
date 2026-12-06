@@ -514,11 +514,15 @@ class _GameCard extends StatelessWidget {
           Container(
             color: teamColors[t],
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            child: Text(
-              game.teamNames[t],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.display(17, height: 1.3, color: AppColors.ink),
+            // Shrinks rather than cuts: "El Fara3na" was "El Fara3…".
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                game.teamNames[t],
+                maxLines: 1,
+                style: AppText.display(17, height: 1.3, color: AppColors.ink),
+              ),
             ),
           ),
           Padding(

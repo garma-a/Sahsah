@@ -175,6 +175,30 @@ void main() {
     expect(gap(language, help), closeTo(gap(tokens, language), 0.5));
   });
 
+  testWidgets('the account saved game shows long team names whole', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, const Size(892, 412), 1);
+    await press(tester, RegExp(r'^العب. '));
+    await pickBoard(tester);
+    await press(tester, 'التالي');
+    await tester.enterText(find.byKey(const ValueKey('team-0')), 'El Fara3na');
+    await settle(tester);
+    await press(tester, 'افتح الغرفة');
+    await press(tester, 'ابدأ اللعبة');
+    await press(tester, 'خروج');
+    await press(tester, 'اخرج');
+    await tester.tap(find.byKey(const ValueKey('home-menu-account')));
+    await settle(tester);
+
+    final name = tester.renderObject<RenderParagraph>(
+      find.text('El Fara3na').last,
+    );
+    expect(name.didExceedMaxLines, isFalse);
+    semantics.dispose();
+  });
+
   testWidgets('a tablet shows the phone game scaled up', (tester) async {
     await pump(tester, const Size(1280, 800), 1);
     final scale = TabletScale.scaleFor(const Size(1280, 800));
