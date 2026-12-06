@@ -60,7 +60,11 @@ class _SahsahAppState extends State<SahsahApp> {
     _game.refresh();
     _game.session.loadMode().whenComplete(_game.session.renewIfDue);
     // Timers sleep with the app; a token due meanwhile is renewed on return.
-    _lifecycle = AppLifecycleListener(onResume: _game.session.renewIfDue);
+    // Then the room is reloaded, which reopens live updates if the socket
+    // gave up on the expired token while the app was away.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => _game.session.renewIfDue().whenComplete(_game.refresh),
+    );
   }
 
   late final AppLifecycleListener _lifecycle;

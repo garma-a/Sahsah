@@ -212,6 +212,9 @@ class FakeServer {
   /// Every command name, in order.
   final commands = <String>[];
 
+  /// How many times a room was fetched (`GET /v1/rooms/{id}`).
+  int roomReads = 0;
+
   /// Contact messages received, with their idempotency keys.
   final contacts = <(String, Map<String, dynamic>)>[];
 
@@ -410,6 +413,7 @@ class FakeServer {
 
   /// A room's view: the host's, or a player's.
   http.Response _read(http.Request request, String roomId) {
+    roomReads++;
     final auth = request.headers['Authorization'] ?? '';
     if (auth.startsWith('Bearer g.')) {
       return _json(_snapshotJson(_guest(request, roomId).$1, viewer: true));
