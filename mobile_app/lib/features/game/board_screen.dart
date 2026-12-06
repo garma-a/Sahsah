@@ -600,15 +600,17 @@ class _TeamScoreState extends State<TeamScore>
     final color = teamColors[team];
     const ink = AppColors.ink;
     final leading = game.leader == team;
+    // Said the way the card shows it: «٢٠٠», «صفر».
+    final score = lang.count(game.scores[team]);
     final pill = Pressable(
       semanticLabel: context.game.isHost
           ? lang.t(
-              '${game.teamNames[team]}: ${game.scores[team]} نقطة، عدّل النقط',
-              '${game.teamNames[team]}: ${game.scores[team]} no2ta, 3addel el no2at',
+              '${game.teamNames[team]}: $score نقطة، عدّل النقط',
+              '${game.teamNames[team]}: $score no2ta, 3addel el no2at',
             )
           : lang.t(
-              '${game.teamNames[team]}: ${game.scores[team]} نقطة',
-              '${game.teamNames[team]}: ${game.scores[team]} no2ta',
+              '${game.teamNames[team]}: $score نقطة',
+              '${game.teamNames[team]}: $score no2ta',
             ),
       // Only the host corrects a score.
       onTap: game.finished || !context.game.isHost
