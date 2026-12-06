@@ -674,10 +674,7 @@ class _AwardBar extends StatelessWidget {
     );
 
     final worth = Semantics(
-      label: lang.t(
-        'خد كام؟ ${lang.toAr(points)} نقطة',
-        'Khad kam? $points no2ta',
-      ),
+      label: lang.t('النقط: ${lang.toAr(points)}', 'El no2at: $points'),
       excludeSemantics: true,
       child: Container(
         height: 48,
@@ -694,31 +691,85 @@ class _AwardBar extends StatelessWidget {
       ),
     );
 
-    final confirm = SizedBox(
-      width: 132,
-      child: GameButton(
+    // Nothing picked yet: a flat grey pill that says what's missing, not a
+    // faded yellow that still looks live on the red bar.
+    final waiting = Semantics(
+      button: true,
+      enabled: false,
+      label: lang.t('أكّد، اختار مين كسب', 'Akked, ekhtar meen kesb'),
+      excludeSemantics: true,
+      child: Container(
         key: const ValueKey('award-confirm'),
         height: 52,
-        radius: 999,
-        depth: 4,
-        color: AppColors.sun,
-        semanticLabel: lang.t('أكّد', 'Akked'),
-        onTap: onConfirm,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: AppColors.unclaimed,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.ink, width: 3),
+        ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 lang.t('أكّد', 'Akked'),
-                style: AppText.display(20, height: 1.1, color: AppColors.ink),
+                style: AppText.display(
+                  18,
+                  height: 1.1,
+                  color: AppColors.inkMuted,
+                ),
               ),
-              const SizedBox(width: 6),
-              const Icon(LucideIcons.check, size: 20, color: AppColors.ink),
+              Text(
+                lang.t('اختار مين كسب', 'Ekhtar meen kesb'),
+                style: AppText.sans(
+                  12,
+                  weight: FontWeight.w800,
+                  color: AppColors.ink,
+                  height: 1.1,
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+
+    final confirm = SizedBox(
+      width: 132,
+      child: onConfirm == null
+          ? waiting
+          : GameButton(
+              key: const ValueKey('award-confirm'),
+              height: 52,
+              radius: 999,
+              depth: 4,
+              color: AppColors.sun,
+              semanticLabel: lang.t('أكّد', 'Akked'),
+              onTap: onConfirm,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      lang.t('أكّد', 'Akked'),
+                      style: AppText.display(
+                        20,
+                        height: 1.1,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      LucideIcons.check,
+                      size: 20,
+                      color: AppColors.ink,
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
 
     return Container(
@@ -749,7 +800,7 @@ class _AwardBar extends StatelessWidget {
               nobodyButton,
               const SizedBox(width: 14),
               if (words) ...[
-                Text(lang.t('خد كام؟', 'Khad kam?'), style: label),
+                Text(lang.t('النقط:', 'El no2at:'), style: label),
                 const SizedBox(width: 8),
               ],
               worth,

@@ -315,18 +315,74 @@ class _BoardTop extends StatelessWidget {
             child: Align(child: TurnChip(game: game)),
           ),
           const SizedBox(width: 10),
-          RoundIconButton(
+          // Words, not two look-alike icons: one leaves, one ends the game.
+          _TopPill(
+            key: const ValueKey('board-end'),
             icon: LucideIcons.flag,
             label: lang.t('أنهي اللعبة', 'Anhy el le3ba'),
+            strong: true,
             onTap: onEnd,
           ),
           const SizedBox(width: 6),
-          RoundIconButton(
+          _TopPill(
+            key: const ValueKey('board-exit'),
             icon: LucideIcons.x,
             label: lang.t('خروج', 'Khoroog'),
             onTap: onExit,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A host control in the board's top corner: an icon and its word. The
+/// [strong] one (ending the game) is red; leaving is quiet.
+class _TopPill extends StatelessWidget {
+  const _TopPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.strong = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final face = strong ? AppColors.press : Colors.white;
+    final ink = strong ? Colors.white : AppColors.ink;
+    return Pressable(
+      semanticLabel: label,
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Center(
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: face,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.ink, width: 3),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: ink),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: AppText.sans(14, weight: FontWeight.w800, color: ink),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
