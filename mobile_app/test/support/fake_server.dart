@@ -257,6 +257,19 @@ class FakeServer {
   /// Sockets still open.
   int get openSockets => _sockets.where((s) => !s.isClosed).length;
 
+  /// The host's sign-in runs out on the server, and their live socket
+  /// drops. Signing in again with the passcode is the same host.
+  void expireHost() {
+    final account = room!.account;
+    _credentials.removeWhere((_, a) => a == account);
+    _returning = account;
+    for (final s in _sockets.toList()) {
+      s.close();
+    }
+  }
+
+  String? _returning;
+
   /// A player joins [room] from another phone (the website, say).
   FakePlayer addPlayer(String name, {int team = 1, FakeRoom? room}) {
     final r = room ?? this.room!;
@@ -443,7 +456,8 @@ class FakeServer {
       if (body['passcode'] != fakePasscode) {
         throw const _Problem(401, 'UNAUTHENTICATED');
       }
-      account = 'account-${++_ids}';
+      account = _returning ?? 'account-${++_ids}';
+      _returning = null;
     }
     final credential = 'credential-${++_ids}';
     _credentials[credential] = account;

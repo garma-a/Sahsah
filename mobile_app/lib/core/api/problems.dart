@@ -18,6 +18,11 @@ const _byCode = <String, (String, String)>{
     'الجلسة خلصت. ادخل تاني من الأول.',
     'El galsa khelset. Odkhol tany men el awel.',
   ),
+  // App-side: the sign-in couldn't be renewed, and the room is kept.
+  'SIGN_IN_AGAIN': (
+    'تسجيل دخولك خلص. سجّل دخولك تاني والغرفة هترجع زي ما هي.',
+    'Tasgeel dokhoolak kheles. Sagel dokhoolak tany wel ouda hatrga3 zay ma heya.',
+  ),
   'CONTROLLER_FENCED': (
     'الغرفة بتتدار من جهاز تاني دلوقتي.',
     'El oda betetdar men gehaz tany delwa2ty.',
@@ -292,3 +297,42 @@ bool isIdentityRejected(String code) =>
     code == 'INVALID_PROOF' ||
     code == 'CREDENTIAL_EXPIRED' ||
     code == 'UNAUTHENTICATED';
+
+/// What a problem code means for the room this phone holds. The live
+/// socket and the HTTP calls both ask here, so they never disagree.
+enum RoomOutcome {
+  /// The room or this phone's part in it is over: forget it.
+  gone,
+
+  /// The host removed this player: forget the room and say so.
+  removed,
+
+  /// Another phone hosts the room now.
+  controlLost,
+
+  /// The sign-in was refused: renew it, then reconnect.
+  signInAgain,
+
+  /// Anything else: show the message and keep the room.
+  show,
+}
+
+RoomOutcome roomOutcome(String code) => switch (code) {
+  'ROOM_CLOSED' ||
+  'ROOM_EXPIRED' ||
+  'GAME_EXPIRED' ||
+  // The room's row is missing on the server.
+  'NOT_FOUND' ||
+  // This player left the game, or the room moved on to another one.
+  'PARTICIPATION_ENDED' => RoomOutcome.gone,
+  'MEMBERSHIP_REVOKED' => RoomOutcome.removed,
+  'CONTROLLER_FENCED' || 'FRESH_CONTROL_SECRET_REQUIRED' =>
+    RoomOutcome.controlLost,
+  _ when isIdentityRejected(code) => RoomOutcome.signInAgain,
+  _ => RoomOutcome.show,
+};
+
+/// A problem the live socket can outlast by reconnecting (capacity, busy,
+/// timeouts). A refusal like FORBIDDEN won't change on a retry.
+bool isTemporaryProblem(String code) =>
+    roomOutcome(code) == RoomOutcome.show && code != 'FORBIDDEN';

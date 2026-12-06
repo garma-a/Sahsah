@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/game_wire.dart';
+import '../../core/api/problems.dart';
 import '../../core/api/room_channel.dart';
 import '../../core/api/sahsah_api.dart';
 import '../../core/api/wire.dart';
@@ -251,7 +252,8 @@ class GameController extends ChangeNotifier {
     // The offline game of earlier versions can't be resumed.
     _prefs?.remove('sahsah.game.v1');
     // The balance and sign-in show on screens that watch the game.
-    _session.addListener(notifyListeners);
+    _signedIn = _session.signedIn;
+    _session.addListener(_onSession);
   }
 
   static const roomKey = 'sahsah.room.v1';
@@ -297,6 +299,17 @@ class GameController extends ChangeNotifier {
 
   ApiError? _problem;
   int _problemCount = 0;
+
+  /// The sign-in as last seen, to notice signing back in.
+  bool _signedIn = false;
+
+  /// A renewal is under way, or was tried since the room last came back
+  /// live: a second refusal is shown rather than renewed again.
+  bool _renewing = false;
+  bool _renewed = false;
+
+  /// Tries the renewal again while there's no connection.
+  Timer? _renewRetry;
 
   /// Another device took control of the room.
   bool _controlLost = false;
@@ -789,6 +802,8 @@ class GameController extends ChangeNotifier {
       if (_roomId != roomId) return;
       _accept(snapshot);
       _ensureChannel();
+      // Accepted with live updates already up: a later refusal may renew.
+      if (_channel?.status == ChannelStatus.live) _renewed = false;
     } on ApiError catch (e) {
       if (_roomId != roomId) return;
       _onError(e, fetching: true);
@@ -1233,6 +1248,9 @@ class GameController extends ChangeNotifier {
 
   void _onChannel(ChannelStatus status) {
     switch (status) {
+      case ChannelStatus.live:
+        _renewed = false;
+        return;
       case ChannelStatus.controlLost:
         _controlLost = true;
         _channel = null;
@@ -1245,11 +1263,65 @@ class GameController extends ChangeNotifier {
         _replaced = true;
         _channel = null;
       case ChannelStatus.failed:
+        final code = _channel?.problem ?? 'UNKNOWN';
         _channel = null;
+        if (roomOutcome(code) == RoomOutcome.signInAgain) {
+          _signInAgain();
+        } else {
+          _report(ApiError(403, code));
+        }
       default:
         return;
     }
     _notify();
+  }
+
+  /// The room's proof was refused. A guest's seat is gone; a host renews
+  /// the sign-in once, then reloads the room, which reopens live updates.
+  /// Offline, the renewal is tried again later; refused, the host signs out
+  /// but the room is kept, and signing back in brings it back.
+  Future<void> _signInAgain() async {
+    if (_seat != null) {
+      _forget();
+      _notify();
+      return;
+    }
+    if (_renewing) return;
+    if (_renewed) {
+      // Refused even after renewing: say so instead of looping.
+      _report(const ApiError(401, 'SIGN_IN_AGAIN'));
+      return;
+    }
+    _renewing = true;
+    _renewed = true;
+    try {
+      await _session.renewIfDue(force: true);
+    } finally {
+      _renewing = false;
+    }
+    if (_disposed || _room == null) return;
+    if (_session.credential != null) {
+      await refresh();
+    } else if (_session.signedIn) {
+      // No connection: the sign-in is kept and the renewal tried again.
+      _renewed = false;
+      _renewRetry?.cancel();
+      _renewRetry = Timer(const Duration(seconds: 15), _signInAgain);
+    } else {
+      _report(const ApiError(401, 'SIGN_IN_AGAIN'));
+    }
+  }
+
+  void _onSession() {
+    notifyListeners();
+    final now = _session.signedIn;
+    final back = now && !_signedIn;
+    _signedIn = now;
+    // Signed back in with a room saved: fetch it and reopen live updates.
+    if (back && _room != null) {
+      _renewed = false;
+      refresh();
+    }
   }
 
   void _stopChannel() {
@@ -1259,30 +1331,23 @@ class GameController extends ChangeNotifier {
   }
 
   void _onError(ApiError e, {bool fetching = false}) {
-    switch (e.code) {
-      case 'MEMBERSHIP_REVOKED' || 'PARTICIPATION_ENDED':
+    switch (roomOutcome(e.code)) {
+      case RoomOutcome.gone:
         _forget();
-        _removed = e.code == 'MEMBERSHIP_REVOKED';
         _notify();
-      case 'CONTROLLER_FENCED' || 'FRESH_CONTROL_SECRET_REQUIRED':
+      case RoomOutcome.removed:
+        _forget();
+        _removed = true;
+        _notify();
+      case RoomOutcome.controlLost:
         _controlLost = true;
         _notify();
-      case 'ROOM_CLOSED' || 'ROOM_EXPIRED' || 'GAME_EXPIRED' || 'NOT_FOUND':
-        _forget();
-        _notify();
-      default:
+      case RoomOutcome.signInAgain:
+        _signInAgain();
+      case RoomOutcome.show:
         if (e.status == 410 || (fetching && e.status == 404)) {
           _forget();
           _notify();
-        } else if (e.identityRejected && e.status == 401) {
-          // A player's seat proof refused: the seat is gone.
-          if (_seat != null) {
-            _forget();
-            _notify();
-          } else {
-            // A phone token may just have run out: renew it, or sign out.
-            _session.renewIfDue(force: true);
-          }
         } else if (fetching) {
           _report(e);
         }
@@ -1296,6 +1361,8 @@ class GameController extends ChangeNotifier {
   }
 
   void _forget() {
+    _renewRetry?.cancel();
+    _renewed = false;
     _stopChannel();
     _room = null;
     _seat = null;
@@ -1409,7 +1476,8 @@ class GameController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _session.removeListener(notifyListeners);
+    _renewRetry?.cancel();
+    _session.removeListener(_onSession);
     _stopChannel();
     super.dispose();
   }

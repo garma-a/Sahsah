@@ -12,6 +12,7 @@ import '../../shell/ticker.dart';
 import '../../../core/ui/game_button.dart';
 import '../../../core/ui/pressable.dart';
 import '../game_controller.dart';
+import '../sign_in_sheet.dart';
 
 /// Team colours from the website (`teamTone` in components/brand/tones.ts):
 /// cyan for the first team, yellow for the second. Red is the main button
@@ -434,6 +435,9 @@ class _ProblemNotesState extends State<_ProblemNotes> {
     // Not enough tokens is its own case: a coin on dark red, framed in
     // the coin's yellow, and long enough to read.
     final broke = problem.code == 'INSUFFICIENT_TOKENS';
+    // The sign-in ran out and couldn't be renewed: the note opens sign-in,
+    // and the room comes back once it's done.
+    final signIn = problem.code == 'SIGN_IN_AGAIN';
     final lang = context.lang;
     final text = Text(
       problem.message(context.lang),
@@ -448,8 +452,8 @@ class _ProblemNotesState extends State<_ProblemNotes> {
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          width: broke ? 560 : 460,
-          duration: Duration(seconds: broke ? 8 : 4),
+          width: broke || signIn ? 560 : 460,
+          duration: Duration(seconds: broke || signIn ? 8 : 4),
           backgroundColor: broke ? AppColors.darkRed : AppColors.ui,
           shape: broke
               ? RoundedRectangleBorder(
@@ -519,6 +523,43 @@ class _ProblemNotesState extends State<_ProblemNotes> {
                                 color: AppColors.ink,
                               ),
                             ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : signIn
+              ? Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    key: const ValueKey('sign-in-again'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      showSignInSheet(context, game.session);
+                    },
+                    child: Row(
+                      children: [
+                        Expanded(child: text),
+                        const SizedBox(width: 12),
+                        Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.sun,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AppColors.ink, width: 2),
+                          ),
+                          child: Text(
+                            lang.t('سجّل دخولك', 'Sagel dokhoolak'),
+                            style: AppText.sans(
+                              14,
+                              weight: FontWeight.w800,
+                              color: AppColors.ink,
+                              height: 1,
+                            ),
                           ),
                         ),
                       ],
