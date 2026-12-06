@@ -201,8 +201,8 @@ const _byCode = <String, (String, String)>{
   ),
   // The room stays open: with a token it starts from the same lobby.
   'INSUFFICIENT_TOKENS': (
-    'كل لعبة بتاخد توكن واحد، ورصيدك صفر. الغرفة مفتوحة، وتقدر تبدأ أول ما يبقى معاك توكن.',
-    'Kol le3ba btakhod token wa7ed, w rasidak sefr. El oda maftoo7a, w te2dar tebda2 awel ma yeb2a ma3ak token.',
+    'كل لعبة بتحتاج توكن واحد، ورصيدك صفر. الغرفة مفتوحة، وتقدر تبدأ أول ما يبقى معاك توكن.',
+    'Kol le3ba bete7tag token wa7ed, w rasidak sefr. El oda maftoo7a, w te2dar tebda2 awel ma yeb2a ma3ak token.',
   ),
   // versions and conflicts
   'STALE_ROOM_VERSION': (

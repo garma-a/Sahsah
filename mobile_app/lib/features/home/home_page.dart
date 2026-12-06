@@ -307,8 +307,8 @@ class _TokenLine extends StatelessWidget {
           child: Text(
             context.game.session.phoneMode
                 ? lang.t(
-                    'كل لعبة بتاخد توكن واحد',
-                    'Kol le3ba btakhod token wa7ed',
+                    'كل لعبة بتحتاج توكن واحد',
+                    'Kol le3ba bete7tag token wa7ed',
                   )
                 : lang.t(
                     'تجريبي: اللعب مجاني لحد ما المتجر يفتح',

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../../core/i18n/lang.dart';
 import '../../../core/theme/app_theme.dart';
@@ -429,17 +430,53 @@ class _ProblemNotesState extends State<_ProblemNotes> {
     if (problem == null || !(ModalRoute.of(context)?.isCurrent ?? true)) {
       return;
     }
+    // Not enough tokens is its own case: a coin on dark red, framed in
+    // the coin's yellow, and long enough to read.
+    final broke = problem.code == 'INSUFFICIENT_TOKENS';
+    final text = Text(
+      problem.message(context.lang),
+      style: AppText.sans(
+        15,
+        weight: broke ? FontWeight.w700 : FontWeight.w600,
+        color: broke ? Colors.white : null,
+      ),
+    );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
           width: 460,
-          backgroundColor: AppColors.ui,
-          content: Text(
-            problem.message(context.lang),
-            style: AppText.sans(15, weight: FontWeight.w600),
-          ),
+          duration: Duration(seconds: broke ? 8 : 4),
+          backgroundColor: broke ? AppColors.darkRed : AppColors.ui,
+          shape: broke
+              ? RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppColors.sun, width: 3),
+                )
+              : null,
+          content: broke
+              ? Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppColors.sun,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.ink, width: 2),
+                      ),
+                      child: const Icon(
+                        LucideIcons600.coins,
+                        size: 18,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: text),
+                  ],
+                )
+              : text,
         ),
       );
   }

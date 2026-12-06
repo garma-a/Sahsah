@@ -198,7 +198,10 @@ class _ShopPageState extends State<ShopPage> {
                   !paid
                       ? lang.t('اللعب مجاني دلوقتي', 'El le3b magany delwa2ty')
                       : balance == null
-                      ? lang.t('كل لعبة بتاخد توكن', 'Kol le3ba btakhod token')
+                      ? lang.t(
+                          'كل لعبة بتحتاج توكن',
+                          'Kol le3ba bete7tag token',
+                        )
                       : lang.t(
                           'رصيدك ${balance == 0 ? 'صفر' : lang.toAr(balance)} توكن',
                           'Rasidak $balance token',
@@ -212,8 +215,8 @@ class _ShopPageState extends State<ShopPage> {
           Text(
             paid
                 ? lang.t(
-                    'كل لعبة بتاخد توكن واحد. الشراء من التطبيق جاي قريب.',
-                    'Kol le3ba btakhod token wa7ed. El shera2 men el app gay 2orayeb.',
+                    'كل لعبة بتحتاج توكن واحد. الشراء من التطبيق جاي قريب.',
+                    'Kol le3ba bete7tag token wa7ed. El shera2 men el app gay 2orayeb.',
                   )
                 : lang.t(
                     'المتجر لسه مقفول لحد ما الشراء يشتغل.',

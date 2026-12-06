@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/core/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -14,6 +15,37 @@ import 'support/fake_server.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('no tokens: the start is refused in the low-balance colours, '
+      'and the room stays open', (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(892 * 3, 412 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final server = FakeServer()..broke = true;
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: await server.game(),
+        sound: SoundController(backend: FakeSound()),
+      ),
+    );
+    await settle(tester);
+    await press(tester, RegExp(r'^العب. '));
+    await pickBoard(tester);
+    await press(tester, 'التالي');
+    await press(tester, 'افتح الغرفة');
+    await press(tester, 'ابدأ اللعبة');
+
+    expect(find.textContaining('كل لعبة بتحتاج توكن واحد'), findsOneWidget);
+    final bar = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(bar.backgroundColor, AppColors.darkRed);
+    expect(find.byIcon(LucideIcons600.coins), findsWidgets);
+    // Still in the lobby, ready to start once there's a token.
+    expect(find.bySemanticsLabel('ابدأ اللعبة'), findsOneWidget);
+    semantics.dispose();
+  });
 
   testWidgets('ending a game leads with "keep playing"; the winner is '
       'crowned', (tester) async {
