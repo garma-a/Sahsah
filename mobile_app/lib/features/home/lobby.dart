@@ -267,6 +267,8 @@ class _Dashes extends CustomPainter {
   bool shouldRepaint(_Dashes oldDelegate) => false;
 }
 
+const _quickGap = 8.0;
+
 /// Under the menu: the tokens, the language and "how to play".
 class _QuickStrip extends StatelessWidget {
   const _QuickStrip();
@@ -283,9 +285,13 @@ class _QuickStrip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // The 48px tap areas already space the buttons apart.
+            // One visible gap between the three. The tokens and language
+            // pills fill their width; the "?" circle sits inside its 48px
+            // tap area, so its gap is made up of that margin.
             const TokenWallet(compact: true),
+            const SizedBox(width: _quickGap),
             const LangToggle(),
+            const SizedBox(width: _quickGap - (48 - 34) / 2),
             // The design's yellow "?": how to play.
             Pressable(
               key: const ValueKey('home-help'),

@@ -6,6 +6,7 @@ import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/ui/tablet_scale.dart';
+import 'package:sahsah_mobile/features/shell/header.dart';
 import 'package:sahsah_mobile/features/shell/ticker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -153,6 +154,26 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('the home tokens, language and "?" sit equally apart', (
+    tester,
+  ) async {
+    await pump(tester, const Size(892, 412), 1);
+    final tokens = tester.getRect(find.byType(TokenWallet));
+    final language = tester.getRect(find.byType(LangToggle).first);
+    final help = tester.getRect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-help')),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    double gap(Rect a, Rect b) =>
+        (a.left > b.left ? a.left - b.right : b.left - a.right).abs();
+    expect(gap(tokens, language), greaterThan(4));
+    expect(gap(language, help), closeTo(gap(tokens, language), 0.5));
+  });
 
   testWidgets('a tablet shows the phone game scaled up', (tester) async {
     await pump(tester, const Size(1280, 800), 1);
