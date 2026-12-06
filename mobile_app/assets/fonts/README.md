@@ -1,19 +1,17 @@
 # Fonts
 
-The final design's faces ("Sa7Sa7 final Design", app version V2), plus
-Rakkas from the website. All three are licensed under the
+Two faces, both licensed under the
 [SIL Open Font License 1.1](https://openfontlicense.org); the licence texts
 sit beside the files.
 
 | Family | Weights | Use |
 | --- | --- | --- |
-| Alfa Slab One | 400 | Headings and numbers (`AppText.display`, `AppText.num`) |
-| Cairo | 400, 600, 700, 800, 900 | Body text and buttons (`AppText.sans`) |
-| Rakkas | 400 | Poster titles (`AppText.poster`), and Arabic headings |
+| Cairo | 400, 600, 700, 800, 900 | Body text, buttons, and titles in Black (`AppText.sans`, `AppText.display`) |
+| Lalezar | 400 | Logo lettering, posters, promo titles and scores (`AppText.poster`, `AppText.num`) |
 
-Alfa Slab One has no Arabic letters, so `AppFonts.displayFallback` sends
-Arabic headings to Rakkas, the heading face of the design's Arabic website.
+The Dec 5 notes moved titles to Cairo and posters, promos and scores to
+Lalezar, replacing Alfa Slab One and Rakkas.
 
-The files are the static TTFs Google Fonts serves for each weight
-(`fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Cairo:wght@400;600;700;800;900`),
-so Flutter picks a Cairo weight by `FontWeight` alone.
+Cairo files are the static TTFs Google Fonts serves for each weight, so
+Flutter picks a weight by `FontWeight` alone. Lalezar comes from
+`google/fonts` (`ofl/lalezar`).

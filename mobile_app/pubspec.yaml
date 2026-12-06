@@ -36,9 +36,6 @@ flutter:
     - assets/cinema/
     - assets/backdrops/
   fonts:
-    - family: Alfa Slab One
-      fonts:
-        - asset: assets/fonts/AlfaSlabOne-Regular.ttf
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Regular.ttf
@@ -51,6 +48,6 @@ flutter:
           weight: 800
         - asset: assets/fonts/Cairo-Black.ttf
           weight: 900
-    - family: Rakkas
+    - family: Lalezar
       fonts:
-        - asset: assets/fonts/Rakkas-Regular.ttf
+        - asset: assets/fonts/Lalezar-Regular.ttf

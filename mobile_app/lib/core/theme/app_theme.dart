@@ -162,17 +162,16 @@ abstract final class AppColors {
   }
 }
 
-/// The final design's faces: Alfa Slab One for headings and numbers, Cairo
-/// for text. Alfa Slab One has no Arabic letters, so Arabic headings fall
-/// back to Rakkas, the heading face of the design's Arabic website.
+/// Cairo for text and titles, Lalezar for posters and scores (Dec 5 notes).
 abstract final class AppFonts {
-  static const display = 'Alfa Slab One';
+  /// Lalezar: the logo lettering, posters, promo titles and scores.
+  static const display = 'Lalezar';
   static const sans = 'Cairo';
-  static const num = 'Alfa Slab One';
-  static const poster = 'Rakkas';
+  static const num = 'Lalezar';
+  static const poster = 'Lalezar';
 
-  /// Arabic letters (and digits) for the Latin-only heading face.
-  static const displayFallback = [poster, sans];
+  /// Lalezar has Arabic and Latin; Cairo covers anything it lacks.
+  static const displayFallback = [sans];
 }
 
 /// Text style helpers. Heights follow Tailwind v4's default line heights so
@@ -219,8 +218,8 @@ abstract final class AppText {
         leadingDistribution: TextLeadingDistribution.even,
       );
 
-  /// Numbers in the heading face, as on the design's scores. Alfa Slab
-  /// One has one weight, so [weight] only matters to fallback fonts.
+  /// Scores and points in Lalezar. It has one weight, so [weight] only
+  /// matters to the fallback font.
   static TextStyle num(
     double size, {
     FontWeight weight = FontWeight.w400,
@@ -237,7 +236,7 @@ abstract final class AppText {
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
-  /// Poster titles, hand-lettered in Rakkas.
+  /// Poster and promo titles in Lalezar.
   static TextStyle poster(double size, {Color? color, double? height}) =>
       TextStyle(
         fontFamily: AppFonts.poster,

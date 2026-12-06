@@ -22,8 +22,7 @@ void main() {
   setUpAll(() async {
     for (final (family, files) in [
       ('Cairo', ['Regular', 'SemiBold', 'Bold', 'ExtraBold', 'Black']),
-      ('Alfa Slab One', ['Regular']),
-      ('Rakkas', ['Regular']),
+      ('Lalezar', ['Regular']),
     ]) {
       final loader = FontLoader(family);
       final name = family.replaceAll(' ', '');
