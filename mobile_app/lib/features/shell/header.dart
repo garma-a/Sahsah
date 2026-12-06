@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../core/i18n/lang.dart';
+import '../game/game_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
 import '../../core/ui/pressable.dart';
@@ -14,9 +15,7 @@ const headerBarHeight = 64.0;
 /// Floating header: slides away while scrolling down, snaps back on the way
 /// up. Translucent deep green with a backdrop blur.
 class ShellHeaderDelegate extends SliverPersistentHeaderDelegate {
-  const ShellHeaderDelegate({required this.tokens, required this.vsync});
-
-  final int tokens;
+  const ShellHeaderDelegate({required this.vsync});
 
   @override
   final TickerProvider vsync;
@@ -62,7 +61,7 @@ class ShellHeaderDelegate extends SliverPersistentHeaderDelegate {
             const SizedBox(width: 8),
             const LangToggle(),
             const SizedBox(width: 8),
-            TokenWallet(tokens: tokens),
+            const TokenWallet(),
           ],
         ),
       ),
@@ -71,7 +70,7 @@ class ShellHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(ShellHeaderDelegate oldDelegate) =>
-      tokens != oldDelegate.tokens || vsync != oldDelegate.vsync;
+      vsync != oldDelegate.vsync;
 }
 
 class _HomeLogo extends StatelessWidget {
@@ -137,9 +136,7 @@ class LangToggle extends StatelessWidget {
 
 /// Game-style wallet: coin, balance and a "+" to top up in the shop.
 class TokenWallet extends StatelessWidget {
-  const TokenWallet({super.key, required this.tokens, this.compact = false});
-
-  final int tokens;
+  const TokenWallet({super.key, this.compact = false});
 
   /// The design's round 44px badge (the home's strip): the coin, or the
   /// balance once there is one, with the words for screen readers only.
@@ -148,18 +145,28 @@ class TokenWallet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    // While the shop is closed every game is free, so say that instead of
-    // a zero balance (an Arabic "٠" also reads like a stray dot).
-    final free = tokens == 0;
+    final session = context.game.session;
+    // A passcode (preview) server lets every game start free; a phone one
+    // spends a token each, so it shows the account's balance, once known.
+    final free = !session.phoneMode;
+    final tokens = session.tokens;
+    // A lone Arabic "٠" reads like a stray dot, so say it.
+    final count = tokens == null
+        ? null
+        : tokens == 0 && lang.ar
+        ? 'صفر'
+        : lang.toAr(tokens);
     return Pressable(
       semanticLabel: free
           ? lang.t(
               'اللعب مجاني دلوقتي، المتجر',
               'El le3b magany delwa2ty, el matgar',
             )
+          : count == null
+          ? lang.t('التوكنز، المتجر', 'El tokens, el matgar')
           : lang.t(
-              'رصيدك $tokens توكن، اشتري توكنز',
-              'Rasidak $tokens token, eshtery tokens',
+              'رصيدك $count توكن، المتجر',
+              'Rasidak $count token, el matgar',
             ),
       onTap: () => ShellNav.of(context).go(AppRoute.shop),
       // A 48px target around the 44px badge.
@@ -178,14 +185,14 @@ class TokenWallet extends StatelessWidget {
                     border: Border.all(color: AppColors.ink, width: 3),
                   ),
                   child: Center(
-                    child: free
+                    child: count == null
                         ? const Icon(
                             LucideIcons600.coins,
                             size: 20,
                             color: AppColors.ink,
                           )
                         : Text(
-                            lang.toAr(tokens),
+                            count,
                             textDirection: TextDirection.ltr,
                             style: AppText.sans(
                               18,
@@ -226,9 +233,11 @@ class TokenWallet extends StatelessWidget {
                       Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: free
+                          child: free || count == null
                               ? Text(
-                                  lang.t('اللعب مجاني', 'El le3b magany'),
+                                  free
+                                      ? lang.t('اللعب مجاني', 'El le3b magany')
+                                      : lang.t('التوكنز', 'El tokens'),
                                   style: AppText.sans(
                                     15,
                                     weight: FontWeight.w800,
@@ -237,7 +246,7 @@ class TokenWallet extends StatelessWidget {
                                   ),
                                 )
                               : Text(
-                                  lang.toAr(tokens),
+                                  count,
                                   textDirection: TextDirection.ltr,
                                   style: AppText.num(
                                     20,
@@ -247,26 +256,9 @@ class TokenWallet extends StatelessWidget {
                                 ),
                         ),
                       ),
-                      // "+" (buy more) only when there's a balance to add to; while
-                      // play is free it would promise something that isn't there.
-                      if (free)
-                        const SizedBox(width: 10)
-                      else ...[
-                        const SizedBox(width: 10),
-                        Container(
-                          width: 26,
-                          height: 26,
-                          decoration: const BoxDecoration(
-                            color: AppColors.ink,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            LucideIcons600.plus,
-                            size: 15,
-                            color: AppColors.sun,
-                          ),
-                        ),
-                      ],
+                      // No "+" (buy more) until the store sells: it would
+                      // promise something that isn't there.
+                      const SizedBox(width: 10),
                     ],
                   ),
                 ),

@@ -43,9 +43,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       _paperScrolls.putIfAbsent(route, ScrollController.new);
   AppRoute _route = AppRoute.home;
 
-  /// Local balance until the backend exposes accounts and tokens.
-  final int _tokens = 0;
-
   @override
   void dispose() {
     _scroll.dispose();
@@ -95,7 +92,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   };
 
   Widget _page() => switch (_route) {
-    AppRoute.home => HomePage(tokens: _tokens),
+    AppRoute.home => const HomePage(),
     AppRoute.categories => const CategoriesPage(),
     AppRoute.more => const MorePage(),
     AppRoute.shop => const ShopPage(),
@@ -115,7 +112,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   Widget _landscapePage(double bottomInset) => switch (_route) {
     AppRoute.home => Padding(
       padding: EdgeInsets.only(bottom: 14 + bottomInset),
-      child: HomePage(tokens: _tokens),
+      child: const HomePage(),
     ),
     // Other pages sit on a sheet of paper pinned to the poster wall.
     AppRoute.categories => Padding(
@@ -153,7 +150,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     slivers: [
       SliverPersistentHeader(
         floating: true,
-        delegate: ShellHeaderDelegate(tokens: _tokens, vsync: this),
+        delegate: ShellHeaderDelegate(vsync: this),
       ),
       SliverToBoxAdapter(
         child: AnimatedSwitcher(
@@ -221,7 +218,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                             // language (the design's side panel); other
                             // pages get the bar.
                             if (_route != AppRoute.home) ...[
-                              GameHud(route: _route, tokens: _tokens),
+                              GameHud(route: _route),
                               const SizedBox(height: 10),
                             ] else
                               const SizedBox(height: 6),

@@ -74,7 +74,12 @@ class Promo {
 
 /// The lobby's banners, in order. The first marked [Promo.popup] opens the
 /// app. The catalogue's banner shows once the server's categories are in.
-List<Promo> homePromos(LangController lang, CatalogController catalog) {
+/// [paid]: the server spends a token a game, so nothing says play is free.
+List<Promo> homePromos(
+  LangController lang,
+  CatalogController catalog, {
+  bool paid = false,
+}) {
   final shelf = catalog.shelves.firstOrNull;
   final playable = [
     for (final c in shelf?.categories ?? const <Category>[])
@@ -106,21 +111,22 @@ List<Promo> homePromos(LangController lang, CatalogController catalog) {
         posters: playable.take(3).toList(),
         popup: true,
       ),
-    Promo(
-      id: 'free-play',
-      title: lang.t('العبوا ببلاش', 'El3abo bebalash'),
-      body: lang.t(
-        'لحد ما المتجر يفتح، كل الألعاب مجانية ليكم ولصحابكم.',
-        'Le7ad ma el matgar yeftah, kol el al3ab magganeya.',
+    if (!paid)
+      Promo(
+        id: 'free-play',
+        title: lang.t('العبوا ببلاش', 'El3abo bebalash'),
+        body: lang.t(
+          'لحد ما المتجر يفتح، كل الألعاب مجانية ليكم ولصحابكم.',
+          'Le7ad ma el matgar yeftah, kol el al3ab magganeya.',
+        ),
+        cta: lang.t('ابدأ لعبة', 'Ebda2 le3ba'),
+        action: PromoAction.play,
+        // A game night at the ahwa, not a pile of coins: free play is about
+        // friends round a table, and coins said "pay".
+        image: BrandImages.ahwa,
+        // The scene's right side: towels, the backgammon table, a mirror.
+        imageAlignment: const Alignment(0.7, 0),
       ),
-      cta: lang.t('ابدأ لعبة', 'Ebda2 le3ba'),
-      action: PromoAction.play,
-      // A game night at the ahwa, not a pile of coins: free play is about
-      // friends round a table, and coins said "pay".
-      image: BrandImages.ahwa,
-      // The scene's right side: towels, the backgammon table, a mirror.
-      imageAlignment: const Alignment(0.7, 0),
-    ),
     Promo(
       id: 'how-to',
       title: lang.t('أول مرة تلعبوا؟', 'Awel marra tel3abo?'),

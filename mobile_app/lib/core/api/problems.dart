@@ -199,9 +199,10 @@ const _byCode = <String, (String, String)>{
     'اللاعبين اتغيروا. راجع الفئات.',
     'El la3eebeen etghayaro. Rage3 el fe2at.',
   ),
+  // The room stays open: with a token it starts from the same lobby.
   'INSUFFICIENT_TOKENS': (
-    'مش قادرين نبدأ اللعبة دلوقتي. كلم فريق صحصح.',
-    'Mesh 2adreen nebda2 el le3ba delwa2ty. Kallem fare2 Sa7Sa7.',
+    'كل لعبة بتاخد توكن واحد، ورصيدك صفر. الغرفة مفتوحة، وتقدر تبدأ أول ما يبقى معاك توكن.',
+    'Kol le3ba btakhod token wa7ed, w rasidak sefr. El oda maftoo7a, w te2dar tebda2 awel ma yeb2a ma3ak token.',
   ),
   // versions and conflicts
   'STALE_ROOM_VERSION': (

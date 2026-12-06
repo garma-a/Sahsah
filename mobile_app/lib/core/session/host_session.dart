@@ -61,6 +61,9 @@ class HostSession extends ChangeNotifier {
   /// The server signs in by phone (WhatsApp code) rather than passcode.
   bool phoneMode = false;
 
+  /// The signed-in account's tokens (phone mode); null until known.
+  int? tokens;
+
   /// The site's public settings (the team's accounts); null until loaded
   /// or while offline.
   SiteSettings? site;
@@ -95,6 +98,21 @@ class HostSession extends ChangeNotifier {
       signOut();
     } else {
       notifyListeners();
+      await refreshTokens();
+    }
+  }
+
+  /// Asks the server for the balance. Offline keeps the last one.
+  Future<void> refreshTokens() async {
+    if (!phoneMode || !signedIn) return;
+    await renewIfDue();
+    final auth = this.auth;
+    if (auth == null) return;
+    try {
+      tokens = (await _api.me(auth)).tokenBalance;
+      notifyListeners();
+    } on ApiError {
+      return;
     }
   }
 
@@ -151,6 +169,7 @@ class HostSession extends ChangeNotifier {
     );
     _refreshToken = tokens.refreshToken;
     _phone = account.phone;
+    this.tokens = account.tokenBalance;
     _keys.clear();
     _save(
       PreviewSession(
@@ -210,6 +229,7 @@ class HostSession extends ChangeNotifier {
     _session = null;
     _refreshToken = null;
     _phone = null;
+    tokens = null;
     _prefs?.remove(storageKey);
     notifyListeners();
   }

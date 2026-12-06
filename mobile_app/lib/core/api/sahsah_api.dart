@@ -289,6 +289,12 @@ class SahsahApi {
     SignInOutcome.fromJson,
   );
 
+  /// The signed-in account, with its token balance.
+  Future<SignedInAccount> me(AccountAuth auth) async => _read(
+    await _request('GET', '/v1/me', auth: auth),
+    SignedInAccount.fromJson,
+  );
+
   /// Trades the server's custom token for Firebase tokens (Firebase's REST
   /// `signInWithCustomToken`; [apiKey] is the project's public web key).
   Future<FirebaseTokens> firebaseSignIn(
