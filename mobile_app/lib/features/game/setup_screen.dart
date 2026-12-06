@@ -90,9 +90,12 @@ class _SetupScreenState extends State<SetupScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final lang = context.lang;
-    // Default names in the current language, only while untouched.
+    // Default names in the current language, only while untouched. A
+    // signed-in host leads the first team under their own name.
+    final session = context.game.session;
+    final host = session.signedIn ? session.displayName?.trim() : null;
     final defaults = [
-      lang.t('الفراعنة', 'El Fara3na'),
+      host == null || host.isEmpty ? lang.t('الفراعنة', 'El Fara3na') : host,
       lang.t('الجدعان', 'El Ged3an'),
     ];
     for (var i = 0; i < 2; i++) {
