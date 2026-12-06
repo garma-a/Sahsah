@@ -7,6 +7,7 @@ import '../../../core/i18n/lang.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/backdrops.dart';
 import '../../../core/ui/brand_background.dart';
+import '../../shell/app_route.dart';
 import '../../shell/ticker.dart';
 import '../../../core/ui/game_button.dart';
 import '../../../core/ui/pressable.dart';
@@ -433,6 +434,7 @@ class _ProblemNotesState extends State<_ProblemNotes> {
     // Not enough tokens is its own case: a coin on dark red, framed in
     // the coin's yellow, and long enough to read.
     final broke = problem.code == 'INSUFFICIENT_TOKENS';
+    final lang = context.lang;
     final text = Text(
       problem.message(context.lang),
       style: AppText.sans(
@@ -446,7 +448,7 @@ class _ProblemNotesState extends State<_ProblemNotes> {
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          width: 460,
+          width: broke ? 560 : 460,
           duration: Duration(seconds: broke ? 8 : 4),
           backgroundColor: broke ? AppColors.darkRed : AppColors.ui,
           shape: broke
@@ -456,25 +458,72 @@ class _ProblemNotesState extends State<_ProblemNotes> {
                 )
               : null,
           content: broke
-              ? Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.sun,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.ink, width: 2),
-                      ),
-                      child: const Icon(
-                        LucideIcons600.coins,
-                        size: 18,
-                        color: AppColors.ink,
-                      ),
+              // The whole note is the way to the token shop: the room stays
+              // open behind it ("ارجع للغرفة" on home).
+              ? Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    key: const ValueKey('low-balance-to-shop'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                      shellRequest.value = AppRoute.shop;
+                    },
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.sun,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.ink, width: 2),
+                          ),
+                          child: const Icon(
+                            LucideIcons600.coins,
+                            size: 18,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: text),
+                        const SizedBox(width: 12),
+                        // Says it can be pressed, and where it goes.
+                        Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.sun,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AppColors.ink, width: 2),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                lang.t('التوكنز', 'El tokens'),
+                                style: AppText.sans(
+                                  14,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.ink,
+                                  height: 1,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                lang.ar
+                                    ? LucideIcons600.chevronLeft
+                                    : LucideIcons600.chevronRight,
+                                size: 16,
+                                color: AppColors.ink,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(child: text),
-                  ],
+                  ),
                 )
               : text,
         ),

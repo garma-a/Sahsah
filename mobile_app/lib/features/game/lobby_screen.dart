@@ -20,7 +20,6 @@ import '../../core/ui/surfaces.dart';
 import '../../data/catalog.dart';
 import '../home/home_page.dart' show showHowToPlay;
 import '../home/promo_banner.dart' show BulbFrame;
-import '../shell/header.dart' show LangToggle;
 import 'board_screen.dart';
 import 'game_controller.dart';
 import 'ui/game_ui.dart';
@@ -330,8 +329,6 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            const LangToggle(),
           ],
         ),
         const SizedBox(height: 10),
