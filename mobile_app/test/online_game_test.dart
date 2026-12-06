@@ -123,6 +123,28 @@ void main() {
     expect(find.text('ابدأ اللعبة'), findsOneWidget);
   });
 
+  testWidgets('coming back to the app reloads the room', (tester) async {
+    final (server, _) = await pump(tester);
+    await toTeams(tester);
+    await press(tester, 'افتح الغرفة');
+    final before = server.roomReads;
+
+    // Away and back, through the states a phone really passes.
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(tester);
+
+    expect(server.roomReads, greaterThan(before));
+  });
+
   testWidgets('charades shows a real code for the actor', (tester) async {
     final semantics = tester.ensureSemantics();
     final (server, game) = await pump(tester);
