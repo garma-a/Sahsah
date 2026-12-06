@@ -157,10 +157,17 @@ void main() {
     await tapText(tester, 'إظهار الإجابة');
     expect(find.text('الإجابة الصحيحة'), findsOneWidget);
     expect(find.text('إجابة 5 في نوستالجيا التسعينات'), findsOneWidget);
-    // The award bar: pick the team, then confirm.
+    // The award bar: until a team is picked, confirm says what's missing
+    // and does nothing.
+    expect(find.text('اختار مين كسب'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('award-confirm')));
+    await settle(tester);
+    expect(game.game!.results, isEmpty);
+    // Then pick the team, and confirm.
     await tester.tap(find.byKey(const ValueKey('award-team-0')));
     await settle(tester);
     expect(game.game!.results, isEmpty);
+    expect(find.text('اختار مين كسب'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('award-confirm')));
     await settle(tester);
 
@@ -200,6 +207,10 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('unpick')));
     await settle(tester);
+
+    // The board's two host controls say what they do in words.
+    expect(find.text('خروج'), findsOneWidget);
+    expect(find.text('أنهي اللعبة'), findsOneWidget);
 
     // Leaving keeps the game saved, and home offers to continue it.
     await tester.tap(find.bySemanticsLabel('خروج'));
