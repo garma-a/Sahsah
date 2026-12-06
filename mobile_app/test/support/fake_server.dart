@@ -223,12 +223,17 @@ class FakeServer {
 
   FakeRoom? get room => _rooms.values.where((r) => !r.closed).lastOrNull;
 
-  /// A controller over this server, signed in unless [signedIn] is false.
-  Future<GameController> game({bool signedIn = true}) async {
+  /// A controller over this server, signed in as [hostName] unless
+  /// [signedIn] is false. The host's name leads the first team, so by
+  /// default it's the first team's usual name.
+  Future<GameController> game({
+    bool signedIn = true,
+    String hostName = 'الفراعنة',
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final session = HostSession(api, prefs);
     if (signedIn && !session.signedIn) {
-      await session.signIn(passcode: fakePasscode, displayName: 'المضيف');
+      await session.signIn(passcode: fakePasscode, displayName: hostName);
     }
     return GameController(
       api: api,

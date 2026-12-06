@@ -17,6 +17,29 @@ import 'support/fake_server.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('a signed-in host leads the first team by name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(892 * 3, 412 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: await server.game(hostName: 'منى'),
+        sound: SoundController(backend: FakeSound()),
+      ),
+    );
+    await settle(tester);
+    await press(tester, RegExp(r'^العب. '));
+    await pickBoard(tester);
+    await press(tester, 'التالي');
+    expect(find.widgetWithText(TextField, 'منى'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'الجدعان'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('no tokens: the start is refused in the low-balance colours, '
       'and the room stays open', (tester) async {
     final semantics = tester.ensureSemantics();
