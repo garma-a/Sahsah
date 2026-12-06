@@ -1039,9 +1039,9 @@ class _TeamsStep extends StatelessWidget {
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, box) {
-                              // Three by two: a small cover and the name in
-                              // real text, readable where a tiny poster's
-                              // painted title is not.
+                              // Three by two: just the names, in real text.
+                              // Small covers left each name a third of the
+                              // room, and long ones were cut off.
                               const gap = 6.0;
                               final h = (box.maxHeight - gap) / 2;
                               Widget pick(int i) {
@@ -1049,49 +1049,20 @@ class _TeamsStep extends StatelessWidget {
                                 return Semantics(
                                   label: c.name,
                                   child: ExcludeSemantics(
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: h * 0.8,
-                                          height: h,
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                            border: Border.all(
-                                              color: coverBorders[toneOf(i)],
-                                              width: 2,
-                                            ),
-                                          ),
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                            child: CategoryCover(
-                                              image: coverOf(c),
-                                              name: c.name,
-                                              tone: i,
-                                              showName: false,
-                                            ),
-                                          ),
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: Text(
+                                        c.name,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.sans(
+                                          13,
+                                          weight: FontWeight.w800,
+                                          color: AppColors.ink,
+                                          height: 1.15,
                                         ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: ClipRect(
-                                            child: Text(
-                                              c.name,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppText.sans(
-                                                13,
-                                                weight: FontWeight.w800,
-                                                color: AppColors.ink,
-                                                height: 1.15,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 );

@@ -124,6 +124,36 @@ void main() {
     });
   }
 
+  for (final (name, size, text) in [
+    ('phone', const Size(892, 412), 1.0),
+    ('small phone at 150%', const Size(740, 360), 1.5),
+  ]) {
+    testWidgets('the teams step gives each picked name its whole slot: $name', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, size, text);
+      await press(tester, RegExp(r'^العب. '));
+      await pickBoard(tester);
+      await press(tester, 'التالي');
+      expect(find.text('سمّوا الفريقين'), findsOneWidget);
+
+      // Each slot is all name: no cover takes a part of its width.
+      for (final category in fakeBoardNames) {
+        final slot = find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == category,
+        );
+        final name = find.descendant(of: slot, matching: find.text(category));
+        expect(
+          tester.getSize(name).width,
+          closeTo(tester.getSize(slot).width, 0.5),
+          reason: category,
+        );
+      }
+      semantics.dispose();
+    });
+  }
+
   testWidgets('a tablet shows the phone game scaled up', (tester) async {
     await pump(tester, const Size(1280, 800), 1);
     final scale = TabletScale.scaleFor(const Size(1280, 800));
