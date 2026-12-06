@@ -17,7 +17,6 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/backdrops.dart';
 import '../../core/ui/scan_code.dart';
 import '../../core/ui/surfaces.dart';
-import '../shell/header.dart' show LangToggle;
 import 'board_screen.dart' show TeamScore;
 import 'game_controller.dart';
 import 'model/question.dart';
@@ -444,8 +443,8 @@ class _HeaderData extends InheritedWidget {
       old.category != category || old.points != points || old.onBack != onBack;
 }
 
-/// The card's header: back, the category's yellow tag, what the question
-/// is worth and the language. Beside a picture it tops the question's
+/// The card's header: back, the category's yellow tag and what the
+/// question is worth. No language button mid-game, as on the board. Beside a picture it tops the question's
 /// side only, so the picture can take the card's full height.
 class _Header extends StatelessWidget {
   const _Header();
@@ -516,7 +515,6 @@ class _Header extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          const LangToggle(),
         ],
       ),
     );
