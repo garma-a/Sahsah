@@ -116,7 +116,6 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
     if (lobby == null) {
       return GameScaffold(
         backdrop: Backdrop.lobby,
-        ticker: true,
         child: _Waiting(gone: !game.hasRoom),
       );
     }
@@ -361,7 +360,6 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
     final pad = MediaQuery.paddingOf(context);
     return GameScaffold(
       backdrop: Backdrop.lobby,
-      ticker: true,
       child: Padding(
         padding: EdgeInsets.fromLTRB(16 + pad.left, 12, 16 + pad.right, 12),
         child: Row(

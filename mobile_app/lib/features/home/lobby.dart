@@ -340,6 +340,7 @@ class _Stage extends StatelessWidget {
             context.lang,
             context.catalog,
             paid: context.game.session.phoneMode,
+            returning: context.game.hasPlayed,
           ),
           onAction: (promo) => runPromo(context, promo),
         ),
@@ -361,16 +362,11 @@ class _FactsStrip extends StatelessWidget {
         for (final c in shelf.categories)
           if (c.playable) c,
     ].length;
+    // Plain words in one ink: framed in colour, they looked like buttons.
     final facts = [
-      (lang.t('فريقين', 'Fare2een'), AppColors.cyan),
-      (
-        lang.t('${lang.toAr(boardCategories)} فئات', '$boardCategories fe2at'),
-        AppColors.sun,
-      ),
-      (
-        lang.t('${lang.toAr(boardQuestions)} سؤال', '$boardQuestions so2al'),
-        AppColors.green,
-      ),
+      lang.t('فريقين', 'Fare2een'),
+      lang.t('${lang.toAr(boardCategories)} فئات', '$boardCategories fe2at'),
+      lang.t('${lang.toAr(boardQuestions)} سؤال', '$boardQuestions so2al'),
     ];
     return _WhitePanel(
       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -382,7 +378,7 @@ class _FactsStrip extends StatelessWidget {
             Text(
               categoryCount(lang, playable),
               maxLines: 1,
-              style: AppText.display(20, color: AppColors.press, height: 1.2),
+              style: AppText.display(20, color: AppColors.ink, height: 1.2),
             ),
             const SizedBox(width: 10),
           ],
@@ -399,26 +395,24 @@ class _FactsStrip extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      for (final (i, (label, edge)) in facts.indexed) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: edge, width: 2),
-                          ),
-                          child: Text(
-                            label,
-                            maxLines: 1,
+                      for (final (i, label) in facts.indexed) ...[
+                        if (i > 0)
+                          Text(
+                            '  ·  ',
                             style: AppText.sans(
                               14,
                               weight: FontWeight.w800,
-                              color: AppColors.ink,
-                              height: 1.3,
+                              color: AppColors.inkMuted,
                             ),
+                          ),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          style: AppText.sans(
+                            14,
+                            weight: FontWeight.w800,
+                            color: AppColors.ink,
+                            height: 1.3,
                           ),
                         ),
                       ],

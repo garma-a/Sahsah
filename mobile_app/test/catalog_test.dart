@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sahsah_mobile/core/api/sahsah_api.dart';
+import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/data/catalog.dart';
+import 'package:sahsah_mobile/data/promos.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_api.dart';
@@ -16,6 +18,16 @@ SahsahApi offlineApi() => SahsahApi(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('a host who has played no longer gets the first-timer promo', () {
+    final lang = LangController(Lang.ar);
+    final catalog = CatalogController(fakeApi());
+    ids({bool returning = false}) => [
+      for (final p in homePromos(lang, catalog, returning: returning)) p.id,
+    ];
+    expect(ids(), contains('how-to'));
+    expect(ids(returning: true), isNot(contains('how-to')));
+  });
 
   test('groups the server catalogue by section, unsectioned last', () async {
     final catalog = CatalogController(fakeApi());

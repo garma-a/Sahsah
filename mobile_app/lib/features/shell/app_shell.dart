@@ -212,10 +212,13 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // The design's news strip, edge to edge.
+                    // The design's news strip, edge to edge, on home only:
+                    // elsewhere it would repeat what the page already says.
                     Padding(
                       padding: EdgeInsets.only(top: padding.top),
-                      child: const NewsTicker(),
+                      child: _route == AppRoute.home
+                          ? const NewsTicker()
+                          : null,
                     ),
                     Expanded(
                       child: Padding(

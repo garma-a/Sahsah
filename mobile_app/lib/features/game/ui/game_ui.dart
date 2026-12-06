@@ -8,7 +8,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/backdrops.dart';
 import '../../../core/ui/brand_background.dart';
 import '../../shell/app_route.dart';
-import '../../shell/ticker.dart';
 import '../../../core/ui/game_button.dart';
 import '../../../core/ui/pressable.dart';
 import '../game_controller.dart';
@@ -29,7 +28,6 @@ class GameScaffold extends StatelessWidget {
     this.bottom,
     this.tv = false,
     this.backdrop,
-    this.ticker = false,
   });
 
   final Widget child;
@@ -37,9 +35,6 @@ class GameScaffold extends StatelessWidget {
   /// The screen's sketched scene; a cream one also turns the default text
   /// navy.
   final Backdrop? backdrop;
-
-  /// The design's news strip across the top (setup, as on the menus).
-  final bool ticker;
 
   /// Stage [child] on the retro TV.
   final bool tv;
@@ -55,7 +50,6 @@ class GameScaffold extends StatelessWidget {
   Widget _frame(BuildContext context) {
     final cream = backdrop?.cream ?? false;
     Widget body = SafeArea(
-      top: !ticker,
       bottom: bottom == null,
       child: tv
           ? Padding(
@@ -84,13 +78,6 @@ class GameScaffold extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (ticker)
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: MediaQuery.paddingOf(context).top,
-                  ),
-                  child: const NewsTicker(),
-                ),
               Expanded(child: body),
               // The bar's background runs edge to edge; its content stays
               // clear of camera cutouts and the system bar.

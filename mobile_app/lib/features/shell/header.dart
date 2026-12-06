@@ -172,30 +172,35 @@ class TokenWallet extends StatelessWidget {
       // A 48px target around the 44px badge.
       child: SizedBox(
         height: 48,
-        width: compact ? 48 : null,
+        width: compact && count == null ? 48 : null,
         child: Center(
-          widthFactor: compact ? null : 1,
+          widthFactor: compact && count == null ? null : 1,
           child: compact
               ? Container(
-                  width: 44,
+                  width: count == null ? 44 : null,
                   height: 44,
+                  padding: count == null
+                      ? null
+                      : const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
                     color: AppColors.sun,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(999),
                     border: Border.all(color: AppColors.ink, width: 3),
                   ),
                   child: Center(
+                    widthFactor: count == null ? null : 1,
                     child: count == null
                         ? const Icon(
                             LucideIcons600.coins,
                             size: 20,
                             color: AppColors.ink,
                           )
+                        // The balance with its word: a bare "١٠٠" said
+                        // nothing about what it counts.
                         : Text(
-                            count,
-                            textDirection: TextDirection.ltr,
+                            lang.t('$count توكن', '$count tokens'),
                             style: AppText.sans(
-                              18,
+                              16,
                               weight: FontWeight.w800,
                               color: AppColors.ink,
                               height: 1,
