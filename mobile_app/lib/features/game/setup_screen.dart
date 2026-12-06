@@ -635,16 +635,25 @@ class _PicksPanel extends StatelessWidget {
                       style: AppText.display(17, height: 1.2, color: cream),
                     ),
                   ),
-                  Text(
-                    // A lone Arabic zero is a dot, so it's said in words.
-                    n == 0 && lang.ar
-                        ? 'صفر/${lang.toAr(boardCategories)}'
-                        : '${lang.toAr(n)}/${lang.toAr(boardCategories)}',
-                    textDirection: TextDirection.ltr,
-                    style: AppText.sans(
-                      15,
-                      weight: FontWeight.w800,
-                      color: AppColors.sun,
+                  // Shrinks rather than pushing the shuffle off a small phone.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        // Nothing picked yet says what to do, not "zero of six".
+                        n == 0
+                            ? lang.t(
+                                'اختاروا ${lang.toAr(boardCategories)}',
+                                'Ekhtaro $boardCategories',
+                              )
+                            : '${lang.toAr(n)}/${lang.toAr(boardCategories)}',
+                        textDirection: n == 0 ? null : TextDirection.ltr,
+                        style: AppText.sans(
+                          15,
+                          weight: FontWeight.w800,
+                          color: AppColors.sun,
+                        ),
+                      ),
                     ),
                   ),
                   Pressable(

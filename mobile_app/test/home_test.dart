@@ -107,7 +107,7 @@ void main() {
     expect(find.text('يلا نلعب؟'), findsNothing);
 
     await tapText(tester, 'الفئات');
-    expect(find.text('٨ فئات · اختاروا ٦ للوحة'), findsOneWidget);
+    expect(find.text('٧ فئات · اختاروا ٦ للوحة'), findsOneWidget);
     expect(find.text('كلاسيكيات'), findsOneWidget);
 
     await tapText(tester, 'الرئيسية');

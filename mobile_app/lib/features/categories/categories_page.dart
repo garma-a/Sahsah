@@ -25,6 +25,7 @@ class CategoriesPage extends StatelessWidget {
       return const CatalogStatusView();
     }
     if (size.width > size.height) return const _Shelf();
+    final playable = catalog.categories.where((c) => c.playable).length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
@@ -37,8 +38,8 @@ class CategoriesPage extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             lang.t(
-              '${categoryCount(lang, catalog.categories.length)} · اختاروا ${lang.toAr(boardCategories)} للوحة',
-              '${categoryCount(lang, catalog.categories.length)} · ekhtaro $boardCategories lel lo7a',
+              '${categoryCount(lang, playable)} · اختاروا ${lang.toAr(boardCategories)} للوحة',
+              '${categoryCount(lang, playable)} · ekhtaro $boardCategories lel lo7a',
             ),
             style: AppText.sans(14, color: context.mutedText),
           ),
@@ -134,7 +135,9 @@ class _ShelfState extends State<_Shelf> {
               final s = shelves[i];
               return _SectionTab(
                 label: s.title(lang),
-                count: s.categories.length,
+                // What can be played, like home and the strip; coming-soon
+                // posters carry their own label.
+                count: s.categories.where((c) => c.playable).length,
                 selected: s == section,
                 onTap: () => _select(i),
               );
