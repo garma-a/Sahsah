@@ -12,7 +12,6 @@ import '../../core/ui/game_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../../data/catalog.dart';
-import '../shell/header.dart' show LangToggle;
 import 'game_controller.dart';
 import 'model/question.dart';
 import 'lobby_screen.dart';
@@ -316,8 +315,6 @@ class _BoardTop extends StatelessWidget {
             child: Align(child: TurnChip(game: game)),
           ),
           const SizedBox(width: 10),
-          const LangToggle(),
-          const SizedBox(width: 6),
           RoundIconButton(
             icon: LucideIcons.flag,
             label: lang.t('أنهي اللعبة', 'Anhy el le3ba'),
@@ -661,24 +658,45 @@ class _TeamScoreState extends State<TeamScore>
               PositionedDirectional(
                 top: -12,
                 end: 14,
-                child: ExcludeSemantics(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 2,
+                // Pops in, tilted like the design's tag, each time the turn
+                // passes to this team (keyed by turn: a new turn replays it).
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey('turn-${game.resolvedCount}'),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: motionFor(
+                    context,
+                    const Duration(milliseconds: 420),
+                  ),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, child) => Opacity(
+                    opacity: v.clamp(0, 1),
+                    child: Transform.rotate(
+                      angle: -0.06 * v,
+                      child: Transform.scale(
+                        scale: 0.6 + 0.4 * v,
+                        child: child,
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.press,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: AppColors.ink, width: 3),
-                    ),
-                    child: Text(
-                      lang.t('دوركم', 'Dorkom'),
-                      style: AppText.sans(
-                        13,
-                        weight: FontWeight.w800,
-                        color: Colors.white,
-                        height: 1.2,
+                  ),
+                  child: ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.press,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.ink, width: 3),
+                      ),
+                      child: Text(
+                        lang.t('دوركم', 'Dorkom'),
+                        style: AppText.sans(
+                          13,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                          height: 1.2,
+                        ),
                       ),
                     ),
                   ),
