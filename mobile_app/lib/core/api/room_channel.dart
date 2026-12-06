@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'game_wire.dart';
+import 'problems.dart';
 import 'wire.dart';
 
 /// One live socket to the server.
@@ -54,7 +55,7 @@ enum ChannelStatus {
   /// The room was closed or expired.
   closed,
 
-  /// The server refused this phone's proof.
+  /// The server refused this phone ([RoomChannel.problem] says why).
   failed,
 }
 
@@ -133,6 +134,9 @@ class RoomChannel {
   final _random = math.Random();
 
   ChannelStatus get status => _status;
+
+  /// The problem code the server stopped this channel with, if any.
+  String? problem;
 
   void start() {
     _stopped = false;
@@ -225,9 +229,10 @@ class RoomChannel {
   Future<void> _drop() async {
     final socket = _socket;
     _socket = null;
-    await _subscription?.cancel();
+    final subscription = _subscription;
     _subscription = null;
-    await socket?.close();
+    // Close first: the cancel can wait on the very frame being handled.
+    await Future.wait([?socket?.close(), ?subscription?.cancel()]);
   }
 
   void _stopWith(ChannelStatus status) {
@@ -242,21 +247,15 @@ class RoomChannel {
     final data = (frame['data'] as Map<String, dynamic>?) ?? const {};
     if (event == 'protocol_error') {
       // Read before the stream check: a refused sign-in has no stream.
-      switch (data['code']) {
-        case 'ROOM_CLOSED' || 'ROOM_EXPIRED' || 'GAME_EXPIRED':
-          _stopWith(ChannelStatus.closed);
-        case 'MEMBERSHIP_REVOKED' || 'PARTICIPATION_ENDED':
-          _stopWith(ChannelStatus.revoked);
-        case 'CONTROLLER_FENCED' || 'FRESH_CONTROL_SECRET_REQUIRED':
-          _stopWith(ChannelStatus.controlLost);
-        case 'UNAUTHENTICATED' ||
-            'INVALID_PROOF' ||
-            'CREDENTIAL_EXPIRED' ||
-            'NOT_FOUND':
-          _stopWith(ChannelStatus.failed);
-        default:
-          break; // Capacity, busy, timeouts: the reconnect retries.
-      }
+      final code = '${data['code']}';
+      if (isTemporaryProblem(code)) return; // The reconnect retries.
+      problem = code;
+      _stopWith(switch (roomOutcome(code)) {
+        RoomOutcome.gone => ChannelStatus.closed,
+        RoomOutcome.removed => ChannelStatus.revoked,
+        RoomOutcome.controlLost => ChannelStatus.controlLost,
+        RoomOutcome.signInAgain || RoomOutcome.show => ChannelStatus.failed,
+      });
       return;
     }
     if (event == 'authenticated') {

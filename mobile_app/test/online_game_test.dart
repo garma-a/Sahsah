@@ -86,6 +86,43 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a refused sign-in keeps the room and brings it back', (
+    tester,
+  ) async {
+    final (server, game) = await pump(tester);
+    await toTeams(tester);
+    await press(tester, 'افتح الغرفة');
+    expect(server.openSockets, 1);
+
+    // The sign-in runs out on the server and the socket drops. The
+    // reconnect is refused, renewing can't fix a passcode sign-in, so the
+    // host is asked to sign in again, and the room is kept.
+    server.expireHost();
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(
+      find.text('تسجيل دخولك خلص. سجّل دخولك تاني والغرفة هترجع زي ما هي.'),
+      findsOneWidget,
+    );
+    expect(game.hasRoom, isTrue);
+    expect(server.openSockets, 0);
+
+    // The note opens sign-in; once in, the room reloads and goes live.
+    await tester.tap(find.byKey(const ValueKey('sign-in-again')));
+    await settle(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('sign-in-passcode')),
+      fakePasscode,
+    );
+    await tester.enterText(find.byKey(const ValueKey('sign-in-name')), 'سارة');
+    await tester.tap(find.text('يلا'));
+    await settle(tester);
+
+    expect(game.hasRoom, isTrue);
+    expect(server.openSockets, 1);
+    expect(find.text('ابدأ اللعبة'), findsOneWidget);
+  });
+
   testWidgets('coming back to the app reloads the room', (tester) async {
     final (server, _) = await pump(tester);
     await toTeams(tester);
