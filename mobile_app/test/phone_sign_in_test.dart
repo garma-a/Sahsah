@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:sahsah_mobile/core/api/sahsah_api.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/session/host_session.dart';
+import 'package:sahsah_mobile/app.dart';
+import 'package:sahsah_mobile/features/game/game_controller.dart';
 import 'package:sahsah_mobile/features/game/sign_in_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -258,6 +260,30 @@ void main() {
       expect(s.signedIn, isFalse);
     },
   );
+
+  testWidgets('signed in, the home menu opens the account by name', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(892 * 3, 412 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = session();
+    await tester.runAsync(() => signIn(s));
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: GameController(api: server.api, session: s, prefs: prefs),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final row = find.byKey(const ValueKey('home-menu-account'));
+    expect(
+      find.descendant(of: row, matching: find.text('منى')),
+      findsOneWidget,
+    );
+    expect(find.text('حسابي'), findsNothing);
+  });
 
   testWidgets('the sheet: number, then the WhatsApp code, then signed in', (
     tester,
