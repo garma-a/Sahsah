@@ -43,7 +43,7 @@ int toneFor(String id) {
 
 /// A category cover as a film still from a lavish 1960s Technicolor
 /// picture, after the website: the photograph fills the frame, darkened at
-/// the foot, where the name is hand-lettered in Rakkas, with a vignette,
+/// the foot, where the name is lettered in Lalezar, with a vignette,
 /// grain and a warm cast. (The website's "صحصح تقدّم" billing line is left
 /// out.)
 ///
@@ -90,7 +90,7 @@ class CategoryCover extends StatelessWidget {
         final compact = width < compactWidth;
         final accent = coverAccents[toneOf(tone)];
         final length = name.characters.length;
-        // A little larger than the website's 17/14/11.5: Rakkas runs small,
+        // A little larger than the website's 17/14/11.5: the poster face runs small,
         // and a phone's posters are narrow.
         final size = unit * (length <= 8 ? 20 : (length <= 13 ? 17 : 14));
 
