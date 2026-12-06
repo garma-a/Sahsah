@@ -29,18 +29,33 @@ class MorePage extends StatelessWidget {
       style: AppText.display(34, height: 1.1),
     );
     final settings = <Widget>[
-      _Group(
-        children: [
-          _Row(
-            icon: LucideIcons.userRound,
-            title: lang.t('سجّل دخولك', 'Sagel dokhoolak'),
-            subtitle: lang.t(
-              'برقم الواتساب عشان توكنزك وتقدمك يتحفظوا',
-              'B raqam el WhatsApp 3ashan tokenzak w ta2adomak yet7efzo',
-            ),
-            onTap: () => nav.go(AppRoute.account),
-          ),
-        ],
+      // Signed in: the row is the account, not an invitation to sign in.
+      ListenableBuilder(
+        listenable: context.game.session,
+        builder: (context, _) {
+          final session = context.game.session;
+          final signedIn = session.phoneMode && session.signedIn;
+          return _Group(
+            children: [
+              _Row(
+                icon: LucideIcons.userRound,
+                title: signedIn
+                    ? session.displayName ?? lang.t('حسابي', '7esaby')
+                    : lang.t('سجّل دخولك', 'Sagel dokhoolak'),
+                subtitle: signedIn
+                    ? lang.t(
+                        'حسابك وألعابك المحفوظة',
+                        '7esabak w al3abak el ma7fooza',
+                      )
+                    : lang.t(
+                        'برقم الواتساب عشان توكنزك وتقدمك يتحفظوا',
+                        'B raqam el WhatsApp 3ashan tokenzak w ta2adomak yet7efzo',
+                      ),
+                onTap: () => nav.go(AppRoute.account),
+              ),
+            ],
+          );
+        },
       ),
       _GroupTitle(lang.t('الإعدادات', 'El E3dadat')),
       _Group(

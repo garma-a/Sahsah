@@ -12,6 +12,8 @@ import 'package:sahsah_mobile/features/game/game_controller.dart';
 import 'package:sahsah_mobile/features/game/sign_in_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'home_test.dart' show openMoreFromHome;
+
 http.Response json(Object body, [int status = 200]) => http.Response.bytes(
   utf8.encode(jsonEncode(body)),
   status,
@@ -286,6 +288,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('حسابي'), findsNothing);
+
+    // More shows the account too, not an invitation to sign in.
+    await openMoreFromHome(tester);
+    expect(find.text('سجّل دخولك'), findsNothing);
+    expect(find.text('منى'), findsOneWidget);
   });
 
   testWidgets('the sheet: number, then the WhatsApp code, then signed in', (
