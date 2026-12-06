@@ -207,12 +207,13 @@ abstract final class AppText {
     leadingDistribution: TextLeadingDistribution.even,
   );
 
+  /// Titles and headings: Cairo Black, the text face, so titles, questions
+  /// and instructions read in one clear face (the Dec 5 notes).
   static TextStyle display(double size, {Color? color, double? height}) =>
       TextStyle(
-        fontFamily: AppFonts.display,
-        fontFamilyFallback: AppFonts.displayFallback,
+        fontFamily: AppFonts.sans,
         fontSize: size,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w900,
         color: color,
         height: height ?? _tailwindHeight(size),
         leadingDistribution: TextLeadingDistribution.even,
