@@ -24,6 +24,10 @@ void main() {
         expect(words, isNot(contains(promise)), reason: lang.lang.name);
       }
       expect(words, contains(lang.ar ? 'ببلاش' : 'bebalash'));
+      // A server that spends a token a game: no "free".
+      final paid = tickerMessages(lang, catalog, paid: true).join(' ');
+      expect(paid.toLowerCase(), isNot(contains('bebalash')));
+      expect(paid, isNot(contains('ببلاش')));
     }
   });
 

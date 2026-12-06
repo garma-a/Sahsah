@@ -257,17 +257,22 @@ class SignedInAccount {
     required this.accountId,
     required this.displayName,
     required this.phone,
+    this.tokenBalance,
   });
 
   factory SignedInAccount.fromJson(Json j) => SignedInAccount(
     accountId: j['accountId'] as String,
     displayName: j['displayName'] as String,
     phone: j['phone'] as String,
+    tokenBalance: j['tokenBalance'] as int?,
   );
 
   final String accountId;
   final String displayName;
   final String phone;
+
+  /// Tokens the account holds now; starting a game spends one.
+  final int? tokenBalance;
 }
 
 /// A checked code: signed in ([customToken] and [account]), or a new number

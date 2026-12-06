@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../core/i18n/lang.dart';
+import '../game/game_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/game_button.dart';
 import '../../core/ui/pressable.dart';
@@ -42,8 +43,12 @@ class _ShopPageState extends State<ShopPage> {
       icon: LucideIcons600.coins,
       title: lang.t('الشراء جاي قريب', 'El shera2 gay 2orayeb'),
       message: lang.t(
-        'الشراء من جوه التطبيق عن طريق $store جاي في المرحلة الجاية. لحد ما المتجر يفتح، اللعب مجاني.',
-        'El shera2 men gowa el app 3an tari2 $store gay fel mar7ala el gaya. Le7ad ma el matgar yefta7, el le3b magany.',
+        context.game.session.phoneMode
+            ? 'الشراء من جوه التطبيق عن طريق $store جاي في المرحلة الجاية.'
+            : 'الشراء من جوه التطبيق عن طريق $store جاي في المرحلة الجاية. لحد ما المتجر يفتح، اللعب مجاني.',
+        context.game.session.phoneMode
+            ? 'El shera2 men gowa el app 3an tari2 $store gay fel mar7ala el gaya.'
+            : 'El shera2 men gowa el app 3an tari2 $store gay fel mar7ala el gaya. Le7ad ma el matgar yefta7, el le3b magany.',
       ),
       actionLabel: lang.t('العب دلوقتي', 'El3ab delwa2ty'),
       onAction: () {
@@ -172,6 +177,10 @@ class _ShopPageState extends State<ShopPage> {
       ),
     );
 
+    // A phone server spends a token a game: show the balance, not "free".
+    final session = context.game.session;
+    final paid = session.phoneMode;
+    final balance = session.tokens;
     final free = DesignPanel(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -179,11 +188,24 @@ class _ShopPageState extends State<ShopPage> {
         children: [
           Row(
             children: [
-              const Icon(LucideIcons600.partyPopper, size: 20),
+              Icon(
+                paid ? LucideIcons600.coins : LucideIcons600.partyPopper,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  lang.t('اللعب مجاني دلوقتي', 'El le3b magany delwa2ty'),
+                  !paid
+                      ? lang.t('اللعب مجاني دلوقتي', 'El le3b magany delwa2ty')
+                      : balance == null
+                      ? lang.t(
+                          'كل لعبة بتحتاج توكن',
+                          'Kol le3ba bete7tag token',
+                        )
+                      : lang.t(
+                          'رصيدك ${balance == 0 ? 'صفر' : lang.toAr(balance)} توكن',
+                          'Rasidak $balance token',
+                        ),
                   style: AppText.sans(15, weight: FontWeight.w800),
                 ),
               ),
@@ -191,10 +213,15 @@ class _ShopPageState extends State<ShopPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            lang.t(
-              'المتجر لسه مقفول لحد ما الشراء يشتغل.',
-              'El matgar lessa ma2fool le7ad ma el shera2 yeshtaghal.',
-            ),
+            paid
+                ? lang.t(
+                    'كل لعبة بتحتاج توكن واحد. الشراء من التطبيق جاي قريب.',
+                    'Kol le3ba bete7tag token wa7ed. El shera2 men el app gay 2orayeb.',
+                  )
+                : lang.t(
+                    'المتجر لسه مقفول لحد ما الشراء يشتغل.',
+                    'El matgar lessa ma2fool le7ad ma el shera2 yeshtaghal.',
+                  ),
             style: AppText.sans(13, weight: FontWeight.w600, height: 1.4),
           ),
         ],

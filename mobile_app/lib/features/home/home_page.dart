@@ -34,9 +34,7 @@ Future<void> showHowToPlay(BuildContext context) => _showHowTo(context);
 /// Game lobby: start or join first, then browse categories.
 /// See `docs/mobile-game-design.md`.
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.tokens});
-
-  final int tokens;
+  const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -49,9 +47,7 @@ class HomePage extends StatelessWidget {
     // Landscape (the app's orientation): a one-screen game lobby. The
     // scrolling layout below is the portrait fallback.
     if (size.width > size.height) {
-      return _Reveal(
-        child: _Lobby(tokens: tokens, active: active),
-      );
+      return _Reveal(child: _Lobby(active: active));
     }
 
     Widget padded(Widget child) => Padding(
@@ -60,7 +56,7 @@ class HomePage extends StatelessWidget {
     );
 
     final resume = active == null ? null : padded(_ResumeCard(game: active));
-    final play = padded(_PlayCard(tokens: tokens));
+    final play = padded(const _PlayCard());
     final catalog = context.catalog;
     final rows = [
       if (catalog.status != CatalogStatus.ready)
@@ -124,9 +120,7 @@ class HomePage extends StatelessWidget {
 
 /// The main call to action: host a game or join one.
 class _PlayCard extends StatelessWidget {
-  const _PlayCard({required this.tokens});
-
-  final int tokens;
+  const _PlayCard();
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +279,7 @@ class _PlayCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _TokenLine(tokens: tokens),
+                  const _TokenLine(),
                 ],
               ),
             ),
@@ -296,12 +290,10 @@ class _PlayCard extends StatelessWidget {
   }
 }
 
-/// Token note under the play buttons. Local games are free until the
-/// backend has accounts and the shop.
+/// Token note under the play buttons: free on a passcode server, a token
+/// a game on a phone one.
 class _TokenLine extends StatelessWidget {
-  const _TokenLine({required this.tokens});
-
-  final int tokens;
+  const _TokenLine();
 
   @override
   Widget build(BuildContext context) {
@@ -313,10 +305,15 @@ class _TokenLine extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            lang.t(
-              'تجريبي: اللعب مجاني لحد ما المتجر يفتح',
-              'Tagreeby: el le3b magany le7ad ma el matgar yeftah',
-            ),
+            context.game.session.phoneMode
+                ? lang.t(
+                    'كل لعبة بتحتاج توكن واحد',
+                    'Kol le3ba bete7tag token wa7ed',
+                  )
+                : lang.t(
+                    'تجريبي: اللعب مجاني لحد ما المتجر يفتح',
+                    'Tagreeby: el le3b magany le7ad ma el matgar yeftah',
+                  ),
             style: AppText.sans(
               13,
               color: AppColors.ivory.withValues(alpha: 0.65),

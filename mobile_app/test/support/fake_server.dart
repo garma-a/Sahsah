@@ -206,6 +206,9 @@ class FakeServer {
   /// Requests the next answer fails with no connection.
   bool offline = false;
 
+  /// The host's token balance runs out: starting is refused.
+  bool broke = false;
+
   /// Every command name, in order.
   final commands = <String>[];
 
@@ -636,6 +639,7 @@ class FakeServer {
     if (room.players.any((p) => !p.ready)) {
       throw const _Problem(409, 'MEMBERS_NOT_READY');
     }
+    if (broke) throw const _Problem(409, 'INSUFFICIENT_TOKENS');
     room
       ..gameId = 'game-${++_ids}'
       ..gameVersion = 1

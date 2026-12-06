@@ -23,6 +23,7 @@ class PhoneServer {
   bool newNumber = true;
   int refreshStatus = 200;
   int idTokens = 0;
+  int balance = 0;
 
   late final api = SahsahApi(
     baseUrl: 'http://api.test/api',
@@ -34,9 +35,11 @@ class PhoneServer {
         'displayName': 'منى',
         'phone': '+201012345678',
         'preferredLocale': 'ar',
+        'tokenBalance': balance,
       };
       return switch (r.url.path) {
         '/api/v1/site' => json({'identityMode': 'phone'}),
+        '/api/v1/me' => json(account),
         '/api/v1/sign-in/codes' => json({
           'challengeId': '42',
           'expiresAt': '2030-01-01T00:05:00Z',
@@ -110,6 +113,22 @@ void main() {
       locale: 'ar',
     );
   }
+
+  test('the token balance comes with sign-in, then from /me', () async {
+    final s = session();
+    server.balance = 2;
+    await signIn(s);
+    expect(s.tokens, 2);
+
+    // A game spent one: asking again shows it.
+    server.balance = 1;
+    await s.refreshTokens();
+    expect(s.tokens, 1);
+    expect(server.last('/v1/me').headers['authorization'], 'Bearer id-1');
+
+    s.signOut();
+    expect(s.tokens, isNull);
+  });
 
   test(
     'a new number signs up with its name, then holds the ID token',

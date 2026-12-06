@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -249,6 +250,8 @@ class GameController extends ChangeNotifier {
     }
     // The offline game of earlier versions can't be resumed.
     _prefs?.remove('sahsah.game.v1');
+    // The balance and sign-in show on screens that watch the game.
+    _session.addListener(notifyListeners);
   }
 
   static const roomKey = 'sahsah.room.v1';
@@ -609,8 +612,11 @@ class GameController extends ChangeNotifier {
     _setBusy(true);
     try {
       await _startFrom(snapshot!);
+      // The game spent a token.
+      unawaited(_session.refreshTokens());
       await refresh();
     } on ApiError catch (e) {
+      if (e.code == 'INSUFFICIENT_TOKENS') unawaited(_session.refreshTokens());
       _report(e);
       if (e.conflict) await refresh();
     } finally {
@@ -1403,6 +1409,7 @@ class GameController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _session.removeListener(notifyListeners);
     _stopChannel();
     super.dispose();
   }

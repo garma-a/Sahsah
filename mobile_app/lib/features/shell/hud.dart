@@ -19,10 +19,9 @@ const hudHeight = 56.0; // 48 inside the 4px ink border: tap targets stay 48 dp.
 /// a back button, the logo and the screen title elsewhere; tokens and
 /// language on the other side.
 class GameHud extends StatelessWidget {
-  const GameHud({super.key, required this.route, required this.tokens});
+  const GameHud({super.key, required this.route});
 
   final AppRoute route;
-  final int tokens;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +59,7 @@ class GameHud extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(child: TokenWallet(tokens: tokens)),
+                      const Flexible(child: TokenWallet()),
                       const SizedBox(width: 8),
                       const LangToggle(),
                     ],
@@ -94,7 +93,7 @@ class GameHud extends StatelessWidget {
                     ),
                   ),
                 ),
-                TokenWallet(tokens: tokens),
+                const TokenWallet(),
                 const SizedBox(width: 8),
                 const LangToggle(),
               ],

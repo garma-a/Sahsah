@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/i18n/lang.dart';
+import '../game/game_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/catalog.dart';
 
@@ -20,7 +21,12 @@ class NewsTicker extends StatefulWidget {
 }
 
 /// What the strip says, in the current language.
-List<String> tickerMessages(LangController lang, CatalogController catalog) {
+/// [paid]: the server spends a token a game, so nothing says play is free.
+List<String> tickerMessages(
+  LangController lang,
+  CatalogController catalog, {
+  bool paid = false,
+}) {
   final playable = [
     for (final shelf in catalog.shelves)
       for (final c in shelf.categories)
@@ -29,10 +35,11 @@ List<String> tickerMessages(LangController lang, CatalogController catalog) {
   return [
     // Staff's live news leads the strip.
     for (final a in catalog.announcements) a.title,
-    lang.t(
-      'العبوا ببلاش لحد ما المتجر يفتح',
-      'El3abo bebalash le7ad ma el matgar yeftah',
-    ),
+    if (!paid)
+      lang.t(
+        'العبوا ببلاش لحد ما المتجر يفتح',
+        'El3abo bebalash le7ad ma el matgar yeftah',
+      ),
     if (playable > 0)
       lang.t(
         '${categoryCount(lang, playable)} تلعبوها دلوقتي',
@@ -77,7 +84,18 @@ class _NewsTickerState extends State<NewsTicker>
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final messages = tickerMessages(lang, context.catalog);
+    final messages = tickerMessages(
+      lang,
+      context.catalog,
+      // Outside a game scope (a lone strip), nothing is known to cost.
+      paid:
+          context
+              .dependOnInheritedWidgetOfExactType<GameScope>()
+              ?.notifier
+              ?.session
+              .phoneMode ??
+          false,
+    );
     final still = MediaQuery.disableAnimationsOf(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
 

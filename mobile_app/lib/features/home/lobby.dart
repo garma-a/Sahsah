@@ -24,9 +24,8 @@ List<(String, String)> _howToSteps(LangController lang) => [
 /// its light-bulb frame in the middle, the big red play panel at the end
 /// where the thumb rests.
 class _Lobby extends StatelessWidget {
-  const _Lobby({required this.tokens, required this.active});
+  const _Lobby({required this.active});
 
-  final int tokens;
   final Game? active;
 
   @override
@@ -44,7 +43,7 @@ class _Lobby extends StatelessWidget {
               width: side,
               child: _Column(
                 panel: const _MenuPanel(),
-                strip: _QuickStrip(tokens: tokens),
+                strip: const _QuickStrip(),
               ),
             ),
             const SizedBox(width: gap),
@@ -262,9 +261,7 @@ class _Dashes extends CustomPainter {
 
 /// Under the menu: the tokens, the language and "how to play".
 class _QuickStrip extends StatelessWidget {
-  const _QuickStrip({required this.tokens});
-
-  final int tokens;
+  const _QuickStrip();
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +276,7 @@ class _QuickStrip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             // The 48px tap areas already space the buttons apart.
-            TokenWallet(tokens: tokens, compact: true),
+            const TokenWallet(compact: true),
             const LangToggle(),
             // The design's yellow "?": how to play.
             Pressable(
@@ -331,7 +328,11 @@ class _Stage extends StatelessWidget {
       delay: const Duration(milliseconds: 60),
       child: BulbFrame(
         child: PromoCarousel(
-          promos: homePromos(context.lang, context.catalog),
+          promos: homePromos(
+            context.lang,
+            context.catalog,
+            paid: context.game.session.phoneMode,
+          ),
           onAction: (promo) => runPromo(context, promo),
         ),
       ),
