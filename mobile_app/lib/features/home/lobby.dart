@@ -605,26 +605,37 @@ class _StripButton extends StatelessWidget {
     onTap: onTap,
     semanticLabel: label,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: AppColors.ink),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.sans(
-                15,
-                weight: FontWeight.w800,
-                color: AppColors.ink,
-                height: 1.2,
-              ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final word = Text(
+            label,
+            maxLines: 1,
+            style: AppText.sans(
+              15,
+              weight: FontWeight.w800,
+              color: AppColors.ink,
+              height: 1.2,
             ),
-          ),
-        ],
+          );
+          final mark = Icon(icon, size: 18, color: AppColors.ink);
+          // Half a narrow strip: the icon goes above the word, so the word
+          // gets the whole width instead of being cut to "Gdee…". Shrinks
+          // rather than cuts if it still doesn't fit (large text).
+          final narrow = box.maxWidth < 120;
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: narrow
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [mark, const SizedBox(height: 2), word],
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [mark, const SizedBox(width: 6), word],
+                  ),
+          );
+        },
       ),
     ),
   );

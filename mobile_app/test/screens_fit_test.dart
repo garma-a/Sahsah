@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
@@ -92,6 +93,33 @@ void main() {
       await press(tester, 'تواصل معنا');
       namedLinks();
       expect(find.text('أو كلمنا على السوشيال'), findsOneWidget);
+      semantics.dispose();
+    });
+  }
+
+  for (final (name, size, text) in [
+    ('phone', const Size(892, 412), 1.0),
+    ('small phone at 150%', const Size(740, 360), 1.5),
+  ]) {
+    testWidgets('the home strip buttons show their whole word: $name', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, size, text);
+      // Hold a game, so home splits its strip into "new" and "by code".
+      await press(tester, RegExp(r'^العب. '));
+      await pickBoard(tester);
+      await press(tester, 'التالي');
+      await press(tester, 'افتح الغرفة');
+      await press(tester, 'ابدأ اللعبة');
+      await press(tester, 'خروج');
+      await press(tester, 'اخرج');
+      await press(tester, 'Switch to Franco');
+
+      for (final word in ['Gdeeda', 'Bel code']) {
+        final paragraph = tester.renderObject<RenderParagraph>(find.text(word));
+        expect(paragraph.didExceedMaxLines, isFalse, reason: word);
+      }
       semantics.dispose();
     });
   }
