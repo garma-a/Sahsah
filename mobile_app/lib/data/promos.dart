@@ -76,7 +76,7 @@ class Promo {
 /// app. The catalogue's banner shows once the server's categories are in.
 /// [paid]: the server spends a token a game, so nothing says play is free.
 /// [returning]: this host has played, so the first-timer's how-to is gone
-/// (the "?" still opens it).
+/// (the "?" still opens it), unless it would be the only banner.
 List<Promo> homePromos(
   LangController lang,
   CatalogController catalog, {
@@ -88,7 +88,7 @@ List<Promo> homePromos(
     for (final c in shelf?.categories ?? const <Category>[])
       if (c.playable) c,
   ];
-  return [
+  final rest = [
     for (final a in catalog.announcements)
       Promo(
         id: 'announcement-${a.id}',
@@ -130,7 +130,11 @@ List<Promo> homePromos(
         // The scene's right side: towels, the backgammon table, a mirror.
         imageAlignment: const Alignment(0.7, 0),
       ),
-    if (!returning)
+  ];
+  return [
+    ...rest,
+    // Never an empty slideshow: with nothing else to say, how-to stays.
+    if (!returning || rest.isEmpty)
       Promo(
         id: 'how-to',
         title: lang.t('أول مرة تلعبوا؟', 'Awel marra tel3abo?'),

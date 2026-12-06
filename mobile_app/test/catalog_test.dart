@@ -27,6 +27,12 @@ void main() {
     ];
     expect(ids(), contains('how-to'));
     expect(ids(returning: true), isNot(contains('how-to')));
+    // A paid server with nothing new to show: how-to stays rather than an
+    // empty slideshow.
+    expect(
+      homePromos(lang, catalog, paid: true, returning: true).map((p) => p.id),
+      ['how-to'],
+    );
   });
 
   test('groups the server catalogue by section, unsectioned last', () async {
