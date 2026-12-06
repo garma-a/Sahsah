@@ -112,10 +112,16 @@ class _MenuPanel extends StatelessWidget {
     final lang = context.lang;
     final nav = ShellNav.of(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    // Signed in by phone, the account row is the player's own name.
+    final session = context.game.session;
+    final me = session.phoneMode && session.signedIn
+        ? session.displayName?.trim()
+        : null;
+    final named = me != null && me.isNotEmpty;
     final items = [
       (
         LucideIcons600.userRound,
-        lang.t('حسابي', 'Hesaby'),
+        named ? me : lang.t('حسابي', 'Hesaby'),
         AppRoute.account,
         Colors.white,
       ),
@@ -131,9 +137,9 @@ class _MenuPanel extends StatelessWidget {
         AppRoute.shop,
         AppColors.press,
       ),
-      // Settings, help and contact, the legal pages and about.
+      // Settings, help and contact, the legal pages and about: a gear.
       (
-        LucideIcons600.menu,
+        LucideIcons600.settings,
         lang.t('المزيد', 'Aktar'),
         AppRoute.more,
         AppColors.cyan,
@@ -160,7 +166,9 @@ class _MenuPanel extends StatelessWidget {
                   Expanded(
                     child: Pressable(
                       key: ValueKey('home-menu-${route.name}'),
-                      semanticLabel: label,
+                      semanticLabel: named && route == AppRoute.account
+                          ? lang.t('$label، حسابي', '$label, Hesaby')
+                          : label,
                       onTap: () => nav.go(route),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
