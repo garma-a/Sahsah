@@ -571,10 +571,15 @@ class _GameCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  lang.t(
-                    'سؤال ${game.resolvedCount == 0 ? 'صفر' : lang.toAr(game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
-                    'So2al ${game.resolvedCount} men ${game.totalQuestions}',
-                  ),
+                  game.resolvedCount == 0
+                      ? lang.t(
+                          'لسه ما بدأناش، ${lang.toAr(game.totalQuestions)} سؤال',
+                          'Lessa ma bada2nash, ${game.totalQuestions} so2al',
+                        )
+                      : lang.t(
+                          'سؤال ${lang.toAr(game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
+                          'So2al ${game.resolvedCount} men ${game.totalQuestions}',
+                        ),
                   style: AppText.sans(
                     14,
                     weight: FontWeight.w700,

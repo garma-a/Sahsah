@@ -421,17 +421,26 @@ class _Progress extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                lang.t(
-                  // A lone Arabic zero is a small dot, so say it.
-                  'سؤال ${done == 0 ? 'صفر' : lang.toAr(done)} من ${lang.toAr(total)}',
-                  'So2al $done men $total',
-                ),
-                maxLines: 1,
-                style: AppText.sans(
-                  14,
-                  weight: FontWeight.w800,
-                  color: AppColors.brandCream,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  // Nothing played yet reads as a start, not "question zero".
+                  // A comma, not "·": next to "٣٦" a dot reads as the digit ٠.
+                  done == 0
+                      ? lang.t(
+                          'لسه ما بدأناش، ${lang.toAr(total)} سؤال',
+                          'Lessa ma bada2nash, $total so2al',
+                        )
+                      : lang.t(
+                          'سؤال ${lang.toAr(done)} من ${lang.toAr(total)}',
+                          'So2al $done men $total',
+                        ),
+                  maxLines: 1,
+                  style: AppText.sans(
+                    14,
+                    weight: FontWeight.w800,
+                    color: AppColors.brandCream,
+                  ),
                 ),
               ),
               // The fix-score pill's tap area already spaces it.

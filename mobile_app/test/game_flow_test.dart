@@ -73,6 +73,9 @@ void main() {
     // Home → setup: six of the server's categories, then name teams.
     await tapText(tester, 'العب');
     expect(find.text('اختاروا ٦ فئات'), findsOneWidget);
+    // Nothing picked: the count says what to do, not "zero of six".
+    expect(find.text('اختاروا ٦'), findsOneWidget);
+    expect(find.textContaining('صفر'), findsNothing);
     for (final name in [
       'نوستالجيا التسعينات',
       'الكورة المصرية',
@@ -92,7 +95,8 @@ void main() {
     // The lobby: no players joined, so the game starts at once.
     await tapText(tester, 'ابدأ اللعبة');
 
-    // Board: a room and a game on the server.
+    // Board: a room and a game on the server, nothing played yet.
+    expect(find.text('لسه ما بدأناش، ٣٦ سؤال'), findsOneWidget);
     expect(server.room!.gameId, isNotNull);
     expect(game.hasActiveGame, isTrue);
     expect(game.game!.teamNames, ['النسور', 'الجدعان']);
