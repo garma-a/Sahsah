@@ -267,6 +267,7 @@ void main() {
     tester.view.physicalSize = const Size(892 * 3, 412 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
+    server.balance = 100;
     final s = session();
     await tester.runAsync(() => signIn(s));
     await tester.pumpWidget(
@@ -277,6 +278,8 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
+    // The balance says what it counts.
+    expect(find.text('١٠٠ توكن'), findsOneWidget);
     final row = find.byKey(const ValueKey('home-menu-account'));
     expect(
       find.descendant(of: row, matching: find.text('منى')),

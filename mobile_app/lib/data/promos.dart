@@ -75,10 +75,13 @@ class Promo {
 /// The lobby's banners, in order. The first marked [Promo.popup] opens the
 /// app. The catalogue's banner shows once the server's categories are in.
 /// [paid]: the server spends a token a game, so nothing says play is free.
+/// [returning]: this host has played, so the first-timer's how-to is gone
+/// (the "?" still opens it).
 List<Promo> homePromos(
   LangController lang,
   CatalogController catalog, {
   bool paid = false,
+  bool returning = false,
 }) {
   final shelf = catalog.shelves.firstOrNull;
   final playable = [
@@ -127,19 +130,20 @@ List<Promo> homePromos(
         // The scene's right side: towels, the backgammon table, a mirror.
         imageAlignment: const Alignment(0.7, 0),
       ),
-    Promo(
-      id: 'how-to',
-      title: lang.t('أول مرة تلعبوا؟', 'Awel marra tel3abo?'),
-      body: lang.t(
-        'اختاروا ٦ فئات، سمّوا الفريقين، والأعلى نقط يكسب.',
-        'Ekhtaro 6 fe2at, sammo el fare2een, wel a3la no2at yeksab.',
+    if (!returning)
+      Promo(
+        id: 'how-to',
+        title: lang.t('أول مرة تلعبوا؟', 'Awel marra tel3abo?'),
+        body: lang.t(
+          'اختاروا ٦ فئات، سمّوا الفريقين، والأعلى نقط يكسب.',
+          'Ekhtaro 6 fe2at, sammo el fare2een, wel a3la no2at yeksab.',
+        ),
+        cta: lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
+        action: PromoAction.howTo,
+        image: BrandImages.herowide,
+        // The TV is at the picture's left, so the words go right.
+        imageAlignment: Alignment.centerLeft,
+        textAtStart: lang.ar,
       ),
-      cta: lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
-      action: PromoAction.howTo,
-      image: BrandImages.herowide,
-      // The TV is at the picture's left, so the words go right.
-      imageAlignment: Alignment.centerLeft,
-      textAtStart: lang.ar,
-    ),
   ];
 }

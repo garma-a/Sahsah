@@ -337,7 +337,6 @@ class _JoinSheetState extends State<JoinSheet> {
     final pad = MediaQuery.paddingOf(context);
     return GameScaffold(
       backdrop: Backdrop.join,
-      ticker: true,
       child: Padding(
         padding: EdgeInsets.fromLTRB(16 + pad.left, 8, 16 + pad.right, 12),
         child: Column(

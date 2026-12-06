@@ -249,6 +249,7 @@ class GameController extends ChangeNotifier {
         _prefs?.remove(seatKey);
       }
     }
+    _played = _prefs?.getBool(playedKey) ?? false;
     // The offline game of earlier versions can't be resumed.
     _prefs?.remove('sahsah.game.v1');
     // The balance and sign-in show on screens that watch the game.
@@ -257,6 +258,7 @@ class GameController extends ChangeNotifier {
   }
 
   static const roomKey = 'sahsah.room.v1';
+  static const playedKey = 'sahsah.played.v1';
   static const seatKey = 'sahsah.seat.v1';
   static const _pendingKey = 'sahsah.room.pending.v1';
   static const _pendingJoinKey = 'sahsah.join.pending.v1';
@@ -283,6 +285,12 @@ class GameController extends ChangeNotifier {
   Invitation? _invitation;
   RoomChannel? _channel;
   Set<String> _connected = const {};
+
+  bool _played = false;
+
+  /// This phone has hosted a game past its lobby (the board), so home
+  /// stops offering the first-timer's how-to.
+  bool get hasPlayed => _played;
 
   /// This seat opened on another phone: this one stops.
   bool _replaced = false;
@@ -1186,6 +1194,10 @@ class GameController extends ChangeNotifier {
       _room?.board = _boardJson(view);
       _seat?.board = _boardJson(view);
       _save();
+      if (_room != null && !_played) {
+        _played = true;
+        _prefs?.setBool(playedKey, true);
+      }
     }
     if (view is LobbyView && _room != null && _invitation == null) {
       _fetchInvitation();

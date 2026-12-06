@@ -263,7 +263,6 @@ class _SetupScreenState extends State<SetupScreen> {
       },
       child: GameScaffold(
         backdrop: Backdrop.setup,
-        ticker: true,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             16 + MediaQuery.paddingOf(context).left,

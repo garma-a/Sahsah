@@ -7,6 +7,7 @@ import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/ui/play_button.dart';
 import 'package:sahsah_mobile/features/game/game_controller.dart';
+import 'package:sahsah_mobile/features/shell/ticker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -49,7 +50,11 @@ void main() {
   testWidgets('the first game asks for the passcode once', (tester) async {
     final semantics = tester.ensureSemantics();
     final (server, game) = await pump(tester, signedIn: false);
+    // The news strip runs on home only: setup already says what it says.
+    expect(find.byType(NewsTicker), findsOneWidget);
+    expect(game.hasPlayed, isFalse);
     await toTeams(tester);
+    expect(find.byType(NewsTicker), findsNothing);
     await press(tester, 'افتح الغرفة');
     expect(find.text('قبل ما نبدأ'), findsOneWidget);
 
@@ -83,6 +88,10 @@ void main() {
     await press(tester, 'ابدأ اللعبة');
     expect(server.room!.gameId, isNotNull);
     expect(find.byKey(const ValueKey('turn-chip')), findsOneWidget);
+    // This phone has now hosted a game, and remembers it.
+    expect(game.hasPlayed, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(GameController.playedKey), isTrue);
     semantics.dispose();
   });
 
