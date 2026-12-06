@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:sahsah_mobile/core/api/problems.dart';
+import 'package:sahsah_mobile/core/api/wire.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/data/shop.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,10 +19,17 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('shop rules', () {
-    test('bundles cost 100 EGP a game, as on the website', () {
-      expect(packPrice(1), 100);
-      expect(packPrice(2), 200);
-      expect(packPrice(5), 500);
+    test('prices are read from the server, discounts included', () {
+      final pricing = ShopPricing.fromJson({
+        'bundleQuantities': [5, 1],
+        'quotes': [
+          {'quantity': 1, 'totalMinor': 12000},
+          {'quantity': 5, 'totalMinor': 54050},
+        ],
+      });
+      expect(pricing.bundles, [5, 1]);
+      expect(pricing.totals[1], 120);
+      expect(pricing.totals[5], 540.5);
     });
 
     test('Egyptian mobile numbers with or without 0 and +20', () {
@@ -53,7 +61,10 @@ void main() {
     await pumpApp(tester, size: landscape);
     await openShopFromHome(tester);
 
-    expect(find.text('الأكثر طلبًا'), findsOneWidget);
+    // Prices come from the server; no bundle is called "most popular"
+    // because the server doesn't mark one.
+    expect(find.text('١٠٠ ج.م'), findsWidgets);
+    expect(find.text('الأكثر طلبًا'), findsNothing);
     // In-app purchase only: the phone's store, no website payment or gifts.
     // Buying isn't open yet, and the button says so.
     expect(find.text('الشراء من Google Play قريبًا'), findsOneWidget);
@@ -66,6 +77,34 @@ void main() {
     await tapText(tester, 'الشراء من Google Play قريبًا');
     expect(find.text('الشراء جاي قريب'), findsOneWidget);
     expect(find.textContaining('Google Play جاي'), findsOneWidget);
+  });
+
+  testWidgets('shop: no made-up prices when the server is out of reach', (
+    tester,
+  ) async {
+    var down = true;
+    await pumpApp(
+      tester,
+      size: landscape,
+      api: fakeApi(
+        handler: (request) async =>
+            down && request.url.path == '/api/v1/shop/pricing'
+            ? http.Response('', 503)
+            : null,
+      ),
+    );
+    await openShopFromHome(tester);
+
+    expect(
+      find.text('مقدرناش نجيب الأسعار. اتأكد من النت وجرّب تاني.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('ج.م'), findsNothing);
+
+    down = false;
+    await tapText(tester, 'جرّب تاني');
+    expect(find.byKey(const ValueKey('pack-5')), findsOneWidget);
+    expect(find.text('٥٠٠ ج.م'), findsWidgets);
   });
 
   testWidgets('account: sign-in checks name and phone', (tester) async {

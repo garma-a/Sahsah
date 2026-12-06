@@ -1,17 +1,3 @@
-/// Token packs (`TOKEN_PRESETS` in the prototype). One token is one game.
-/// The production price is 100 EGP a token
-/// (`docs/database/commerce-design.md`), not the prototype's 10 EGP.
-const tokenPrice = 100; // EGP per token.
-const tokenPacks = [1, 2, 5];
-
-/// The pack marked "most popular".
-const featuredPack = 2;
-
-/// Price of a bundle in EGP, as the website charges it. In the app the
-/// store's verified price is the one charged (ADR 0009); this is what the
-/// store prices aim to match.
-double packPrice(int count) => (count * tokenPrice).toDouble();
-
 /// Eastern Arabic digits (٠–٩) as ASCII, the way the API wants them.
 String westernDigits(String raw) => raw.replaceAllMapped(
   RegExp('[٠-٩]'),

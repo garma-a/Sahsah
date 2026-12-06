@@ -68,6 +68,12 @@ class HostSession extends ChangeNotifier {
   /// or while offline.
   SiteSettings? site;
 
+  /// The website's token prices; null until loaded.
+  ShopPricing? pricing;
+
+  /// The last try to load [pricing] failed (offline or refused).
+  bool pricingFailed = false;
+
   bool get _phoneSession => _refreshToken != null;
 
   /// A phone session can always renew its token, so it counts as signed in.
@@ -114,6 +120,17 @@ class HostSession extends ChangeNotifier {
     } on ApiError {
       return;
     }
+  }
+
+  /// Asks the server for the token prices. A failure keeps the last ones.
+  Future<void> loadPricing() async {
+    try {
+      pricing = await _api.shopPricing();
+      pricingFailed = false;
+    } on ApiError {
+      pricingFailed = true;
+    }
+    notifyListeners();
   }
 
   /// Signs this phone in with the shared [passcode]. Throws [ApiError].

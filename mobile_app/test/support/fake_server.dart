@@ -273,6 +273,9 @@ class FakeServer {
 
   String? _returning;
 
+  /// The bundles staff put on sale, in their order.
+  List<int> shopBundles = [1, 2, 5];
+
   /// A player joins [room] from another phone (the website, say).
   FakePlayer addPlayer(String name, {int team = 1, FakeRoom? room}) {
     final r = room ?? this.room!;
@@ -322,6 +325,24 @@ class FakeServer {
           'instagramUrl': 'https://instagram.com/sa7sa7',
           'tiktokUrl': 'https://tiktok.com/@sa7sa7',
           'facebookUrl': 'https://facebook.com/sa7sa7',
+        }),
+        ('GET', ['v1', 'shop', 'pricing']) => _json({
+          'currency': 'EGP',
+          'pricingVersion': '3',
+          'unitPriceMinor': 12000,
+          'minQuantity': 1,
+          'maxQuantity': 20,
+          'bundleQuantities': shopBundles,
+          'quotes': [
+            for (var q = 1; q <= 20; q++)
+              {
+                'quantity': q,
+                'subtotalMinor': q * 12000,
+                'tierDiscountBps': q >= 5 ? 1000 : 0,
+                'tierReductionMinor': q >= 5 ? q * 1200 : 0,
+                'totalMinor': q >= 5 ? q * 10800 : q * 12000,
+              },
+          ],
         }),
         ('POST', ['v1', 'contact']) => _contact(request, body),
         ('GET', ['v1', 'categories']) => _json({'items': fakeCategories}),

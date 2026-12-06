@@ -200,6 +200,10 @@ class SahsahApi {
   Future<SiteSettings> site() async =>
       _read(await _request('GET', '/v1/site'), SiteSettings.fromJson);
 
+  /// The website's token prices.
+  Future<ShopPricing> shopPricing() async =>
+      _read(await _request('GET', '/v1/shop/pricing'), ShopPricing.fromJson);
+
   /// The live announcements, newest first (at most a handful).
   Future<List<Announcement>> announcements(ContentLanguage language) async =>
       _read(

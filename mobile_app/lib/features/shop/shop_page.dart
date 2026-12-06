@@ -11,7 +11,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/game_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart' show inkDrop;
-import '../../data/shop.dart';
 import '../game/setup_screen.dart';
 import '../shared/form_widgets.dart';
 
@@ -33,7 +32,16 @@ class ShopPage extends StatefulWidget {
 }
 
 class _ShopPageState extends State<ShopPage> {
-  int _count = featuredPack;
+  int? _count;
+
+  @override
+  void initState() {
+    super.initState();
+    // Prices change when staff save them, so every visit asks again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.game.session.loadPricing();
+    });
+  }
 
   void _buy() {
     final lang = context.lang;
@@ -61,15 +69,29 @@ class _ShopPageState extends State<ShopPage> {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final store = storeName();
-    final price = packPrice(_count);
-    final money = '${_money(lang, price)} ${lang.t('ج.م', 'EGP')}';
+    final session = context.game.session;
+    final pricing = session.pricing;
+    final bundles = pricing?.bundles ?? const <int>[];
+    final count = bundles.contains(_count) ? _count : bundles.firstOrNull;
+    final price = count == null ? null : pricing!.totals[count];
+    // No price is shown until the server says what it is.
+    final money = price == null
+        ? '—'
+        : '${_money(lang, price)} ${lang.t('ج.م', 'EGP')}';
 
-    final packs = [
-      for (final count in tokenPacks)
+    final packs = <Widget>[
+      for (final c in bundles)
         _PackChoice(
-          count: count,
-          selected: _count == count,
-          onTap: () => setState(() => _count = count),
+          count: c,
+          price: pricing!.totals[c],
+          selected: count == c,
+          onTap: () => setState(() => _count = c),
+        ),
+      if (bundles.isEmpty)
+        _PricesMissing(
+          failed: session.pricingFailed,
+          loaded: pricing != null,
+          onRetry: session.loadPricing,
         ),
     ];
 
@@ -120,7 +142,12 @@ class _ShopPageState extends State<ShopPage> {
             ),
           ),
           const SizedBox(height: 12),
-          _Line(label: _countWords(lang, _count), value: money),
+          _Line(
+            label: count == null
+                ? lang.t('الباقة', 'El ba2a')
+                : _countWords(lang, count),
+            value: money,
+          ),
           const SizedBox(height: 8),
           _Line(
             label: lang.t('الإجمالي', 'El egmaly'),
@@ -178,7 +205,6 @@ class _ShopPageState extends State<ShopPage> {
     );
 
     // A phone server spends a token a game: show the balance, not "free".
-    final session = context.game.session;
     final paid = session.phoneMode;
     final balance = session.tokens;
     final free = DesignPanel(
@@ -295,36 +321,96 @@ String _countWords(LangController lang, int count) => count == 1
     ? lang.t('لعبة واحدة', 'Le3ba wa7da')
     : lang.t('${lang.toAr(count)} ألعاب', '$count al3ab');
 
+/// No bundles to show: still loading, couldn't load, or none on sale.
+class _PricesMissing extends StatelessWidget {
+  const _PricesMissing({
+    required this.failed,
+    required this.loaded,
+    required this.onRetry,
+  });
+
+  final bool failed;
+  final bool loaded;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    final text = loaded
+        ? lang.t('مفيش باقات متاحة دلوقتي.', 'Mafish ba2at mota7a delwa2ty.')
+        : failed
+        ? lang.t(
+            'مقدرناش نجيب الأسعار. اتأكد من النت وجرّب تاني.',
+            'Ma2dernash negib el as3ar. Et2akked men el net we garrab tany.',
+          )
+        : lang.t('بنجيب الأسعار…', 'Bengib el as3ar…');
+    return DesignPanel(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              text,
+              key: const ValueKey('shop-prices-missing'),
+              textAlign: TextAlign.center,
+              style: AppText.sans(15, weight: FontWeight.w800, height: 1.4),
+            ),
+            if (failed && !loaded) ...[
+              const SizedBox(height: 12),
+              GameButton(
+                key: const ValueKey('shop-retry'),
+                height: 44,
+                radius: 999,
+                depth: 3,
+                color: AppColors.sun,
+                onTap: onRetry,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Text(
+                    lang.t('جرّب تاني', 'Garrab tany'),
+                    style: AppText.display(17, color: AppColors.ink),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// One bundle to pick: how many games on a coloured tab, then the price.
-/// The most popular bundle is red and yellow, with "most popular".
 class _PackChoice extends StatelessWidget {
   const _PackChoice({
     required this.count,
+    required this.price,
     required this.selected,
     required this.onTap,
   });
 
   final int count;
+
+  /// The server's price in EGP; null if it sent none for this quantity.
+  final double? price;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
-    final featured = count == featuredPack;
-    final money = _money(lang, packPrice(count));
+    final money = price == null ? '—' : _money(lang, price!);
     // Says the whole pack, so three choices don't all read the same.
     final label = [
       lang.t(
         'اشتري ${count == 1 ? 'لعبة واحدة' : '${lang.toAr(count)} ألعاب'}',
         'Eshtery $count ${count == 1 ? 'le3ba' : 'al3ab'}',
       ),
-      lang.t('$money جنيه', '$money geneih'),
-      if (featured) lang.t('الأكثر طلبًا', 'El aktar talaban'),
+      if (price != null) lang.t('$money جنيه', '$money geneih'),
     ].join(lang.t('، ', ', '));
 
-    final tab = featured ? AppColors.press : AppColors.cyan;
-    final face = featured ? AppColors.sun : Colors.white;
+    const tab = AppColors.cyan;
+    const face = Colors.white;
     final tabInk = AppColors.inkOn(tab);
 
     return Pressable(
@@ -395,22 +481,15 @@ class _PackChoice extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '$money ${lang.t('ج.م', 'EGP')}',
+                          price == null
+                              ? money
+                              : '$money ${lang.t('ج.م', 'EGP')}',
                           style: AppText.num(
                             24,
                             color: AppColors.ink,
                             height: 1.1,
                           ),
                         ),
-                        if (featured)
-                          Text(
-                            lang.t('الأكثر طلبًا', 'El aktar talaban'),
-                            style: AppText.sans(
-                              13,
-                              weight: FontWeight.w800,
-                              color: AppColors.ink,
-                            ),
-                          ),
                       ],
                     ),
                   ),
