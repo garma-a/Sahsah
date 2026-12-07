@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sahsah_mobile/app.dart';
+import 'package:sahsah_mobile/core/api/problems.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/ui/play_button.dart';
@@ -94,6 +95,30 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(GameController.playedKey), isTrue);
     semantics.dispose();
+  });
+
+  testWidgets('a room that would not open says why until the next try', (
+    tester,
+  ) async {
+    final (server, game) = await pump(tester);
+    await toTeams(tester);
+    server.offline = true;
+    await press(tester, 'افتح الغرفة');
+    final why = find.text(
+      problemMessage(LangController(Lang.ar), 'NETWORK', 0),
+    );
+    expect(why, findsOneWidget);
+    expect(game.hasRoom, isFalse);
+
+    // It stays while the players look away, then clears on the next try.
+    for (var s = 0; s < 10; s++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(why, findsOneWidget);
+    server.offline = false;
+    await press(tester, 'افتح الغرفة');
+    expect(game.hasRoom, isTrue);
+    expect(why, findsNothing);
   });
 
   testWidgets('a refused sign-in keeps the room and brings it back', (

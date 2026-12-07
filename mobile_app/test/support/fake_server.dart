@@ -206,6 +206,11 @@ class FakeServer {
   /// Requests the next answer fails with no connection.
   bool offline = false;
 
+  /// The next [drops] requests whose path contains [dropPath] fail with no
+  /// connection, before the server sees them.
+  int drops = 0;
+  String dropPath = '';
+
   /// The host's token balance runs out: starting is refused.
   bool broke = false;
 
@@ -313,6 +318,10 @@ class FakeServer {
 
   Future<http.Response> _handle(http.Request request) async {
     if (offline) throw http.ClientException('offline');
+    if (drops > 0 && request.url.path.contains(dropPath)) {
+      drops--;
+      throw http.ClientException('dropped');
+    }
     final path = request.url.path.replaceFirst('/api', '');
     final body = request.body.isEmpty
         ? const <String, dynamic>{}

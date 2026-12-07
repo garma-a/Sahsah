@@ -584,7 +584,8 @@ class GameController extends ChangeNotifier {
     try {
       if (hasRoom) await _leaveHeld();
       final packs = await Future.wait([
-        for (final id in categoryIds) _api.firstPack(id, auth, _language),
+        for (final id in categoryIds)
+          _retryOnce(() => _api.firstPack(id, auth, _language)),
       ]);
       final missing = [
         for (final (i, id) in categoryIds.indexed)
@@ -593,7 +594,9 @@ class GameController extends ChangeNotifier {
       if (missing.isNotEmpty) {
         final any = await Future.wait([
           for (final id in missing)
-            _api.firstPack(id, auth, _language, freshOnly: false),
+            _retryOnce(
+              () => _api.firstPack(id, auth, _language, freshOnly: false),
+            ),
         ]);
         throw NoPackLeft(
           played: [
@@ -615,7 +618,7 @@ class GameController extends ChangeNotifier {
             'observedRevision': packs[i]!.contentRevision,
           },
       ];
-      await _create(auth, teams, selections);
+      await _retryOnce(() => _create(auth, teams, selections));
       _board = null;
       _snapshot = null;
       _actorReady.clear();
@@ -786,6 +789,18 @@ class GameController extends ChangeNotifier {
       if (e.conflict) await refresh();
     } finally {
       _setBusy(false);
+    }
+  }
+
+  /// Runs [call] a second time when the first got no answer (a dropped
+  /// line or a timeout). Only for reads, and for writes that resend their
+  /// saved operation key, so a repeat never does the work twice.
+  Future<T> _retryOnce<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on ApiError catch (e) {
+      if (e.status != 0) rethrow;
+      return call();
     }
   }
 
