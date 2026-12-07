@@ -1252,32 +1252,22 @@ class _TimerRing extends StatelessWidget {
                     color: Colors.white,
                   )
                 : Padding(
-                    // Inside the ring's stroke; large text shrinks to fit.
-                    padding: const EdgeInsets.all(12),
+                    // The number alone, in the square that fits inside the
+                    // ring's inner edge (radius 19: a 27px square), so it
+                    // never touches the stroke; large text shrinks to fit.
+                    // The countdown ring says "seconds"; a screen reader
+                    // hears the unit from the label above.
+                    padding: const EdgeInsets.all(_ringInset),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            lang.toAr(time),
-                            textDirection: TextDirection.ltr,
-                            style: AppText.num(
-                              secs < 100 ? 22 : 15,
-                              color: low ? AppColors.press : AppColors.ink,
-                              height: 1,
-                            ),
-                          ),
-                          Text(
-                            lang.t('ثانية', 'sanya'),
-                            style: AppText.sans(
-                              12,
-                              weight: FontWeight.w800,
-                              color: AppColors.ink,
-                              height: 1.1,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        lang.toAr(time),
+                        textDirection: TextDirection.ltr,
+                        style: AppText.num(
+                          secs < 100 ? 24 : 16,
+                          color: low ? AppColors.press : AppColors.ink,
+                          height: 1,
+                        ),
                       ),
                     ),
                   ),
@@ -1319,6 +1309,11 @@ class _TimerRing extends StatelessWidget {
 }
 
 /// The clock's face: an ink-edged disc with the time left as an arc.
+/// Space from the 60px timer's edge to the square inside its ring: the
+/// stroke's inner edge is 19px from the centre, and a square that fits a
+/// circle of radius 19 is 27px a side.
+const _ringInset = (60 - 27) / 2;
+
 class _Ring extends CustomPainter {
   const _Ring({required this.value, required this.color, required this.face});
 

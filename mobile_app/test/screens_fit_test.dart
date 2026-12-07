@@ -199,6 +199,42 @@ void main() {
     semantics.dispose();
   });
 
+  for (final (name, size, text) in [
+    ('phone', const Size(892, 412), 1.0),
+    ('small phone at 150%', const Size(740, 360), 1.5),
+  ]) {
+    testWidgets('the timer number sits inside its ring: $name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, size, text);
+      await press(tester, RegExp(r'^العب. '));
+      await pickBoard(tester);
+      await press(tester, 'التالي');
+      await press(tester, 'افتح الغرفة');
+      await press(tester, 'ابدأ اللعبة');
+      await press(tester, RegExp('باقي ٦ أسئلة'));
+      await press(tester, RegExp('^سؤال ١،'));
+
+      final face = find.bySemanticsLabel(RegExp(r'ثانية$')).first;
+      final ring = tester.getRect(face);
+      // The stroke's inner edge is 19px from the centre: every corner of
+      // every word in the face stays inside it.
+      final words = find.descendant(of: face, matching: find.byType(Text));
+      expect(words, findsWidgets);
+      for (final word in words.evaluate()) {
+        final r = tester.getRect(find.byElementPredicate((e) => e == word));
+        for (final corner in [
+          r.topLeft,
+          r.topRight,
+          r.bottomLeft,
+          r.bottomRight,
+        ]) {
+          expect((corner - ring.center).distance, lessThanOrEqualTo(19.5));
+        }
+      }
+      semantics.dispose();
+    });
+  }
+
   testWidgets('a tablet shows the phone game scaled up', (tester) async {
     await pump(tester, const Size(1280, 800), 1);
     final scale = TabletScale.scaleFor(const Size(1280, 800));
