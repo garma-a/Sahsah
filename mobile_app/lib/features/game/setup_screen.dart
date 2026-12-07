@@ -70,6 +70,9 @@ class _SetupScreenState extends State<SetupScreen> {
   ];
   bool _starting = false;
 
+  /// Why the last try to open the room failed, shown until the next try.
+  String? _problem;
+
   /// The shelf's chosen section (-1: all) and the search words.
   int _shelf = -1;
   String _query = '';
@@ -148,6 +151,10 @@ class _SetupScreenState extends State<SetupScreen> {
     );
   }
 
+  void _showProblem(String text) {
+    if (mounted) setState(() => _problem = text);
+  }
+
   void _toast(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -208,7 +215,10 @@ class _SetupScreenState extends State<SetupScreen> {
       return;
     }
     if (!mounted) return;
-    setState(() => _starting = true);
+    setState(() {
+      _starting = true;
+      _problem = null;
+    });
     try {
       await game.openRoom(
         categoryIds: _selected,
@@ -225,7 +235,7 @@ class _SetupScreenState extends State<SetupScreen> {
       return _start();
     } on NoPackLeft catch (e) {
       final names = [...e.played, ...e.empty].join('، ');
-      _toast(
+      _showProblem(
         e.empty.isEmpty
             ? lang.t(
                 'لعبتوا كل باقات «$names» قبل كده. اختاروا فئة تانية.',
@@ -238,7 +248,7 @@ class _SetupScreenState extends State<SetupScreen> {
       );
     } on ApiError catch (e) {
       // A refused sign-in drops it; the next tap asks for the passcode.
-      _toast(e.message(lang));
+      _showProblem(e.message(lang));
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -313,6 +323,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           controllers: _teams,
                           selected: _selected,
                           starting: _starting,
+                          problem: _problem,
                           onStart: _full && !_starting ? _start : null,
                           onEditCategories: widget.startOnTeams
                               ? null
@@ -902,6 +913,7 @@ class _TeamsStep extends StatelessWidget {
     required this.controllers,
     required this.selected,
     required this.starting,
+    required this.problem,
     required this.onStart,
     required this.onEditCategories,
   });
@@ -909,6 +921,9 @@ class _TeamsStep extends StatelessWidget {
   final List<TextEditingController> controllers;
   final List<String> selected;
   final bool starting;
+
+  /// Why the room didn't open: it takes the note's place until the next try.
+  final String? problem;
   final VoidCallback? onStart;
   final VoidCallback? onEditCategories;
 
@@ -945,23 +960,35 @@ class _TeamsStep extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.green, width: 3),
+              border: Border.all(
+                color: problem == null ? AppColors.green : AppColors.red,
+                width: 3,
+              ),
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.info, size: 16, color: AppColors.ink),
+                Icon(
+                  problem == null ? LucideIcons.info : LucideIcons.circleAlert,
+                  size: 16,
+                  color: AppColors.ink,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    lang.t(
-                      'اللعبة بتتحفظ على سيرفر صحصح، فتقدروا تكمّلوها لو التطبيق اتقفل، والشلة تدخل بالكود أو الـQR من موبايلاتهم.',
-                      'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
-                    ),
-                    style: AppText.sans(
-                      12,
-                      weight: FontWeight.w700,
-                      color: AppColors.ink,
-                      height: 1.4,
+                  // Read out when it appears, for those who can't see it.
+                  child: Semantics(
+                    liveRegion: problem != null,
+                    child: Text(
+                      problem ??
+                          lang.t(
+                            'اللعبة بتتحفظ على سيرفر صحصح، فتقدروا تكمّلوها لو التطبيق اتقفل، والشلة تدخل بالكود أو الـQR من موبايلاتهم.',
+                            'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
+                          ),
+                      style: AppText.sans(
+                        12,
+                        weight: FontWeight.w700,
+                        color: AppColors.ink,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ),

@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sahsah_mobile/core/api/sahsah_api.dart';
 import 'package:sahsah_mobile/core/session/host_session.dart';
 import 'package:sahsah_mobile/features/game/game_controller.dart';
 import 'package:sahsah_mobile/features/game/model/question.dart';
@@ -37,6 +38,34 @@ void main() {
     expect(game.game!.teamNames, ['النسور', 'الجدعان']);
     expect(game.game!.nameOf('cat-90s'), 'نوستالجيا التسعينات');
     expect(game.game!.scores, [0, 0]);
+  });
+
+  test('a dropped request while opening is sent again, once', () async {
+    for (final path in ['/packs', '/v1/rooms']) {
+      SharedPreferences.setMockInitialValues({});
+      final server = FakeServer();
+      final game = await server.game();
+      server
+        ..dropPath = path
+        ..drops = 1;
+      await game.openRoom(categoryIds: board, teams: ['أ', 'ب']);
+      expect(server.drops, 0, reason: path);
+      expect(game.hasRoom, isTrue, reason: path);
+    }
+
+    // A line that stays down still fails, after the one retry.
+    SharedPreferences.setMockInitialValues({});
+    final server = FakeServer();
+    final game = await server.game();
+    server
+      ..dropPath = '/v1/rooms'
+      ..drops = 2;
+    await expectLater(
+      game.openRoom(categoryIds: board, teams: ['أ', 'ب']),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'NETWORK')),
+    );
+    expect(server.drops, 0);
+    expect(server.room, isNull);
   });
 
   test('hosting needs the passcode first', () async {
