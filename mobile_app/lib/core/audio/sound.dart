@@ -16,7 +16,21 @@ enum Sfx {
   nobody('nobody'),
 
   /// The results screen.
-  win('win');
+  win('win'),
+
+  /// The host started the game: the lobby gives way to the board. A
+  /// rising phrase in maqam Hijaz, the scale of Egyptian song.
+  start('start'),
+
+  /// A player came into the lobby with the code.
+  join('join'),
+
+  /// A question opened on the host's phone. Short and soft: up to 36 a
+  /// game.
+  open('open'),
+
+  /// The answer is shown to the room.
+  reveal('reveal');
 
   const Sfx(this.file);
 

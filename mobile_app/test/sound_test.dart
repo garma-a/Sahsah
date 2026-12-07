@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
@@ -26,6 +28,16 @@ class FakeSound implements SoundBackend {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('every sound has its file', () {
+    for (final sound in Sfx.values) {
+      expect(
+        File('assets/sfx/${sound.file}.wav').existsSync(),
+        isTrue,
+        reason: sound.file,
+      );
+    }
+  });
 
   test('the clock ticks for the last ten seconds only', () {
     expect(SoundController.forSecond(60), isNull);

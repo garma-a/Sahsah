@@ -23,6 +23,7 @@ void main() {
   Future<(FakeServer, GameController)> pump(
     WidgetTester tester, {
     bool signedIn = true,
+    FakeSound? sounds,
   }) async {
     tester.view.physicalSize = const Size(892 * 3, 412 * 3);
     tester.view.devicePixelRatio = 3;
@@ -34,7 +35,7 @@ void main() {
         api: server.api,
         lang: LangController(Lang.ar),
         game: game,
-        sound: SoundController(backend: FakeSound()),
+        sound: SoundController(backend: sounds ?? FakeSound()),
       ),
     );
     await settle(tester);
@@ -391,6 +392,19 @@ void main() {
     expect(find.text('المضيف شالك من الغرفة'), findsOneWidget);
     expect(player.hasRoom, isFalse);
     expect(player.removed, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('the host hears a player come into the lobby', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final sounds = FakeSound();
+    final (server, _) = await pump(tester, sounds: sounds);
+    await toTeams(tester);
+    await press(tester, 'افتح الغرفة');
+    expect(sounds.played, isEmpty);
+    server.addPlayer('علي');
+    await settle(tester);
+    expect(sounds.played, [Sfx.join]);
     semantics.dispose();
   });
 
