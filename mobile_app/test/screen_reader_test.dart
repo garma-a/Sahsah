@@ -127,6 +127,13 @@ void main() {
     // The lobby: no players joined, so the game starts at once.
     await press(tester, 'ابدأ اللعبة');
 
+    // The scores are read as the cards show them, not as "0".
+    expect(
+      find.bySemanticsLabel(RegExp('^الفراعنة: صفر نقطة')),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(RegExp(r': 0 ')), findsNothing);
+
     // Board → a category → a question.
     await press(tester, RegExp('باقي ٦ أسئلة'));
     expect(find.text('اختار دي'), findsOneWidget);
