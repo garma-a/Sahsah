@@ -90,6 +90,14 @@ class _QuestionScreenState extends State<QuestionScreen> {
   @override
   void initState() {
     super.initState();
+    // The room hears a question open (not one coming back answered).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final game = context.game;
+      if (!game.progressOf(widget.questionId).revealed) {
+        context.sound.play(Sfx.open);
+      }
+    });
     // Repaint the countdown; the controller holds the real deadline.
     _tick = Timer.periodic(const Duration(milliseconds: 200), (_) {
       if (!mounted) return;
@@ -135,7 +143,10 @@ class _QuestionScreenState extends State<QuestionScreen> {
         questionId: id,
         teamNames: game.game!.teamNames,
         points: game.availablePoints(id),
-        onReveal: () => game.reveal(id),
+        onReveal: () {
+          context.sound.play(Sfx.reveal);
+          game.reveal(id);
+        },
       ),
     );
     if (!mounted || choice == null) return;
@@ -942,7 +953,10 @@ class _QuestionView extends StatelessWidget {
         icon: LucideIcons600.eye,
         label: lang.t('إظهار الإجابة', 'Ezhar el egaba'),
         onTap: game.can(questionId, 'reveal_answer')
-            ? () => game.reveal(questionId)
+            ? () {
+                context.sound.play(Sfx.reveal);
+                game.reveal(questionId);
+              }
             : null,
       );
     }

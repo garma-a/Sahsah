@@ -179,7 +179,9 @@ void main() {
     expect(game.game!.scores, [400, 0]);
     expect(game.game!.results['cat-90s-4']!.team, 0);
     expect(game.game!.turn, 1);
-    expect(sounds.played, [Sfx.correct]);
+    // The start from the lobby, the question opening, the answer shown,
+    // the points.
+    expect(sounds.played, [Sfx.start, Sfx.open, Sfx.reveal, Sfx.correct]);
     expect(server.commands.last, 'resolve_question');
     expect(find.text('إظهار الإجابة'), findsNothing);
     expect(find.text('اختار دي'), findsOneWidget);
@@ -203,7 +205,7 @@ void main() {
     expect(game.game!.results['cat-90s-0']!.team, 1);
     expect(game.game!.scores, [400, 200]);
     expect(game.game!.turn, 0);
-    expect(sounds.played, [Sfx.correct, Sfx.correct]);
+    expect(sounds.played.skip(4), [Sfx.open, Sfx.reveal, Sfx.correct]);
     expect(find.text('اختار دي'), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const ValueKey('unpick'))),

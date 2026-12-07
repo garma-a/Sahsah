@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/audio/sound.dart';
 import '../../core/api/game_wire.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
@@ -39,6 +40,11 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
   GameController? _game;
   bool _left = false;
 
+  /// Players in the lobby when last seen (null: no lobby yet), so an
+  /// arrival is heard, and a start from this lobby (not one found already
+  /// started) gets its sting.
+  int? _players;
+
   @override
   void initState() {
     super.initState();
@@ -67,10 +73,19 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
   /// takes over.
   void _check() {
     final game = _game;
-    if (_left || game == null || game.lobby != null || !game.hasActiveGame) {
+    if (game == null || _left) return;
+    final lobby = game.lobby;
+    if (lobby != null) {
+      final players = lobby.players.length;
+      if (_players != null && players > _players!) {
+        context.sound.play(Sfx.join);
+      }
+      _players = players;
       return;
     }
+    if (!game.hasActiveGame) return;
     _left = true;
+    if (_players != null) context.sound.play(Sfx.start);
     // Not while building: when the lobby opens on a started game.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {

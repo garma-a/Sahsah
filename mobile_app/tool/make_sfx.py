@@ -104,4 +104,41 @@ save(
     ),
 )
 
+# The host starts the game: a rising phrase in maqam Hijaz (D, Eb, F#,
+# G), the scale of Egyptian song, landing on a held fifth.
+D4, EB4, FS4, G4, D5 = 293.66, 311.13, 369.99, 392.0, 587.33
+save(
+    'start',
+    mix(
+        (0, note(D4, 160, volume=0.5, decay=8)),
+        (110, note(EB4, 160, volume=0.5, decay=8)),
+        (220, note(FS4, 160, volume=0.55, decay=8)),
+        (330, note(G4, 700, volume=0.6, decay=3.5)),
+        (330, note(D5, 700, volume=0.35, decay=3.5)),
+    ),
+)
+
+# A player joined: one soft, rounded pop.
+save('join', note(880, 110, volume=0.4, decay=28, harmonics=(1.0, 0.15)))
+
+# A question opens: two quick notes, a fourth apart. Quiet, as it plays
+# up to 36 times a game.
+save(
+    'open',
+    mix(
+        (0, note(G5, 120, volume=0.35, decay=16)),
+        (70, note(C6, 200, volume=0.35, decay=10)),
+    ),
+)
+
+# The answer is shown: a bright shimmer, three high notes nearly at once.
+save(
+    'reveal',
+    mix(
+        (0, note(E5, 380, volume=0.45, decay=7, harmonics=(1.0, 0.5, 0.25))),
+        (30, note(G5, 380, volume=0.4, decay=7, harmonics=(1.0, 0.5, 0.25))),
+        (60, note(C6, 520, volume=0.45, decay=5, harmonics=(1.0, 0.5, 0.25))),
+    ),
+)
+
 print('wrote', sorted(os.listdir(OUT)))
