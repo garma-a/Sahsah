@@ -17,6 +17,8 @@ export interface LogContext {
 export interface LogFields {
   code?: string;
   name?: string;
+  operation?: string;
+  bucketRole?: "gameplay" | "public";
   outcome?: string;
   versionBefore?: string;
   versionAfter?: string;

@@ -12,7 +12,7 @@ import { log } from "../../gameplay/platform/logging.js";
 import { buildImportBrief } from "./import-brief.js";
 import { analyzeZip, derivedId, IMPORT_LIMITS, IMPORT_SLOTS, templateFor, type FormatChoice, type Plan, type Report } from "./import.js";
 import { ContentError, definitionOf, pendingAsset, type ContentService } from "./service.js";
-import { putOnce, type AdminMedia } from "./storage.js";
+import { logStorageWriteFailure, putOnce, type AdminMedia } from "./storage.js";
 import { openZip, OpenZip, ZIP_LIMITS, ZipRefusal } from "./zip.js";
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -253,7 +253,8 @@ export class ImportService {
         });
         try {
           await putOnce(this.media!, "private", upload.key, body, upload.found.contentType);
-        } catch {
+        } catch (error) {
+          logStorageWriteFailure(error, "private", "content.import.run");
           throw new ContentError("storage_unavailable", 502);
         }
         assetRows.push(pendingAsset(this.media!, { assetId: upload.assetId, key: upload.key, found: upload.found, body, staffId: actorId }));
