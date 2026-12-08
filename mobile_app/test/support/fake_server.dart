@@ -206,6 +206,9 @@ class FakeServer {
   /// Requests the next answer fails with no connection.
   bool offline = false;
 
+  /// `/v1/site` can't be reached.
+  bool siteDown = false;
+
   /// The next [drops] requests whose path contains [dropPath] fail with no
   /// connection, before the server sees them.
   int drops = 0;
@@ -318,6 +321,9 @@ class FakeServer {
 
   Future<http.Response> _handle(http.Request request) async {
     if (offline) throw http.ClientException('offline');
+    if (siteDown && request.url.path.endsWith('/v1/site')) {
+      throw http.ClientException('offline');
+    }
     if (drops > 0 && request.url.path.contains(dropPath)) {
       drops--;
       throw http.ClientException('dropped');

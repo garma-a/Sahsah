@@ -97,6 +97,28 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a sign-in mode the server could not give stops here, said', (
+    tester,
+  ) async {
+    final (server, game) = await pump(tester, signedIn: false);
+    // As if the app started offline: it never learnt which sign-in to show.
+    server.siteDown = true;
+    game.session.site = null;
+    await toTeams(tester);
+    await press(tester, 'افتح الغرفة');
+    expect(find.text('قبل ما نبدأ'), findsNothing);
+    final why = find.text(
+      problemMessage(LangController(Lang.ar), 'NETWORK', 0),
+    );
+    expect(why, findsOneWidget);
+
+    // Reachable again: the next try asks, then signs in as the server says.
+    server.siteDown = false;
+    await press(tester, 'افتح الغرفة');
+    expect(game.session.site, isNotNull);
+    expect(find.text('قبل ما نبدأ'), findsOneWidget);
+  });
+
   testWidgets('a room that would not open says why until the next try', (
     tester,
   ) async {
