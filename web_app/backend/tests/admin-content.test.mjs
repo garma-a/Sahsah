@@ -82,6 +82,7 @@ test("content seed keeps an audited staff deletion in effect", { timeout: 120000
   const pack = () => owner.query("SELECT publication_state FROM question_packs WHERE id=$1", [packId]);
   const questions = () => owner.query("SELECT id FROM questions WHERE pack_id=$1", [packId]);
   await seedContent(owner, seedCatalog, manifest);
+  assert.deepEqual((await owner.query("SELECT archived_at FROM categories WHERE id=$1", [categoryId])).rows, [{ archived_at: null }]);
   assert.deepEqual((await pack()).rows, [{ publication_state: "published" }]);
   const questionIds = (await questions()).rows.map(({ id }) => id);
   assert.equal(questionIds.length, seededPack.questions.length);
@@ -184,7 +185,7 @@ test("staff build a pack of mixed formats; publish validates; edit and replace d
   const movies = (await c.post({ op: "category.create", nameAr: "أفلام", sectionId: first.body.id })).body.id;
   await c.post({ op: "category.create", nameAr: "مطربين", sectionId: second.body.id });
   assert.equal((await c.post({ op: "category.move", id: movies, direction: "up" })).status, 200);
-  home = await c.read(`?view=home&section=${first.body.id}`);
+  home = await c.read(`?view=home&section=${first.body.id}&status=archived`);
   assert.deepEqual(home.categories.map((x) => x.nameAr), ["أفلام", "كورة"]);
   assert.equal((await c.post({ op: "category.update", id: football, nameAr: "كرة القدم", sectionId: first.body.id })).status, 200);
   assert.equal((await c.read("?view=home&status=bogus")).error, "invalid_filter");
@@ -270,12 +271,16 @@ test("staff build a pack of mixed formats; publish validates; edit and replace d
   assert.equal((await save(2, blur([200, 150, 50]), "edit", view.slots[1].question.id)).status, 200);
   const answerPicture = await image("ca2.png");
   assert.equal((await save(6, { format: "CHARADES", promptAr: "مثل", answerAr: "x", media: [{ key: "prompt", assetId: card.id }, { key: "answer", assetId: answerPicture.id }] }, "edit", view.slots[5].question.id)).status, 200);
+  assert.equal((await c.post({ op: "pack.archive", id: pack.id })).status, 200);
+  assert.equal((await c.post({ op: "pack.publish", id: pack.id })).body.error, "pack_archived");
+  assert.equal((await c.post({ op: "pack.unarchive", id: pack.id })).status, 200);
   const publishKey = randomUUID();
   assert.equal((await c.post({ op: "pack.publish", id: pack.id }, publishKey)).status, 200);
   assert.deepEqual((await c.post({ op: "pack.publish", id: pack.id }, publishKey)).body, { replayed: true });
   assert.equal((await c.post({ op: "pack.publish", id: pack.id })).body.error, "no_change");
   const published = (await owner.query("SELECT publication_state, content_revision FROM question_packs WHERE id=$1", [pack.id])).rows[0];
   assert.equal(published.publication_state, "published");
+  assert.equal((await c.post({ op: "category.unarchive", id: football })).status, 200);
 
   // Edit keeps the logical question; replace retires it and starts a new one in the slot.
   view = await c.read(`?view=pack&id=${pack.id}`);
@@ -329,6 +334,63 @@ test("staff build a pack of mixed formats; publish validates; edit and replace d
   // Refused attempts are rolled back with their audit row, and replays wrote nothing twice.
   assert.equal((await owner.query("SELECT count(*)::int AS n FROM staff_audit_events WHERE action_code='content.pack.publish'")).rows[0].n, 1);
   assert.equal((await owner.query("SELECT count(*)::int AS n FROM staff_audit_events WHERE action_code='content.section.create'")).rows[0].n, 2);
+});
+
+test("an Editor can prepare and publish a pack in a new category before revealing it", { timeout: 120000 }, async (t) => {
+  const f = await gameplayFixture(t, { hosts: 1 });
+  const staffId = randomUUID();
+  await f.owner.query("INSERT INTO staff_accounts(id,role,normalized_email,password_hash) VALUES($1,'editor',$2,$3)", [staffId, EMAIL, await hashPassword(PASSWORD)]);
+  const base = await startAdmin(t, f.pg.url("sahsah_app", "sahsah_gameplay_races"));
+  const c = client(base, await login(base));
+
+  const existingIds = f.selections.map(({ categoryId }) => categoryId);
+  const existingCategories = async () => (await f.owner.query("SELECT * FROM categories WHERE id=ANY($1::uuid[]) ORDER BY id", [existingIds])).rows;
+  const before = await existingCategories();
+
+  const { body: section } = await c.post({ op: "section.create", nameAr: "قسم" });
+  const creationKey = randomUUID();
+  const created = await c.post({ op: "category.create", sectionId: section.id, nameAr: "فئة جديدة" }, creationKey);
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  const categoryId = created.body.id;
+  assert.equal((await c.read(`?view=category&id=${categoryId}`)).category.archived, true);
+  assert.ok((await c.read("?view=home&status=all")).categories.some((category) => category.id === categoryId && category.archived));
+  assert.equal((await c.read("?view=home&status=active")).categories.some((category) => category.id === categoryId), false);
+  assert.ok((await c.read("?view=home&status=archived")).categories.some((category) => category.id === categoryId));
+  const audit = await f.owner.query("SELECT action_code, staff_account_id, target_key FROM staff_audit_events WHERE request_key=$1", [creationKey]);
+  assert.deepEqual(audit.rows, [{ action_code: "content.category.create", staff_account_id: staffId, target_key: categoryId }]);
+
+  const draft = await c.post({ op: "pack.create", categoryId });
+  assert.equal(draft.status, 200, JSON.stringify(draft.body));
+  const packId = draft.body.id;
+  for (let slot = 1; slot <= 6; slot++) {
+    assert.equal((await c.post({ op: "question.save", packId, slot, mode: "create", ...standard(slot) })).status, 200);
+  }
+  assert.equal((await c.post({ op: "pack.publish", id: packId })).status, 200);
+  const view = await c.read(`?view=pack&id=${packId}`);
+  assert.equal(view.pack.publicationState, "published");
+  assert.equal(view.category.archived, true);
+
+  const publicCategories = async () => (await f.call("GET", "/categories?limit=50")).body.items;
+  const publicPacks = async () => (await f.call("GET", `/categories/${categoryId}/packs`)).body.items.map(({ id }) => id);
+  const selectPack = () => f.call("POST", "/rooms", {
+    teamOneName: "A",
+    teamTwoName: "B",
+    hostTeamNumber: null,
+    proposedControlSecret: randomBytes(32).toString("base64url"),
+    selections: [{ boardPosition: 1, categoryId, packId, observedRevision: view.pack.revision }, ...f.selections.slice(1)],
+  });
+  assert.equal((await publicCategories()).some((category) => category.id === categoryId), false);
+  assert.deepEqual(await publicPacks(), []);
+  const refused = await selectPack();
+  assert.equal(refused.status, 409, JSON.stringify(refused.body));
+  assert.equal(refused.body.code, "SELECTION_CHANGED");
+
+  assert.equal((await c.post({ op: "category.unarchive", id: categoryId })).status, 200);
+  assert.equal((await publicCategories()).find((category) => category.id === categoryId)?.publishedPackCount, 1);
+  assert.deepEqual(await publicPacks(), [packId]);
+  const room = await selectPack();
+  assert.equal(room.status, 201, JSON.stringify(room.body));
+  assert.deepEqual(await existingCategories(), before);
 });
 
 test("a content change never touches games already running; archiving hides content from the public catalog; vote counts show", { timeout: 240000 }, async (t) => {

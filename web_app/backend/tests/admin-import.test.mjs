@@ -280,6 +280,7 @@ test("bulk import: templates, dry run, safe ZIP handling, draft import, replay a
   assert.match(short.packs[0].errors[0].message, /5 rows.*no row for slot 5/);
 
   // ---- a good import: previews, session binding, drafts ----
+  assert.equal((await c.read(`?view=category&id=${category}`)).category.archived, true);
   const good = goodImport();
   const checked = await c.check(archive(good.rows, good.files), category);
   assert.equal(checked.status, 200, JSON.stringify(checked.body));
@@ -368,17 +369,18 @@ test("bulk import: templates, dry run, safe ZIP handling, draft import, replay a
   assert.equal((await c.read(`?view=category&id=${category}`)).packs.length, 2);
   assert.equal((await c.post({ op: "pack.publish", id: beta })).status, 200, "imported drafts satisfy the publish rules");
 
-  // A second import continues the pack numbers; a stale upload id is refused.
+  // Archiving between check and commit still allows the import to continue the pack numbers.
+  assert.equal((await c.post({ op: "category.unarchive", id: category })).status, 200);
   const again = await c.check(zip([file("wrapper/pack.csv", csv(good.rows.slice(0, 6))), file("wrapper/a1.png", png1), file("wrapper/a2.png", png2)]), category);
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.equal(again.body.canImport, true);
+  assert.equal((await c.post({ op: "category.archive", id: category })).status, 200);
   const second = await c.post({ op: "import.run", id: again.body.id });
   assert.equal(second.status, 200, JSON.stringify(second.body));
   assert.equal((await owner.query("SELECT max(pack_number)::int AS n FROM question_packs")).rows[0].n, 3);
   assert.equal((await c.post({ op: "import.run", id: again.body.id })).body.error, "import_expired");
   assert.equal(await staged(), 0);
 
-  // An archived category takes no imports.
-  assert.equal((await c.post({ op: "category.archive", id: category })).status, 200);
-  assert.equal((await c.check(archive(good.rows.slice(0, 6), good.files.slice(0, 2)), category)).body.error, "category_archived");
   assert.equal((await c.check(archive(good.rows.slice(0, 6), good.files.slice(0, 2)), randomUUID())).body.error, "not_found");
   assert.equal(await staged(), 0);
 });

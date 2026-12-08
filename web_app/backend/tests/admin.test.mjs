@@ -291,6 +291,7 @@ test("Editors can publish content and answer messages through their restricted d
   const write = (page, body) => ok(post(editor.cookie, page, body));
   const section = await write("content", { op: "section.create", nameAr: "قسم" });
   const category = await write("content", { op: "category.create", sectionId: section.id, nameAr: "فئة" });
+  await write("content", { op: "category.unarchive", id: category.id });
   const pack = await write("content", { op: "pack.create", categoryId: category.id });
   const messageId = randomUUID();
   await owner.query(

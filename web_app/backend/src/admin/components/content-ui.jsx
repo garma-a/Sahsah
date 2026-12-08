@@ -150,7 +150,6 @@ export const MESSAGES = {
   csv_missing: "The ZIP has no pack.csv. Put pack.csv next to the media files.",
   csv_multiple: "The ZIP has more than one pack.csv. Keep only one.",
   unknown_format: "That format does not exist.",
-  category_archived: "This category is archived. Restore it before importing.",
   import_expired: "The checked upload expired or belongs to another session. Upload the ZIP again.",
   import_has_errors: "The ZIP no longer passes the check (a format or file changed). Upload it again to see why.",
   too_many_imports: "Too many uploads are waiting. Try again in a few minutes.",
