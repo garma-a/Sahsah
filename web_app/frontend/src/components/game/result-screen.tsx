@@ -146,12 +146,12 @@ function TeamCard({ team, won, ranked, roster }: { team: ResultTeam; won: boolea
 function CategoryRow({ category, teams, cover }: { category: CategoryResult; teams: ResultTeam[]; cover?: { category: Category; index: number } }) {
   const winner = teams.find((t) => t.number === category.winningTeamNumber);
   return (
-    <li className="flex w-full min-w-0 flex-col items-center gap-1 text-center short:grid short:grid-cols-[2.5rem_minmax(0,1fr)] short:gap-x-1.5 short:gap-y-0.5">
+    <li className="flex w-full min-w-0 flex-col items-center gap-1 text-center short:grid short:grid-cols-[3.25rem_minmax(0,1fr)] short:gap-x-1.5 short:gap-y-0.5">
       <Cover
         src={cover?.category.coverUrl}
         name={category.name}
         tone={cover?.index ?? category.boardPosition}
-        className="max-w-24 shadow-chip short:row-span-2 short:max-w-10 short:[&_p]:text-[0.625rem]"
+        className="max-w-24 shadow-chip short:row-span-2 short:max-w-[3.25rem] short:[&_p]:text-[0.625rem]"
         sizes="(max-height: 560px) 40px, 96px"
         eager
       />
