@@ -12,7 +12,7 @@ export default function SiteRuntime({ analyticsToken }: { analyticsToken?: strin
   return (
     <>
       <SessionKeeper />
-      <FullscreenToggle />
+      <FullscreenToggle room={pathname.startsWith("/room/")} />
       {analyticsToken && (
         <Script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: analyticsToken })} strategy="afterInteractive" />
       )}

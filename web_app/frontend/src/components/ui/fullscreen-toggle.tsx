@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { Maximize } from "lucide-react";
+import { Maximize, Minimize } from "lucide-react";
+import { supportsPageFullscreen } from "@/lib/fullscreen";
 
-// Phones only: a touch screen whose short side is under 600px. Tablets and desktops keep the browser chrome.
+// Keep the first-tap shortcut on phones, including in landscape.
 const PHONE_QUERY = "(pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 599px)";
 
 function subscribe(onChange: () => void) {
@@ -16,45 +17,47 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** True when this is a phone that can go fullscreen and is not fullscreen yet. */
-function canEnter() {
-  return document.fullscreenEnabled && window.matchMedia(PHONE_QUERY).matches && !document.fullscreenElement;
+function getState() {
+  if (!supportsPageFullscreen(document)) return "unavailable";
+  const device = window.matchMedia(PHONE_QUERY).matches ? "phone" : "other";
+  return document.fullscreenElement ? `${device}-fullscreen` : device;
 }
 
-async function enterFullscreen() {
-  if (!canEnter()) return;
+async function toggleFullscreen() {
   try {
-    // No orientation lock here: the home page and the passcode dialog are used upright. The game screens lock
-    // landscape themselves (components/ui/rotate-notice.tsx).
-    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    if (document.fullscreenElement) await document.exitFullscreen();
+    // Game screens handle landscape orientation separately.
+    else await document.documentElement.requestFullscreen({ navigationUI: "hide" });
   } catch {
-    // Refused (no user gesture, or the browser said no): the page keeps working with the address bar.
+    // If the browser refuses the request, the page stays usable in its current state.
   }
 }
 
-/**
- * Hides the browser's address bar on phones, where it takes a large share of a landscape screen. Browsers allow
- * fullscreen only from a tap, so the first tap on the page enters it; after the player leaves fullscreen (back
- * gesture), this corner button brings it back. iPhone Safari has no fullscreen for pages, so nothing shows there.
- */
-export default function FullscreenToggle() {
-  const visible = useSyncExternalStore(subscribe, canEnter, () => false);
+export default function FullscreenToggle({ room }: { room: boolean }) {
+  const state = useSyncExternalStore(subscribe, getState, () => "unavailable");
 
   useEffect(() => {
-    const onFirstTap = () => void enterFullscreen();
+    const onFirstTap = (event: PointerEvent) => {
+      // The control has its own activation handler, so a tap on it must only toggle once.
+      if (event.target instanceof Element && event.target.closest("[data-fullscreen-toggle]")) return;
+      if (getState() === "phone") void toggleFullscreen();
+    };
     document.addEventListener("pointerup", onFirstTap, { once: true, capture: true });
     return () => document.removeEventListener("pointerup", onFirstTap, { capture: true });
   }, []);
 
-  if (!visible) return null;
+  if (state === "unavailable" || (!room && state !== "phone")) return null;
+  const active = state.endsWith("-fullscreen");
+  const Icon = active ? Minimize : Maximize;
   return (
     <button
       type="button"
-      onClick={() => void enterFullscreen()}
-      aria-label="ملء الشاشة"
+      data-fullscreen-toggle
+      onClick={toggleFullscreen}
+      aria-label={active ? "اخرج من الشاشة الكاملة" : "شاشة كاملة"}
       className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] z-[90] grid size-11 place-items-center rounded-full bg-navy/85 text-cream ring-2 ring-cyan/70 shadow-lg active:translate-y-px"
     >
-      <Maximize aria-hidden className="size-5" strokeWidth={2.5} />
+      <Icon aria-hidden className="size-5" strokeWidth={2.5} />
     </button>
   );
 }

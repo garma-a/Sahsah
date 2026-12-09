@@ -73,7 +73,9 @@ export function HostSound({ url, failed, onRetry, durationMs, caption, live, onR
   // The element keeps its current link while it has progress: a renewed link swapped in mid-clip would reload
   // it from the start. The newest link is taken once the clip is idle (never started, or ended) or if the old
   // one stops working, and then the position and the playing state are restored.
-  const [src, setSrc] = useState(url);
+  const [heldSrc, setSrc] = useState(url);
+  // Start buffering on the first render with a signed link. The same element handles playback.
+  const src = heldSrc ?? url;
   const latest = useRef(url);
   const resume = useRef<{ timeMs: number; play: boolean } | null>(null);
   const isPlaying = useRef(false);

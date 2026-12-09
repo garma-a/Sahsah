@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { Auth } from "@/lib/api/client";
 import { mediaAccess } from "@/lib/api/endpoints";
-import type { Id, MediaLink, MediaRef } from "@/lib/api/types";
+import type { Id, MediaRef } from "@/lib/api/types";
 
 export function mediaKey(ref: MediaRef): string {
   return `${ref.kind}:${ref.boardPosition}:${ref.questionPosition}:${ref.role}:${ref.variantNumber}`;
@@ -22,65 +22,75 @@ const RENEW_EARLY_MS = 60000;
 const MIN_WAIT_MS = 5000;
 const RETRIES = 2;
 const RENEW_RETRY_MS = 10000;
+const EMPTY = { urls: new Map<string, string>(), failed: false };
 
-/**
- * Short-lived signed links for the media of the current view. They are requested when the view needs them,
- * renewed a minute before they expire, and asked for again when the set changes. A failed request is retried
- * twice, then surfaced so the screen can offer a retry. The links are held in memory only.
- */
-export function useMediaLinks(gameId: Id | null, auth: Auth, refs: MediaRef[]): MediaLinks {
-  const [urls, setUrls] = useState<ReadonlyMap<string, string>>(new Map());
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const authRef = useRef(auth);
-  const refsRef = useRef(refs);
-  useEffect(() => {
-    authRef.current = auth;
-    refsRef.current = refs;
-  });
-  // The refs are rebuilt on every render; their keys say whether the set really changed.
-  const setKey = refs.map(mediaKey).sort().join("|");
+/** Holds one batch of short-lived signed links for the current view, with bounded retries and early renewal. */
+export function useMediaLinks(auth: RefObject<Auth | null>) {
+  const [result, setResult] = useState<Pick<MediaLinks, "urls" | "failed">>(EMPTY);
+  const active = useRef<{ gameId: Id; refs: MediaRef[]; key: string; cancel: () => void } | null>(null);
 
-  useEffect(() => {
-    const wanted = [...new Map(refsRef.current.map((ref) => [mediaKey(ref), ref])).values()];
-    if (!gameId || wanted.length === 0) return;
+  const load = useCallback((gameId: Id | null, refs: MediaRef[], retry = false) => {
+    const wanted = new Map(refs.map((ref) => [mediaKey(ref), ref]));
+    const key = [...wanted.keys()].sort().join("|");
+    const previous = active.current;
+    const sameBatch = previous?.gameId === gameId && previous.key === key;
+    if (sameBatch && !retry) return;
+    previous?.cancel();
+    active.current = null;
+    if (!sameBatch) setResult(EMPTY);
+    if (!gameId || !wanted.size) return;
+
     const controller = new AbortController();
+    const { signal } = controller;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
-    // When the links in hand stop working, on this device's clock. Zero until the first batch arrives.
     let validUntil = 0;
+    const requested = [...wanted.values()];
 
     const fetchLinks = () => {
-      mediaAccess(gameId, authRef.current, wanted, controller.signal)
+      const current = auth.current;
+      if (!current) return;
+      mediaAccess(gameId, current, requested, signal)
         .then(({ links, serverTime }) => {
+          if (signal.aborted) return;
           failures = 0;
-          setFailed(false);
-          setUrls(new Map(links.map((link: MediaLink) => [mediaKey(link.ref), link.url])));
+          setResult({ urls: new Map(links.map((link) => [mediaKey(link.ref), link.url])), failed: false });
           const soonest = Math.min(...links.map((link) => Date.parse(link.expiresAt)));
           const left = Number.isFinite(soonest) ? soonest - Date.parse(serverTime) : 2 * RENEW_EARLY_MS;
           validUntil = Date.now() + left;
           timer = setTimeout(fetchLinks, Math.max(MIN_WAIT_MS, left - RENEW_EARLY_MS));
         })
         .catch(() => {
-          if (controller.signal.aborted) return;
+          if (signal.aborted) return;
           failures += 1;
           if (failures <= RETRIES) {
             timer = setTimeout(fetchLinks, 1000 * failures);
           } else if (Date.now() < validUntil) {
-            // A renewal failed but the links in hand still work: keep them and try again, do not call it a failure.
+            // A renewal failed but the links in hand still work.
             failures = 0;
             timer = setTimeout(fetchLinks, RENEW_RETRY_MS);
           } else {
-            setFailed(true);
+            setResult((current) => ({ ...current, failed: true }));
           }
         });
     };
-    fetchLinks();
-    return () => {
+
+    active.current = { gameId, refs: requested, key, cancel: () => {
       controller.abort();
       clearTimeout(timer);
-    };
-  }, [gameId, setKey, attempt]);
+    } };
+    fetchLinks();
+  }, [auth]);
 
-  return useMemo(() => ({ urls, failed, retry: () => setAttempt((n) => n + 1) }), [urls, failed]);
+  useEffect(() => () => {
+    active.current?.cancel();
+    active.current = null;
+  }, []);
+
+  const retry = useCallback(() => {
+    const batch = active.current;
+    if (batch) load(batch.gameId, batch.refs, true);
+  }, [load]);
+
+  return { media: { ...result, retry }, load };
 }

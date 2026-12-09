@@ -5,6 +5,8 @@ import { ApiError, LANGUAGE, REALTIME_URL, bearer, type Auth } from "@/lib/api/c
 import { getRoom } from "@/lib/api/endpoints";
 import { asApiError } from "@/lib/api/errors";
 import type { AudioRef, Id, Playback, Snapshot } from "@/lib/api/types";
+import { questionMedia } from "@/lib/question-media";
+import { useMediaLinks, type MediaLinks } from "@/lib/use-media-links";
 import { isStale } from "./ordering";
 
 export type ChannelStatus =
@@ -29,6 +31,7 @@ export type RoomChannel = {
   clockOffsetMs: number;
   /** The host clip's transient play state, mirrored to viewers (presence; never a game change). */
   playback: Playback | null;
+  media: MediaLinks;
   /** Host only: report an actual play, pause, seek or end of the current clip. */
   sendPlayback: (input: PlaybackReport) => void;
   /** Reload the current projection over HTTP, e.g. after a command or a conflict. */
@@ -97,6 +100,7 @@ export function useRoomChannel(input: {
 
   const snapshotRef = useRef<Snapshot | null>(null);
   const authRef = useRef<Auth | null>(auth);
+  const { media, load: loadMedia } = useMediaLinks(authRef);
   const renewRef = useRef(renew);
   useEffect(() => {
     authRef.current = auth;
@@ -104,12 +108,19 @@ export function useRoomChannel(input: {
   });
 
   const accept = useCallback((next: Snapshot) => {
-    if (isStale(snapshotRef.current, next.source)) return;
+    if (stoppedRef.current || isStale(snapshotRef.current, next.source)) return;
     snapshotRef.current = next;
+    const view = next.view;
+    // The active projection is the first place the API exposes these refs. Start signing before rendering it.
+    if (view.phase === "question" || view.phase === "answer") {
+      loadMedia(view.gameId, questionMedia(view, authRef.current?.kind === "host").refs);
+    } else {
+      loadMedia(null, []);
+    }
     const serverNow = Date.parse(next.serverTime);
     if (Number.isFinite(serverNow)) setClockOffsetMs(serverNow - Date.now());
     setSnapshot(next);
-  }, []);
+  }, [loadMedia]);
 
   const refresh = useCallback(() => setReloads((n) => n + 1), []);
 
@@ -122,11 +133,12 @@ export function useRoomChannel(input: {
     const controller = new AbortController();
     getRoom(roomId, current, controller.signal)
       .then((next) => {
+        if (controller.signal.aborted || stoppedRef.current) return;
         accept(next);
         setError(null);
       })
       .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || stoppedRef.current) return;
         // A failed refresh keeps the last good state; only a room that never loaded is a hard failure.
         if (!snapshotRef.current && !stoppedRef.current) {
           setError(asApiError(cause));
@@ -158,6 +170,7 @@ export function useRoomChannel(input: {
       stopped = true;
       stoppedRef.current = true;
       setFromFrame(pushed);
+      loadMedia(null, []);
       if (failure) setError(failure);
       clearTimer();
       setStatus(next);
@@ -317,12 +330,12 @@ export function useRoomChannel(input: {
         closing.close(1000);
       }
     };
-  }, [roomId, hasAuth, accept]);
+  }, [roomId, hasAuth, accept, loadMedia]);
 
   const sendPlayback = useCallback((input: PlaybackReport) => {
     playbackSequence.current += 1;
     sendRef.current({ event: "playback_status", data: { ...input, playbackSequence: String(playbackSequence.current) } });
   }, []);
 
-  return { snapshot, status, error, fromFrame, connected, clockOffsetMs, playback, sendPlayback, refresh };
+  return { snapshot, status, error, fromFrame, connected, clockOffsetMs, playback, media, sendPlayback, refresh };
 }
