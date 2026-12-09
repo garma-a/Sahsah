@@ -124,7 +124,7 @@ function TeamCard({ team, won, ranked, roster }: { team: ResultTeam; won: boolea
         <h2 className="max-w-full rounded-pill border-[3px] border-navy px-2.5 py-0.5 font-heading text-xl leading-tight [overflow-wrap:anywhere] short:text-base">{team.name}</h2>
         <p className="tabular flex flex-col items-center gap-1 font-sans font-extrabold short:gap-0.5">
           <span className="sr-only">{formatScore(team.score)} نقطة</span>
-          <span aria-hidden className="text-6xl leading-none short:text-3xl">{formatScore(team.score)}</span>
+          <span aria-hidden className="font-score text-6xl leading-none short:text-3xl">{formatScore(team.score)}</span>
           <span aria-hidden className="text-xs leading-none">نقطة</span>
         </p>
         {ranked && (

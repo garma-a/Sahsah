@@ -42,7 +42,7 @@ export default function Cover({ src, name, tone = 4, credit, className, sizes, e
       </div>
       <div className="border-t-[3px] border-navy px-[4%] py-[3%] text-center text-navy @max-[160px]:order-first @max-[160px]:border-t-0 @max-[160px]:border-b-[3px]">
         {credit && <p aria-hidden className="text-xs font-semibold @max-[160px]:hidden">{credit}</p>}
-        <p className="font-heading text-[clamp(0.8125rem,12cqw,1.75rem)] leading-tight text-balance">{name}</p>
+        <p className="font-poster text-[clamp(0.8125rem,12cqw,1.75rem)] leading-tight text-balance">{name}</p>
       </div>
     </div>
   );

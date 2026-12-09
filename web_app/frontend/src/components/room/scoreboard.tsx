@@ -62,7 +62,7 @@ export default function Scoreboard({ teams, members, connected, tools, rail }: S
               </div>
               <p className="tabular flex flex-col items-center font-sans font-extrabold short:flex-row short:gap-0.5 short:rounded-lg short:bg-white short:px-1">
                 <span className="sr-only">{formatScore(team.score)} نقطة</span>
-                <span aria-hidden className="min-w-[1em] text-center whitespace-nowrap text-[clamp(2.25rem,15cqw,3.25rem)] leading-none in-[.board-layout]:text-[clamp(2.5rem,15cqw,5rem)] short:text-[clamp(2rem,4.3vw,2.625rem)] short:leading-none">
+                <span aria-hidden className="min-w-[1em] text-center whitespace-nowrap font-score text-[clamp(2.25rem,15cqw,3.25rem)] leading-none in-[.board-layout]:text-[clamp(2.5rem,15cqw,5rem)] short:text-[clamp(2rem,4.3vw,2.625rem)] short:leading-none">
                   {formatScore(team.score)}
                 </span>
                 <span aria-hidden className="mt-1 text-xs leading-none short:mt-0">

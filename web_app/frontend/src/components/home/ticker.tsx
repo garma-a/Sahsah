@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+
 // The approved promo ticker. Two copies of the track scroll by half their width, so the loop is seamless.
 // With reduced motion the track stops and the first copy wraps as a static line.
 const items = [
@@ -26,12 +28,12 @@ function Track({ hidden }: { hidden?: boolean }) {
   );
 }
 
-export default function Ticker() {
+export default function Ticker({ className }: { className?: string }) {
   return (
     <div
       role="region"
       aria-label="إعلانات صحصح"
-      className="relative z-20 overflow-hidden border-b-4 border-cyan bg-red py-2.5 font-sans text-[0.95rem] font-extrabold text-cream"
+      className={cn("relative z-20 overflow-hidden border-b-4 border-cyan bg-red py-2.5 font-sans text-[0.95rem] font-extrabold text-cream", className)}
     >
       <div dir="ltr" className="flex w-max animate-ticker motion-reduce:w-full motion-reduce:animate-none">
         <Track />
