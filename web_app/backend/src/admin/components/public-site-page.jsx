@@ -45,6 +45,14 @@ const emptyAnnouncement = () => ({ titleAr: "", titleFranco: "", bodyAr: "", bod
 const fromRow = (row) => ({ titleAr: row.titleAr, titleFranco: row.titleFranco ?? "", bodyAr: row.bodyAr, bodyFranco: row.bodyFranco ?? "", linkLabel: row.linkLabel ?? "", linkUrl: row.linkUrl ?? "", startsAt: local(row.startsAt), endsAt: local(row.endsAt) });
 const toPayload = (form) => ({ ...form, startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : "", endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : "" });
 
+/**
+ * A datetime-local value cannot tell the two 23:30s of a clock change apart, so a schedule field the editor
+ * left alone is sent as the stored instant instead of being parsed again.
+ */
+const unchangedSchedule = (row, form) => Object.fromEntries(
+  ["startsAt", "endsAt"].filter((key) => row?.[key] && form[key] === local(row[key])).map((key) => [key, toDate(row[key]).toISOString()]),
+);
+
 const AnnouncementForm = ({ initial, onSave, onCancel, busy, submitLabel }) => {
   const [form, setForm] = useState(initial);
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.value });
@@ -269,7 +277,7 @@ const PosterForm = ({ row, uploadsEnabled, busy, onSave, onCancel }) => {
   return (
     <form style={{ ...card, marginBottom: 16 }} onSubmit={(event) => {
       event.preventDefault();
-      onSave({ ...toPayload(form), file });
+      onSave({ ...toPayload(form), ...unchangedSchedule(row, form), file });
     }}>
       <Field label={row ? "Replace image (optional)" : "Image"} required={!row} hint="PNG, JPEG or WebP, up to 10 MB. Recommended 4:5, 1080×1350 px. Other ratios are accepted. Images are public.">
         {row?.imageUrl && <img src={row.imageUrl} alt="" style={{ maxWidth: 160, maxHeight: 140, display: "block", marginBottom: 8 }} />}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -239,6 +239,7 @@ test("Editors can manage promo posters with public uploads and one audit row per
   assert.equal((await write(fields, Buffer.alloc(10 * 1024 * 1024 + 1))).status, 413);
   assert.equal((await write({ ...fields, position: -1 }, wide)).body.error, "invalid_position");
   assert.equal((await write({ ...fields, linkUrl: "//example.test" }, wide)).body.error, "invalid_link");
+  assert.equal((await write({ ...fields, linkUrl: "https:example.test" }, wide)).body.error, "invalid_link");
   assert.equal((await write({ ...fields, linkUrl: "" }, wide)).body.error, "link_incomplete");
   assert.equal((await write({ ...fields, startsAt: iso(5), endsAt: iso(-5) }, wide)).body.error, "window_invalid");
 
@@ -263,6 +264,9 @@ test("Editors can manage promo posters with public uploads and one audit row per
   assert.equal((await write({ ...fields, op: "promo_poster.update", id, position: 5 }, png(1080, 1350, 220))).status, 200);
   assert.notEqual((await read()).rows[0].imageUrl, originalImage);
   const toggle = (action, key) => write({ op: `promo_poster.${action}`, id }, undefined, key);
+  const mixedCase = await write({ ...fields, op: "promo_poster.update", id, position: 5, linkUrl: "HTTPS://Example.test/offer" });
+  assert.equal(mixedCase.status, 200, JSON.stringify(mixedCase));
+  assert.equal((await read()).rows[0].linkUrl, "https://Example.test/offer");
   assert.equal((await toggle("activate")).status, 200);
   assert.equal((await read()).rows[0].isActive, true);
   assert.equal((await toggle("deactivate")).status, 200);
@@ -274,7 +278,15 @@ test("Editors can manage promo posters with public uploads and one audit row per
   assert.equal((await read()).rows.length, 1);
 
   const audit = (await owner.query("SELECT action_code, staff_account_id FROM staff_audit_events WHERE target_kind='promo_poster' ORDER BY created_at")).rows;
-  assert.deepEqual(audit.map(({ action_code }) => action_code), ["create", "create", "update", "update", "activate", "deactivate", "delete"].map((action) => `promo_poster.${action}`));
+  assert.deepEqual(audit.map(({ action_code }) => action_code), ["create", "create", "update", "update", "update", "activate", "deactivate", "delete"].map((action) => `promo_poster.${action}`));
   assert.ok(audit.every((row) => row.staff_account_id === staff.id));
   assert.equal((await readdir(path.join(dir, "public", "promo-posters"))).length, 3);
+
+  // A storage failure is refused as 502 and writes no row.
+  await rm(path.join(dir, "public"), { recursive: true });
+  await writeFile(path.join(dir, "public"), "not a directory");
+  const rowsBefore = (await owner.query("SELECT count(*)::int AS n FROM promo_posters")).rows[0].n;
+  const failed = await write(fields, png(1080, 1350, 90));
+  assert.deepEqual([failed.status, failed.body.error], [502, "storage_unavailable"]);
+  assert.equal((await owner.query("SELECT count(*)::int AS n FROM promo_posters")).rows[0].n, rowsBefore);
 });

@@ -18,13 +18,14 @@ export function text(value: unknown, code: string, max: number, required: boolea
   return trimmed;
 }
 
-/** Only an https address or a same-site path; never a protocol-relative address or a backslash. */
+/** Only an https address (scheme lowercased) or a same-site path; never a protocol-relative address or a backslash. */
 export function cleanLink(value: string): string {
   if (/[\s\\\u0000-\u001f]/.test(value) || value.length > LIMITS.link) return refuse("invalid_link");
   if (value.startsWith("/")) return value === "/" || !value.startsWith("//") ? value : refuse("invalid_link");
   try {
     const url = new URL(value);
-    if (url.protocol === "https:" && url.hostname && !url.username && !url.password) return value;
+    // The scheme is case-insensitive in a URL; store it lowercase and require the "//" the database check expects.
+    if (url.protocol === "https:" && /^https:\/\//i.test(value) && url.hostname && !url.username && !url.password) return `https://${value.slice(8)}`;
   } catch {
     // falls through
   }

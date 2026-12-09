@@ -5,7 +5,7 @@ import { mediaAssets, promoPosters } from "../../database/schema/index.js";
 import { applyOnce, recordAudit, requestKeySeen } from "../audit.js";
 import { inspectMedia, MediaRefusal } from "../content/inspect.js";
 import { assetIdFor } from "../content/service.js";
-import { putOnce, type AdminMedia } from "../content/storage.js";
+import { logStorageWriteFailure, putOnce, type AdminMedia } from "../content/storage.js";
 import { StaffError } from "../staff-service.js";
 import { cleanLink, instant, LIMITS, text } from "./validation.js";
 
@@ -125,7 +125,8 @@ export class PromoPosterAdmin {
     const storageKey = `promo-posters/${id}-${sha256.toString("hex")}.${found.extension}`;
     try {
       await putOnce(this.media, "public", storageKey, file, found.contentType);
-    } catch {
+    } catch (error) {
+      logStorageWriteFailure(error, "public", "promo_poster.upload");
       throw new StaffError("storage_unavailable", 502);
     }
     return {

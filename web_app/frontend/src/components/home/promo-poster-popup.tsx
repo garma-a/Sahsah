@@ -13,6 +13,8 @@ import styles from "./promo-poster-popup.module.css";
 
 const SESSION_KEY = "sahsah.promo-posters.seen.v1";
 const SLIDE_DURATION_MS = 5000;
+// A slide whose artwork has neither loaded nor failed still moves on eventually.
+const IMAGE_WAIT_MS = 15000;
 let shownOnPageLoad = false;
 
 export default function PromoPosterPopup() {
@@ -26,33 +28,55 @@ export default function PromoPosterPopup() {
     return () => controller.abort();
   }, []);
 
-  return posters.length > 0 ? <Slideshow posters={posters} /> : null;
+  return posters.length > 0 ? <Slideshow posters={posters} onPosters={setPosters} /> : null;
 }
 
-function Slideshow({ posters }: { posters: PromoPoster[] }) {
+function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: (posters: PromoPoster[]) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const focusShelves = useRef(false);
+  const refreshing = useRef(false);
   const dialogId = useId();
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
   const count = posters.length;
-  const slide = posters[index]!;
+  const slide = posters[index] ?? posters[0]!;
+  const slideLoaded = loaded.has(slide.id);
   const cta = linkKind(slide.linkUrl);
   const offset = (step: number) => setIndex((current) => (current + step + count) % count);
+  const markLoaded = (id: string) => setLoaded((current) => (current.has(id) ? current : new Set(current).add(id)));
 
   function show() {
     const element = dialog.current;
     if (!element || element.open) return;
     setIndex(0);
+    setLoaded(new Set());
     setOpen(true);
     element.showModal();
     element.focus({ preventScroll: true });
     setHovered(window.matchMedia("(hover: hover)").matches && !!panel.current?.matches(":hover"));
+  }
+
+  // The header button asks the API again, so a poster that ended while Home stayed open is not shown.
+  async function showCurrent() {
+    if (refreshing.current) return;
+    refreshing.current = true;
+    try {
+      const { items } = await listPromoPosters();
+      setIndex(0);
+      onPosters(items);
+      if (items.length === 0) return;
+    } catch {
+      // Offline or slow: open the list that was loaded with the page.
+    } finally {
+      refreshing.current = false;
+    }
+    show();
   }
 
   useEffect(() => {
@@ -65,6 +89,8 @@ function Slideshow({ posters }: { posters: PromoPoster[] }) {
     // Wait until the dialog has mounted and let a manual open take priority.
     const frame = requestAnimationFrame(() => {
       if (shownOnPageLoad) return;
+      // Another dialog (such as the preview passcode) already has the player's attention.
+      if (document.querySelector("dialog[open]")) return;
       shownOnPageLoad = true;
       show();
       try { sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* Storage is optional. */ }
@@ -79,9 +105,10 @@ function Slideshow({ posters }: { posters: PromoPoster[] }) {
     function schedule() {
       window.clearTimeout(timer);
       if (!motion.matches) {
+        // The viewing time starts once the artwork has loaded or failed to.
         timer = window.setTimeout(() => {
           if (dialog.current?.open) setIndex((current) => (current + 1) % count);
-        }, SLIDE_DURATION_MS);
+        }, slideLoaded ? SLIDE_DURATION_MS : IMAGE_WAIT_MS);
       }
     }
     schedule();
@@ -90,11 +117,11 @@ function Slideshow({ posters }: { posters: PromoPoster[] }) {
       window.clearTimeout(timer);
       motion.removeEventListener("change", schedule);
     };
-  }, [count, focused, hovered, index, open]);
+  }, [count, focused, hovered, index, open, slideLoaded]);
 
   return (
     <>
-      <Button ref={trigger} variant="outline" size="icon" aria-label="العروض" title="العروض" aria-haspopup="dialog" aria-controls={dialogId} className="border-cream motion-reduce:transition-none" onClick={show}>
+      <Button ref={trigger} variant="outline" size="icon" aria-label="العروض" title="العروض" aria-haspopup="dialog" aria-controls={dialogId} className="border-cream motion-reduce:transition-none" onClick={() => void showCurrent()}>
         <Icon name="posters" />
       </Button>
       <dialog
@@ -153,7 +180,7 @@ function Slideshow({ posters }: { posters: PromoPoster[] }) {
                 if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) offset(dx < 0 ? 1 : -1);
               }}
             >
-              {open && <Image src={slide.imageUrl} alt="" fill unoptimized draggable={false} className="object-contain" />}
+              {open && <Image src={slide.imageUrl} alt="" fill unoptimized draggable={false} className="object-contain" onLoad={() => markLoaded(slide.id)} onError={() => markLoaded(slide.id)} />}
             </div>
             <div className={styles.caption} aria-live={hovered || focused ? "polite" : "off"}>
               {slide.tag && <span className="inline-block rounded-pill bg-red px-3 py-0.5 text-sm font-extrabold text-cream">{slide.tag}</span>}
