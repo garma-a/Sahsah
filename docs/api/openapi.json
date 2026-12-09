@@ -10896,6 +10896,10 @@
             "type": "string",
             "maxLength": 500,
             "pattern": "^(https://[^\\s\\\\]+|/([^/\\s\\\\][^\\s\\\\]*)?)$"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [

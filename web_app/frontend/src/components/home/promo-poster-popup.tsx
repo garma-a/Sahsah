@@ -8,6 +8,7 @@ import Button from "@/components/ui/button";
 import { listPromoPosters } from "@/lib/api/endpoints";
 import type { PromoPoster } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
+import { stillRunning } from "@/lib/promo-posters";
 import { linkKind } from "@/lib/safe-link";
 import styles from "./promo-poster-popup.module.css";
 
@@ -37,12 +38,12 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
   const trigger = useRef<HTMLButtonElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const focusShelves = useRef(false);
-  const refreshing = useRef(false);
   const dialogId = useId();
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
   const count = posters.length;
   const slide = posters[index] ?? posters[0]!;
@@ -64,19 +65,20 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
 
   // The header button asks the API again, so a poster that ended while Home stayed open is not shown.
   async function showCurrent() {
-    if (refreshing.current) return;
-    refreshing.current = true;
+    if (busy) return;
+    setBusy(true);
+    let current: PromoPoster[];
     try {
-      const { items } = await listPromoPosters();
-      setIndex(0);
-      onPosters(items);
-      if (items.length === 0) return;
+      current = (await listPromoPosters()).items;
     } catch {
-      // Offline or slow: open the list that was loaded with the page.
+      // Offline or slow: use the list loaded with the page, minus anything that has ended since.
+      current = stillRunning(posters, Date.now());
     } finally {
-      refreshing.current = false;
+      setBusy(false);
     }
-    show();
+    setIndex(0);
+    onPosters(current);
+    if (current.length > 0) show();
   }
 
   useEffect(() => {
@@ -97,6 +99,12 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
     });
     return () => cancelAnimationFrame(frame);
   }, []);
+
+  // Fetch the next slide's artwork while this one is showing.
+  const nextImage = count > 1 ? posters[(index + 1) % count]?.imageUrl : undefined;
+  useEffect(() => {
+    if (open && nextImage) new window.Image().src = nextImage;
+  }, [nextImage, open]);
 
   useEffect(() => {
     if (!open || count < 2 || hovered || focused) return;
@@ -121,12 +129,13 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
 
   return (
     <>
-      <Button ref={trigger} variant="outline" size="icon" aria-label="العروض" title="العروض" aria-haspopup="dialog" aria-controls={dialogId} className="border-cream motion-reduce:transition-none" onClick={() => void showCurrent()}>
+      <Button ref={trigger} variant="outline" size="icon" aria-label="العروض" title="العروض" aria-haspopup="dialog" aria-controls={dialogId} disabled={busy} aria-busy={busy} className="border-cream motion-reduce:transition-none" onClick={() => void showCurrent()}>
         <Icon name="posters" />
       </Button>
       <dialog
         ref={dialog}
         id={dialogId}
+        tabIndex={-1}
         aria-label="عروض صحصح"
         className={styles.popup}
         onClick={(event) => {
@@ -180,7 +189,7 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
                 if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) offset(dx < 0 ? 1 : -1);
               }}
             >
-              {open && <Image src={slide.imageUrl} alt="" fill unoptimized draggable={false} className="object-contain" onLoad={() => markLoaded(slide.id)} onError={() => markLoaded(slide.id)} />}
+              {open && <Image key={slide.id} src={slide.imageUrl} alt="" fill unoptimized draggable={false} className="object-contain" onLoad={() => markLoaded(slide.id)} onError={() => markLoaded(slide.id)} />}
             </div>
             <div className={styles.caption} aria-live={hovered || focused ? "polite" : "off"}>
               {slide.tag && <span className="inline-block rounded-pill bg-red px-3 py-0.5 text-sm font-extrabold text-cream">{slide.tag}</span>}

@@ -173,7 +173,7 @@ export interface WireTypes {
   CharadesCard: ({ "url": (string); "expiresAt": (WireTypes["Time"]); "contentType": (string); "width"?: (number); "height"?: (number) });
   Announcement: ({ "id": (WireTypes["Id"]); "title": (string); "body": (string); "linkLabel"?: (string); "linkUrl"?: (string); "startsAt": (string); "endsAt"?: (string) });
   AnnouncementList: ({ "items": (((WireTypes["Announcement"]))[]) });
-  PromoPoster: ({ "id": (WireTypes["Id"]); "imageUrl": (string); "tag"?: (string); "title": (string); "body": (string); "linkLabel"?: (string); "linkUrl"?: (string) });
+  PromoPoster: ({ "id": (WireTypes["Id"]); "imageUrl": (string); "tag"?: (string); "title": (string); "body": (string); "linkLabel"?: (string); "linkUrl"?: (string); "endsAt"?: (string) });
   PromoPosterList: ({ "items": (((WireTypes["PromoPoster"]))[]) });
   FaqItem: ({ "question": (string); "answer": (string) });
   PublicPage: ({ "slug": ("about" | "privacy" | "terms" | "faq"); "title": (string); "body"?: (string); "items"?: (((WireTypes["FaqItem"]))[]); "updatedAt": (string) });

@@ -20,6 +20,7 @@ import { language } from "../catalog/catalog.js";
 const ANNOUNCEMENT_LIMIT = 5;
 const ANNOUNCEMENT_TTL_MS = 30_000;
 const PROMO_POSTER_TTL_MS = 30_000;
+const PROMO_POSTER_LIMIT = 10;
 const SETTINGS_TTL_MS = 60_000;
 const PAGE_SLUGS = ["about", "privacy", "terms", "faq"] as const;
 const isoOf = (column: SQLWrapper) => sql<string>`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -88,7 +89,8 @@ export class SiteService {
       }).from(p)
         .innerJoin(m, and(eq(m.id, p.imageAssetId), eq(m.accessScope, "public"), eq(m.mediaKind, "image"), eq(m.state, "ready"), isNull(m.archivedAt)))
         .where(and(active, or(isNull(p.startsAt), sql`${p.startsAt} <= ${instant}`), or(isNull(p.endsAt), sql`${p.endsAt} > ${instant}`)))
-        .orderBy(p.position, p.id),
+        .orderBy(p.position, p.id)
+        .limit(PROMO_POSTER_LIMIT),
       this.database.db.select({ startMs: epochMs(p.startsAt) }).from(p)
         .where(and(active, sql`${p.startsAt} > ${instant}`))
         .orderBy(p.startsAt)
@@ -104,6 +106,7 @@ export class SiteService {
         id, title, body, imageUrl: `${base}/${key}`,
         ...(tag ? { tag } : {}),
         ...(linkLabel && linkUrl ? { linkLabel, linkUrl } : {}),
+        ...(endMs != null ? { endsAt: new Date(endMs).toISOString() } : {}),
       };
     });
     this.posterCache = { until, value: { items } };

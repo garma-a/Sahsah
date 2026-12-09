@@ -347,6 +347,8 @@ export type PromoPoster = {
   tag?: string;
   linkLabel?: string;
   linkUrl?: string;
+  /** ISO time the poster stops showing; absent when it has no end. */
+  endsAt?: string;
 };
 
 export type PromoPosterList = { items: PromoPoster[] };

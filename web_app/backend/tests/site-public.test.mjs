@@ -251,6 +251,7 @@ test("promo posters are public, ordered and cached only until the next window bo
   assert.deepEqual(list.body.items[0], {
     id: first, imageUrl: `https://media.example.test/promo-posters/${image}.png`,
     title: "first", body: "تفاصيل العرض", tag: "جديد", linkLabel: "العب", linkUrl: "/#shelves",
+    endsAt: new Date(nextEnd).toISOString(),
   });
   assert.match(list.headers.get("cache-control"), /public, max-age=10, must-revalidate/);
   assert.equal((await call("GET", "/promo-posters?extra=1")).status, 400);
@@ -258,4 +259,12 @@ test("promo posters are public, ordered and cached only until the next window bo
   assert.deepEqual((await call("GET", "/promo-posters")).body.items.map((item) => item.id), [scheduled, first, ...ids]);
   now = nextEnd;
   assert.deepEqual((await call("GET", "/promo-posters")).body.items.map((item) => item.id), [scheduled, ...ids]);
+
+  // The public list is bounded: the first ten by position, then id.
+  now += 31_000;
+  const extra = [];
+  for (let position = 20; position < 29; position++) extra.push(await poster({ title: `extra ${position}`, position }));
+  const bounded = (await call("GET", "/promo-posters")).body.items.map((item) => item.id);
+  assert.deepEqual(bounded, [scheduled, ...ids, ...extra].slice(0, 10));
+  assert.equal(bounded.length, 10);
 });
