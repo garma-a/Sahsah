@@ -385,7 +385,7 @@ export type ShopPricing = {
   bundleQuantities: (1 | 2 | 5)[];
   quotes: ShopQuote[];
 };
-export type ShopCheckoutRequest = { quantity: number; promoCode?: string };
+export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string; note?: string } };
 export type ShopCheckoutQuote = ShopQuote & {
   currency: "EGP";
   pricingVersion: string;
@@ -393,13 +393,24 @@ export type ShopCheckoutQuote = ShopQuote & {
   offerSubtotalMinor: number;
   promoDiscountBps: number;
   promoReductionMinor: number;
+  giftDiscountBps?: number;
+  giftReductionMinor?: number;
 };
 export type ShopOrderReceipt = {
   orderId: Id;
   operationId: Id;
   acceptedAt: string;
-  paymentState: "not_required";
+  paymentState: "not_required" | "pending" | "paid" | "cancelled";
+  checkoutUrl?: string;
   quote: ShopCheckoutQuote;
+};
+export type ShopOrderStatus = {
+  orderId: Id;
+  status: "pending" | "paid" | "failed" | "needs_review";
+  tokensCredited?: number;
+  balance?: number;
+  isGift: boolean;
+  recipientPhone?: string;
 };
 export type ContactRequest = { phone?: string } & (
   | { kind: "support"; reason: "technical" | "purchase" | "account"; email: string; message: string; name?: string; website?: string }

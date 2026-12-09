@@ -15,6 +15,7 @@ import { RoomLifecycle } from "./rooms/lifecycle.js";
 import { MediaService } from "./media/media.js";
 import { SiteService } from "./site/site.js";
 import { ShopService } from "./shop/shop.js";
+import { ShopPayments } from "./shop/payments.js";
 import { ShopOrders } from "./shop/orders.js";
 import { GameplayHttpInterceptor, REPEAT_CONSENT_HEADER } from "./platform/http.js";
 
@@ -36,6 +37,7 @@ export class GameplayController {
     private site: SiteService,
     private shop: ShopService,
     private shopOrders: ShopOrders,
+    private payments: ShopPayments,
   ) {}
   @Get("categories")
   @SerializeOptions({ schema: schemas.CategoryPage })
@@ -107,6 +109,21 @@ export class GameplayController {
     );
     if (replayed) res.setHeader("Idempotency-Replayed", "true");
     return receipt;
+  }
+  @Get("shop/orders/:orderId")
+  @SerializeOptions({ schema: schemas.ShopOrderStatus })
+  async shopOrderStatus(@Req() req: Request, @Param("orderId") orderId: string) {
+    return this.payments.status(await this.identity.actor(req), id(orderId));
+  }
+  @Post("payments/paymob/callback")
+  @HttpCode(204)
+  async paymobCallback(@Body() body: unknown, @Query("hmac") signature: unknown) {
+    await this.payments.callback(body, signature);
+  }
+  @Get("payments/paymob/return/:orderId")
+  @HttpCode(303)
+  async paymobReturn(@Param("orderId") orderId: string, @Query() query: Record<string, unknown>, @Res() res: Response) {
+    res.redirect(303, await this.payments.redirect(id(orderId), query));
   }
   @Post("contact")
   @SerializeOptions({ schema: schemas.ContactReceipt })

@@ -37,7 +37,7 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
     (SELECT count(*)::int FROM payment_attempts) AS attempts`)).rows[0];
   const noOrders = { orders: 0, uses: 0, credits: 0, attempts: 0 };
 
-  await promo(null);
+  const automatic = await promo(null);
   const plain = await quote(2);
   assert.equal(plain.status, 200);
   assert.equal(plain.body.totalMinor, 20000, "automatic campaigns do not affect quotes");
@@ -126,6 +126,8 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
 
   await f.owner.query(`UPDATE shop_settings SET quantity_tiers =
     '[{"minimum_quantity":2,"discount_bps":10000,"is_active":true}]' WHERE id = 1`);
+  assert.equal((await quote(2)).body.totalMinor, 0, "the active automatic campaign authorizes configured zero pricing");
+  await f.owner.query("UPDATE promotions SET is_active=false WHERE id=$1", [automatic]);
   expectProblem(await quote(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
   expectProblem(await order(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
   assert.deepEqual(await counts(), { orders: 2, uses: 2, credits: 2, attempts: 0 });

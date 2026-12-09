@@ -1,6 +1,6 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import type { Id, PreviewSession, SignedInAccount, TeamNumber } from "@/lib/api/types";
+import type { Id, PreviewSession, SignedInAccount, ShopCheckoutRequest, TeamNumber } from "@/lib/api/types";
 import { clearRoster } from "@/lib/roster";
 
 /** localStorage key of the persisted identity; other tabs watch it (see the provider). */
@@ -13,7 +13,7 @@ export type HostRoom = { controlSecret: string; generation: string; accountId?: 
 /** A takeover saved before sending: key, new secret and the generation it replaces, so a retry is identical. */
 export type PendingTakeover = { roomId: Id; operationId: string; controlSecret: string; expectedGeneration: string };
 /** Saved before submitting so a reload can recover the same order. One per buyer, so another account cannot overwrite it. */
-export type PendingShopOrder = { accountId: Id; operationId: Id; quantity: number; promoCode: string };
+export type PendingShopOrder = { accountId: Id; operationId: Id; quantity: number; promoCode: string; gift?: { phone: string }; orderId?: Id };
 /** A guest's private seat proof, with the invitation code it was joined by. It lives only in this browser. */
 export type GuestSeat = { code: string; membershipId: Id; displayName: string }
   & ({ accountId?: undefined; secret: string } | { accountId: Id; secret?: undefined });

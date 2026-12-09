@@ -25,6 +25,7 @@ import type {
   ShopCheckoutRequest,
   ShopCheckoutQuote,
   ShopOrderReceipt,
+  ShopOrderStatus,
   Snapshot,
   SiteSettings,
   SignedInAccount,
@@ -148,6 +149,10 @@ export function getShopQuote(auth: Auth, body: ShopCheckoutRequest, signal?: Abo
 
 export function placeShopOrder(auth: Auth, operationId: string, body: ShopCheckoutRequest): Promise<ShopOrderReceipt> {
   return request("/shop/orders", { method: "POST", auth, operationId, body });
+}
+
+export function getShopOrder(auth: Auth, orderId: Id, signal?: AbortSignal): Promise<ShopOrderStatus> {
+  return request(`/shop/orders/${orderId}`, { auth, signal });
 }
 
 // Every mutating call below takes its Idempotency-Key from the caller, which creates and keeps one key per

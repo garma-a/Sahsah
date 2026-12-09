@@ -118,7 +118,7 @@ const PricingView = ({ setNotice }) => {
             </Field>
             {!baseValid && <p id="base-price-error" style={{ color: colors.red, fontSize: 13, margin: "0 0 12px" }}>{messageFor("price_invalid")} For example, 123.45 or ١٢٣٫٤٥.</p>}
           </div>
-          <div style={{ width: 200 }}><Field label="Gift discount (%)" hint="Applies to gifted orders, instead of a promo code."><input aria-label="Gift discount" inputMode="decimal" style={input} value={form.gift} onChange={(e) => setForm({ ...form, gift: e.target.value })} /></Field></div>
+          <div style={{ width: 200 }}><Field label="Gift discount (%)" hint="Applies when it saves at least as much as an eligible promo code."><input aria-label="Gift discount" inputMode="decimal" style={input} value={form.gift} onChange={(e) => setForm({ ...form, gift: e.target.value })} /></Field></div>
         </div>
       </div>
 
@@ -392,6 +392,13 @@ const OrderView = ({ id, navigate, setNotice }) => {
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr><th style={th}>Started</th><th style={th}>Provider</th><th style={th}>Environment</th><th style={th}>State</th><th style={th}>Confirmed unpaid</th></tr></thead>
             <tbody>{data.attempts.map((a) => <tr key={a.id}><td style={td}>{when(a.createdAt)}</td><td style={td}>{a.provider}</td><td style={td}>{a.environment}</td><td style={td}>{a.state.replace(/_/g, " ")}</td><td style={td}>{a.confirmedUnpaidAt ? when(a.confirmedUnpaidAt) : ""}</td></tr>)}</tbody>
+          </table>
+        )}
+        <H3 mt="lg">Payment transactions</H3>
+        {data.payments.length === 0 ? <Text>No payment transactions.</Text> : (
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr><th style={th}>Reference</th><th style={th}>Kind</th><th style={th}>Outcome</th><th style={th}>Amount (minor units)</th><th style={th}>Captured</th><th style={th}>Refunded</th></tr></thead>
+            <tbody>{data.payments.map((p) => <tr key={p.id}><td style={td}>{p.reference}</td><td style={td}>{p.kind}</td><td style={td}>{p.outcome}</td><td style={td}>{p.amount} {p.currency}</td><td style={td}>{p.captured}</td><td style={td}>{p.refunded}</td></tr>)}</tbody>
           </table>
         )}
         <H3 mt="lg">Payment events</H3>

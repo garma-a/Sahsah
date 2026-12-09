@@ -56,10 +56,9 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
   const checkout = useShopCheckout(pricing, initialCode, initialQuantity);
   const { quantity, quote, pending, confirmation, ordering, quoting } = checkout;
   const quoteFor = (q: number) => quotes.find((item) => item.quantity === q);
-  const selected = quote ?? (pending ? undefined : quoteFor(quantity));
+  const selected = quote ?? (pending || checkout.giftEnabled ? undefined : quoteFor(quantity));
   const free = quote?.totalMinor === 0;
   const locked = Boolean(ordering || pending);
-  const paymentComing = !confirmation && !pending && !quoting && (selected?.totalMinor ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-10">
@@ -156,6 +155,12 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
                   <dd>− {formatPrice(quote.promoReductionMinor)}</dd>
                 </div>
               )}
+              {quote?.giftReductionMinor !== undefined && quote.giftReductionMinor > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt>خصم الهدية ({formatDigits((quote.giftDiscountBps ?? 0) / 100)}٪)</dt>
+                  <dd>− {formatPrice(quote.giftReductionMinor)}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-4 border-t-[3px] border-dashed border-navy pt-3 text-[1.75rem]">
                 <dt>الإجمالي</dt>
                 <dd>{formatPrice(selected.totalMinor)}</dd>
@@ -182,7 +187,24 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
               </div>
             </form>
           )}
-          {quoting && <p role="status" className="font-bold">بنتأكد من كود الخصم…</p>}
+          {checkout.mode === "phone" && checkout.signedIn && (
+            <fieldset className="flex flex-col gap-3" disabled={locked}>
+              <label className="flex items-center gap-2 font-extrabold">
+                <input type="checkbox" checked={checkout.giftEnabled} onChange={(event) => checkout.setGiftEnabled(event.target.checked)} />
+                هدية لصاحبك
+              </label>
+              {checkout.giftEnabled && (
+                <>
+                  <label className="font-bold" htmlFor="gift-phone">رقم موبايل صاحبك</label>
+                  <Input id="gift-phone" type="tel" dir="ltr" maxLength={32} value={checkout.phone}
+                    onChange={(event) => checkout.setPhone(event.target.value)} />
+                  <label className="font-bold" htmlFor="gift-note">رسالة قصيرة (اختياري)</label>
+                  <Input id="gift-note" maxLength={160} value={checkout.note} onChange={(event) => checkout.setNote(event.target.value)} />
+                </>
+              )}
+            </fieldset>
+          )}
+          {quoting && <p role="status" className="font-bold">بنحسب إجمالي الطلب…</p>}
           {checkout.issue && <ErrorBanner>{checkout.issue}</ErrorBanner>}
           {pending && !ordering && !confirmation && <p className="font-bold">في طلب لسه محتاج تتأكد منه لعدد {gamesPhrase(pending.quantity)}.</p>}
           {!checkout.issue && !quote && !quoting && !pending && selected?.totalMinor === 0 && (
@@ -198,14 +220,12 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
           )}
           <div className="flex flex-col gap-2">
             {!confirmation && (
-              <Button type="button" size="xl" disabled={ordering || (!free && !pending)} onClick={checkout.order}
-                aria-describedby={paymentComing ? "pay-note" : undefined} className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
-                {ordering ? "ثانية…" : pending ? "اتأكد من طلب التوكنز" : free ? "خد التوكنز ببلاش" : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
+              <Button type="button" size="xl" disabled={ordering || !checkout.canOrder} onClick={checkout.order}
+                className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
+                {ordering ? "ثانية…" : pending ? "اتأكد من طلب التوكنز" : !checkout.signedIn && checkout.mode === "phone" ? "سجّل دخولك عشان تكمل" : free ? (checkout.giftEnabled ? "ابعت الهدية" : "خد التوكنز ببلاش") : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
               </Button>
             )}
-            {paymentComing && (
-              <p id="pay-note" className="text-center text-base font-bold">{problemMessage("PAYMENT_NOT_AVAILABLE", 409)}</p>
-            )}
+            {checkout.mode === "preview" && <p className="text-center font-bold">{problemMessage("PAYMENT_NOT_AVAILABLE", 409)}</p>}
           </div>
         </section>
 

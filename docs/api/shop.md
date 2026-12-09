@@ -1,6 +1,6 @@
 # Website token shop
 
-The website's `/tokens` page shows public prices and lets signed-in buyers redeem eligible promo codes on personal zero-cost orders. Staff manage prices and codes in AdminJS (Shop → Pricing and Promotions). The rules are in [commerce-design.md](../database/commerce-design.md). Mobile purchases use store prices (ADR 0009).
+The website's `/tokens` page shows public prices and lets signed-in buyers buy tokens through Paymob sandbox checkout or redeem eligible zero-cost offers. Either type can be a gift. Staff manage prices and codes in AdminJS (Shop → Pricing and Promotions). The rules are in [commerce-design.md](../database/commerce-design.md). Mobile purchases use store prices (ADR 0009).
 
 ## `GET /api/v1/shop/pricing`
 
@@ -23,26 +23,30 @@ The server computes every price. The applied tier is the active tier with the hi
 
 ## `POST /api/v1/shop/quote`
 
-Requires a signed-in buyer. Send `{ "quantity": 2, "promoCode": "FREELOCAL" }` with a whole quantity from 1 through 20. Presets and the custom counter use the same rules. The code is optional and is trimmed and uppercased. A code applies only to its exact configured quantity.
+Requires a signed-in buyer. Send `{ "quantity": 2, "promoCode": "FREELOCAL" }` with a whole quantity from 1 through 20. Presets and the custom counter use the same rules. The code is optional and is trimmed and uppercased. A code applies only to its exact configured quantity. For gifts add `"gift": { "phone": "01012345678", "note": "مبروك" }`. The API normalizes valid Egyptian mobile numbers to E.164, checks the buyer has a verified phone, and blocks self-gifting. The optional note is trimmed and limited to 160 characters.
 
-`200 ShopCheckoutQuote` includes the `ShopQuote` fields plus `currency`, `pricingVersion`, `unitPriceMinor`, `offerSubtotalMinor` (after the quantity discount), `promoDiscountBps`, and `promoReductionMinor`. The final `totalMinor` subtracts the promo reduction from the offer subtotal. Quotes are private, uncached, and do not reserve allowance. Opening `/tokens?code=FREELOCAL` prefills the field and quotes it after sign-in. Submitting an order requires a separate click.
+`200 ShopCheckoutQuote` includes the `ShopQuote` fields plus `currency`, `pricingVersion`, `unitPriceMinor`, `offerSubtotalMinor` (after the quantity discount), `promoDiscountBps`, and `promoReductionMinor`. A winning gift discount instead sets `giftDiscountBps` and `giftReductionMinor`. The final `totalMinor` subtracts the larger eligible saving from the offer subtotal, preferring the gift discount on a tie. Quotes are private, uncached, and do not reserve allowance. Opening `/tokens?code=FREELOCAL` prefills the field and quotes it after sign-in. Submitting an order requires a separate click.
 
-Automatic free campaigns are outside this release and are ignored when computing quotes. A quantity tier that brings the price to zero on its own cannot be redeemed here.
+When configured quantity or gift pricing already makes the total zero, an active, eligible automatic free campaign must authorize it. Automatic campaigns do not change otherwise positive totals.
 
 ## `POST /api/v1/shop/orders`
 
-Send the same body and a UUID `Idempotency-Key` saved before sending. The server locks the buyer and rechecks the price and allowance. A positive total returns `PAYMENT_NOT_AVAILABLE`. An accepted zero-cost order commits its snapshot, consumed promo usage and directly sourced token credit in one transaction. The quote can show version `"0"` on a fresh database. The first accepted order using those defaults saves them as pricing version `"1"`.
+Send the same body and a UUID `Idempotency-Key` saved before sending. The server locks the buyer and rechecks the price and allowance. Positive checkout requires valid Paymob sandbox configuration. Admission freezes the order and creates one attempt, then calls Paymob after releasing database locks. A promo hold counts toward allowance until consumed or confirmed safe to release. A declined transaction does not prove its intention is closed.
 
-`201 ShopOrderReceipt` includes `orderId`, `operationId`, `acceptedAt`, `paymentState: "not_required"`, and the accepted `quote`. A matching replay returns the same receipt with `Idempotency-Replayed: true`. The website reads the current balance separately through `GET /api/v1/me`. Accepted orders are visible in AdminJS (Shop → Orders).
+`201 ShopOrderReceipt` includes `orderId`, `operationId`, `acceptedAt`, `paymentState`, and the accepted `quote`. Redirect the buyer to `checkoutUrl` when present. A matching replay returns the same order and frozen price with `Idempotency-Replayed: true`. For pending orders it returns the saved checkout URL once available. A timeout can leave a pending order without a checkout URL. Show status for that order and give authenticated inquiry time to recover it. A matching replay never creates another intention.
+
+An accepted zero-cost order has `paymentState: "not_required"`. It consumes its allowance and credits a bound beneficiary in the same transaction. Gift orders bind to the verified account matched at checkout, or to the first eligible verified claimant if unbound. A paid or free gift with an unverified recipient waits for their sign-in. The buyer sees the delivery phone without recipient account or balance details.
 
 For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API with a stable base64-encoded 32-byte key (`openssl rand -base64 32`). Zero-cost allowance counts each held or consumed use once if either the buyer account or that promotion's keyed phone fingerprint matches. Surrounding whitespace is ignored. Keep version 1's key stable across restarts and until all campaigns using it can no longer accept redemptions. When it is unset or invalid the API logs `SHOP_PROMO_DISABLED` at boot and refuses free-code redemptions with `SHOP_PROMO_UNAVAILABLE`; nothing else stops working.
 
 | Status | Problem code | When it applies |
 | --- | --- | --- |
 | 400 | `INVALID_INPUT`, `INVALID_IDENTIFIER` | Invalid request body, or missing or invalid order idempotency key |
+| 400 | `SHOP_GIFT_PHONE_INVALID` | The recipient phone is not a valid Egyptian mobile number |
+| 409 | `SHOP_SELF_GIFT`, `SHOP_GIFT_RECIPIENT_UNAVAILABLE` | The verified phone belongs to the buyer or the recipient cannot receive a new gift |
 | 400 | `PROMO_CODE_INVALID` | The normalized code has an invalid format |
 | 401 | `UNAUTHENTICATED` | A valid signed-in buyer is required |
-| 403 | `SHOP_VERIFIED_PHONE_REQUIRED`, `ACCOUNT_BANNED` | The buyer needs a verified phone for a zero-cost redemption, or the account is banned |
+| 403 | `SHOP_VERIFIED_PHONE_REQUIRED`, `ACCOUNT_BANNED` | The buyer needs a verified phone for a gift, a promo use, or a paid checkout, or the account is banned |
 | 404 | `PROMO_CODE_NOT_FOUND` | No code matches |
 | 429 | `PROMO_CODE_ATTEMPTS_LIMITED` | The account made 10 lookups of unknown codes in a minute. Requests with a code are refused until `Retry-After` seconds pass; requests without a code and successful lookups do not count |
 | 409 | `PROMO_CODE_INACTIVE`, `PROMO_CODE_NOT_STARTED` | The code is switched off or its start time is in the future |
@@ -50,6 +54,25 @@ For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API wit
 | 409 | `PROMO_BUYER_LIMIT_REACHED`, `PROMO_GLOBAL_LIMIT_REACHED` | The buyer or promotion has reached its allowance |
 | 409 | `SHOP_ZERO_COST_UNAVAILABLE` | The quantity tier has already reduced the offer subtotal to zero |
 | 409 | `OPERATION_CONFLICT` | An accepted buyer/key pair has a different normalized request |
-| 409 | `PAYMENT_NOT_AVAILABLE` | The order's recalculated total is positive |
+| 409 | `PAYMENT_NOT_AVAILABLE` | Positive checkout is disabled by missing or invalid sandbox configuration |
 | 410 | `PROMO_CODE_EXPIRED` | The code has reached its end time |
 | 503 | `SHOP_PROMO_UNAVAILABLE` | Preview mode or the required phone fingerprint key is unavailable. It is raised before anything is written, so the client may treat the order as not placed |
+
+
+## `GET /api/v1/shop/orders/:id`
+
+Buyer only. A missing order or an order owned by somebody else returns `404 NOT_FOUND`. The private, uncached response includes `orderId`, `isGift`, and `status`:
+
+- `pending` means the order is awaiting verified funding.
+- `paid` means the order settled, including locally accepted zero-cost orders. Personal orders include `tokensCredited` and current `balance`. Gifts use `recipientPhone` when retained.
+- `failed` means the latest known transaction failed or the order was cancelled. The buyer can start a new order.
+- `needs_review` means an open payment reconciliation case is linked to the order.
+
+For a pending order with inquiry configured, the API attempts an authenticated Paymob lookup at most once per attempt every 15 seconds. It uses the saved provider order ID, or the merchant reference to recover an unknown attempt. A provider error or missing transaction leaves the order pending. Both verified callbacks and authenticated inquiry use the same settlement transaction. A callback for a related transaction can also trigger a rate-limited inquiry to authenticate its parent reference.
+
+## Paymob callback and return
+
+- `POST /api/v1/payments/paymob/callback?hmac=…` accepts Paymob's `TRANSACTION` delivery. A missing or invalid signature returns `401 PAYMOB_INVALID_SIGNATURE`. A verified delivery returns `204` after commit. The API records sanitized facts and deduplicates exact signed deliveries. Amount or currency mismatches, unmatched references, reversals, and duplicate successful payments go to the existing AdminJS Shop → Payment reviews queue. Shop → Orders displays read-only attempts, transactions and evidence.
+- `GET /api/v1/payments/paymob/return/:id?hmac=…` verifies the signed redirect and issues `303` to the configured website's `/tokens/checkout?order=…`. The route has no financial side effects. The browser reads order status from the buyer-only endpoint.
+
+See the [sandbox setup and walkthrough](../deployment/paymob-sandbox.md).

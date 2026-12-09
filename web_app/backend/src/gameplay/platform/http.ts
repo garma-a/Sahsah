@@ -120,8 +120,13 @@ export class GameplayHttpInterceptor implements NestInterceptor {
         /\/rooms\/[^/]+\/games$/.test(path) ||
         anonymousJoin ||
         invitation);
+    const paymob =
+      (req.method === "POST" && path === "/api/v1/payments/paymob/callback") ||
+      (req.method === "GET" && /^\/api\/v1\/payments\/paymob\/return\/[^/]+$/.test(path));
+    if (paymob)
+      this.rates.take(`paymob:${sourceKey(clientAddress(req))}`, this.policy.subjectRate, this.policy.subjectBurst);
     const publicRead =
-      signIn ||
+      signIn || paymob ||
       path.endsWith("/categories") ||
       path.includes("/packs") ||
       // Public site content and the contact form: no account is needed; the contact service limits each client.

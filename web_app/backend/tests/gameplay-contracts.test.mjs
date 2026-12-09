@@ -66,10 +66,10 @@ test("Nest route, status, request and response contracts match the reviewed Open
         .find(([key]) => key.startsWith("3:"))?.[1]
         .schema?.meta()?.id;
       assert.equal(actualBody, expectedBody, `${name} request`);
-      const expectedOutput = operation.responses[String(status)].content[
+      const expectedOutput = operation.responses[String(status)].content?.[
         "application/json"
-      ].schema.$ref
-        .split("/")
+      ]?.schema.$ref
+        ?.split("/")
         .at(-1);
       const actualOutput = Reflect.getMetadata(
         "class_serializer:options",

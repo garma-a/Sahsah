@@ -1,8 +1,8 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { DatabaseService } from "../../database/database.module.js";
-import { accounts, promotions, promoUsages, tokenLedgerEntries, tokenOrders } from "../../database/schema/index.js";
+import { accounts, paymentAttempts, promotions, promoUsages, tokenOrders } from "../../database/schema/index.js";
 import type { Contract } from "../contract.js";
 import { accountIsBanned, GameplayIdentity } from "../platform/identity.js";
 import { invariant, single } from "../platform/invariant.js";
@@ -13,6 +13,9 @@ import { GameplayRates } from "../platform/rates.js";
 import { GameplayTransactions } from "../platform/transaction.js";
 import type { Actor, Tx } from "../platform/types.js";
 import { normalizeCode, PROMO_CODE_PATTERN, quote, reductionOf, type Quote } from "./pricing.js";
+import { creditOrder, giftPhone, lockGiftPhone } from "./gifts.js";
+import { Paymob } from "./paymob.js";
+import { lockOrderAccounts, ShopPayments } from "./payments.js";
 import { publicQuote, readPricing } from "./shop.js";
 
 type CheckoutRequest = Contract<"ShopCheckoutRequest">;
@@ -26,6 +29,7 @@ function checkoutQuote(
   version: bigint,
   discountBps: number,
   reduction: bigint,
+  discountKind: "none" | "gift" | "promo_code",
 ): CheckoutQuote {
   return {
     ...publicQuote(base),
@@ -33,21 +37,22 @@ function checkoutQuote(
     pricingVersion: String(version),
     unitPriceMinor: Number(unit),
     offerSubtotalMinor: Number(base.totalMinor),
-    promoDiscountBps: discountBps,
-    promoReductionMinor: Number(reduction),
+    promoDiscountBps: discountKind === "promo_code" ? discountBps : 0,
+    promoReductionMinor: discountKind === "promo_code" ? Number(reduction) : 0,
+    ...(discountKind === "gift" ? { giftDiscountBps: discountBps, giftReductionMinor: Number(reduction) } : {}),
     totalMinor: Number(base.totalMinor - reduction),
   };
 }
 
-function receipt(row: typeof tokenOrders.$inferSelect): Contract<"ShopOrderReceipt"> {
+function receipt(row: typeof tokenOrders.$inferSelect, checkoutUrl?: string): Contract<"ShopOrderReceipt"> {
   const {
-    id, idempotencyKey, tokenQuantity, priceTierMinimumQuantity, zeroTotalAcceptedAt,
+    id, idempotencyKey, tokenQuantity, priceTierMinimumQuantity, createdAt, zeroTotalAcceptedAt,
     listSubtotalMinor, quantityDiscountBps, quantityDiscountMinor, offerSubtotalMinor,
     pricingVersion, baseUnitPriceMinor, additionalDiscountBps, additionalDiscountMinor,
   } = row;
   invariant(
-    row.paymentState === "not_required" && row.settlementKind === "zero_cost" &&
-    row.totalMinor === 0n && zeroTotalAcceptedAt && pricingVersion !== null &&
+    row.purchaseChannel === "paymob" && row.paymentState !== "store_verified" &&
+    row.additionalDiscountKind && pricingVersion !== null &&
     baseUnitPriceMinor !== null && listSubtotalMinor !== null && quantityDiscountBps !== null &&
     quantityDiscountMinor !== null && offerSubtotalMinor !== null &&
     additionalDiscountBps !== null && additionalDiscountMinor !== null,
@@ -56,8 +61,9 @@ function receipt(row: typeof tokenOrders.$inferSelect): Contract<"ShopOrderRecei
   return {
     orderId: id,
     operationId: idempotencyKey,
-    acceptedAt: new Date(zeroTotalAcceptedAt).toISOString(),
-    paymentState: "not_required",
+    acceptedAt: new Date(zeroTotalAcceptedAt ?? createdAt).toISOString(),
+    paymentState: row.paymentState,
+    ...(row.paymentState === "pending" && checkoutUrl ? { checkoutUrl } : {}),
     quote: checkoutQuote({
       quantity: tokenQuantity,
       subtotalMinor: listSubtotalMinor,
@@ -65,7 +71,7 @@ function receipt(row: typeof tokenOrders.$inferSelect): Contract<"ShopOrderRecei
       tierDiscountBps: quantityDiscountBps,
       tierReductionMinor: quantityDiscountMinor,
       totalMinor: offerSubtotalMinor,
-    }, baseUnitPriceMinor, pricingVersion, additionalDiscountBps, additionalDiscountMinor),
+    }, baseUnitPriceMinor, pricingVersion, additionalDiscountBps, additionalDiscountMinor, row.additionalDiscountKind),
   };
 }
 
@@ -108,11 +114,13 @@ async function checkAllowance(db: Tx, buyer: Buyer, promotion: Promotion, finger
 }
 
 async function priceCheckout(db: Tx, buyer: Buyer, input: CheckoutRequest, forOrder: boolean) {
-  const { unit, version, tiers } = await readPricing(db, forOrder);
+  const { unit, version, tiers, giftBps } = await readPricing(db, forOrder);
   const base = quote(unit, tiers, input.quantity);
   let promotion: Promotion | undefined;
   let fingerprint: Buffer | undefined;
-  let reduction = 0n;
+  let discountBps = input.gift ? giftBps : 0;
+  let discountKind: "gift" | "promo_code" | "none" = discountBps ? "gift" : "none";
+  let reduction = reductionOf(base.totalMinor, discountBps);
   if (input.promoCode !== undefined) {
     requireState(PROMO_CODE_PATTERN.test(input.promoCode), "PROMO_CODE_INVALID", 400);
     const selection = db.select().from(promotions)
@@ -130,21 +138,42 @@ async function priceCheckout(db: Tx, buyer: Buyer, input: CheckoutRequest, forOr
     requireState(promotion.eligibleBundleQuantity === input.quantity, "PROMO_CODE_WRONG_QUANTITY", 409, {
       eligibleQuantity: promotion.eligibleBundleQuantity,
     });
-    reduction = reductionOf(base.totalMinor, promotion.discountBps);
-    if (base.totalMinor > 0n && base.totalMinor === reduction) fingerprint = buyerPhoneFingerprint(buyer, promotion);
+    const savings = reductionOf(base.totalMinor, promotion.discountBps);
+    if (savings > reduction) {
+      discountKind = "promo_code";
+      discountBps = promotion.discountBps;
+      reduction = savings;
+      if (forOrder || base.totalMinor === reduction) fingerprint = buyerPhoneFingerprint(buyer, promotion);
+      await checkAllowance(db, buyer, promotion, base.totalMinor === reduction ? fingerprint : undefined);
+    } else {
+      promotion = undefined;
+    }
+  }
+  if (base.totalMinor === reduction && !promotion) {
+    const automatic = db.select().from(promotions).where(and(
+      eq(promotions.trigger, "automatic_free"), eq(promotions.isActive, true),
+      eq(promotions.eligibleBundleQuantity, input.quantity),
+      sql`${promotions.startsAt} <= clock_timestamp() AND ${promotions.endsAt} > clock_timestamp()`,
+    )).orderBy(desc(promotions.startsAt), desc(promotions.id)).limit(1);
+    [promotion] = forOrder ? await automatic.for("no key update") : await automatic;
+    requireState(promotion, "SHOP_ZERO_COST_UNAVAILABLE");
+    fingerprint = buyerPhoneFingerprint(buyer, promotion);
     await checkAllowance(db, buyer, promotion, fingerprint);
   }
-  requireState(base.totalMinor > 0n, "SHOP_ZERO_COST_UNAVAILABLE");
-  return { base, unit, version, promotion, reduction, fingerprint };
+  return { base, unit, version, promotion, reduction, discountBps, discountKind, fingerprint };
 }
 
 @Injectable()
 export class ShopOrders implements OnModuleInit {
+  private readonly creating = new Map<string, Promise<void>>();
   private rates = new GameplayRates();
+
   constructor(
     private database: DatabaseService,
     private identity: GameplayIdentity,
     private transactions: GameplayTransactions,
+    private paymob: Paymob,
+    private payments: ShopPayments,
   ) {}
 
   onModuleInit() {
@@ -174,38 +203,65 @@ export class ShopOrders implements OnModuleInit {
     }).from(accounts).where(eq(accounts.id, actor.account.accountId));
     requireState(buyer?.state === "active", "UNAUTHENTICATED", 401);
     requireState(!buyer.banned, "ACCOUNT_BANNED", 403);
-    const priced = await this.price(db, buyer, normalizeRequest(input), false);
-    return checkoutQuote(priced.base, priced.unit, priced.version, priced.promotion?.discountBps ?? 0, priced.reduction);
+    const request = normalizeRequest(input);
+    verifyGiftBuyer(buyer, request);
+    const priced = await this.price(db, buyer, request, false);
+    return checkoutQuote(priced.base, priced.unit, priced.version, priced.discountBps, priced.reduction, priced.discountKind);
   }
 
   @scoped("shop.order")
   async place(actor: Actor, operationId: string, request: CheckoutRequest) {
     const input = normalizeRequest(request);
-    return this.transactions.transaction(async (tx) => {
-      // The buyer lock serializes retries and protects the phone used for eligibility.
+    requireState(actor.account, "UNAUTHENTICATED", 401);
+    const buyerId = actor.account.accountId;
+    const c = this.paymob.config;
+    const result = await this.transactions.transaction(async (tx) => {
+      const findOrder = () => tx.select().from(tokenOrders).where(and(
+        eq(tokenOrders.buyerAccountId, buyerId), eq(tokenOrders.idempotencyKey, operationId),
+      ));
+      let recipient;
+      if (input.gift) {
+        const phone = input.gift.phone;
+        await lockGiftPhone(tx, phone);
+        const [old] = await findOrder();
+        if (!old) {
+          const [owner] = await tx.select({ id: accounts.id }).from(accounts)
+            .where(and(eq(accounts.phoneE164, phone), isNotNull(accounts.phoneVerifiedAt)));
+          if (owner && owner.id !== buyerId) {
+            const players = await lockOrderAccounts(tx, buyerId, owner.id);
+            recipient = players.find((player) => player.id === owner.id && player.phoneE164 === phone && player.phoneVerifiedAt);
+          }
+        }
+      }
       const buyer = await this.identity.activeAccount(tx, actor);
       requireState(buyer, "UNAUTHENTICATED", 401);
       const requestDigest = digest("shop.order", buyer.id, input);
-      const [existing] = await tx.select().from(tokenOrders).where(and(
-        eq(tokenOrders.buyerAccountId, buyer.id), eq(tokenOrders.idempotencyKey, operationId),
-      ));
+      const [existing] = await findOrder();
       if (existing) {
         requireState(equalProof(existing.requestDigest, requestDigest), "OPERATION_CONFLICT");
-        return { receipt: receipt(existing), replayed: true };
+        return { row: existing, replayed: true };
       }
-
-      const { base, unit, version, promotion, reduction, fingerprint } = await this.price(tx, buyer, input, true);
+      verifyGiftBuyer(buyer, input);
+      requireState(!recipient || recipient.state === "active", "SHOP_GIFT_RECIPIENT_UNAVAILABLE");
+      const { base, unit, version, promotion, reduction, discountBps, discountKind, fingerprint } = await this.price(tx, buyer, input, true);
       const total = base.totalMinor - reduction;
-      requireState(total === 0n, "PAYMENT_NOT_AVAILABLE");
-      invariant(promotion && fingerprint, "SHOP_ZERO_COST_PROMO_MISSING");
+      const free = total === 0n;
+      if (!free) {
+        requireState(c, "PAYMENT_NOT_AVAILABLE");
+        requireState(buyer.phoneE164 && buyer.phoneVerifiedAt, "SHOP_VERIFIED_PHONE_REQUIRED", 403);
+      }
 
       const orderId = randomUUID();
       const now = sql`statement_timestamp()`;
       const row = single(await tx.insert(tokenOrders).values({
         id: orderId,
         buyerAccountId: buyer.id,
-        beneficiaryAccountId: buyer.id,
-        orderKind: "personal",
+        beneficiaryAccountId: input.gift ? recipient?.id : buyer.id,
+        orderKind: input.gift ? "gift" : "personal",
+        recipientPhoneE164: input.gift?.phone,
+        giftNote: input.gift?.note,
+        recipientBoundAt: recipient ? now : undefined,
+        createdAt: now,
         purchaseChannel: "paymob",
         tokenQuantity: base.quantity,
         currency: "EGP",
@@ -216,43 +272,71 @@ export class ShopOrders implements OnModuleInit {
         quantityDiscountBps: base.tierDiscountBps,
         quantityDiscountMinor: base.tierReductionMinor,
         offerSubtotalMinor: base.totalMinor,
-        additionalDiscountKind: "promo_code",
-        additionalDiscountBps: promotion.discountBps,
+        additionalDiscountKind: discountKind,
+        additionalDiscountBps: discountBps,
         additionalDiscountMinor: reduction,
-        appliedPromotionId: promotion.id,
-        appliedPromotionTrigger: "code",
+        appliedPromotionId: promotion?.id,
+        appliedPromotionTrigger: promotion?.trigger,
         totalMinor: total,
-        paymentState: "not_required",
-        settlementKind: "zero_cost",
-        zeroTotalAcceptedAt: now,
-        settledAt: now,
+        paymentState: free ? "not_required" : "pending",
+        settlementKind: free ? "zero_cost" : null,
+        zeroTotalAcceptedAt: free ? now : null,
+        settledAt: free ? now : null,
         idempotencyKey: operationId,
         requestDigest,
       }).returning(), "SHOP_ORDER_WRITE");
-      await tx.insert(promoUsages).values({
-        orderId,
-        promotionId: promotion.id,
-        buyerAccountId: buyer.id,
-        state: "consumed",
-        consumedAt: now,
-        buyerPhoneFingerprint: fingerprint,
-        phoneFingerprintKeyVersion: promotion.phoneFingerprintKeyVersion,
-      });
-      await tx.insert(tokenLedgerEntries).values({
-        id: randomUUID(),
-        accountId: buyer.id,
-        entryKind: "credit",
-        amount: base.quantity,
-        idempotencyKey: `order:${orderId}`,
-        sourceOrderId: orderId,
-        sourceOrderSettlementKind: "zero_cost",
-      });
+      if (promotion) {
+        await tx.insert(promoUsages).values({
+          orderId, promotionId: promotion.id, buyerAccountId: buyer.id,
+          state: free ? "consumed" : "held", heldAt: now, consumedAt: free ? now : null,
+          buyerPhoneFingerprint: fingerprint, phoneFingerprintKeyVersion: promotion.phoneFingerprintKeyVersion,
+        });
+      }
+      await creditOrder(tx, row);
       this.transactions.afterCommit(tx, () => log.info("shop.order", { count: base.quantity }));
-      return { receipt: receipt(row), replayed: false };
+      if (free) return { row, replayed: false };
+
+      invariant(c && buyer.phoneE164, "SHOP_PAYMOB_CONFIGURATION_MISSING");
+      const attemptId = randomUUID();
+      const attempt = single(await tx.insert(paymentAttempts).values({
+        id: attemptId, orderId, requestKey: operationId, specialReference: attemptId,
+        environment: "test", providerNamespace: c.namespace, configurationKey: c.configurationKey,
+        allowedIntegrationIds: c.integrations.map(String), createdAt: now,
+      }).returning(), "SHOP_PAYMENT_ATTEMPT_WRITE");
+      return { row, replayed: false, checkout: { attempt, amount: Number(total), phone: buyer.phoneE164, name: buyer.displayName ?? "" } };
     });
+    const { row, replayed, checkout } = result;
+    if (checkout) {
+      const creating = this.payments.createCheckout(checkout.attempt, { id: row.id, amount: checkout.amount }, checkout);
+      if (this.creating.size < 128) this.creating.set(row.id, creating);
+      try {
+        await creating;
+      } finally {
+        this.creating.delete(row.id);
+      }
+    } else {
+      await this.creating.get(row.id);
+    }
+    if (row.paymentState !== "pending") return { receipt: receipt(row), replayed };
+    const db = this.database.db;
+    const [attempt] = await db.select().from(paymentAttempts).where(eq(paymentAttempts.orderId, row.id))
+      .orderBy(desc(paymentAttempts.createdAt), desc(paymentAttempts.id)).limit(1);
+    const [current] = await db.select().from(tokenOrders).where(eq(tokenOrders.id, row.id));
+    return { receipt: receipt(current ?? row, attempt && this.paymob.checkoutUrl(attempt)), replayed };
   }
 }
 
 function normalizeRequest(input: CheckoutRequest): CheckoutRequest {
-  return input.promoCode === undefined ? input : { ...input, promoCode: normalizeCode(input.promoCode) };
+  const note = input.gift?.note?.trim();
+  return {
+    quantity: input.quantity,
+    ...(input.promoCode === undefined ? {} : { promoCode: normalizeCode(input.promoCode) }),
+    ...(input.gift ? { gift: { phone: giftPhone(input.gift.phone), ...(note ? { note } : {}) } } : {}),
+  };
+}
+
+function verifyGiftBuyer(buyer: Buyer, input: CheckoutRequest) {
+  if (!input.gift) return;
+  requireState(buyer.phoneE164 && buyer.phoneVerifiedAt, "SHOP_VERIFIED_PHONE_REQUIRED", 403);
+  requireState(buyer.phoneE164 !== input.gift.phone, "SHOP_SELF_GIFT", 409);
 }

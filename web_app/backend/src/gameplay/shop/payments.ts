@@ -1,0 +1,291 @@
+import { randomUUID } from "node:crypto";
+import { Injectable } from "@nestjs/common";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { DatabaseService } from "../../database/database.module.js";
+import {
+  accounts, paymentAttempts, paymentEvents, paymentProviderReferences, paymentReconciliationCases,
+  paymentTransactions, promotions, promoUsages, tokenLedgerEntries, tokenOrders,
+} from "../../database/schema/index.js";
+import type { Contract } from "../contract.js";
+import { log } from "../platform/logging.js";
+import { requireState } from "../platform/problem.js";
+import type { Actor, Tx } from "../platform/types.js";
+import { creditOrder, lockGiftPhone } from "./gifts.js";
+import { Paymob, sha256, type PaymobTransaction } from "./paymob.js";
+
+type Attempt = typeof paymentAttempts.$inferSelect;
+type Evidence = { transaction: PaymobTransaction; fingerprint?: Buffer };
+type Payment = typeof paymentTransactions.$inferSelect;
+const a = paymentAttempts, r = paymentProviderReferences, e = paymentEvents, p = paymentTransactions;
+const now = sql<string>`clock_timestamp()`;
+const namespaceOf = (providerNamespace: string) => ({ provider: "paymob", environment: "test" as const, providerNamespace });
+
+export async function lockOrderAccounts(tx: Tx, buyer: string, recipient: string | null) {
+  return tx.select().from(accounts).where(inArray(accounts.id, recipient ? [buyer, recipient] : [buyer]))
+    .orderBy(accounts.id).for("no key update");
+}
+
+function outcome(t: PaymobTransaction): Payment["outcome"] {
+  if (t.is_voided || t.is_refunded || t.is_refund || t.is_void || t.refunded_amount_cents) return "voided";
+  if (t.pending) return "pending";
+  if (!t.success || t.error_occured) return "failed";
+  if (t.is_auth) return "authorized";
+  return "succeeded";
+}
+
+async function review(tx: Tx, type: string, eventId: string, attempt?: Attempt, payment?: Payment, details = {}) {
+  await tx.insert(paymentReconciliationCases).values({
+    id: randomUUID(), caseKey: `${type}:${eventId}`, caseType: type, paymentEventId: eventId,
+    orderId: attempt?.orderId, attemptId: attempt?.id, transactionId: payment?.id, openedAt: now, details,
+  }).onConflictDoNothing();
+}
+
+@Injectable()
+export class ShopPayments {
+  constructor(private readonly database: DatabaseService, private readonly paymob: Paymob) {}
+
+  private async providerOrder(attempt: Attempt) {
+    const [reference] = await this.database.db.select({ id: r.providerReference }).from(r)
+      .where(and(eq(r.attemptId, attempt.id), eq(r.referenceKind, "order"))).limit(1);
+    return reference?.id;
+  }
+
+  async createCheckout(attempt: Attempt, order: { id: string; amount: number }, buyer: { phone: string; name: string }) {
+    let created;
+    try {
+      created = await this.paymob.create(order, attempt.specialReference, buyer);
+    } catch {
+      // Even a lost response can leave a Paymob intention. Never recreate it on replay.
+      await this.database.db.update(a).set({ state: "unknown" })
+        .where(and(eq(a.id, attempt.id), eq(a.state, "initializing")));
+      log.warn("shop.paymob.intention", { code: "PAYMOB_INTENTION_OUTCOME_UNKNOWN" });
+      return;
+    }
+    const ciphertext = this.paymob.seal(attempt.id, created.client_secret);
+    await this.database.transaction(async (tx) => {
+      const scope = namespaceOf(attempt.providerNamespace);
+      await tx.insert(r).values([
+        { ...scope, attemptId: attempt.id, orderId: order.id, referenceKind: "order", providerReference: created.intention_order_id },
+        { ...scope, attemptId: attempt.id, orderId: order.id, referenceKind: "intention", providerReference: created.id },
+      ]).onConflictDoNothing();
+      const [mapped] = await tx.select({ id: r.attemptId }).from(r).where(and(
+        eq(r.provider, scope.provider), eq(r.environment, scope.environment), eq(r.providerNamespace, scope.providerNamespace),
+        eq(r.referenceKind, "order"), eq(r.providerReference, created.intention_order_id),
+      ));
+      requireState(mapped?.id === attempt.id, "SERVICE_UNAVAILABLE", 503);
+      await tx.update(a).set({
+        state: sql`CASE WHEN ${a.state} = 'paid' THEN 'paid'::payment_attempt_state ELSE 'ready'::payment_attempt_state END`,
+        checkoutCredentialsCiphertext: ciphertext, encryptionKeyVersion: 1,
+      }).where(eq(a.id, attempt.id));
+    });
+  }
+
+  async callback(body: unknown, signature: unknown) {
+    const evidence = this.paymob.callback(body, signature);
+    requireState(evidence, "PAYMOB_INVALID_SIGNATURE", 401);
+    const followUp = await this.process(evidence);
+    if (followUp) await this.inquire(followUp, true);
+  }
+
+  async redirect(orderId: string, query: Record<string, unknown>) {
+    requireState(this.paymob.signedReturn(query), "PAYMOB_INVALID_SIGNATURE", 401);
+    // The path's local order ID is a presentation hint. Forward no provider-supplied values.
+    return `${this.paymob.config!.returnBase}/tokens/checkout?order=${orderId}`;
+  }
+
+  private async inquire(orderId: string, fromCallback = false) {
+    const config = this.paymob.config;
+    if (!config?.apiKey) return;
+    // A durable per-attempt claim bounds HTTP work across polls, tabs and API restarts.
+    const [attempt] = await this.database.db.update(a).set({ lastInquiredAt: now }).where(and(
+      eq(a.orderId, orderId), eq(a.providerNamespace, config.namespace), eq(a.environment, "test"),
+      inArray(a.state, fromCallback ? ["initializing", "ready", "unknown", "paid"] : ["initializing", "ready", "unknown"]),
+      sql`${a.lastInquiredAt} IS NULL OR ${a.lastInquiredAt} <= clock_timestamp() - interval '15 seconds'`,
+    )).returning();
+    if (!attempt) return;
+    const providerOrder = await this.providerOrder(attempt);
+    let transaction;
+    try {
+      transaction = await this.paymob.inquire(attempt.specialReference, providerOrder);
+    } catch {
+      log.info("shop.paymob.inquiry", { code: "PAYMOB_INQUIRY_UNAVAILABLE" });
+      return;
+    }
+    await this.process({ transaction }, attempt, providerOrder);
+  }
+
+  async status(actor: Actor, orderId: string): Promise<Contract<"ShopOrderStatus">> {
+    requireState(actor.account, "UNAUTHENTICATED", 401);
+    const db = this.database.db;
+    const owner = actor.account.accountId;
+    const read = () => db.select({
+      id: tokenOrders.id, paymentState: tokenOrders.paymentState, kind: tokenOrders.orderKind,
+      recipientPhone: tokenOrders.recipientPhoneE164, tokensCredited: tokenLedgerEntries.amount, balance: accounts.tokenBalance,
+    }).from(tokenOrders).innerJoin(accounts, eq(accounts.id, tokenOrders.buyerAccountId))
+      .leftJoin(tokenLedgerEntries, eq(tokenLedgerEntries.sourceOrderId, tokenOrders.id))
+      .where(and(eq(tokenOrders.id, orderId), eq(tokenOrders.buyerAccountId, owner), eq(tokenOrders.purchaseChannel, "paymob"), eq(accounts.state, "active")));
+    let [order] = await read();
+    requireState(order, "NOT_FOUND", 404);
+    if (order.paymentState === "pending") {
+      await this.inquire(orderId);
+      [order] = await read();
+      requireState(order, "NOT_FOUND", 404);
+    }
+    const base = { orderId, isGift: order.kind === "gift", ...(order.recipientPhone ? { recipientPhone: order.recipientPhone } : {}) };
+    const [open] = await db.select({ id: paymentReconciliationCases.id }).from(paymentReconciliationCases)
+      .where(and(eq(paymentReconciliationCases.orderId, orderId), eq(paymentReconciliationCases.state, "open"))).limit(1);
+    const credit = order.kind === "personal" && order.tokensCredited !== null
+      ? { tokensCredited: order.tokensCredited, balance: order.balance } : {};
+    if (open) return { ...base, ...credit, status: "needs_review" };
+    if (order.paymentState === "paid" || order.paymentState === "not_required")
+      return { ...base, ...credit, status: "paid" };
+    if (order.paymentState === "cancelled") return { ...base, status: "failed" };
+    const [latest] = await db.select({ outcome: p.outcome }).from(p).where(eq(p.orderId, orderId))
+      .orderBy(desc(p.createdAt), desc(p.id)).limit(1);
+    return { ...base, status: latest?.outcome === "failed" ? "failed" : "pending" };
+  }
+
+  private async process(evidence: Evidence, inquiry?: Attempt, providerOrder?: string) {
+    const config = this.paymob.config!;
+    const scope = namespaceOf(config.namespace);
+    const { transaction: t, fingerprint } = evidence;
+    const observed = outcome(t);
+    const facts = {
+      id: t.id, orderId: t.order.id, integrationId: t.integration_id, amountMinor: t.amount_cents,
+      currency: t.currency, outcome: observed, standalone: t.is_standalone_payment,
+      capture: t.is_capture, parent: t.has_parent_transaction, refunded: t.is_refunded,
+      voided: t.is_voided, ...(fingerprint ? {} : {
+        refundedMinor: t.refunded_amount_cents ?? 0, parentTransaction: t.parent_transaction ?? null,
+        refundAction: t.is_refund ?? false, voidAction: t.is_void ?? false,
+      }),
+    };
+    return this.database.transaction(async (tx) => {
+      const byReference = and(eq(r.provider, scope.provider), eq(r.environment, scope.environment),
+        eq(r.providerNamespace, scope.providerNamespace), eq(r.referenceKind, "order"), eq(r.providerReference, t.order.id));
+      const [mapping] = await tx.select().from(r).where(byReference);
+      let attempt = inquiry;
+      if (!attempt && mapping) [attempt] = await tx.select().from(a).where(eq(a.id, mapping.attemptId));
+      const correlationMismatch = !!inquiry && (providerOrder
+        ? providerOrder !== t.order.id
+        : t.order.merchant_order_id !== inquiry.specialReference || (!!mapping && mapping.attemptId !== inquiry.id));
+      const factsHash = sha256(JSON.stringify({ ...facts, correlationMismatch }));
+      let lockedOrder;
+      let beneficiary;
+      if (attempt) {
+        const [target] = await tx.select().from(tokenOrders).where(eq(tokenOrders.id, attempt.orderId));
+        if (target) {
+          if (target.recipientPhoneE164) await lockGiftPhone(tx, target.recipientPhoneE164);
+          // A claim can bind the gift while we wait for the phone lock.
+          const [current] = await tx.select().from(tokenOrders).where(eq(tokenOrders.id, target.id));
+          if (current) {
+            const players = await lockOrderAccounts(tx, current.buyerAccountId, current.beneficiaryAccountId);
+            beneficiary = players.find((account) => account.id === current.beneficiaryAccountId);
+            [lockedOrder] = await tx.select().from(tokenOrders).where(eq(tokenOrders.id, target.id)).for("no key update");
+          }
+        }
+      }
+      if (inquiry) {
+        const [latest] = await tx.select({ hash: e.factsHash }).from(e).where(eq(e.attemptId, inquiry.id))
+          .orderBy(desc(e.verifiedAt), desc(e.id)).limit(1);
+        if (latest?.hash.equals(factsHash)) return;
+      }
+      const eventId = randomUUID();
+      const [event] = await tx.insert(e).values({
+        ...scope, configurationKey: attempt?.configurationKey ?? config.configurationKey, id: eventId,
+        verificationMethod: fingerprint ? "hmac_callback" : "authenticated_inquiry",
+        notificationType: fingerprint ? "TRANSACTION" : null, fingerprint, factsHash, verifiedFacts: facts,
+        attemptId: attempt?.id, providerTransactionId: t.id, providerOrderReference: t.order.id,
+        observedPaymentOutcome: observed, receivedAt: sql`statement_timestamp()`, verifiedAt: sql`statement_timestamp()`,
+      }).onConflictDoNothing().returning({ verifiedAt: e.verifiedAt });
+      if (!event) return;
+      const exception = async (type: string) => {
+        await tx.update(e).set({ state: "needs_review", lastErrorCode: type }).where(eq(e.id, eventId));
+        await review(tx, type, eventId, attempt);
+      };
+      if (!attempt || !lockedOrder || correlationMismatch) return exception("unmatched_reference");
+      if (inquiry && !mapping) {
+        const [stored] = await tx.insert(r).values({ ...scope, attemptId: attempt.id, orderId: attempt.orderId,
+          referenceKind: "order", providerReference: t.order.id }).onConflictDoNothing().returning();
+        if (!stored) {
+          const [existing] = await tx.select().from(r).where(byReference);
+          if (existing?.attemptId !== attempt.id) return exception("unmatched_reference");
+        }
+      }
+      const amount = BigInt(t.amount_cents);
+      if (amount <= 0n) return exception("amount_currency_mismatch");
+      const related = t.has_parent_transaction || t.is_capture || t.is_refund || t.is_void;
+      let parent: Payment | undefined;
+      let kind: Payment["transactionKind"] = "payment";
+      if (related) {
+        if (inquiry && t.parent_transaction && t.parent_transaction !== t.id) {
+          [parent] = await tx.select().from(p).where(and(eq(p.provider, scope.provider), eq(p.environment, scope.environment),
+            eq(p.providerNamespace, scope.providerNamespace), eq(p.providerTransactionId, t.parent_transaction),
+            eq(p.attemptId, attempt.id), eq(p.integrationId, t.integration_id), eq(p.currency, t.currency)));
+          if (t.is_refund) kind = "refund";
+          else if (t.is_void) kind = "void";
+          else if (t.is_capture && parent?.outcome === "authorized") kind = "capture";
+        }
+        if (!parent || kind === "payment") {
+          await exception("unverified_payment_action");
+          return fingerprint ? attempt.orderId : undefined;
+        }
+      } else if (!t.is_standalone_payment && !t.is_auth && observed === "succeeded") {
+        await exception("non_standalone_payment");
+        return fingerprint ? attempt.orderId : undefined;
+      }
+      const identity = { ...scope, providerTransactionId: t.id };
+      const byTransaction = and(eq(p.provider, scope.provider), eq(p.environment, scope.environment),
+        eq(p.providerNamespace, scope.providerNamespace), eq(p.providerTransactionId, t.id));
+      await tx.insert(p).values({ ...identity, id: randomUUID(), attemptId: attempt.id, orderId: attempt.orderId,
+        integrationId: t.integration_id, amountMinor: amount, currency: t.currency, createdAt: event.verifiedAt,
+        transactionKind: kind, parentTransactionId: parent?.id,
+      }).onConflictDoNothing();
+      const [payment] = await tx.select().from(p).where(byTransaction).for("no key update");
+      if (!payment || payment.attemptId !== attempt.id || payment.currency !== t.currency ||
+          payment.amountMinor !== amount || payment.integrationId !== t.integration_id || payment.transactionKind !== kind)
+        return exception("conflicting_transaction");
+      const finalizeEvent = (state: "processed" | "ignored") => tx.update(e).set({
+        transactionId: payment.id, state, processedAt: now,
+      }).where(eq(e.id, eventId));
+      if (payment.outcome === "voided" || (payment.outcome === "succeeded" && observed !== "voided") ||
+          (payment.outcome === "failed" && observed === "pending")) {
+        await finalizeEvent("ignored");
+        return;
+      }
+      await finalizeEvent("processed");
+      const captured = observed === "succeeded" ? amount : payment.capturedMinor;
+      const refunded = !fingerprint && t.refunded_amount_cents ? BigInt(t.refunded_amount_cents) : t.is_refunded ? captured : payment.refundedMinor;
+      await tx.update(p).set({
+        outcome: observed, capturedMinor: captured, refundedMinor: refunded > captured ? captured : refunded,
+        lastVerifiedAt: event.verifiedAt, lastVerificationEventId: eventId,
+      }).where(eq(p.id, payment.id));
+
+      if (observed === "voided" || kind === "refund" || kind === "void")
+        return review(tx, "payment_reversal", eventId, attempt, payment);
+      if (amount !== lockedOrder.totalMinor || t.currency !== lockedOrder.currency)
+        return review(tx, "amount_currency_mismatch", eventId, attempt, payment);
+      if (!attempt.allowedIntegrationIds.includes(t.integration_id))
+        return review(tx, "unexpected_integration", eventId, attempt, payment);
+      if (observed !== "succeeded") return;
+      if (lockedOrder.settlementKind) return review(tx, "second_successful_payment", eventId, attempt, payment);
+      if (lockedOrder.beneficiaryAccountId && (!beneficiary || beneficiary.state === "deleted"))
+        return review(tx, "beneficiary_unavailable", eventId, attempt, payment);
+      const { id, appliedPromotionId } = lockedOrder;
+      if (appliedPromotionId) {
+        await tx.select({ id: promotions.id }).from(promotions).where(eq(promotions.id, appliedPromotionId)).for("no key update");
+        const [usage] = await tx.select().from(promoUsages).where(eq(promoUsages.orderId, id));
+        if (usage?.state === "released") await review(tx, "late_promo_settlement", eventId, attempt, payment, {
+          prior_release: { releasedAt: usage.releasedAt, reason: usage.releaseReason, closureEventId: attempt.closureVerificationEventId },
+        });
+        await tx.update(promoUsages).set({ state: "consumed", consumedAt: now, releasedAt: null, releaseReason: null })
+          .where(eq(promoUsages.orderId, id));
+      }
+      await tx.update(tokenOrders).set({
+        paymentState: "paid", settlementKind: "payment", verifiedPaidAt: now, settledAt: now,
+        settlementPaymentTransactionId: payment.id, settlementPaymentKind: kind, settlementVerificationEventId: eventId,
+      }).where(eq(tokenOrders.id, id));
+      await tx.update(a).set({ state: "paid", confirmedUnpaidAt: null, closureVerificationEventId: null }).where(eq(a.id, attempt.id));
+      await creditOrder(tx, { ...lockedOrder, settlementKind: "payment" });
+    });
+  }
+}

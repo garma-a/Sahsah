@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { readPaymobConfig } from "../dist/gameplay/shop/paymob.js";
+import { gameplayFixture } from "./gameplay/fixture.mjs";
+
+const config = {
+  PAYMOB_SECRET_KEY: "egy_sk_test_mock",
+  PAYMOB_PUBLIC_KEY: "egy_pk_test_mock",
+  PAYMOB_HMAC_SECRET: "mock-hmac",
+  PAYMOB_API_KEY: "mock-api-key",
+  PAYMOB_CARD_INTEGRATION_ID: "41",
+  PAYMOB_WALLET_INTEGRATION_ID: "42",
+  PAYMOB_API_BASE: "https://paymob.example.invalid",
+  PAYMOB_CALLBACK_BASE: "https://shop-api.example.invalid",
+  PAYMOB_RETURN_BASE: "http://localhost:3000",
+};
+
+function transaction(orderId, overrides = {}) {
+  return {
+    amount_cents: 10000, created_at: "2026-12-08T01:02:03.000000", currency: "EGP",
+    error_occured: false, has_parent_transaction: false, id: orderId + 1000,
+    integration_id: 41, is_3d_secure: true, is_auth: false, is_capture: false,
+    is_refunded: false, is_standalone_payment: true, is_voided: false, order: { id: orderId },
+    owner: 34, pending: false, source_data: { pan: "2346", sub_type: "MasterCard", type: "card" }, success: true,
+    ...overrides,
+  };
+}
+
+function signature(t) {
+  const values = [
+    t.amount_cents, t.created_at, t.currency, t.error_occured, t.has_parent_transaction, t.id,
+    t.integration_id, t.is_3d_secure, t.is_auth, t.is_capture, t.is_refunded,
+    t.is_standalone_payment, t.is_voided, t.order.id, t.owner, t.pending,
+    t.source_data.pan, t.source_data.sub_type, t.source_data.type, t.success,
+  ];
+  return createHmac("sha512", config.PAYMOB_HMAC_SECRET).update(values.join("")).digest("hex");
+}
+
+test("sandbox configuration validates official test keys and refuses live keys", () => {
+  assert.deepEqual(readPaymobConfig(config).config.integrations, [41, 42]);
+  for (const [key, live] of [
+    ["PAYMOB_SECRET_KEY", "sk_live_example"], ["PAYMOB_SECRET_KEY", "skl_example"],
+    ["PAYMOB_PUBLIC_KEY", "egy_pk_live_example"], ["PAYMOB_PUBLIC_KEY", "pkl_example"],
+  ]) assert.deepEqual(readPaymobConfig({ ...config, [key]: live }), { reason: "PAYMOB_LIVE_KEYS_REJECTED" });
+  assert.equal(readPaymobConfig({ ...config, PAYMOB_CARD_INTEGRATION_ID: "4.1" }).config, undefined);
+  assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_WALLET_INTEGRATION_ID: "" }).config.integrations, [41]);
+  assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_API_KEY: "", PAYMOB_CALLBACK_BASE: "http://localhost:3001" }),
+    { reason: "PAYMOB_INQUIRY_KEY_REQUIRED_LOCALLY" });
+});
+
+test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { timeout: 120000 }, async (t) => {
+  Object.assign(process.env, config, { SHOP_PROMO_PHONE_KEY: randomBytes(32).toString("base64") });
+  const realFetch = globalThis.fetch;
+  const intentions = [];
+  const inquiries = [];
+  const inquiryReplies = new Map();
+  let timeout = false;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (!String(url).startsWith(config.PAYMOB_API_BASE)) return realFetch(url, init);
+    const data = JSON.parse(init.body);
+    switch (new URL(url).pathname) {
+      case "/v1/intention/": {
+        assert.equal(init.headers.Authorization, `Token ${config.PAYMOB_SECRET_KEY}`);
+        const id = 500 + intentions.length;
+        intentions.push({ id, data });
+        if (timeout) throw new DOMException("Mock provider timeout", "TimeoutError");
+        return Response.json({ id: `pi_test_${id}`, intention_order_id: id, client_secret: `checkout_test_${id}` });
+      }
+      case "/api/auth/tokens":
+        assert.deepEqual(data, { api_key: config.PAYMOB_API_KEY });
+        return Response.json({ token: "mock-token" });
+      case "/api/ecommerce/orders/transaction_inquiry": {
+        assert.equal(data.auth_token, "mock-token");
+        const ref = data.order_id ?? data.merchant_order_id;
+        inquiries.push(ref);
+        const reply = inquiryReplies.get(ref);
+        return reply ? Response.json(reply) : new Response(null, { status: 404 });
+      }
+      default: assert.fail("Unexpected provider endpoint");
+    }
+  });
+
+  const f = await gameplayFixture(t, { hosts: 2, tokens: 1 });
+  const order = (body = { quantity: 1 }, options) => f.call("POST", "/shop/orders", body, options);
+  const status = (id, options) => f.call("GET", `/shop/orders/${id}`, undefined, options);
+  const callback = (obj, hmac = signature(obj)) => fetch(`${f.base}/payments/paymob/callback?hmac=${hmac}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "TRANSACTION", obj }),
+  });
+  const count = async (relation) => Number((await f.owner.query(`SELECT count(*) FROM ${relation}`)).rows[0].count);
+  const credits = () => count("token_ledger_entries WHERE source_order_id IS NOT NULL");
+  const balance = async (id) => (await f.owner.query("SELECT token_balance FROM accounts WHERE id=$1", [id])).rows[0].token_balance;
+
+  const operationId = randomUUID();
+  const [first, repeated] = await Promise.all([order(undefined, { operationId }), order(undefined, { operationId })]);
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  assert.deepEqual(repeated.body, first.body);
+  assert.equal((await order(undefined, { operationId })).body.checkoutUrl, first.body.checkoutUrl);
+  assert.equal(first.body.paymentState, "pending");
+  assert.match(first.body.checkoutUrl, /^https:\/\/eg\.checkout\.paymob\.com\/\?publicKey=egy_pk_test_mock&clientSecret=checkout_test_500$/);
+  assert.equal(intentions.length, 1);
+  const [{ data }] = intentions;
+  assert.equal(data.amount, 10000);
+  assert.deepEqual(data.payment_methods, [41, 42]);
+  assert.deepEqual(data.billing_data, { first_name: "Player", last_name: "NA", phone_number: "+201230000000", email: "test@test.com" });
+  assert.equal(data.notification_url, config.PAYMOB_CALLBACK_BASE + "/api/v1/payments/paymob/callback");
+  assert.equal(data.redirection_url, config.PAYMOB_CALLBACK_BASE + "/api/v1/payments/paymob/return/" + first.body.orderId);
+  const [attempt] = (await f.owner.query("SELECT * FROM payment_attempts")).rows;
+  assert.equal(attempt.special_reference, data.special_reference);
+  assert.ok(!attempt.checkout_credentials_ciphertext.includes(Buffer.from("checkout_test_500")));
+  assert.equal(await count("token_orders"), 1);
+  assert.equal(await count("payment_attempts"), 1);
+  const paid = transaction(500);
+
+  assert.equal((await status(first.body.orderId, { account: 1 })).status, 404);
+  assert.equal((await status(first.body.orderId, { authorization: "" })).status, 401);
+  assert.equal(inquiries.length, 0);
+  assert.equal((await callback(paid, "0".repeat(128))).status, 401);
+  assert.equal(await count("payment_events"), 0);
+  assert.equal(await count("payment_reconciliation_cases"), 0);
+  assert.equal(await credits(), 0);
+
+  const { order: providerOrder, source_data: source, ...flat } = paid;
+  const query = new URLSearchParams({
+    ...flat, order_id: providerOrder.id, "source_data.pan": source.pan, "source_data.sub_type": source.sub_type,
+    "source_data.type": source.type, hmac: signature(paid),
+  });
+  const redirectUrl = `${f.base}/payments/paymob/return/${first.body.orderId}?${query}`;
+  const redirected = await fetch(redirectUrl, { redirect: "manual" });
+  assert.equal(redirected.status, 303);
+  assert.equal(redirected.headers.get("location"), `http://localhost:3000/tokens/checkout?order=${first.body.orderId}`);
+  assert.equal((await fetch(redirectUrl.replace("success=true", "success=false"), { redirect: "manual" })).status, 401);
+  assert.equal(await count("payment_events"), 0, "the browser redirect records no financial evidence");
+  assert.equal(await credits(), 0);
+
+  const waiting = { ...paid, pending: true };
+  assert.equal((await callback(waiting)).status, 204);
+  assert.equal((await status(first.body.orderId)).body.status, "pending");
+  assert.equal((await status(first.body.orderId)).body.status, "pending");
+  assert.equal(inquiries.length, 1, "inquiry is throttled per order");
+  assert.equal(await credits(), 0);
+  assert.equal((await callback({ ...paid, success: false })).status, 204);
+  assert.equal((await status(first.body.orderId)).body.status, "failed");
+  assert.equal(await credits(), 0);
+  const deliveries = await Promise.all([callback(paid), callback(paid)]);
+  assert.deepEqual(deliveries.map((res) => res.status), [204, 204]);
+  assert.equal(await count("payment_events"), 3);
+  assert.equal(await credits(), 1);
+  assert.deepEqual((await status(first.body.orderId)).body, {
+    orderId: first.body.orderId, isGift: false, status: "paid", tokensCredited: 1, balance: 2,
+  });
+  assert.equal((await callback({ ...paid, id: 1999 })).status, 204);
+  assert.equal((await status(first.body.orderId)).body.status, "needs_review");
+  assert.equal(await credits(), 1);
+  assert.equal((await callback({ ...paid, is_refunded: true })).status, 204);
+  assert.equal(await credits(), 1, "reversal preserves an already accepted ledger credit");
+  assert.equal((await balance(f.accounts[0])), 2);
+  assert.equal((await callback(transaction(999))).status, 204);
+
+  const mismatch = await order();
+  assert.equal((await callback(transaction(501, { amount_cents: 9999 }))).status, 204);
+  assert.equal((await status(mismatch.body.orderId)).body.status, "needs_review");
+  assert.equal(await credits(), 1);
+  assert.deepEqual((await f.owner.query("SELECT case_type FROM payment_reconciliation_cases ORDER BY case_type")).rows.map((r) => r.case_type),
+    ["amount_currency_mismatch", "payment_reversal", "second_successful_payment", "unmatched_reference"]);
+
+  timeout = true;
+  const lostId = randomUUID();
+  const lost = await order(undefined, { operationId: lostId });
+  assert.equal(lost.status, 201);
+  assert.equal(lost.body.checkoutUrl, undefined);
+  assert.equal((await order(undefined, { operationId: lostId })).body.orderId, lost.body.orderId);
+  assert.equal(intentions.length, 3);
+  const reference = intentions.at(-1).data.special_reference;
+  assert.equal((await f.owner.query("SELECT state FROM payment_attempts WHERE order_id=$1", [lost.body.orderId])).rows[0].state, "unknown");
+  assert.equal((await status(lost.body.orderId)).body.status, "pending");
+  assert.equal(await credits(), 1);
+  await f.owner.query("UPDATE payment_attempts SET last_inquired_at=NULL WHERE order_id=$1", [lost.body.orderId]);
+  inquiryReplies.set(reference, transaction(502, { order: { id: 502, merchant_order_id: reference } }));
+  assert.equal((await status(lost.body.orderId)).body.status, "paid");
+  assert.equal((await f.owner.query("SELECT count(*) FROM payment_events WHERE verification_method='authenticated_inquiry' AND state='processed'")).rows[0].count, "1");
+  assert.equal(await credits(), 2);
+  assert.equal((await callback(transaction(502))).status, 204);
+  assert.equal(await credits(), 2);
+  timeout = false;
+
+  assert.equal((await order({ quantity: 1, gift: { phone: "01230000000" } })).body.code, "SHOP_SELF_GIFT");
+  await f.owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at)
+    VALUES ($1, 'SMALL', 500, 1, now() - interval '1 day', now() + interval '1 day'),
+           ($2, 'LARGE', 2000, 1, now() - interval '1 day', now() + interval '1 day')`, [randomUUID(), randomUUID()]);
+  const gift = { phone: "٠١٢٣٠٠٠٠٠٠١", note: "  مبروك  " };
+  const gifted = await order({ quantity: 1, gift, promoCode: "SMALL" });
+  assert.equal(gifted.status, 201, JSON.stringify(gifted.body));
+  assert.equal(gifted.body.quote.giftReductionMinor, 1000);
+  assert.equal(gifted.body.quote.promoReductionMinor, 0);
+  const [bound] = (await f.owner.query("SELECT beneficiary_account_id, gift_note FROM token_orders WHERE id=$1", [gifted.body.orderId])).rows;
+  assert.deepEqual(bound, { beneficiary_account_id: f.accounts[1], gift_note: "مبروك" });
+  const promoGift = await order({ quantity: 1, gift, promoCode: "LARGE" });
+  assert.equal(promoGift.body.quote.promoReductionMinor, 2000);
+  assert.equal((await f.owner.query("SELECT state FROM promo_usages WHERE order_id=$1", [promoGift.body.orderId])).rows[0].state, "held");
+  assert.equal((await callback(transaction(503, { amount_cents: 9000, integration_id: 42 }))).status, 204);
+  assert.equal((await callback(transaction(504, { amount_cents: 8000 }))).status, 204);
+  assert.equal((await f.owner.query("SELECT state FROM promo_usages WHERE order_id=$1", [promoGift.body.orderId])).rows[0].state, "consumed");
+  assert.equal(await balance(f.accounts[1]), 3);
+  assert.deepEqual((await status(gifted.body.orderId)).body, {
+    orderId: gifted.body.orderId, isGift: true, status: "paid", recipientPhone: "+201230000001",
+  });
+
+  const refund = transaction(503, {
+    id: 2503, amount_cents: 500, integration_id: 42, has_parent_transaction: true, is_standalone_payment: false,
+    is_refund: true, parent_transaction: 1503,
+  });
+  inquiryReplies.set("503", refund);
+  assert.equal((await callback(refund)).status, 204);
+  assert.deepEqual((await f.owner.query(`SELECT action.transaction_kind, parent.provider_transaction_id
+    FROM payment_transactions action JOIN payment_transactions parent ON parent.id=action.parent_transaction_id
+    WHERE action.provider_transaction_id='2503'`)).rows, [{ transaction_kind: "refund", provider_transaction_id: "1503" }]);
+  assert.equal(await balance(f.accounts[1]), 3);
+});

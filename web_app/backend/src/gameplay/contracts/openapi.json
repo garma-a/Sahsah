@@ -3,7 +3,7 @@
   "info": {
     "title": "Sahsah gameplay API",
     "version": "1.0.0-design",
-    "description": "Gameplay v1 contract, 2026-11-06. API-Q1\u2013Q19 accepted and implemented on feat/gameplay-api. Includes player phone sign-in. Payment, staff and history-browser APIs excluded. Production integration and deployment certification are separate release prerequisites."
+    "description": "Gameplay v1 contract, 2026-11-06. API-Q1\u2013Q19 accepted and implemented on feat/gameplay-api. Includes player phone sign-in and website sandbox checkout. Staff and history-browser APIs excluded. Production integration and deployment certification are separate release prerequisites."
   },
   "servers": [
     {
@@ -4334,8 +4334,8 @@
     "/shop/orders": {
       "post": {
         "operationId": "placeShopOrder",
-        "summary": "Accept and credit a personal zero-cost order",
-        "description": "Reprices and rechecks eligibility against current data. An accepted order is the durable receipt. A matching replay recovers the frozen quote. Positive totals return PAYMENT_NOT_AVAILABLE. Private, no-store. See shop.md for problem codes.",
+        "summary": "Accept a personal or gift order",
+        "description": "Reprices and rechecks eligibility against current data. An accepted order is the durable receipt. A matching replay recovers the frozen quote. Positive totals require sandbox Paymob configuration. Private, no-store. See shop.md for problem codes.",
         "tags": [
           "Shop"
         ],
@@ -4402,6 +4402,138 @@
             "$ref": "#/components/responses/Problem503"
           }
         }
+      }
+    },
+    "/shop/orders/{orderId}": {
+      "get": {
+        "operationId": "getShopOrder",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current buyer-owned order status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOrderStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          }
+        }
+      }
+    },
+    "/payments/paymob/callback": {
+      "post": {
+        "operationId": "receivePaymobTransaction",
+        "security": [],
+        "parameters": [
+          {
+            "name": "hmac",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "TRANSACTION"
+                    ]
+                  },
+                  "obj": {
+                    "type": "object",
+                    "description": "Paymob transaction-processed payload"
+                  }
+                },
+                "required": [
+                  "type",
+                  "obj"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Verified evidence committed"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          }
+        }
+      }
+    },
+    "/payments/paymob/return/{orderId}": {
+      "get": {
+        "operationId": "returnFromPaymob",
+        "security": [],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "hmac",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{128}$"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the website order status page",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          }
+        },
+        "description": "Validates the Paymob-signed query and redirects without settling the order."
       }
     }
   },
@@ -12424,6 +12556,24 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Optional entered code, trimmed and matched case-insensitively."
+          },
+          "gift": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "phone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 160
+              }
+            },
+            "required": [
+              "phone"
+            ]
           }
         },
         "required": [
@@ -12497,6 +12647,15 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "description": "EGP minor units (piastres)."
+          },
+          "giftDiscountBps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "giftReductionMinor": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -12530,11 +12689,18 @@
           "paymentState": {
             "type": "string",
             "enum": [
-              "not_required"
+              "not_required",
+              "pending",
+              "paid",
+              "cancelled"
             ]
           },
           "quote": {
             "$ref": "#/components/schemas/ShopCheckoutQuote"
+          },
+          "checkoutUrl": {
+            "type": "string",
+            "format": "uri"
           }
         },
         "required": [
@@ -12543,6 +12709,45 @@
           "acceptedAt",
           "paymentState",
           "quote"
+        ]
+      },
+      "ShopOrderStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "orderId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed",
+              "needs_review"
+            ]
+          },
+          "tokensCredited": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "balance": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isGift": {
+            "type": "boolean"
+          },
+          "recipientPhone": {
+            "type": "string",
+            "pattern": "^\\+20[0-9]{10}$"
+          }
+        },
+        "required": [
+          "orderId",
+          "status",
+          "isGift"
         ]
       }
     },

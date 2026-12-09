@@ -14,7 +14,7 @@ test("a promo quote sends no order or idempotency key", async (t) => {
   });
   t.after(() => hooks.deregister());
 
-  const { getShopQuote, placeShopOrder } = await import("../src/lib/api/endpoints.ts");
+  const { getShopQuote, placeShopOrder, getShopOrder } = await import("../src/lib/api/endpoints.ts");
   const requests = [];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     requests.push({
@@ -22,7 +22,7 @@ test("a promo quote sends no order or idempotency key", async (t) => {
       method: options.method,
       key: options.headers.get("Idempotency-Key"),
       auth: options.headers.get("Authorization"),
-      body: JSON.parse(options.body),
+      body: options.body === undefined ? undefined : JSON.parse(options.body),
     });
     return Response.json({});
   });
@@ -37,6 +37,10 @@ test("a promo quote sends no order or idempotency key", async (t) => {
   await placeShopOrder(auth, key, body);
   assert.deepEqual(requests[1], {
     path: "/api/v1/shop/orders", method: "POST", key, auth: "Bearer local-buyer", body,
+  });
+  await getShopOrder(auth, key);
+  assert.deepEqual(requests[2], {
+    path: `/api/v1/shop/orders/${key}`, method: "GET", key: null, auth: "Bearer local-buyer", body: undefined,
   });
 });
 

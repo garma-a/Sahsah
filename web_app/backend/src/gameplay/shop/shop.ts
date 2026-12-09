@@ -35,7 +35,7 @@ function bundlesOf(value: unknown): ShopBundle[] {
 export async function readPricing(db: Tx, forOrder = false) {
   const t = s.shopSettings;
   const selection = () => db
-    .select({ version: t.pricingVersion, unit: t.baseUnitPriceMinor, tiers: t.quantityTiers, bundles: t.bundles })
+    .select({ version: t.pricingVersion, unit: t.baseUnitPriceMinor, giftBps: t.giftDiscountBps, tiers: t.quantityTiers, bundles: t.bundles })
     .from(t)
     .where(eq(t.id, 1));
   let [row] = forOrder ? await selection().for("share") : await selection();
@@ -54,6 +54,7 @@ export async function readPricing(db: Tx, forOrder = false) {
   invariant(unit > 0n && unit * BigInt(MAX_TOKEN_QUANTITY) <= BigInt(Number.MAX_SAFE_INTEGER), "SHOP_PRICE_OUT_OF_RANGE");
   return {
     unit,
+    giftBps: row?.giftBps ?? DEFAULT_GIFT_DISCOUNT_BPS,
     version: row?.version ?? 0n,
     tiers: row ? tiersOf(row.tiers) : [],
     bundles: row ? bundlesOf(row.bundles) : DEFAULT_BUNDLES,
