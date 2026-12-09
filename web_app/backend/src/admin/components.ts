@@ -10,6 +10,7 @@ export const components = {
   StaffPage: componentLoader.add("StaffPage", path.join(directory, "staff-page")),
   ContentPage: componentLoader.add("ContentPage", path.join(directory, "content-page")),
   PlayersPage: componentLoader.add("PlayersPage", path.join(directory, "players-page")),
+  ExportsPage: componentLoader.add("ExportsPage", path.join(directory, "exports-page")),
   MessagesPage: componentLoader.add("MessagesPage", path.join(directory, "messages-page")),
   ShopPage: componentLoader.add("ShopPage", path.join(directory, "shop-page")),
   PublicSitePage: componentLoader.add("PublicSitePage", path.join(directory, "public-site-page")),

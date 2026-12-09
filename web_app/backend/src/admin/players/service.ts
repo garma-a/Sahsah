@@ -49,7 +49,7 @@ const nextCursor = <T extends { id: string }>(rows: T[], stamp: (row: T) => stri
 
 // Written out with aliases: Drizzle drops the table name from columns inside a single-table query,
 // which would turn the correlation into `account_id = id` on the inner table.
-const activeBan = () => sql`EXISTS (SELECT 1 FROM account_bans b WHERE b.account_id = "accounts"."id" AND b.lifted_at IS NULL)`;
+export const activeBan = () => sql`EXISTS (SELECT 1 FROM account_bans b WHERE b.account_id = "accounts"."id" AND b.lifted_at IS NULL)`;
 const openFlag = () => sql`EXISTS (SELECT 1 FROM account_flags fl WHERE fl.account_id = "accounts"."id" AND fl.resolved_at IS NULL)`;
 
 type BulkTarget = { kind: "all_active" } | { kind: "phone_list"; phones: string[]; invalid: string[] };

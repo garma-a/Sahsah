@@ -23,6 +23,7 @@ import { PlayersService } from "./players/service.js";
 import { createAdminMedia } from "./content/storage.js";
 import { ImportService } from "./content/import-service.js";
 import { ZIP_LIMITS } from "./content/zip.js";
+import { downloadExport } from "./exports/download.js";
 import { StaffError, StaffService, type CurrentStaff } from "./staff-service.js";
 
 export const ROOT_PATH = "/admin";
@@ -156,6 +157,14 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
     };
     const loadSession = session(sessionOptions);
     const currentStaff = (data: unknown) => (data as { adminUser?: CurrentStaff } | undefined)?.adminUser;
+    router.get("/api/exports/:kind", loadSession, async (req, res) => {
+      const actor = await requirePageAccess(staff, currentStaff(req.session)?.id, "exports");
+      if (req.method !== "GET") {
+        res.set("Allow", "GET").sendStatus(405);
+        return;
+      }
+      await downloadExport(database, actor.id, req, res);
+    });
     // AdminJS serves the HTML shell without running the page handler. Check direct links before rendering.
     router.get("/pages/:pageName", loadSession, async (req, res, next) => {
       const actor = currentStaff(req.session);
@@ -189,7 +198,8 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
       uploadDir: os.tmpdir(),
     }));
 
-    const failure: ErrorRequestHandler = (error, _req, res, _next) => {
+    const failure: ErrorRequestHandler = (error, _req, res, next) => {
+      if (res.headersSent) return next(error);
       // The multipart parser's size refusal.
       if (/maxFileSize|maxFieldsSize|maxFields/.test((error as Error)?.message ?? "")) return void res.status(413).json({ error: "file_too_large" });
       if (error instanceof StaffError) return void res.status(error.status).json({ error: error.code });

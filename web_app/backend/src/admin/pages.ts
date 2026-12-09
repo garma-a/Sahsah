@@ -8,6 +8,7 @@ import { LIMITS as MEDIA_LIMITS } from "./content/inspect.js";
 import { ContentError, type ContentService } from "./content/service.js";
 import type { ImportService } from "./content/import-service.js";
 import type { CommerceService } from "./commerce/service.js";
+import { EXPORT_ROW_LIMIT } from "./exports/download.js";
 import { dislikedQuestions, incompleteDrafts } from "./home/lists.js";
 import type { MessagesService } from "./messages/service.js";
 import type { PlayersService } from "./players/service.js";
@@ -82,6 +83,7 @@ export function requirePageAccess(staff: StaffService, actorId: string | undefin
       return staff.requireSuperAdmin(actorId);
     case "players":
     case "shop":
+    case "exports":
     case "audit-log":
       return staff.requireAdmin(actorId);
     case "public-site":
@@ -91,7 +93,7 @@ export function requirePageAccess(staff: StaffService, actorId: string | undefin
   return staff.requireStaff(actorId);
 }
 
-export function buildPages(staff: StaffService, db: () => SahsahDatabase, content: ContentService, imports: ImportService, players: PlayersService, commerce: CommerceService, messages: MessagesService, publicSite: PublicSiteService, components: { PublicSitePage: string; MessagesPage: string; ShopPage: string; AuditLog: string; StaffPage: string; ContentPage: string; PlayersPage: string }, previewPack: (intent: Parameters<typeof createPackPreview>[2]) => ReturnType<typeof createPackPreview>) {
+export function buildPages(staff: StaffService, db: () => SahsahDatabase, content: ContentService, imports: ImportService, players: PlayersService, commerce: CommerceService, messages: MessagesService, publicSite: PublicSiteService, components: { PublicSitePage: string; MessagesPage: string; ShopPage: string; AuditLog: string; StaffPage: string; ContentPage: string; PlayersPage: string; ExportsPage: string }, previewPack: (intent: Parameters<typeof createPackPreview>[2]) => ReturnType<typeof createPackPreview>) {
   const staffPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
@@ -421,12 +423,22 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
     }
   };
 
+  const exportsPage: PageHandler = async (_request, response, context) => {
+    try {
+      await requirePageAccess(staff, (context as Context).currentAdmin?.id, "exports");
+      return { rowLimit: EXPORT_ROW_LIMIT };
+    } catch (error) {
+      return refuse(response as unknown as Reply, error);
+    }
+  };
+
   return {
     "public-site": { component: components.PublicSitePage, icon: "Globe", handler: publicSitePage },
     content: { component: components.ContentPage, icon: "Folder", handler: contentPage },
     messages: { component: components.MessagesPage, icon: "Mail", handler: messagesPage },
     shop: { component: components.ShopPage, icon: "ShoppingCart", handler: shopPage },
     players: { component: components.PlayersPage, icon: "User", handler: playersPage },
+    exports: { component: components.ExportsPage, icon: "Download", handler: exportsPage },
     "audit-log": { component: components.AuditLog, icon: "List", handler: auditPage },
     staff: { component: components.StaffPage, icon: "Users", handler: staffPage },
   };
