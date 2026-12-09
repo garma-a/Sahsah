@@ -143,6 +143,31 @@ void main() {
     expect(why, findsNothing);
   });
 
+  testWidgets('a question that would not open says why, then opens', (
+    tester,
+  ) async {
+    final (server, game) = await pump(tester);
+    await toTeams(tester);
+    await press(tester, 'افتح الغرفة');
+    await press(tester, 'ابدأ اللعبة');
+    await press(tester, RegExp('^خمّن الكلمة من الإيموجي، باقي'));
+
+    server.offline = true;
+    await press(tester, RegExp('^سؤال ٣،'));
+    final why = find.text(
+      problemMessage(LangController(Lang.ar), 'NETWORK', 0),
+    );
+    expect(find.text('مقدرناش نفتح السؤال'), findsOneWidget);
+    expect(why, findsOneWidget);
+    expect(game.openProblem, isNotNull);
+
+    server.offline = false;
+    await press(tester, 'جرّب تاني');
+    expect(find.text('مقدرناش نفتح السؤال'), findsNothing);
+    expect(why, findsNothing);
+    expect(game.openProblem, isNull);
+  });
+
   testWidgets('a refused sign-in keeps the room and brings it back', (
     tester,
   ) async {

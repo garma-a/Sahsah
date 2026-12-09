@@ -235,6 +235,25 @@ void main() {
     s.dispose();
   });
 
+  testWidgets('a renewal that got no answer is tried again by itself', (
+    tester,
+  ) async {
+    final s = session();
+    await signIn(s);
+
+    // The renewal goes out and the server is busy.
+    server.refreshStatus = 503;
+    await s.renewIfDue(force: true);
+    expect(s.signedIn, isTrue, reason: 'a busy server is not a refusal');
+    expect(s.auth!.bearer, 'Bearer id-1');
+
+    // It comes back: the next try renews without anyone asking.
+    server.refreshStatus = 200;
+    await tester.pump(HostSession.renewRetry + const Duration(seconds: 1));
+    expect(s.auth!.bearer, 'Bearer id-2');
+    s.dispose();
+  });
+
   test('a build without the Firebase key says so before sending', () async {
     final s = HostSession(server.api, prefs, () => now, '');
     await s.loadMode();
