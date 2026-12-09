@@ -19,6 +19,7 @@ export const contactSubmissions = t.pgTable("contact_submissions", {
   businessKind: t.varchar("business_kind", { length: 24 }),
   name: t.text("name"),
   email: t.text("email"),
+  phone: t.text("phone"),
   handle: t.text("handle"),
   message: t.text("message"),
   rating: t.smallint("rating"),
@@ -175,4 +176,28 @@ export const announcements = t.pgTable("announcements", {
   // Only https addresses or same-site paths (one leading slash, not a protocol-relative address).
   t.check("announcements_link_shape", sql`link_url IS NULL OR (length(link_url) <= 500 AND link_url ~ '^(https://[^[:space:]]+|/([^/[:space:]][^[:space:]]*)?)$' AND strpos(link_url, chr(92)) = 0 AND length(btrim(link_label)) BETWEEN 1 AND 60)`),
   t.check("announcements_window", sql`ends_at IS NULL OR ends_at > starts_at`),
+]);
+
+/** A staff-managed slide in the Home slideshow. */
+export const promoPosters = t.pgTable("promo_posters", {
+  id: t.uuid("id").primaryKey(),
+  imageAssetId: t.uuid("image_asset_id").notNull().references(() => mediaAssets.id),
+  tag: t.text("tag"),
+  title: t.text("title").notNull(),
+  body: t.text("body").notNull(),
+  linkLabel: t.text("link_label"),
+  linkUrl: t.text("link_url"),
+  startsAt: t.timestamp("starts_at", { withTimezone: true, mode: "string" }),
+  endsAt: t.timestamp("ends_at", { withTimezone: true, mode: "string" }),
+  position: t.integer("position").default(0).notNull(),
+  isActive: t.boolean("is_active").default(false).notNull(),
+}, (table): t.PgTableExtraConfigValue[] => [
+  t.index("promo_posters_order").on(table.position, table.id),
+  t.index("promo_posters_active_order").on(table.position, table.id).where(sql`is_active`),
+  t.index("promo_posters_active_start").on(table.startsAt).where(sql`is_active AND starts_at IS NOT NULL`),
+  t.check("promo_posters_text_bounds", sql`length(btrim(title)) BETWEEN 1 AND 120 AND length(btrim(body)) BETWEEN 1 AND 240 AND (tag IS NULL OR length(btrim(tag)) BETWEEN 1 AND 40)`),
+  t.check("promo_posters_link_pair", sql`(link_label IS NULL) = (link_url IS NULL)`),
+  t.check("promo_posters_link_shape", sql`link_url IS NULL OR (length(link_url) <= 500 AND link_url ~ '^(https://[^[:space:]]+|/([^/[:space:]][^[:space:]]*)?)$' AND strpos(link_url, chr(92)) = 0 AND length(btrim(link_label)) BETWEEN 1 AND 60)`),
+  t.check("promo_posters_window", sql`(starts_at IS NULL OR isfinite(starts_at)) AND (ends_at IS NULL OR isfinite(ends_at)) AND (starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at)`),
+  t.check("promo_posters_position", sql`position >= 0`),
 ]);

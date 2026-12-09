@@ -10,6 +10,16 @@ import { accountDeletionRequests, accounts } from "./identity.js";
 import { paymentEvents, paymentTransactions, storeProducts, storePurchases } from "./payments.js";
 import { staffAuditEvents } from "./staff.js";
 
+export const welcomeGrants = t.pgTable("welcome_grants", {
+  accountId: t.uuid("account_id").primaryKey().references(() => accounts.id),
+  phoneFingerprint: bytea("phone_fingerprint").notNull(),
+  phoneFingerprintKeyVersion: t.smallint("phone_fingerprint_key_version").notNull(),
+}, (table): t.PgTableExtraConfigValue[] => [
+  t.uniqueIndex("welcome_grants_phone_fingerprint").on(table.phoneFingerprint),
+  t.check("welcome_grants_fingerprint_shape", sql`octet_length(phone_fingerprint) = 32`),
+  t.check("welcome_grants_fingerprint_key_version", sql`phone_fingerprint_key_version = 1`),
+]);
+
 export const tokenLedgerEntries = t.pgTable("token_ledger_entries", {
   id: t.uuid("id").primaryKey().notNull(),
   accountId: t.uuid("account_id").notNull(),
@@ -18,6 +28,7 @@ export const tokenLedgerEntries = t.pgTable("token_ledger_entries", {
   idempotencyKey: t.varchar("idempotency_key", { length: 160 }).unique().notNull(),
   sourceOrderId: t.uuid("source_order_id").unique(),
   sourceOrderSettlementKind: settlementKind("source_order_settlement_kind"),
+  welcomeGrantAccountId: t.uuid("welcome_grant_account_id"),
   deletionRequestId: t.uuid("deletion_request_id").unique(),
   staffAuditEventId: t.uuid("staff_audit_event_id"),
   gameId: t.uuid("game_id"),
@@ -30,8 +41,14 @@ export const tokenLedgerEntries = t.pgTable("token_ledger_entries", {
   t.uniqueIndex("token_ledger_entries_game_effect").on(table.gameId, table.entryKind),
   t.uniqueIndex("token_ledger_entries_typed_source").on(table.accountId, table.gameId, table.id, table.entryKind),
   t.index("token_ledger_entries_account_history").on(table.accountId, table.createdAt, table.id),
+  t.uniqueIndex("token_ledger_entries_welcome_grant").on(table.welcomeGrantAccountId).where(sql`welcome_grant_account_id IS NOT NULL`),
   // One staff action may credit many accounts (bulk grant), but each account at most once.
   t.uniqueIndex("token_ledger_entries_staff_action_account").on(table.staffAuditEventId, table.accountId),
+  t.foreignKey({
+    name: "token_ledger_welcome_grant",
+    columns: [table.welcomeGrantAccountId],
+    foreignColumns: [welcomeGrants.accountId],
+  }).onDelete("no action").onUpdate("no action"),
   t.foreignKey({
     name: "token_ledger_restored_debit",
     columns: [table.accountId, table.gameId, table.sourceDebitId, table.sourceDebitKind],
@@ -62,7 +79,11 @@ export const tokenLedgerEntries = t.pgTable("token_ledger_entries", {
     columns: [table.sourceOrderId, table.accountId, table.amount, table.sourceOrderSettlementKind],
     foreignColumns: [tokenOrders.id, tokenOrders.beneficiaryAccountId, tokenOrders.tokenQuantity, tokenOrders.settlementKind],
   }).onDelete("no action").onUpdate("no action"),
-  t.check("token_ledger_entries_effect_shape", sql`(entry_kind = 'credit' AND amount > 0 AND game_id IS NULL AND source_debit_id IS NULL AND source_debit_kind IS NULL AND restoration_reason IS NULL AND ((source_order_id IS NOT NULL AND source_order_settlement_kind IS NOT NULL AND staff_audit_event_id IS NULL) OR (source_order_id IS NULL AND source_order_settlement_kind IS NULL AND staff_audit_event_id IS NOT NULL AND reason_text IS NOT NULL AND length(btrim(reason_text)) > 0))) OR (entry_kind = 'game_debit' AND amount = -1 AND source_order_id IS NULL AND source_order_settlement_kind IS NULL AND staff_audit_event_id IS NULL AND game_id IS NOT NULL AND source_debit_id IS NULL AND source_debit_kind IS NULL AND restoration_reason IS NULL) OR (entry_kind = 'game_restoration' AND amount = 1 AND source_order_id IS NULL AND source_order_settlement_kind IS NULL AND game_id IS NOT NULL AND source_debit_id IS NOT NULL AND source_debit_kind IS NOT NULL AND source_debit_kind = 'game_debit' AND restoration_reason IS NOT NULL) OR (entry_kind = 'deletion_forfeiture' AND amount < 0 AND source_order_id IS NULL AND source_order_settlement_kind IS NULL AND staff_audit_event_id IS NULL AND game_id IS NULL AND source_debit_id IS NULL AND source_debit_kind IS NULL AND restoration_reason IS NULL AND reason_text IS NOT NULL AND length(btrim(reason_text)) > 0)`),
+  t.check("token_ledger_entries_effect_shape", sql`(entry_kind = 'credit' AND amount > 0 AND game_id IS NULL AND source_debit_id IS NULL AND source_debit_kind IS NULL AND restoration_reason IS NULL AND ((source_order_id IS NOT NULL AND source_order_settlement_kind IS NOT NULL AND staff_audit_event_id IS NULL) OR (source_order_id IS NULL AND source_order_settlement_kind IS NULL AND staff_audit_event_id IS NOT NULL AND reason_text IS NOT NULL AND length(btrim(reason_text)) > 0) OR welcome_grant_account_id IS NOT NULL)) OR (entry_kind = 'game_debit' AND amount = -1 AND source_order_id IS NULL AND source_order_settlement_kind IS NULL AND staff_audit_event_id IS NULL AND game_id IS NOT NULL AND source_debit_id IS NULL AND source_debit_kind IS NULL AND restoration_reason IS NULL) OR (entry_kind = 'game_restoration' AND amount = 1 AND source_order_id IS NULL AND source_order_settlement_kind IS NULL AND game_id IS NOT NULL AND source_debit_id IS NOT NULL AND source_debit_kind IS NOT NULL AND source_debit_kind = 'game_debit' AND restoration_reason IS NOT NULL) OR (entry_kind = 'deletion_forfeiture' AND amount < 0 AND source_order_id IS NULL AND source_order_settlement_kind IS NULL AND staff_audit_event_id IS NULL AND game_id IS NULL AND source_debit_id IS NULL AND source_debit_kind IS NULL AND restoration_reason IS NULL AND reason_text IS NOT NULL AND length(btrim(reason_text)) > 0)`),
+  t.check("token_ledger_entries_welcome_source", sql`welcome_grant_account_id IS NULL OR (
+    entry_kind = 'credit' AND amount = 1 AND welcome_grant_account_id = account_id
+    AND source_order_id IS NULL AND source_order_settlement_kind IS NULL AND staff_audit_event_id IS NULL
+  )`),
   t.check("token_ledger_entries_deletion_source", sql`(entry_kind = 'deletion_forfeiture') = (deletion_request_id IS NOT NULL)`),
   t.check("token_ledger_entries_failure_reason", sql`restoration_reason IS DISTINCT FROM 'platform_failure' OR (staff_audit_event_id IS NOT NULL AND reason_text IS NOT NULL AND length(btrim(reason_text)) > 0)`),
   t.check("token_ledger_entries_automatic_restore", sql`restoration_reason IS DISTINCT FROM 'unopened_game' OR staff_audit_event_id IS NULL`),

@@ -141,6 +141,27 @@
       "when": 1796317784801,
       "tag": "0019_pack_preview_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796776094933,
+      "tag": "0020_welcome_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796776799443,
+      "tag": "0021_contact_phone",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796820431892,
+      "tag": "0022_promo_posters",
+      "breakpoints": true
     }
   ]
 }
