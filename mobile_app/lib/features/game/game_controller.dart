@@ -307,6 +307,7 @@ class GameController extends ChangeNotifier {
 
   ApiError? _problem;
   int _problemCount = 0;
+  ApiError? _openProblem;
 
   /// The sign-in as last seen, to notice signing back in.
   bool _signedIn = false;
@@ -378,6 +379,9 @@ class GameController extends ChangeNotifier {
   /// them so a listener shows each once.
   ApiError? get problem => _problem;
   int get problemCount => _problemCount;
+
+  /// Why the last question could not be opened (null once one opens).
+  ApiError? get openProblem => _openProblem;
   bool get controlLost => _controlLost;
 
   Game? get game {
@@ -882,11 +886,14 @@ class GameController extends ChangeNotifier {
     if (viewOf(id) != null) return;
     final (board, question) = _pointer(id) ?? (0, 0);
     if (board == 0) return;
-    await _send({
+    final before = _problemCount;
+    final opened = await _send({
       'name': 'open_question',
       'boardPosition': board,
       'questionPosition': question,
     });
+    _openProblem = opened || _problemCount == before ? null : _problem;
+    _notify();
   }
 
   /// Back to the board, the question's time and hints kept.
@@ -1062,10 +1069,9 @@ class GameController extends ChangeNotifier {
   Future<bool> _send(Map<String, Object?> command) async {
     final gameId = _snapshot?.gameId;
     final version = _snapshot?.gameVersion;
-    final auth = _hostAuth;
-    if (_busy || gameId == null || version == null || auth == null) {
-      return false;
-    }
+    if (_busy || gameId == null || version == null) return false;
+    final auth = _hostAuth ?? await _renewedHostAuth();
+    if (auth == null) return false;
     final body = {...command, 'expectedGameVersion': version};
     final signature = jsonEncode(body);
     final key = _keys.putIfAbsent(signature, newOperationId);
@@ -1083,6 +1089,23 @@ class GameController extends ChangeNotifier {
     } finally {
       _setBusy(false);
     }
+  }
+
+  /// The host's proof when the sign-in has run out (a renewal that missed):
+  /// renews it now instead of dropping the command, or says why it can't.
+  Future<HostAuth?> _renewedHostAuth() async {
+    if (_room == null) return null;
+    _setBusy(true);
+    try {
+      await _session.renewIfDue();
+    } finally {
+      _setBusy(false);
+    }
+    final auth = _hostAuth;
+    if (auth == null) {
+      _report(ApiError(0, _session.signedIn ? 'NETWORK' : 'SIGN_IN_AGAIN'));
+    }
+    return auth;
   }
 
   /// Creates the room. The key and control secret are saved before

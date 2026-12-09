@@ -44,6 +44,10 @@ class HostSession extends ChangeNotifier {
   /// Renew a phone ID token when this little time is left.
   static const refreshWithin = Duration(minutes: 5);
 
+  /// A renewal that got no answer (offline, or the server busy) is tried
+  /// again after this long, until it works or is refused.
+  static const renewRetry = Duration(seconds: 30);
+
   final SahsahApi _api;
   final SharedPreferences? _prefs;
   final DateTime Function() _now;
@@ -223,7 +227,14 @@ class HostSession extends ChangeNotifier {
           ),
         );
       } on ApiError catch (e) {
-        if (e.status == 400 || e.status == 401 || e.status == 403) signOut();
+        if (e.status == 400 || e.status == 401 || e.status == 403) {
+          signOut();
+        } else {
+          // Without this the token ran out and every host command was
+          // dropped until the app was restarted.
+          _timer?.cancel();
+          _timer = Timer(renewRetry, () => renewIfDue(force: true));
+        }
       }
       return;
     }

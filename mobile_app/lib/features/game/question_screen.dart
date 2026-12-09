@@ -247,6 +247,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
         backdrop: Backdrop.question,
         child: _Opening(
           busy: controller.busy,
+          why: controller.openProblem?.message(lang),
           onRetry: () => controller.open(id),
         ),
       );
@@ -2077,10 +2078,13 @@ class _ClipCardState extends State<_ClipCard> {
 /// The question couldn't be shown yet: it's opening on the server, or the
 /// server refused (the message says why).
 class _Opening extends StatelessWidget {
-  const _Opening({required this.busy, required this.onRetry});
+  const _Opening({required this.busy, required this.onRetry, this.why});
 
   final bool busy;
   final VoidCallback onRetry;
+
+  /// What the server or the line said, when it said something.
+  final String? why;
 
   @override
   Widget build(BuildContext context) {
@@ -2108,6 +2112,20 @@ class _Opening extends StatelessWidget {
               lang.t('مقدرناش نفتح السؤال', 'Ma2dernash nefta7 el so2al'),
               style: AppText.display(24),
             ),
+            if (why case final why?) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Text(
+                    why,
+                    textAlign: TextAlign.center,
+                    style: AppText.sans(16, color: AppColors.ivory),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Row(
               mainAxisSize: MainAxisSize.min,
