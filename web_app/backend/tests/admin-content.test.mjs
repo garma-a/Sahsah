@@ -570,7 +570,9 @@ test("an Editor can issue and replay expiring pack previews without gameplay wri
   assert.equal(steps[1][2].answer.audio.role, "answer_audio");
   assert.deepEqual(steps[2].map(({ kind, question }) => [kind, question.memoryPhase]),
     [["question", "ready"], ["memory_show", "viewing_first"], ["memory_hide", "recall"], ["answer", "recall"]]);
-  assert.equal(steps[4][1].question.clue.role, "hint_image");
+  assert.equal(steps[4][0].question.image.role, "prompt_image");
+  assert.equal(steps[4][1].question.image.role, "hint_image");
+  assert.equal(steps[4][1].question.clue, undefined);
   assert.equal(result.body.links.length, 8);
   for (const link of result.body.links) {
     assert.match(link.url, /\/private\/.+[?&]signature=[0-9a-f]{64}$/);

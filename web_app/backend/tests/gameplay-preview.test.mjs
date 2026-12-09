@@ -364,17 +364,26 @@ test(
           await load([(await view(guest)).question.image], guest);
         }
         if (format === "IMAGE_CLUES") {
+          assert.equal(host.question.image.role, "prompt_image");
+          assert.deepEqual((await view(guest)).question, host.question);
           assert.equal(host.question.clue, undefined);
           assert.deepEqual(host.controls.includes("advance_hint"), true);
           const clues = host.question.stageSuggestions.length - 1;
           assert.equal(clues, 4);
           for (let stage = 1; stage <= clues; stage++) {
             await command("advance_hint", slot);
-            const seen = (await view(guest)).question;
+            const [viewerStage, hostStage] = await Promise.all([view(guest), view()]);
+            const seen = viewerStage.question;
+            assert.deepEqual(seen, hostStage.question, "fresh snapshots agree for host and viewer");
             assert.equal(seen.stageIndex, stage);
-            assert.equal(seen.clue.variantNumber, stage - 1);
-            await load([seen.clue], guest);
+            assert.equal(seen.clue, undefined);
+            assert.equal(seen.image.role, "hint_image");
+            assert.equal(seen.image.variantNumber, stage - 1);
+            assert.equal(viewerStage.suggestedPoints, host.question.stageSuggestions[stage]);
+            await load([seen.image], guest);
           }
+          const hidden = await call("POST", `/games/${gameId}/media-access`, { refs: [host.question.image] }, guest);
+          assert.equal(hidden.status, 403, "the main picture is no longer available in a clue stage");
           assert.equal((await view()).controls.includes("advance_hint"), false);
         }
         let card;

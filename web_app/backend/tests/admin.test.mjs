@@ -294,8 +294,8 @@ test("Editors can publish content and answer messages through their restricted d
   const pack = await write("content", { op: "pack.create", categoryId: category.id });
   const messageId = randomUUID();
   await owner.query(
-    "INSERT INTO contact_submissions(id,request_key,request_digest,kind,support_reason,name,email,message,created_at) VALUES($1,$2,$3,'support','technical','Player','player@example.test','Please help',now())",
-    [messageId, randomUUID(), randomBytes(32)],
+    "INSERT INTO contact_submissions(id,request_key,request_digest,kind,support_reason,name,email,phone,message,created_at) VALUES($1,$2,$3,'support','technical','Player','player@example.test',$4,'Please help',now())",
+    [messageId, randomUUID(), randomBytes(32), "+201012345678"],
   );
 
   // Warm the shared cache with a full response before reading Home as an Editor.
@@ -314,8 +314,10 @@ test("Editors can publish content and answer messages through their restricted d
 
   const message = await ok(call(base, editor.cookie, "messages", { query: `?view=message&id=${messageId}` }));
   assert.equal(message.message.email, "player@example.test");
+  assert.equal(message.message.phone, "+201012345678");
   assert.equal((await write("messages", { op: "reply", id: messageId, body: "We can help." })).status, "sent");
   assert.deepEqual(deliveries.map((delivery) => delivery.to), [["player@example.test"]]);
+  assert.ok(!JSON.stringify(deliveries).includes(message.message.phone));
   await write("messages", { op: "close", id: messageId });
   await write("messages", { op: "reopen", id: messageId });
   await write("messages", { op: "reply.external", id: messageId, note: "Followed up by email." });

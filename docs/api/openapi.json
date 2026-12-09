@@ -2929,7 +2929,21 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400"
+            "description": "INVALID_INPUT, or INVALID_PHONE when `phone` is present but not an Egyptian mobile number.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Problem401"
@@ -10218,10 +10232,20 @@
             "maxLength": 4000
           },
           "image": {
-            "$ref": "#/components/schemas/ImageRef"
+            "description": "The main picture at stage 0, or the current clue card at a revealed stage.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageRef"
+              }
+            ]
           },
           "clue": {
-            "$ref": "#/components/schemas/ImageRef"
+            "deprecated": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageRef"
+              }
+            ]
           },
           "stageIndex": {
             "type": "integer",
@@ -10917,6 +10941,12 @@
         ],
         "description": "Public site settings and the active identity mode."
       },
+      "ContactPhone": {
+        "type": "string",
+        "maxLength": 64,
+        "description": "Egyptian mobile number, in national or international format. Arabic digits are accepted. The API stores the number in E.164. The web form requires it; clients may omit it, in which case it is stored as null.",
+        "example": "010 1234 5678"
+      },
       "ContactSupport": {
         "type": "object",
         "additionalProperties": false,
@@ -10934,6 +10964,9 @@
               "purchase",
               "account"
             ]
+          },
+          "phone": {
+            "$ref": "#/components/schemas/ContactPhone"
           },
           "email": {
             "type": "string",
@@ -10979,6 +11012,9 @@
               "business",
               "influencer"
             ]
+          },
+          "phone": {
+            "$ref": "#/components/schemas/ContactPhone"
           },
           "email": {
             "type": "string",
@@ -11032,6 +11068,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
+          },
+          "phone": {
+            "$ref": "#/components/schemas/ContactPhone"
           },
           "email": {
             "type": "string",
@@ -11821,13 +11860,17 @@
           "serverTime"
         ]
       },
+      "MobilePhone": {
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{7,14}$",
+        "description": "A valid mobile number in E.164 format."
+      },
       "SignInCodeRequest": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9][0-9]{7,14}$"
+            "$ref": "#/components/schemas/MobilePhone"
           }
         },
         "required": [

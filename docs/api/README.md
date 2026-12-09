@@ -16,6 +16,8 @@ Review baseline 2026-11-06. The user accepted all 19 interview decisions and inv
 | [Decision log](design-session.md) | All 19 questions/answers and the closed product frontier |
 | [Examples](contract-examples.json) and [validation report](validation-results.json) | Accepted/rejected structural fixtures and executed design-artifact checks; not runtime test results |
 
+The web contact form requires an Egyptian mobile number. For `POST /api/v1/contact`, all three submission kinds accept `phone` as an optional string. The API accepts Egyptian mobile numbers in national or international format, including Arabic digits, and stores them in E.164. It stores SQL `NULL` when the field is omitted. To recover the receipt for an earlier submission, resend the original body with the same `Idempotency-Key`, including when that body omitted `phone`.
+
 The design uses REST mutations, PostgreSQL transactions/receipts/outbox, native NestJS 12 validation/serialization with compatible Zod and OpenAPI, native WsAdapter/`ws`, and private R2 presigned media. No Redis, replica, separate worker service, pixels/audio stream, auth/checkout/profile/staff API or history browser is added. Existing in-game host Like/Dislike and lobby-only binding to an already verified account preserve earlier product scope without implementing login.
 
 Planning branch: `docs/gameplay-api-design`. Runtime implementation must use a **new branch and new PR**, with user review before merge. Prototype assets/behavior/deployment and independent lockfiles remain intact; no Flutter install/build.

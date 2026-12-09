@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { digest } from "../dist/gameplay/platform/proof.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 const MINUTE = 60000;
@@ -70,7 +71,8 @@ test("public site: live announcements, published pages, site settings", { timeou
   assert.deepEqual(Object.keys(settings.body).sort(), ["facebookUrl", "identityMode", "repeatConsent", "supportEmail", "supportPhone"]);
 });
 
-const SUPPORT = { kind: "support", reason: "technical", email: "player@example.test", message: "The game froze on question two." };
+const PHONE = "+201012345678";
+const SUPPORT = { kind: "support", reason: "technical", phone: PHONE, email: "player@example.test", message: "The game froze on question two." };
 
 test("contact form: three shapes, linked account, idempotent, honeypot, unknown fields refused", { timeout: 240000 }, async (t) => {
   process.env.GAMEPLAY_CONTACT_PER_HOUR = "100";
@@ -80,41 +82,74 @@ test("contact form: three shapes, linked account, idempotent, honeypot, unknown 
   const send = (body, key = randomUUID(), headers = {}) => call("POST", "/contact", body, { "Idempotency-Key": key, ...headers });
   const rows = async () => (await o.query("SELECT * FROM contact_submissions ORDER BY created_at")).rows;
 
-  const first = await send({ ...SUPPORT, name: "  Sara  " });
+  const first = await send({ ...SUPPORT, name: "  Sara  ", phone: "010 1234 5678" });
   assert.equal(first.status, 201, JSON.stringify(first.body));
+  assert.deepEqual(Object.keys(first.body).sort(), ["id", "receivedAt"]);
   assert.match(first.body.receivedAt, /^\d{4}-\d\d-\d\dT/);
   let [row] = await rows();
   assert.deepEqual([row.id, row.kind, row.support_reason, row.business_kind, row.email, row.name, row.rating, row.account_id, row.state], [first.body.id, "support", "technical", null, "player@example.test", "Sara", null, null, "open"]);
 
-  const business = await send({ kind: "business", businessKind: "influencer", email: "b@example.test", handle: "@creator", message: "Let us work together." });
+  const business = await send({ kind: "business", businessKind: "influencer", phone: "+20 10 1234 5678", email: "b@example.test", handle: "@creator", message: "Let us work together." });
   assert.equal(business.status, 201);
-  const rated = await send({ kind: "experience", rating: 5 });
+  const rated = await send({ kind: "experience", phone: "٠١٠ ١٢٣٤ ٥٦٧٨", rating: 5 });
   assert.equal(rated.status, 201);
-  const wrote = await send({ kind: "experience", message: "Loved it" });
+  const wrote = await send({ kind: "experience", phone: "+20 010 1234 5678", message: "Loved it" });
   assert.equal(wrote.status, 201);
   const all = await rows();
+  assert.deepEqual(all.map((r) => r.phone), [PHONE, PHONE, PHONE, PHONE]);
   assert.deepEqual(all.slice(1).map((r) => [r.kind, r.business_kind, r.support_reason, r.handle, r.rating, r.message]), [
     ["business", "influencer", null, "@creator", null, "Let us work together."],
     ["experience", null, null, null, 5, null],
     ["experience", null, null, null, null, "Loved it"],
   ]);
 
-  // Refused shapes: nothing is stored.
+  // Older clients can still submit any form without a phone.
+  const { phone: _phone, ...legacySupport } = SUPPORT;
+  for (const request of [
+    legacySupport,
+    { kind: "business", businessKind: "business", email: "b@example.test", message: "Long enough" },
+    { kind: "experience", rating: 5 },
+  ]) {
+    const legacy = await send(request);
+    assert.equal(legacy.status, 201, JSON.stringify(legacy.body));
+    const { rows: [stored] } = await o.query("SELECT phone FROM contact_submissions WHERE id=$1", [legacy.body.id]);
+    assert.equal(stored.phone, null);
+  }
+
+  // Seed a receipt with the digest used before the phone field existed.
+  const legacyKey = randomUUID(), legacyId = randomUUID(), receivedAt = new Date().toISOString();
+  await o.query(
+    "INSERT INTO contact_submissions(id,request_key,request_digest,kind,support_reason,email,message,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+    [legacyId, legacyKey, digest("contact", "contact", { ...legacySupport, accountId: null }), legacySupport.kind, legacySupport.reason, legacySupport.email, legacySupport.message, receivedAt],
+  );
   const before = (await rows()).length;
+  const legacyReplay = await send(legacySupport, legacyKey);
+  assert.equal(legacyReplay.status, 201);
+  assert.deepEqual(legacyReplay.body, { id: legacyId, receivedAt });
+  assert.equal(legacyReplay.headers.get("idempotency-replayed"), "true");
+  assert.equal((await send({ ...legacySupport, phone: PHONE }, legacyKey)).body.code, "OPERATION_CONFLICT");
+
+  // Refused shapes: nothing is stored.
+  for (const phone of ["+20111234", "+966501234567", "02 2345 6789", "01012345678 ext 2", ""]) {
+    const invalidPhone = await send({ ...SUPPORT, phone });
+    assert.equal(invalidPhone.status, 400);
+    assert.equal(invalidPhone.body.code, "INVALID_PHONE");
+  }
   for (const [name, body] of Object.entries({
-    "support without reason": { kind: "support", email: "a@example.test", message: "long enough" },
+    "support without reason": { ...SUPPORT, reason: undefined },
     "support bad reason": { ...SUPPORT, reason: "other" },
     "support bad email": { ...SUPPORT, email: "not-an-email" },
     "support short message": { ...SUPPORT, message: "hey" },
     "support blank message": { ...SUPPORT, message: "        " },
-    "business without kind": { kind: "business", email: "a@example.test", message: "long enough" },
-    "experience empty": { kind: "experience" },
-    "experience blank": { kind: "experience", message: "   " },
-    "rating out of range": { kind: "experience", rating: 6 },
+    "business without kind": { kind: "business", phone: PHONE, email: "a@example.test", message: "long enough" },
+    "experience empty": { kind: "experience", phone: PHONE },
+    "experience blank": { kind: "experience", phone: PHONE, message: "   " },
+    "rating out of range": { kind: "experience", phone: PHONE, rating: 6 },
     "unknown field": { ...SUPPORT, accountId: randomUUID() },
     "unknown kind": { kind: "other", message: "long enough" },
     "mixed shape": { ...SUPPORT, rating: 3 },
     "message too long": { ...SUPPORT, message: "x".repeat(1001) },
+    "null phone": { ...SUPPORT, phone: null },
   })) {
     const r = await send(body);
     assert.equal(r.status, 400, name);
@@ -135,6 +170,7 @@ test("contact form: three shapes, linked account, idempotent, honeypot, unknown 
   const conflict = await send({ ...SUPPORT, message: "A different message entirely." }, key);
   assert.equal(conflict.status, 409);
   assert.equal(conflict.body.code, "OPERATION_CONFLICT");
+  assert.equal((await send({ ...SUPPORT, phone: "+201112345678" }, key)).body.code, "OPERATION_CONFLICT");
 
   // The honeypot looks like success and stores nothing.
   const bot = await send({ ...SUPPORT, website: "http://spam.example" });

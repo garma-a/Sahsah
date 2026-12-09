@@ -217,6 +217,8 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     const tables = Object.values(schema).filter((entry) => is(entry, PgTable)).map(getTableConfig);
     assert.equal(tables.length, counts.tables);
     assert.equal(tables.flatMap((table) => table.columns).length, 648);
+    const { rows: [contactPhone] } = await owner.query("SELECT is_nullable, data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='contact_submissions' AND column_name='phone'");
+    assert.deepEqual(contactPhone, { is_nullable: "YES", data_type: "text" });
     assert.equal(tables.flatMap((table) => table.foreignKeys).length, counts.foreign_keys);
     assert.equal(tables.flatMap((table) => table.checks).length, counts.checks);
     assert.equal((await owner.query("SELECT count(*)::int AS count FROM pg_constraint WHERE connamespace='public'::regnamespace AND contype='f' AND condeferrable AND NOT condeferred")).rows[0].count, 95);

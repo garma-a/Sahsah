@@ -41,11 +41,11 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
   }, [low, over, run, seconds, soundQuestionKey]);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex max-w-24 flex-col items-center gap-2 sm:max-w-32 short:max-w-24 short:gap-1">
       <div
         role="timer"
         className={cn(
-          "relative grid size-[5.625rem] shrink-0 place-items-center rounded-full border-4 border-navy shadow-chip short:size-[clamp(4rem,18dvh,5.625rem)]",
+          "relative grid size-[4.5rem] shrink-0 place-items-center rounded-full border-4 border-navy shadow-chip sm:size-[5.625rem] xl:size-28 short:size-[clamp(4rem,18dvh,5.625rem)]",
           over ? "animate-[beat_0.9s_ease-in-out_3] bg-red text-cream" : "bg-white text-navy",
         )}
       >
@@ -79,14 +79,13 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
           </div>
         )}
       </div>
-      {/* Reserved height: the state label appears without pushing the question down. */}
-      <div className="grid place-items-center empty:hidden">
+      <div className="grid place-items-center text-center empty:hidden">
         {over ? (
-          <p className="animate-pop rounded-pill border-[3px] border-navy bg-red px-4 py-0.5 font-heading text-2xl leading-tight text-cream short:text-lg">الوقت خلص</p>
+          <p className="animate-pop rounded-pill border-[3px] border-navy bg-red px-2 py-0.5 font-heading text-sm leading-tight text-cream sm:text-lg">الوقت خلص</p>
         ) : paused ? (
-          <p className="rounded-pill border-[3px] border-navy bg-yellow px-4 py-0.5 font-heading text-2xl leading-tight text-navy short:text-lg">الوقت واقف</p>
+          <p className="rounded-pill border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight text-navy sm:text-lg">الوقت واقف</p>
         ) : note && state === "ready" ? (
-          <p className="max-w-52 rounded-pill border-[3px] border-navy bg-yellow px-3 py-0.5 text-center font-heading text-lg leading-tight short:text-sm">{note}</p>
+          <p className="rounded-panel border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight">{note}</p>
         ) : null}
       </div>
       {/* Announced once when the state changes, never every second. */}

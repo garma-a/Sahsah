@@ -175,7 +175,7 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
           <HostTools
             teams={teams}
             busy={pending !== null}
-            onAdjust={(teamNumber, targetTotal) => track("adjust_score", { name: "adjust_score", expectedGameVersion: gameVersion, teamNumber, targetTotal })}
+            onAdjust={view.phase === "board" ? (teamNumber, targetTotal) => track("adjust_score", { name: "adjust_score", expectedGameVersion: gameVersion, teamNumber, targetTotal }) : undefined}
             onEnd={() => run("end_game", { name: "end_game", expectedGameVersion: gameVersion })}
           />
         )

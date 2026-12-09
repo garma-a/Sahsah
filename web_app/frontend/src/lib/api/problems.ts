@@ -108,6 +108,7 @@ export function isIdentityRejected(code: string): boolean {
 
 /** The contact form refuses a client for an hour, not a moment, so it says so instead of "wait a moment". */
 export function contactProblemMessage(code: string, status: number, mode?: IdentityMode): string {
+  if (code === "INVALID_PHONE") return "اكتب رقم موبايل مصري صحيح.";
   if (code === "RATE_LIMITED") return "بعتّ رسائل كتير. جرّب تاني بعد شوية.";
   return problemMessage(code, status, mode);
 }

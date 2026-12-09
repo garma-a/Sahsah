@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatInternationalPhone, normalizePhoneNumber, parseInternationalPhone } from "../src/lib/phone-number.ts";
+import { formatInternationalPhone, normalizeEgyptianMobile, normalizePhoneNumber, parseInternationalPhone } from "../src/lib/phone-number.ts";
+
+test("contact accepts Egyptian mobile numbers in local, international and Arabic-digit forms", () => {
+  for (const value of ["010 1234 5678", "+20 10 1234 5678", "٠١٠ ١٢٣٤ ٥٦٧٨", "+20 010 1234 5678"]) {
+    assert.equal(normalizeEgyptianMobile(value), "+201012345678", value);
+  }
+});
+
+test("contact requires an Egyptian mobile number", () => {
+  for (const value of ["+966501234567", "02 2345 6789", "01012345678 ext 2", ""]) {
+    assert.equal(normalizeEgyptianMobile(value), null, value);
+  }
+});
 
 test("accepts the Egyptian forms supported by the sign-in screen", () => {
   for (const value of ["01012345678", "+201012345678", "00201012345678", "١٠١٢٣٤٥٦٧٨", "(٠١٠) ١٢٣٤-٥٦٧٨"]) {

@@ -35,7 +35,7 @@ function formatSection(format: FormatChoice["format"], title: string, descriptio
     const start = firstHintUsesTilePoints(format) ? "at the tile value" : "below the tile value";
     lines.push("", `Fill hints in the order shown. Start hint points ${start} and decrease them strictly at each successive hint.`);
   }
-  if (format === "IMAGE_CLUES") lines.push("", `Use ${hints.filter((slot) => slot.required).length} to ${hints.length} clue cards with no gaps. Include earlier clues on each successive card so they stay visible.`);
+  if (format === "IMAGE_CLUES") lines.push("", `Use ${hints.filter((slot) => slot.required).length} to ${hints.length} clue cards with no gaps. Each revealed card replaces the main picture or previous card. Include any visual context and earlier clues players still need on each card.`);
   if (format === "AUDIO_REVERSE") lines.push("", "The forward answer clip has no upload column. When enabled, the game reuses `source_file` on reveal.");
   return lines.join("\n").trimEnd();
 }
