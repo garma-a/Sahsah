@@ -163,6 +163,12 @@ test("home: every figure and queue count, cache invalidation by a real change, c
   await o.query("UPDATE account_deletion_requests SET state='cancelled',cancelled_at=now() WHERE id=$1", [cancelled]);
 
   const draftCategory = await category("مسودات"), archivedCategory = await category("مؤرشفة", true);
+  // A category staff created hidden is still being prepared; one staff created and then archived was withdrawn.
+  const hiddenNewCategory = await category("جديدة مخفية", true), withdrawnCategory = await category("مسحوبة", true);
+  const categoryAudit = (categoryId, action) => o.query("INSERT INTO staff_audit_events(id,staff_account_id,action_code,target_kind,target_key,request_key,reason) VALUES($1,$2,$3,'category',$4,$5,'fixture')", [randomUUID(), staffId, action, categoryId, randomUUID()]);
+  await categoryAudit(hiddenNewCategory, "content.category.create");
+  await categoryAudit(withdrawnCategory, "content.category.create");
+  await categoryAudit(withdrawnCategory, "content.category.archive");
   const draftPacks = {
     twoQuestions: await pack(draftCategory, 1, "draft"),
     empty: await pack(draftCategory, 2, "draft"),
@@ -170,6 +176,8 @@ test("home: every figure and queue count, cache invalidation by a real change, c
     sixPlusRetired: await pack(draftCategory, 4, "draft"),
     archivedPack: await pack(draftCategory, 5, "draft", { archived: true }),
     inArchivedCategory: await pack(archivedCategory, 1, "draft"),
+    inHiddenNewCategory: await pack(hiddenNewCategory, 1, "draft"),
+    inWithdrawnCategory: await pack(withdrawnCategory, 1, "draft"),
   };
   for (const slot of [1, 2]) await question(draftPacks.twoQuestions, slot);
   for (const slot of [1, 2, 3, 4, 5]) await question(draftPacks.fivePlusRetired, slot);
@@ -238,7 +246,7 @@ test("home: every figure and queue count, cache invalidation by a real change, c
   assert.deepEqual(snapshot.trend.map((d) => d.games), [0, 0, 0, 0, 1, 1, 2]);
   assert.deepEqual(snapshot.trend.map((d) => d.accounts), [0, 0, 0, 1, 0, 1, 2]);
   assert.deepEqual(snapshot.topCategories.map((c) => [c.nameAr, c.games]), [["الأولى", 3], ["الثانية", 2], ["الثالثة", 1]], "the game before the window is not counted");
-  assert.deepEqual(snapshot.queues, { messages: 3, payments: 3, deletions: 2, drafts: 3, flags: 2, disliked: 2 });
+  assert.deepEqual(snapshot.queues, { messages: 3, payments: 3, deletions: 2, drafts: 4, flags: 2, disliked: 2 });
 
   // ---- the page behind the Home route ----------------------------------------------------------
   assert.notEqual((await fetch(`${base}/admin/api/dashboard`, { redirect: "manual" })).status, 200, "anonymous visitors are turned away");
@@ -258,9 +266,9 @@ test("home: every figure and queue count, cache invalidation by a real change, c
   assert.deepEqual(ids((await staff.players("?flagged=yes")).rows), [a0, a1].sort());
   assert.equal((await staff.players("?flagged=yes")).rows.length, home.queues.flags);
   const drafts = await staff.content("?view=drafts");
-  assert.deepEqual(ids(drafts.rows), [draftPacks.twoQuestions, draftPacks.empty, draftPacks.fivePlusRetired].sort());
+  assert.deepEqual(ids(drafts.rows), [draftPacks.twoQuestions, draftPacks.empty, draftPacks.fivePlusRetired, draftPacks.inHiddenNewCategory].sort());
   assert.equal(drafts.rows.length, home.queues.drafts);
-  assert.deepEqual(drafts.rows.map((r) => r.filled).sort(), [0, 2, 5]);
+  assert.deepEqual(drafts.rows.map((r) => r.filled).sort(), [0, 0, 2, 5]);
   const disliked = await staff.content("?view=disliked");
   assert.deepEqual(ids(disliked.rows), [vote[0].question, vote[4].question].sort(), "40% of 20 and 100% of 25; 35%, 19 votes and a retired question stay out");
   assert.equal(disliked.rows.length, home.queues.disliked);

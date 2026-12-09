@@ -16,7 +16,7 @@ Each queue count is a count of exactly the rows of a list page that the card lin
 - Payment reviews: reconciliation cases `open` → Shop `?view=reviews&state=open`.
 - Deletion requests: `requested` or `confirmed` → Players `?view=deletions`.
 - Flagged accounts: accounts with at least one open flag → Players `?flagged=yes`.
-- Unfinished drafts: a draft, not archived pack of an active category with fewer than six current questions → Content `?view=drafts`. A full draft that still fails publish validation is not counted: checking that needs the whole pack and is not cheap. Its pack page lists the problems.
+- Unfinished drafts: a draft, not archived pack with fewer than six current questions, in an active category or in a category staff created hidden and have not yet restored or archived (audit `content.category.create` and no `content.category.archive`) → Content `?view=drafts`. A full draft that still fails publish validation is not counted: checking that needs the whole pack and is not cheap. Its pack page lists the problems.
 - Disliked questions: a current question with at least 20 votes of which at least 40% are dislikes → Content `?view=disliked`. The thresholds live in `QUEUE_RULES` (`src/admin/home/queues.ts`).
 
 Sales today sums `total_minor` of orders created today whose payment state is `paid` (web checkout, EGP). Native store purchases carry no price and are not summed. With no order of any kind the page says checkout is not live. A live room is a room that is not closed; an active game is a game with status `active`.

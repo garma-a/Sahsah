@@ -89,7 +89,7 @@ const CategoryForm = ({ sections, initial, onSubmit, busy, submitLabel }) => {
 const empty = { nameAr: "", nameFranco: "", descriptionAr: "", descriptionFranco: "", sectionId: "" };
 
 const HomeView = ({ navigate, setNotice }) => {
-  const [filters, setFilters] = useState({ section: "", status: "active" });
+  const [filters, setFilters] = useState({ section: "", status: "all" });
   const [data, setData] = useState(null);
   const [creating, setCreating] = useState(false);
   const { send, busy } = useSend(setNotice);
@@ -116,7 +116,7 @@ const HomeView = ({ navigate, setNotice }) => {
         {creating && (
           <div style={{ marginBottom: 16 }}>
             <CategoryForm sections={data.sections} initial={{ ...empty, sectionId: filters.section && filters.section !== "none" ? filters.section : "" }} busy={busy} submitLabel="Create category"
-              onSubmit={async (form) => { const done = await send({ op: "category.create", ...form }, { success: "Category created. Add a cover and a pack next." }); if (done?.id) navigate(`${PAGE}?view=category&id=${done.id}`); }} />
+              onSubmit={async (form) => { const done = await send({ op: "category.create", ...form }, { success: "Category created and hidden from new games." }); if (done?.id) navigate(`${PAGE}?view=category&id=${done.id}`); }} />
           </div>
         )}
         <div style={{ display: "flex", gap: 12, margin: "8px 0 12px" }}>
@@ -145,8 +145,8 @@ const HomeView = ({ navigate, setNotice }) => {
                 <td style={{ overflowWrap: "anywhere", paddingRight: 12 }}><a href={`${PAGE}?view=category&id=${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=category&id=${c.id}`); }}><strong dir="rtl">{c.nameAr}</strong></a>{c.nameFranco ? <span style={{ color: colors.muted }}> · {c.nameFranco}</span> : null}</td>
                 <td style={{ overflowWrap: "anywhere", paddingRight: 12 }}><span dir="rtl">{c.sectionName ?? "—"}</span></td>
                 <td style={{ whiteSpace: "nowrap" }}>{c.packs.published} / {c.packs.drafts}{c.packs.archived ? ` (+${c.packs.archived} archived)` : ""}</td>
-                <td style={{ whiteSpace: "nowrap" }}>{c.archived ? "Archived" : "Active"}</td>
-                <td>{filters.section && filters.section !== "none" && filters.status === "active" ? <Arrows busy={busy} first={index === 0} last={index === data.categories.length - 1 && !data.nextCursor} onMove={(d) => move(c.id, d)} /> : <span style={{ color: colors.muted, fontSize: 12 }}>filter by one section to reorder</span>}</td>
+                <td>{c.archived ? "Archived (hidden)" : "Active"}</td>
+                <td>{filters.section && filters.section !== "none" && (filters.status === "active" || filters.status === "all") ? <Arrows busy={busy} first={index === 0} last={index === data.categories.length - 1 && !data.nextCursor} onMove={(d) => move(c.id, d)} /> : <span style={{ color: colors.muted, fontSize: 12 }}>filter by one section to reorder</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -199,6 +199,7 @@ const CategoryView = ({ id, navigate, setNotice }) => {
             {category.archived ? "Restore category" : "Archive category"}
           </button>
         </Box>
+        {category.archived && <Text mb="md">This category and its packs are hidden from new games. Use Restore category when it’s ready for players.</Text>}
         <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
           <div style={{ flex: "1 1 420px" }}>
             <CategoryForm sections={data.sections} initial={category} busy={busy} submitLabel="Save category" onSubmit={(form) => act({ op: "category.update", id, ...form }, "Category saved.")} />
@@ -215,7 +216,7 @@ const CategoryView = ({ id, navigate, setNotice }) => {
         <Box flex style={{ justifyContent: "space-between" }}>
           <H3>Packs</H3>
           <span style={{ display: "inline-flex", gap: 8 }}>
-            <button style={button("secondary", busy || category.archived)} disabled={busy || category.archived} onClick={() => navigate(`${PAGE}?view=import&id=${id}`)}>Import packs</button>
+            <button style={button("secondary", busy)} disabled={busy} onClick={() => navigate(`${PAGE}?view=import&id=${id}`)}>Import packs</button>
             <button style={button("primary", busy)} disabled={busy} onClick={async () => { const done = await send({ op: "pack.create", categoryId: id }); if (done?.id) navigate(`${PAGE}?view=pack&id=${done.id}`); }}>New draft pack</button>
           </span>
         </Box>

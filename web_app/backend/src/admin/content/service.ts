@@ -376,7 +376,7 @@ export class ContentService {
       if (!section) throw new ContentError("section_required", 404);
       const [counter] = await tx.select({ next: sql<number>`coalesce(max(${categories.displayOrder}), 0) + 1` }).from(categories);
       const next = counter!.next;
-      await tx.insert(categories).values({ id: categoryId, ...fields, displayOrder: next });
+      await tx.insert(categories).values({ id: categoryId, ...fields, displayOrder: next, archivedAt: sql`now()` });
       return { id: categoryId };
     });
   }

@@ -145,9 +145,8 @@ export class ImportService {
     if (!file) throw new ContentError("file_required");
     let stagedDir: string | undefined;
     try {
-      const [category] = await this.db.select({ id: categories.id, nameAr: categories.nameAr, archivedAt: categories.archivedAt }).from(categories).where(eq(categories.id, UUID.test(String(input.categoryId)) ? String(input.categoryId) : "00000000-0000-0000-0000-000000000000")).limit(1);
+      const [category] = await this.db.select({ id: categories.id, nameAr: categories.nameAr }).from(categories).where(eq(categories.id, UUID.test(String(input.categoryId)) ? String(input.categoryId) : "00000000-0000-0000-0000-000000000000")).limit(1);
       if (!category) throw new ContentError("not_found", 404);
-      if (category.archivedAt) throw new ContentError("category_archived", 409);
       if (file.size > ZIP_LIMITS.zipBytes) throw new ContentError("file_too_large", 413);
 
       await this.sweep();
@@ -269,9 +268,8 @@ export class ImportService {
     const composedIds = [...new Set(plan.packs.flatMap((p) => p.rows.flatMap((r) => (r.composed ? [r.composed.id] : []))))];
 
     const done = await applyOnce(this.database, async (tx) => {
-      const [category] = await tx.select().from(categories).where(eq(categories.id, categoryId)).limit(1).for("update");
+      const [category] = await tx.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId)).limit(1).for("update");
       if (!category) throw new ContentError("not_found", 404);
-      if (category.archivedAt) throw new ContentError("category_archived", 409);
       const [first] = await tx.select({ next: sql<number>`coalesce(max(${questionPacks.packNumber}), 0) + 1` }).from(questionPacks).where(eq(questionPacks.categoryId, categoryId));
       const start = first!.next;
       const summary = plan.packs.map((pack, p) => ({ id: packIds[p]!, packNumber: start + p, label: pack.label }));

@@ -101,7 +101,6 @@ const MESSAGES: Record<string, string> = {
   empty_file: "That file is empty.",
   zip_entry_unreadable: "That file inside the ZIP could not be read. Re-create the ZIP.",
   zip_encrypted: "The ZIP is password-protected. Upload one without a password.",
-  category_archived: "This category is archived. Restore it before importing.",
   lineage: "This file cannot be derived from the original in this row. Give the original too.",
 };
 const messageFor = (code: string) => MESSAGES[code] ?? "This is not valid.";
