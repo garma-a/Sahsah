@@ -13,15 +13,13 @@ import SiteFooter from "@/components/site/site-footer";
 import SessionDialog from "@/components/setup/session-dialog";
 import ErrorBanner from "@/components/ui/error-banner";
 import Button from "@/components/ui/button";
-import { ApiError } from "@/lib/api/client";
-import { currentOwnedRoom } from "@/lib/api/endpoints";
-import { isIdentityRejected } from "@/lib/api/problems";
-import type { Category, CurrentRoom } from "@/lib/api/types";
-import { accountAuth, playerIdentity, usePlayerIdentity } from "@/lib/player-identity";
+import type { Category } from "@/lib/api/types";
+import { playerIdentity, usePlayerIdentity } from "@/lib/player-identity";
 import { currentPath, signInHref } from "@/lib/safe-link";
 import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { formatDigits } from "@/lib/format";
 import { useCategories } from "@/lib/use-categories";
+import { useOwnedRoom } from "@/lib/use-owned-room";
 import { useDraft, useDraftApi, useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 import { BOARD_SIZE } from "@/stores/draft-store";
 
@@ -46,9 +44,8 @@ export default function HomeView() {
   const shelvesRef = useRef<HTMLElement>(null);
   const [dialog, setDialog] = useState<"play" | "start" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [openRoom, setOpenRoom] = useState<{ accountId: string; room: CurrentRoom } | null>(null);
-
   const gateReady = Boolean(mode && identityReady && (mode === "preview" || accountReady));
+  const { lookup: ownedRoom, retry: retryOwnedRoom } = useOwnedRoom(gateReady ? host : null);
   const categories = state.status === "ready" ? state.categories : [];
 
   // Drop remembered picks that are no longer on the shelves (archived, or no playable pack).
@@ -58,23 +55,6 @@ export default function HomeView() {
     const current = draft.getState().selected;
     if (current.some((id) => !playable.has(id))) draft.setState({ selected: current.filter((id) => playable.has(id)) });
   }, [state, draft]);
-
-  // A host who left a room open can pick it up again.
-  useEffect(() => {
-    if (!identityReady || !host) return;
-    let cancelled = false;
-    currentOwnedRoom(accountAuth(host))
-      .then(({ room }) => {
-        if (!cancelled) setOpenRoom(room ? { accountId: host.accountId, room } : null);
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        if ("credential" in host && error instanceof ApiError && isIdentityRejected(error.code)) identity.getState().setHost(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [identityReady, host, identity]);
 
   useEffect(() => {
     if (!notice) return;
@@ -153,12 +133,18 @@ export default function HomeView() {
               اختار {formatDigits(BOARD_SIZE)} فئات
             </h2>
             <p className="mb-5 mt-1">دوس على البوستر عشان تختاره.</p>
-            {openRoom && host?.accountId === openRoom.accountId && (
+            {ownedRoom?.status === "ready" && ownedRoom.room && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-panel border-[3px] border-navy bg-yellow px-5 py-3 shadow-chip">
                 <p className="font-heading text-2xl">عندك غرفة مفتوحة</p>
                 <Button asChild variant="dark" size="sm">
-                  <Link href={`/room/${openRoom.room.roomId}`}>كمّل الغرفة</Link>
+                  <Link href={`/room/${ownedRoom.room.roomId}`}>كمّل الغرفة</Link>
                 </Button>
+              </div>
+            )}
+            {ownedRoom?.status === "error" && !ownedRoom.identityRejected && (
+              <div className="mb-5 flex flex-wrap items-center gap-3">
+                <ErrorBanner>مقدرناش نراجع لو عندك غرفة مفتوحة. {ownedRoom.message}</ErrorBanner>
+                <Button variant="outline" size="sm" onClick={retryOwnedRoom}>جرّب تاني</Button>
               </div>
             )}
             <SelectionBar selected={selected} categories={categories} notice={notice} onStart={() => enter("start")} startDisabled={!gateReady} />

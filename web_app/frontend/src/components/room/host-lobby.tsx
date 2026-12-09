@@ -11,7 +11,7 @@ import { teamTone, toneAt } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import { ApiError, type Auth } from "@/lib/api/client";
-import { firstPack, getInvitation, resolveRoomSetup, saveRoomSetup, startGame } from "@/lib/api/endpoints";
+import { firstPack, getInvitation, removeMember, resolveRoomSetup, saveRoomSetup, startGame } from "@/lib/api/endpoints";
 import { isConflict, messageOf } from "@/lib/api/errors";
 import type { Category, Invitation, LobbySelection, LobbyView, Selection } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
@@ -26,11 +26,12 @@ type HostLobbyProps = {
   roomVersion: string;
   auth: Auth;
   categories: ReadonlyMap<string, { category: Category; index: number }>;
+  catalog: { status: "loading" | "error" | "ready"; retry: () => void };
   connected: ReadonlySet<string>;
   onRefresh: () => void;
 };
 
-export default function HostLobby({ roomId, view, roomVersion, auth, categories, connected, onRefresh }: HostLobbyProps) {
+export default function HostLobby({ roomId, view, roomVersion, auth, categories, catalog, connected, onRefresh }: HostLobbyProps) {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [invitationError, setInvitationError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -40,7 +41,9 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const [saving, setSaving] = useState(false);
   const [savedVersion, setSavedVersion] = useState<string | null>(null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; step: "confirm" | "busy" } | null>(null);
   const picker = useRef<HTMLDialogElement>(null);
+  const pickerTitle = useRef<HTMLHeadingElement>(null);
   const intents = useIntentKeys();
   const identity = useIdentityApi();
 
@@ -65,9 +68,26 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const players = view.members.filter((m) => !m.host);
   const waiting = players.filter((m) => !m.ready);
   const decisions = view.selections.filter((selection) => selection.decision);
+  const selectionsByPosition = view.selections.slice().sort((a, b) => a.boardPosition - b.boardPosition);
   const refreshing = savedVersion !== null && BigInt(savedVersion) > BigInt(roomVersion);
   const busy = starting || saving || refreshing;
   const canStart = waiting.length === 0 && decisions.length === 0 && view.selections.length === 6 && !needsRefresh;
+
+  useEffect(() => {
+    if (removing?.step !== "confirm") return;
+    const timer = setTimeout(() => setRemoving(null), 5000);
+    return () => clearTimeout(timer);
+  }, [removing]);
+
+  useEffect(() => {
+    if (editing && picker.current?.open) pickerTitle.current?.focus();
+  }, [editing]);
+
+  function openCategoryPicker(selection: LobbySelection | null) {
+    setProblem(null);
+    setEditing(selection);
+    picker.current?.showModal();
+  }
 
   async function resolve() {
     const signature = `resolve:${roomVersion}`;
@@ -77,6 +97,26 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
     setNeedsRefresh(false);
     setSavedVersion(receipt.roomVersion ?? null);
     onRefresh();
+  }
+
+  async function remove(memberId: string) {
+    if (removing?.id !== memberId) {
+      setRemoving({ id: memberId, step: "confirm" });
+      return;
+    }
+    setRemoving({ id: memberId, step: "busy" });
+    setProblem(null);
+    const signature = `remove:${memberId}:${roomVersion}`;
+    try {
+      await removeMember(roomId, memberId, auth, intents.key(signature), roomVersion);
+      intents.done(signature);
+      onRefresh();
+    } catch (cause) {
+      setProblem(messageOf(cause));
+      if (isConflict(cause)) onRefresh();
+    } finally {
+      setRemoving(null);
+    }
   }
 
   async function refreshSelections() {
@@ -232,9 +272,14 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                 ? `لسه ${formatDigits(waiting.length)} من اللاعبين مش جاهزين`
                 : "كله جاهز. يلا نبدأ!"}
           </p>
-          <Button size="lg" onClick={start} disabled={!canStart || busy} className="short:h-11 short:border-4 short:px-4 short:text-lg short:shadow-cta-sm">
-            {busy ? "ثانية…" : "ابدأ اللعبة"}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button size="lg" onClick={start} disabled={!canStart || busy} className="short:h-11 short:border-4 short:px-4 short:text-lg short:shadow-cta-sm">
+              {busy ? "ثانية…" : "ابدأ اللعبة"}
+            </Button>
+            <Button variant="outline" size="sm" disabled={busy || selectionsByPosition.length === 0} onClick={() => openCategoryPicker(null)}>
+              رجوع للفئات
+            </Button>
+          </div>
           {(needsRefresh || refreshing || decisions.length > 0) && (
             <Button variant="outline" size="sm" disabled={starting || saving} onClick={refreshSelections}>حدّث الفئات</Button>
           )}
@@ -249,24 +294,21 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         <section aria-label="فئات اللعبة" className="rounded-card border-4 border-cyan bg-navy p-4 text-cream ring-4 ring-navy short:rounded-panel short:p-2">
           <h2 className="mb-2 font-heading text-3xl leading-tight short:mb-1 short:text-xl">فئات اللعبة</h2>
           <ol className="grid grid-cols-3 justify-items-center gap-3 short:grid-cols-6 short:gap-1.5">
-            {view.selections
-              .slice()
-              .sort((a, b) => a.boardPosition - b.boardPosition)
-              .map((selection, i) => {
-                const entry = categories.get(selection.categoryId);
-                return (
-                  <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:max-w-[5.25rem]">
-                    <div className={cn("border-[3px] bg-cream", toneAt(entry?.index ?? i).border.replace("border-logo-blue", "border-navy"))}>
-                      <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
-                    </div>
-                    {selection.substitution && (
-                      <p className="mt-1 text-xs font-bold leading-snug">{selection.substitution === "fresh"
-                        ? "اتغيرت الباقة لواحدة محدش شاف أسئلتها."
-                        : "اتغيرت الباقة عشان الاختيار القديم اتغيّر."}</p>
-                    )}
-                  </li>
-                );
-              })}
+            {selectionsByPosition.map((selection, i) => {
+              const entry = categories.get(selection.categoryId);
+              return (
+                <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:max-w-[5.25rem]">
+                  <div className={cn("border-[3px] bg-cream", toneAt(entry?.index ?? i).border.replace("border-logo-blue", "border-navy"))}>
+                    <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
+                  </div>
+                  {selection.substitution && (
+                    <p className="mt-1 text-xs font-bold leading-snug">{selection.substitution === "fresh"
+                      ? "اتغيرت الباقة لواحدة محدش شاف أسئلتها."
+                      : "اتغيرت الباقة عشان الاختيار القديم اتغيّر."}</p>
+                  )}
+                </li>
+              );
+            })}
           </ol>
           {decisions.map((selection) => (
             <div key={selection.boardPosition} className="mt-3 flex flex-wrap items-center gap-2 rounded-panel border-2 border-navy bg-yellow p-2 text-navy">
@@ -275,11 +317,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                   ? "في لاعبين ممكن يكونوا شافوا أسئلة من الفئة دي قبل كده"
                   : "مفيش أسئلة جاهزة في الفئة دي."}
               </p>
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => {
-                setProblem(null);
-                setEditing(selection);
-                picker.current?.showModal();
-              }}>غيّر الفئة</Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => openCategoryPicker(selection)}>غيّر الفئة</Button>
               {selection.decision === "repeat" && selection.eligibilityBasis && (
                 <Button variant="dark" size="sm" disabled={busy} onClick={() => changeSelection(selection)}>كمّل بيها</Button>
               )}
@@ -313,16 +351,25 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                       </li>
                     )}
                     {members.map((member) => (
-                      <li key={member.id} className="flex min-w-0 items-center justify-between gap-1 rounded-pill border-2 border-navy bg-white px-2 py-1 short:px-1 short:py-0.5">
+                      <li key={member.id} className="flex min-w-0 flex-col gap-1 rounded-panel border-2 border-navy bg-white px-2 py-1 short:px-1 short:py-0.5">
                         <span className="flex min-w-0 items-center gap-1">
                           <span aria-hidden className={cn("size-2 shrink-0 rounded-full", connected.has(member.id) ? "bg-green" : "bg-navy/30")} />
                           <ProfileAvatar avatarKey={member.avatarKey} className="size-6" />
                           <span className="truncate text-sm font-bold short:text-xs">{member.displayName}</span>
                         </span>
-                        <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
-                          {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
-                          {member.ready ? "جاهز" : "مستنيينه"}
-                        </span>
+                        {/* Status and action sit below the name, so a narrow card never squeezes the name away. */}
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                          <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
+                            {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
+                            {member.ready ? "جاهز" : "مستنيينه"}
+                          </span>
+                          <button type="button" disabled={busy || removing?.step === "busy"} onClick={() => remove(member.id)}
+                            aria-label={removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : `شيل ${member.displayName} من الغرفة`}
+                            className={cn("flex min-h-7 min-w-0 cursor-pointer items-center justify-center rounded-pill border-2 px-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50",
+                              removing?.id === member.id ? "w-full border-navy bg-yellow text-navy" : "border-navy/30 text-navy/70")}>
+                            <span className="truncate">{removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : "شيل"}</span>
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -334,12 +381,21 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       </div>
       <dialog ref={picker} onClose={() => setEditing(null)} aria-labelledby="category-picker-title"
         className="card-sa7 m-auto max-h-[90dvh] w-[min(92vw,44rem)] overscroll-contain p-4 text-navy backdrop:bg-navy/70 sm:p-6">
-        {editing && (
-          <>
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 id="category-picker-title" className="font-heading text-3xl">اختار فئة تانية</h2>
-              <Button variant="outline" size="sm" onClick={() => picker.current?.close()}>رجوع</Button>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 ref={pickerTitle} id="category-picker-title" tabIndex={-1} className="font-heading text-3xl">
+            {editing ? "اختار فئة تانية" : "اختار الفئة اللي عايز تغيّرها"}
+          </h2>
+          <Button variant="outline" size="sm" onClick={() => picker.current?.close()}>رجوع</Button>
+        </div>
+        {catalog.status !== "ready" ? (
+          catalog.status === "loading" ? <p role="status" className="px-2 pb-3 font-bold">بنحمّل الفئات…</p> : (
+            <div className="flex flex-wrap items-center gap-3 px-2 pb-3">
+              <ErrorBanner className="w-full">مقدرناش نحمّل الفئات.</ErrorBanner>
+              <Button variant="outline" size="sm" onClick={catalog.retry}>جرّب تاني</Button>
             </div>
+          )
+        ) : editing ? (
+          <>
             {problem && <ErrorBanner className="mb-4">{problem}</ErrorBanner>}
             {busy && <p role="status" className="mb-4 font-bold">بنراجع الفئات…</p>}
             <div className="grid grid-cols-3 gap-4 px-2 pb-3 sm:grid-cols-5">
@@ -351,6 +407,14 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
               })}
             </div>
           </>
+        ) : (
+          <div className="flex flex-wrap gap-3 px-2 pb-3">
+            {selectionsByPosition.map((selection) => (
+              <Button key={selection.boardPosition} variant="outline" size="sm" disabled={busy} onClick={() => setEditing(selection)}>
+                {categories.get(selection.categoryId)?.category.name ?? selection.categoryName ?? `الفئة ${formatDigits(selection.boardPosition)}`}
+              </Button>
+            ))}
+          </div>
         )}
       </dialog>
     </div>

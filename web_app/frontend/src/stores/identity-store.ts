@@ -8,8 +8,8 @@ export const IDENTITY_STORAGE_KEY = "sahsah.identity.v1";
 
 export type AccountSummary = Pick<SignedInAccount, "accountId" | "displayName" | "avatarKey" | "tokenBalance">;
 export type HostIdentity = Omit<PreviewSession, "avatarKey"> & Partial<Pick<PreviewSession, "avatarKey">>;
-/** What this browser needs to keep running a room it created. */
-export type HostRoom = { controlSecret: string; generation: string };
+/** What this browser needs to keep running a room it created. Entries saved before `accountId` existed lack it. */
+export type HostRoom = { controlSecret: string; generation: string; accountId?: Id };
 /** A takeover saved before sending: key, new secret and the generation it replaces, so a retry is identical. */
 export type PendingTakeover = { roomId: Id; operationId: string; controlSecret: string; expectedGeneration: string };
 /** A guest's private seat proof, with the invitation code it was joined by. It lives only in this browser. */

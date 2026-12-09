@@ -21,6 +21,8 @@ export type RoomChannel = {
   snapshot: Snapshot | null;
   status: ChannelStatus;
   error: ApiError | null;
+  /** True when the final status came from a pushed frame rather than an HTTP answer or the handshake. */
+  fromFrame: boolean;
   /** Membership ids with a live socket (presence is a separate, disposable channel). */
   connected: ReadonlySet<Id>;
   /** Server clock minus this device clock (ms), taken from the newest state: deadlines are the server's. */
@@ -83,9 +85,12 @@ export function useRoomChannel(input: {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [status, setStatus] = useState<ChannelStatus>("connecting");
   const [error, setError] = useState<ApiError | null>(null);
+  const [fromFrame, setFromFrame] = useState(false);
   const [connected, setConnected] = useState<ReadonlySet<Id>>(new Set());
   const [reloads, setReloads] = useState(0);
   const [playback, setPlayback] = useState<Playback | null>(null);
+  // Set once the socket reached a final answer (closed, revoked, replaced...): a late HTTP failure must not overwrite it.
+  const stoppedRef = useRef(false);
   const sendRef = useRef<(frame: object) => void>(() => {});
   const playbackSequence = useRef(0);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
@@ -123,7 +128,7 @@ export function useRoomChannel(input: {
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         // A failed refresh keeps the last good state; only a room that never loaded is a hard failure.
-        if (!snapshotRef.current) {
+        if (!snapshotRef.current && !stoppedRef.current) {
           setError(asApiError(cause));
           setStatus("failed");
         }
@@ -148,8 +153,11 @@ export function useRoomChannel(input: {
       timer = undefined;
     };
 
-    const stop = (next: ChannelStatus, failure?: ApiError) => {
+    stoppedRef.current = false;
+    const stop = (next: ChannelStatus, failure?: ApiError, pushed = false) => {
       stopped = true;
+      stoppedRef.current = true;
+      setFromFrame(pushed);
       if (failure) setError(failure);
       clearTimer();
       setStatus(next);
@@ -179,7 +187,7 @@ export function useRoomChannel(input: {
         // Read before the stream filter: a rejected authentication arrives with no authenticated stream yet.
         const code = String(data.code ?? "");
         const terminal = terminalStatus(code);
-        if (terminal) stop(terminal.status, terminal.status === "failed" ? new ApiError(terminal.httpStatus, code) : undefined);
+        if (terminal) stop(terminal.status, terminal.status === "failed" || terminal.status === "revoked" ? new ApiError(terminal.httpStatus, code) : undefined);
         return;
       }
       if (frame.event === "authenticated") {
@@ -231,7 +239,7 @@ export function useRoomChannel(input: {
           stop("control-lost");
           break;
         case "membership_revoked":
-          stop("revoked");
+          stop("revoked", new ApiError(403, String(data.code ?? "MEMBERSHIP_REVOKED")), true);
           break;
         case "room_closed":
           stop("closed");
@@ -316,5 +324,5 @@ export function useRoomChannel(input: {
     sendRef.current({ event: "playback_status", data: { ...input, playbackSequence: String(playbackSequence.current) } });
   }, []);
 
-  return { snapshot, status, error, connected, clockOffsetMs, playback, sendPlayback, refresh };
+  return { snapshot, status, error, fromFrame, connected, clockOffsetMs, playback, sendPlayback, refresh };
 }

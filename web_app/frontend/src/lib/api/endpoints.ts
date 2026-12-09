@@ -72,8 +72,8 @@ export function updateAccountProfile(auth: Auth, operationId: string, body: Part
   return request("/accounts/me", { method: "PATCH", auth, operationId, body });
 }
 
-export function currentOwnedRoom(auth: Auth): Promise<{ room?: CurrentRoom }> {
-  return request("/rooms/current", { auth });
+export function currentOwnedRoom(auth: Auth, signal?: AbortSignal): Promise<{ room?: CurrentRoom }> {
+  return request("/rooms/current", { auth, signal });
 }
 
 let supportsRepeatConsent = false;
@@ -199,6 +199,11 @@ export function mediaAccess(gameId: Id, auth: Auth, refs: MediaRef[], signal?: A
 /** Host: move the room from the finished game's result back to the lobby to play again. */
 export function returnToLobby(roomId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {
   return request(`/rooms/${roomId}/lobby`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
+}
+
+/** Host: remove a member from the lobby. A known account is also blocked from rejoining. */
+export function removeMember(roomId: Id, membershipId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {
+  return request(`/rooms/${roomId}/memberships/${membershipId}/removal`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
 }
 
 export function closeRoom(roomId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {

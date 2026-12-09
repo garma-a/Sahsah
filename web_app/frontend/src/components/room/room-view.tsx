@@ -20,9 +20,12 @@ import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings"
 import { newOperationId, newSecret } from "@/lib/ids";
 import { saveRoster } from "@/lib/roster";
 import { useRoomChannel } from "@/lib/realtime/use-room-channel";
-import { useCategories } from "@/lib/use-categories";
+import { hostRoomGone, reconnectableSeat, selectRoomRole } from "@/lib/room-role";
+import { useCategories, type CategoriesState } from "@/lib/use-categories";
 import { useIntentKeys } from "@/lib/use-intent-keys";
+import { useOwnedRoom } from "@/lib/use-owned-room";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
+import type { GuestSeat } from "@/stores/identity-store";
 
 type CategoryIndex = ReadonlyMap<string, { category: Category; index: number }>;
 
@@ -32,51 +35,75 @@ export default function RoomView({ roomId }: { roomId: string }) {
   const site = useSiteSettingsState();
   const mode = site.status === "ready" ? site.settings.identityMode : undefined;
   const accountReady = useIdentity((s) => s.accountReady);
+  const identityReady = hydrated && (mode === "preview" || (mode === "phone" && accountReady));
   const proof = useMemo(() => host && accountAuth(host), [host]);
   const hostRoom = useIdentity((s) => s.hostRooms[roomId]);
   const seat = useIdentity((s) => s.guestSeats[roomId]);
-  const { state: catalog } = useCategories();
+  const { lookup, retry } = useOwnedRoom(identityReady ? host : null);
+  const { state: catalog, retry: retryCatalog } = useCategories();
+  const [useSavedSeat, setUseSavedSeat] = useState(false);
 
   const categories: CategoryIndex = useMemo(
     () => new Map((catalog.status === "ready" ? catalog.categories : []).map((category, index) => [category.id, { category, index }])),
     [catalog],
   );
 
-  const anonymousSeat = seat && !seat.accountId;
-  if (hydrated && !anonymousSeat && site.status === "error") {
+  const catalogProp = { status: catalog.status, retry: retryCatalog };
+  // When the account checks fail, a saved seat that still holds its own proof can be reopened on request.
+  const savedSeat = reconnectableSeat(seat, host?.accountId);
+  const guestRoom = (guest: GuestSeat) => {
+    const auth: Auth = guest.accountId && proof
+      ? proof
+      : { kind: "guest", membershipId: guest.membershipId, secret: requireField(guest.secret) };
+    return <LiveRoom key={`${roomId}:${guest.membershipId}`} roomId={roomId} auth={auth} role="guest" membershipId={guest.membershipId} categories={categories} catalog={catalogProp} />;
+  };
+  const reconnect = savedSeat && (
+    <Button variant="outline" onClick={() => setUseSavedSeat(true)}>كمّل بمكانك المحفوظ</Button>
+  );
+  if (useSavedSeat && savedSeat) return guestRoom(savedSeat);
+  if (hydrated && site.status === "error") {
     return <RoomShell><StatusCard title="مقدرناش نحمّل إعدادات تسجيل الدخول">
       <Button onClick={loadSiteSettings}>جرّب تاني</Button>
+      {reconnect}
     </StatusCard></RoomShell>;
   }
-  if (!hydrated || (!anonymousSeat && (!mode || (mode === "phone" && !accountReady)))) {
+  if (!identityReady || (host && !lookup)) {
     return (
       <RoomShell>
         <StatusCard title="ثانية…" busy />
       </RoomShell>
     );
   }
-  if (host && proof && hostRoom) {
-    const auth: Auth = { ...proof, kind: "host", controlSecret: hostRoom.controlSecret, generation: hostRoom.generation };
-    return <LiveRoom key={`${roomId}:${host.accountId}:${hostRoom.controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} />;
+  if (lookup?.status === "error") {
+    return <RoomShell><StatusCard title="مقدرناش نفتح الغرفة" text={lookup.message}>
+      <Button onClick={retry}>جرّب تاني</Button>
+      {reconnect}
+    </StatusCard></RoomShell>;
   }
-  if (seat && (!seat.accountId || seat.accountId === host?.accountId)) {
-    const auth: Auth = seat.accountId && proof
-      ? proof
-      : { kind: "guest", membershipId: seat.membershipId, secret: requireField(seat.secret) };
-    return <LiveRoom key={`${roomId}:${seat.membershipId}`} roomId={roomId} auth={auth} role="guest" membershipId={seat.membershipId} categories={categories} />;
+  const role = selectRoomRole({ roomId, accountId: host?.accountId, ownedRoomId: lookup?.room?.roomId, hostRoom, seat });
+  if (role.kind === "host" && host && proof) {
+    const { controlSecret, generation } = role.control;
+    const auth: Auth = { ...proof, kind: "host", controlSecret, generation };
+    return <LiveRoom key={`${roomId}:${host.accountId}:${controlSecret}`} roomId={roomId} auth={auth} role="host" bound={role.control.accountId !== undefined} categories={categories} catalog={catalogProp} />;
   }
-  return <Claim roomId={roomId} />;
+  if (role.kind === "guest") return guestRoom(role.seat);
+  if (role.kind === "claim" && host) return <Claim key={`${roomId}:${host.accountId}`} roomId={roomId} host={host} />;
+  return (
+    <RoomShell>
+      <StatusCard title="إنت مش في الغرفة دي" text="ادخل الغرفة بالكود اللي مع المضيف.">
+        <Button asChild><Link href="/join">ادخل بكود</Link></Button>
+      </StatusCard>
+    </RoomShell>
+  );
 }
 
 /** A signed-in host opening a room this browser holds no control proof for: take control explicitly. */
-function Claim({ roomId }: { roomId: string }) {
-  const host = usePlayerIdentity();
+function Claim({ roomId, host }: { roomId: string; host: NonNullable<ReturnType<typeof usePlayerIdentity>> }) {
   const identity = useIdentityApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function claim() {
-    if (!host) return;
     setBusy(true);
     setError(null);
     try {
@@ -94,7 +121,7 @@ function Claim({ roomId }: { roomId: string }) {
           expectedControllerGeneration: pending.expectedGeneration,
           proposedControlSecret: pending.controlSecret,
         });
-        identity.getState().setHostRoom(roomId, { controlSecret: pending.controlSecret, generation: requireField(receipt.controllerGeneration) });
+        identity.getState().setHostRoom(roomId, { controlSecret: pending.controlSecret, generation: requireField(receipt.controllerGeneration), accountId: host.accountId });
         identity.getState().setPendingTakeover(null);
       } catch (cause) {
         // A conflict means the generation moved: the saved intent is stale, so the next try reads it again.
@@ -110,23 +137,15 @@ function Claim({ roomId }: { roomId: string }) {
 
   return (
     <RoomShell>
-      {host ? (
-        <StatusCard title="الغرفة دي مفتوحة من جهاز تاني" text="لو دي غرفتك، كمّل منها هنا. الجهاز التاني هيفقد التحكم.">
-          <Button onClick={claim} disabled={busy}>
-            {busy ? "ثانية…" : "كمّل من هنا"}
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/join">ادخل بكود</Link>
-          </Button>
-          {error && <ErrorBanner className="w-full">{error}</ErrorBanner>}
-        </StatusCard>
-      ) : (
-        <StatusCard title="إنت مش في الغرفة دي" text="ادخل الغرفة بالكود اللي مع المضيف.">
-          <Button asChild>
-            <Link href="/join">ادخل بكود</Link>
-          </Button>
-        </StatusCard>
-      )}
+      <StatusCard title="الغرفة دي مفتوحة من جهاز تاني" text="كمّل غرفتك من هنا. الجهاز التاني هيفقد التحكم.">
+        <Button onClick={claim} disabled={busy}>
+          {busy ? "ثانية…" : "كمّل من هنا"}
+        </Button>
+        <Button asChild variant="outline">
+          <Link href="/join">ادخل بكود</Link>
+        </Button>
+        {error && <ErrorBanner className="w-full">{error}</ErrorBanner>}
+      </StatusCard>
     </RoomShell>
   );
 }
@@ -136,10 +155,13 @@ type LiveRoomProps = {
   auth: Auth;
   role: "host" | "guest";
   membershipId?: string;
+  /** Host only: the saved control proof is bound to the signed-in account (legacy proofs are not). */
+  bound?: boolean;
   categories: CategoryIndex;
+  catalog: { status: CategoriesState["status"]; retry: () => void };
 };
 
-function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProps) {
+function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, catalog }: LiveRoomProps) {
   const router = useRouter();
   const identity = useIdentityApi();
   const isHost = role === "host";
@@ -160,7 +182,12 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
   // Once the room is gone, or this browser's proof is no longer accepted, forget it. A host whose control
   // secret is out of date then falls through to the explicit takeover; a guest returns to joining.
   const fenced = status === "failed" && (error?.code === "CONTROLLER_FENCED" || error?.code === "FRESH_CONTROL_SECRET_REQUIRED");
-  const gone = status === "closed" || status === "revoked" || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
+  // A host cannot be removed from their own room: a revoked or missing answer for them means the room is closed.
+  const hostRoomEnded = isHost && hostRoomGone(status, error?.code, { fromFrame: channel.fromFrame, bound });
+  // A legacy proof (no account) answered NOT_FOUND may belong to another account: say so, keep the proof.
+  const notYourRoom = isHost && !bound && status === "failed" && error?.code === "NOT_FOUND";
+  const [closedHere, setClosedHere] = useState(false);
+  const gone = closedHere || status === "closed" || (status === "revoked" && !isHost) || hostRoomEnded || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
   useEffect(() => {
     if (fenced) identity.getState().forgetRoom(roomId); // the view falls through to the takeover at once
   }, [fenced, roomId, identity]);
@@ -196,7 +223,7 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
     try {
       await closeRoom(roomId, auth, intents.key(signature), snapshot.source.roomVersion);
       intents.done(signature);
-      identity.getState().forgetRoom(roomId);
+      setClosedHere(true); // the proofs are dropped when this view unmounts, so no takeover card flashes
       router.replace("/");
     } catch (cause) {
       setCloseError(messageOf(cause));
@@ -233,7 +260,21 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
         <Button onClick={() => identity.getState().forgetRoom(roomId)}>خد التحكم تاني</Button>
       </StatusCard>,
     );
-  if (status === "revoked")
+  if (status === "closed" || hostRoomEnded)
+    return shell(
+      <StatusCard title="الغرفة اتقفلت" text="الغرفة دي مبقتش شغالة.">
+        <Button asChild>
+          <Link href="/">الرئيسية</Link>
+        </Button>
+      </StatusCard>,
+    );
+  if (notYourRoom)
+    return shell(
+      <StatusCard title="إنت مش في الغرفة دي" text="ادخل الغرفة بالكود اللي مع المضيف.">
+        <Button asChild><Link href="/join">ادخل بكود</Link></Button>
+      </StatusCard>,
+    );
+  if (status === "revoked" && !isHost)
     return shell(
       <StatusCard title="المضيف شالك من الغرفة" text="تقدر تدخل بكود جديد لو عايز.">
         <Button asChild>
@@ -241,15 +282,8 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
         </Button>
       </StatusCard>,
     );
-  if (status === "closed")
-    return shell(
-      <StatusCard title="الغرفة اتقفلت" text="المضيف أنهى الغرفة.">
-        <Button asChild>
-          <Link href="/">الرئيسية</Link>
-        </Button>
-      </StatusCard>,
-    );
-  if (status === "failed")
+  // A pushed revocation for a host (an expired credential, say) is not a removal: offer a reload, keep the proof.
+  if (status === "failed" || (status === "revoked" && isHost))
     return shell(
       <StatusCard title="مش قادرين نفتح الغرفة" text={error?.message ?? messageOf(null)}>
         <Button onClick={() => window.location.reload()}>جرّب تاني</Button>
@@ -264,7 +298,7 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
   if (view.phase === "lobby") {
     return shell(
       isHost ? (
-        <HostLobby roomId={roomId} view={view as LobbyView} roomVersion={source.roomVersion} auth={auth} categories={categories} connected={channel.connected} onRefresh={channel.refresh} />
+        <HostLobby roomId={roomId} view={view as LobbyView} roomVersion={source.roomVersion} auth={auth} categories={categories} catalog={catalog} connected={channel.connected} onRefresh={channel.refresh} />
       ) : membershipId ? (
         <PlayerLobby roomId={roomId} view={view as LobbyView} auth={auth} membershipId={membershipId} connected={channel.connected} onRefresh={channel.refresh} />
       ) : null,

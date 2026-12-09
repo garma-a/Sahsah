@@ -6,7 +6,7 @@ import type { IdentityMode, SignedInAccount } from "@/lib/api/types";
 import { firebaseAccountAuth } from "@/lib/firebase-session";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { useIdentity } from "@/providers/game-store-provider";
-import type { AccountSummary, createIdentityStore, HostIdentity, IdentityStore } from "@/stores/identity-store";
+import type { AccountSummary, createIdentityStore, IdentityStore } from "@/stores/identity-store";
 
 export function playerIdentity(state: IdentityStore, mode?: IdentityMode) {
   return mode === "preview" ? state.host : mode === "phone" ? state.account : null;
@@ -17,8 +17,8 @@ export function usePlayerIdentity() {
   return useIdentity((state) => playerIdentity(state, mode));
 }
 
-export function accountAuth(player: AccountSummary | HostIdentity): Extract<Auth, { kind: "account" }> {
-  return "credential" in player
+export function accountAuth(player: { accountId: string; credential?: string }): Extract<Auth, { kind: "account" }> {
+  return player.credential !== undefined
     ? { kind: "account", credential: player.credential }
     : firebaseAccountAuth(player.accountId);
 }
