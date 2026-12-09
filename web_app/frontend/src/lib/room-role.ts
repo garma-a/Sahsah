@@ -16,6 +16,9 @@ export function selectRoomRole({
   if (seat && (!seat.accountId || seat.accountId === accountId)) {
     return { kind: "guest", seat } as const;
   }
+  // A control proof for this room that the lookup no longer confirms (closed, expired, moved): open it as host
+  // and let the server answer truthfully; the view then clears the dead proof.
+  if (accountId && hostRoom) return { kind: "host", control: hostRoom } as const;
   return { kind: "join" } as const;
 }
 

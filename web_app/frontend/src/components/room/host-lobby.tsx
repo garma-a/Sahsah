@@ -351,20 +351,25 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                       </li>
                     )}
                     {members.map((member) => (
-                      <li key={member.id} className="flex min-w-0 items-center justify-between gap-1 rounded-pill border-2 border-navy bg-white px-2 py-1 short:px-1 short:py-0.5">
+                      <li key={member.id} className="flex min-w-0 flex-col gap-1 rounded-panel border-2 border-navy bg-white px-2 py-1 short:px-1 short:py-0.5">
                         <span className="flex min-w-0 items-center gap-1">
                           <span aria-hidden className={cn("size-2 shrink-0 rounded-full", connected.has(member.id) ? "bg-green" : "bg-navy/30")} />
                           <ProfileAvatar avatarKey={member.avatarKey} className="size-6" />
                           <span className="truncate text-sm font-bold short:text-xs">{member.displayName}</span>
                         </span>
-                        <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
-                          {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
-                          {member.ready ? "جاهز" : "مستنيينه"}
-                        </span>
-                        <Button variant="outline" size="sm" disabled={busy || removing?.step === "busy"} onClick={() => remove(member.id)}
-                          aria-label={`شيل ${member.displayName} من الغرفة`} className="shrink-0 short:px-1">
-                          {removing?.id === member.id ? "متأكد؟ شيل" : "شيل"}
-                        </Button>
+                        {/* Status and action sit below the name, so a narrow card never squeezes the name away. */}
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                          <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
+                            {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
+                            {member.ready ? "جاهز" : "مستنيينه"}
+                          </span>
+                          <button type="button" disabled={busy || removing?.step === "busy"} onClick={() => remove(member.id)}
+                            aria-label={removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : `شيل ${member.displayName} من الغرفة`}
+                            className={cn("flex min-h-7 min-w-0 cursor-pointer items-center justify-center rounded-pill border-2 px-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50",
+                              removing?.id === member.id ? "w-full border-navy bg-yellow text-navy" : "border-navy/30 text-navy/70")}>
+                            <span className="truncate">{removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : "شيل"}</span>
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>

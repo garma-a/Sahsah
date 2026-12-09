@@ -21,7 +21,7 @@ test("a signed-in non-owner can reconnect to their saved seat", () => {
   for (const seat of [anonymousSeat, accountSeat]) {
     assert.deepEqual(selectRoomRole({ ...player, seat }), { kind: "guest", seat });
   }
-  assert.deepEqual(selectRoomRole({ ...player, seat: { ...accountSeat, accountId: "other-account" } }), { kind: "join" });
+  assert.deepEqual(selectRoomRole({ ...player, hostRoom: undefined, seat: { ...accountSeat, accountId: "other-account" } }), { kind: "join" });
 });
 
 test("a signed-out browser restores an anonymous seat or goes to join", () => {
@@ -39,4 +39,11 @@ test("a saved seat can be reopened by choice only when it still holds its own pr
   assert.equal(reconnectableSeat(accountSeat, "other"), undefined);
   assert.equal(reconnectableSeat(accountSeat, "player"), accountSeat);
   assert.equal(reconnectableSeat(undefined, "player"), undefined);
+});
+
+test("a saved control proof the lookup does not confirm still opens as host so the server can say why", () => {
+  for (const ownedRoomId of [undefined, "other-room"]) {
+    assert.deepEqual(selectRoomRole({ roomId, accountId: "owner", ownedRoomId, hostRoom: control }), { kind: "host", control });
+  }
+  assert.deepEqual(selectRoomRole({ roomId, ownedRoomId: undefined, hostRoom: control }), { kind: "join" });
 });
