@@ -299,6 +299,27 @@ class SahsahApi {
     SignedInAccount.fromJson,
   );
 
+  /// Renames the account and sets its avatar (`avatarKey` null: none).
+  /// Returns the saved profile.
+  Future<({String displayName, String? avatarKey})> updateProfile(
+    AccountAuth auth, {
+    required String displayName,
+    required String? avatarKey,
+    required String operationId,
+  }) async => _read(
+    await _request(
+      'PATCH',
+      '/v1/accounts/me',
+      auth: auth,
+      operationId: operationId,
+      body: {'displayName': displayName, 'avatarKey': avatarKey},
+    ),
+    (j) => (
+      displayName: j['displayName'] as String,
+      avatarKey: j['avatarKey'] as String?,
+    ),
+  );
+
   /// Trades the server's custom token for Firebase tokens (Firebase's REST
   /// `signInWithCustomToken`; [apiKey] is the project's public web key).
   Future<FirebaseTokens> firebaseSignIn(

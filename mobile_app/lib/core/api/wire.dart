@@ -276,6 +276,7 @@ class SignedInAccount {
     required this.accountId,
     required this.displayName,
     required this.phone,
+    this.avatarKey,
     this.tokenBalance,
   });
 
@@ -283,12 +284,16 @@ class SignedInAccount {
     accountId: j['accountId'] as String,
     displayName: j['displayName'] as String,
     phone: j['phone'] as String,
+    avatarKey: j['avatarKey'] as String?,
     tokenBalance: j['tokenBalance'] as int?,
   );
 
   final String accountId;
   final String displayName;
   final String phone;
+
+  /// One of the website's twelve profile pictures; null: none chosen.
+  final String? avatarKey;
 
   /// Tokens the account holds now; starting a game spends one.
   final int? tokenBalance;

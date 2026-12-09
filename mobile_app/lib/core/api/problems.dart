@@ -326,8 +326,8 @@ RoomOutcome roomOutcome(String code) => switch (code) {
   // This player left the game, or the room moved on to another one.
   'PARTICIPATION_ENDED' => RoomOutcome.gone,
   'MEMBERSHIP_REVOKED' => RoomOutcome.removed,
-  'CONTROLLER_FENCED' || 'FRESH_CONTROL_SECRET_REQUIRED' =>
-    RoomOutcome.controlLost,
+  'CONTROLLER_FENCED' ||
+  'FRESH_CONTROL_SECRET_REQUIRED' => RoomOutcome.controlLost,
   _ when isIdentityRejected(code) => RoomOutcome.signInAgain,
   _ => RoomOutcome.show,
 };
