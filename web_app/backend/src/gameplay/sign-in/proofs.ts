@@ -21,7 +21,7 @@ const ticketPayload = z.tuple([uuid, z.string(), z.number().int()]);
 type TicketPayload = z.infer<typeof ticketPayload>;
 
 export class SignInProofs {
-  constructor(private config: Pick<SignInConfig, "versions">) {}
+  constructor(private config: Pick<SignInConfig, "versions"> & { welcomeKey?: Buffer }) {}
 
   private mac(version: number, purpose: string, input: string) {
     const secret = this.config.versions.get(version);
@@ -37,6 +37,15 @@ export class SignInProofs {
 
   receipt(version: number, operationId: string, route: string, body: object) {
     return this.mac(version, "sign_in_receipt", canonical([operationId, route, body]));
+  }
+
+  /** Undefined when WELCOME_PHONE_KEY is not configured: welcome grants are off. */
+  welcomePhoneFingerprint(phone: string) {
+    const secret = this.config.welcomeKey;
+    return secret && createHmac("sha256", secret)
+      .update("sahsah:v1:welcome_grant_phone\0")
+      .update(phone)
+      .digest();
   }
 
   ticket(version: number, challengeId: string, phone: string, expiresAt: number) {

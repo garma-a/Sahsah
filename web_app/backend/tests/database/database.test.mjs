@@ -262,7 +262,10 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     const international = "+966501234567";
     await assert.rejects(insertAccount(randomUUID(), international), { code: "23514", constraint: "accounts_egypt_e164_shape" });
     await applyMigrations(target);
-    assert.equal((await target.query("SELECT phone_e164 FROM accounts WHERE id=$1", [buyer])).rows[0].phone_e164, egyptian);
+    assert.deepEqual((await target.query("SELECT phone_e164, token_balance FROM accounts WHERE id=$1", [buyer])).rows[0], {
+      phone_e164: egyptian, token_balance: 0,
+    });
+    assert.equal((await target.query("SELECT 1 FROM welcome_grants")).rowCount, 0);
     assert.equal((await insertAccount(randomUUID(), international)).rows[0].phone_e164, international);
     await insertChallenge(international);
     await insertGift(international);
@@ -278,6 +281,7 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     for (const statement of [
       "UPDATE accounts SET token_balance=9", "UPDATE accounts SET token_balance_updated_at=now()",
       "UPDATE token_ledger_entries SET amount=9", "DELETE FROM token_ledger_entries",
+      "UPDATE welcome_grants SET phone_fingerprint=sha256('changed'::bytea)", "DELETE FROM welcome_grants",
       "UPDATE staff_audit_events SET reason='changed'", "UPDATE pack_preview_grants SET expires_at=now()",
       "TRUNCATE accounts CASCADE",
       "ALTER TABLE accounts DISABLE TRIGGER ALL", "CREATE TABLE public.unauthorized(id int)",
@@ -288,6 +292,28 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     const unsafe = new DatabaseConnection(config(pg.url("sahsah_owner")));
     try { await assert.rejects(unsafe.initialize(), /restricted runtime role/); }
     finally { await unsafe.close(); }
+  });
+
+  await t.test("welcome credits require a unique phone fingerprint and one matching one-token credit", async () => {
+    const account = randomUUID(), other = randomUUID();
+    await runtime.query(`INSERT INTO accounts(id,display_name,phone_e164,phone_verified_at)
+      VALUES($1,'Welcome player','+201090000001',now()),($2,'Other player','+201090000002',now())`, [account, other]);
+    const fingerprint = randomBytes(32);
+    const grant = (id) => runtime.query(`INSERT INTO welcome_grants(account_id,phone_fingerprint,phone_fingerprint_key_version)
+      VALUES($1,$2,1)`, [id, fingerprint]);
+    const credit = (id, source, amount) => runtime.query(`INSERT INTO token_ledger_entries
+      (id,account_id,entry_kind,amount,idempotency_key,welcome_grant_account_id)
+      VALUES($1,$2,'credit',$3,$4,$5)`, [randomUUID(), id, amount, randomUUID(), source]);
+
+    await assert.rejects(credit(account, account, 1), { code: "23503" });
+    await grant(account);
+    await assert.rejects(grant(other), { code: "23505", constraint: "welcome_grants_phone_fingerprint" });
+    await assert.rejects(credit(other, account, 1), { code: "23514", constraint: "token_ledger_entries_welcome_source" });
+    await assert.rejects(credit(account, account, 2), { code: "23514", constraint: "token_ledger_entries_welcome_source" });
+    await credit(account, account, 1);
+    await assert.rejects(credit(account, account, 1), { code: "23505", constraint: "token_ledger_entries_welcome_grant" });
+    const balance = await runtime.query("SELECT token_balance FROM accounts WHERE id=$1", [account]);
+    assert.equal(balance.rows[0].token_balance, 1);
   });
 
   await t.test("all 68 SQL integrity cases and six races run against actual migrations as the runtime role", async () => {

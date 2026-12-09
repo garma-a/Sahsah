@@ -123,6 +123,7 @@ export class PlayersService {
           restorationReason: tokenLedgerEntries.restorationReason,
           orderKind: tokenOrders.orderKind,
           settlementKind: tokenLedgerEntries.sourceOrderSettlementKind,
+          isWelcomeGrant: sql<boolean>`${tokenLedgerEntries.welcomeGrantAccountId} IS NOT NULL`,
           auditAction: staffAuditEvents.actionCode,
           staffEmail: staffAccounts.normalizedEmail,
         })
@@ -153,7 +154,9 @@ export class PlayersService {
       this.db.select({ n: count() }).from(tokenLedgerEntries).where(and(eq(tokenLedgerEntries.accountId, accountKey), eq(tokenLedgerEntries.entryKind, "game_debit"))),
       this.db.select({ id: accountDeletionRequests.id, state: accountDeletionRequests.state, requestedAt: accountDeletionRequests.requestedAt }).from(accountDeletionRequests).where(eq(accountDeletionRequests.accountId, accountKey)).orderBy(desc(accountDeletionRequests.requestedAt)).limit(1),
     ]);
-    const page = ledger.slice(0, PAGE_SIZE).map(({ createdAt, ...row }) => ({ createdAt, ...row, label: ledgerLabel(row) }));
+    const page = ledger.slice(0, PAGE_SIZE).map(({ isWelcomeGrant, ...row }) => ({
+      ...row, label: isWelcomeGrant ? "Welcome token" : ledgerLabel(row),
+    }));
     return {
       account: { ...account, gamesHosted: hosted[0]?.n ?? 0, banned: bans.some((ban) => !ban.liftedAt), openFlags: flags.filter((flag) => !flag.resolvedAt).length },
       bans,

@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { Request } from "express";
 import { DatabaseService } from "../../database/database.module.js";
-import { accounts, phoneVerificationChallenges } from "../../database/schema/index.js";
+import { accounts, phoneVerificationChallenges, tokenLedgerEntries, welcomeGrants } from "../../database/schema/index.js";
 import { output, type Contract } from "../contract.js";
 import { freshTime } from "../platform/clock.js";
 import { clientAddress } from "../platform/http.js";
@@ -15,6 +15,7 @@ import { RoomReceipts } from "../platform/receipts.js";
 import { GameplayRuntime } from "../platform/runtime.js";
 import type { Tx } from "../platform/types.js";
 import * as queries from "./challenges.js";
+import { WELCOME_PHONE_FINGERPRINT_KEY_VERSION } from "./config.js";
 import {
   CLIENT_HOURLY_LIMIT, CODE_LENGTH, CODE_MS, DAY_MS, OTP_ATTEMPTS, PHONE_DAILY_LIMIT, RESEND_MS,
   SIGN_IN_PURPOSE, SignInProofs, TICKET_MS,
@@ -205,7 +206,22 @@ export class SignInService {
         id, phoneE164: ticket.phone, phoneVerifiedAt: time(now), displayName: body.displayName,
         preferredLocale: body.preferredLocale ?? "ar", firebaseProjectId: config.projectId, firebaseUid: id,
       }).onConflictDoNothing({ target: accounts.phoneE164 }).returning({ id: accounts.id });
-      if (created) return { kind: "account", accountId: created.id };
+      if (created) {
+        // No WELCOME_PHONE_KEY means no fingerprint: the account is created without a welcome grant.
+        const phoneFingerprint = proofs.welcomePhoneFingerprint(ticket.phone);
+        const [grant] = phoneFingerprint ? await db.insert(welcomeGrants).values({
+          accountId: created.id,
+          phoneFingerprint,
+          phoneFingerprintKeyVersion: WELCOME_PHONE_FINGERPRINT_KEY_VERSION,
+        }).onConflictDoNothing({ target: welcomeGrants.phoneFingerprint }).returning({ accountId: welcomeGrants.accountId }) : [];
+        if (grant) {
+          await db.insert(tokenLedgerEntries).values({
+            id: randomUUID(), accountId: created.id, entryKind: "credit", amount: 1,
+            welcomeGrantAccountId: grant.accountId, idempotencyKey: `welcome-grant:${grant.accountId}`,
+          });
+        }
+        return { kind: "account", accountId: created.id };
+      }
       const owner = await queries.account(db, "phoneE164", ticket.phone);
       requireState(owner, "SERVICE_UNAVAILABLE", 503);
       if (owner.banned) return problem("ACCOUNT_BANNED");
