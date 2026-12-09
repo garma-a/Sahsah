@@ -110,7 +110,7 @@ export default function PromotionPopup() {
 
           <div className={`relative px-4 pb-6 pt-3 sm:px-5 ${slide.image ? "-mt-16" : ""}`}>
             <span className="inline-block rounded-pill bg-red px-3 py-0.5 text-sm font-extrabold text-cream">{slide.tag}</span>
-            <h2 id={titleId} className="mt-1 font-heading text-4xl leading-none sm:text-5xl">{slide.title}</h2>
+            <h2 id={titleId} className="mt-1 font-poster text-4xl leading-none sm:text-5xl">{slide.title}</h2>
             <p className="mb-4 mt-2 text-sm font-bold sm:text-base">{slide.body}</p>
             <Button asChild size="lg" className="w-full rounded-panel px-3 text-xl sm:text-2xl">
               <Link

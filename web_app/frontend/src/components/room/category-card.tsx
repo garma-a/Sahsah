@@ -137,9 +137,9 @@ export default function CategoryCard({ column, order, entry, toneIndex, flipped,
               type="button"
               aria-label={`${column.name}. ارجع للغلاف`}
               onClick={(event) => flip(false, event)}
-              className="flex h-11 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-pill border-2 border-navy bg-yellow px-[4cqw] font-heading text-[clamp(0.85rem,min(10cqw,10cqh),1.4rem)] leading-none text-navy"
+              className="flex h-auto min-h-11 shrink-0 cursor-pointer items-center justify-between gap-1 rounded-pill border-2 border-navy bg-yellow px-[4cqw] py-1 font-heading text-[clamp(0.85rem,min(10cqw,10cqh),1.4rem)] leading-snug text-navy"
             >
-              <span className="truncate">{column.name}</span>
+              <span className="min-w-0 text-balance">{column.name}</span>
               <Icon name="back" className="size-[1em] shrink-0" />
             </button>
             <ul className="tile-grid grid min-h-0 flex-1 grid-cols-2 grid-rows-3 gap-[3cqmin] short:gap-[3px]">

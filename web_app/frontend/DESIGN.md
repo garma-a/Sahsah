@@ -42,12 +42,10 @@ Rules:
 
 | Font | Where | Weight |
 |---|---|---|
-| Rakkas | Website headings, big titles, team names on the board | 400 |
-| Cairo | Everything else: body, buttons, numbers, forms, ticker | 600 body, 800 buttons, numbers and instructions |
-| Baloo Bhaijaan 2 | App headings if app variant V1 is chosen | 800 |
-| Alfa Slab One | App headings if app variant V2 is chosen | 400 |
+| Cairo | All readable web UI, including titles, questions, answers, instructions, buttons, dialogs, banners, team names and question points | 600 body, 800 headings and buttons |
+| Lalezar | Decorative poster titles and large team score digits | 400 |
 
-Details in `06_fonts/FONTS.md`. All four are free Google Fonts.
+Reserve Lalezar for category, promo and cinema-wall poster lettering and the large team scores, as in the app. Score labels and question point values use Cairo.
 
 - Website numbers use Eastern Arabic digits (٠١٢٣٤٥٦٧٨٩): scores, prices, room code, counters.
 - The app uses Western digits (0123456789).
@@ -68,13 +66,13 @@ Smaller version: 4px border, `0 6px 0 #A31212` shadow. One main button per scree
 
 **Category chips** (filters): white pill, 3px navy border; selected chip is yellow.
 
-**Ticker**: red bar across the top of every website page, cream Cairo 800 text scrolling right to left, 4px cyan line under it. Content: promotions, payment methods, social handle.
+**Ticker**: red bar across the top of every website page, Cairo 800 text scrolling right to left, navy on Home and cream on other pages, 4px cyan line under it. Content: promotions, payment methods, social handle.
 
 **Marquee bulbs**: yellow bulbs on a dark red strip, slow glow animation (1.6s) and alternate blinking. Used on the hero curve, around the game board and on the winners page. Keep animations subtle and stop them if the user has "reduce motion" on.
 
 **Poster tile**: the category poster, 2:3 ratio, 3px navy border. States: available, picked (red "اختار" badge, yellow frame), used up (greyed with a "خلصت!" stamp), locked/coming soon (dashed dark red border, cream fill, lock icon, "قريباً").
 
-**Team score card**: rounded card in the team colour, team name in Rakkas, members underneath, score in big Cairo 800, lifeline buttons below. The active team gets a "دوركم!" tag and a glowing frame.
+**Team score card**: rounded card in the team colour, team name in Cairo 800, members underneath, score in large Lalezar digits, lifeline buttons below. The active team gets a "دوركم!" tag and a glowing frame.
 
 **Question card**: white card that fills most of the screen. Category and points on top, question text large, image if any, timer ring, and under it: like/dislike, "ارجع للسؤال", fullscreen, help.
 

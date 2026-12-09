@@ -124,7 +124,7 @@ function TeamCard({ team, won, ranked, roster }: { team: ResultTeam; won: boolea
         <h2 className="max-w-full rounded-pill border-[3px] border-navy px-2.5 py-0.5 font-heading text-xl leading-tight [overflow-wrap:anywhere] short:text-base">{team.name}</h2>
         <p className="tabular flex flex-col items-center gap-1 font-sans font-extrabold short:gap-0.5">
           <span className="sr-only">{formatScore(team.score)} نقطة</span>
-          <span aria-hidden className="text-6xl leading-none short:text-3xl">{formatScore(team.score)}</span>
+          <span aria-hidden className="font-score text-6xl leading-none short:text-3xl">{formatScore(team.score)}</span>
           <span aria-hidden className="text-xs leading-none">نقطة</span>
         </p>
         {ranked && (
@@ -146,12 +146,12 @@ function TeamCard({ team, won, ranked, roster }: { team: ResultTeam; won: boolea
 function CategoryRow({ category, teams, cover }: { category: CategoryResult; teams: ResultTeam[]; cover?: { category: Category; index: number } }) {
   const winner = teams.find((t) => t.number === category.winningTeamNumber);
   return (
-    <li className="flex w-full min-w-0 flex-col items-center gap-1 text-center short:grid short:grid-cols-[2.5rem_minmax(0,1fr)] short:gap-x-1.5 short:gap-y-0.5">
+    <li className="flex w-full min-w-0 flex-col items-center gap-1 text-center short:grid short:grid-cols-[3.25rem_minmax(0,1fr)] short:gap-x-1.5 short:gap-y-0.5">
       <Cover
         src={cover?.category.coverUrl}
         name={category.name}
         tone={cover?.index ?? category.boardPosition}
-        className="max-w-24 shadow-chip short:row-span-2 short:max-w-10 short:[&_p]:text-[0.625rem]"
+        className="max-w-24 shadow-chip short:row-span-2 short:max-w-[3.25rem] short:[&_p]:text-[0.625rem]"
         sizes="(max-height: 560px) 40px, 96px"
         eager
       />

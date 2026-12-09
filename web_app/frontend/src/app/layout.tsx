@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Cairo, Rakkas } from "next/font/google";
+import { Cairo, Lalezar } from "next/font/google";
 import SiteRuntime from "@/components/setup/site-runtime";
 import GameStoreProvider from "@/providers/game-store-provider";
 import "./globals.css";
 
-const heading = Rakkas({ subsets: ["arabic", "latin"], weight: "400", variable: "--font-rakkas", display: "swap" });
+const artwork = Lalezar({ subsets: ["arabic", "latin"], weight: "400", variable: "--font-lalezar", display: "swap" });
 const body = Cairo({ subsets: ["arabic", "latin"], weight: ["400", "600", "700", "800"], variable: "--font-cairo", display: "swap" });
 
 const cfAnalyticsToken = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN?.trim();
@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ar" dir="rtl" className={`${heading.variable} ${body.variable}`}>
+    <html lang="ar" dir="rtl" className={`${artwork.variable} ${body.variable}`}>
       <body>
         <GameStoreProvider>
           <SiteRuntime analyticsToken={cfAnalyticsToken} />

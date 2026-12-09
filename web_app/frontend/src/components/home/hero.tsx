@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Icon from "@/components/brand/icon";
 import Cover from "@/components/brand/cover";
 import Logo from "@/components/brand/logo";
 import Ticker from "@/components/home/ticker";
@@ -45,7 +46,7 @@ type HeroProps = { categories: Category[]; onPlay: () => void; playDisabled: boo
 export default function Hero({ categories, onPlay, playDisabled }: HeroProps) {
   return (
     <header className="relative bg-navy text-cream">
-      <Ticker />
+      <Ticker className="text-navy" />
       <nav aria-label="التنقل الرئيسي" className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-8">
         <Button asChild variant="yellow" size="sm" className="border-cream">
           <Link href="/" aria-current="page">الرئيسية</Link>
@@ -55,8 +56,10 @@ export default function Hero({ categories, onPlay, playDisabled }: HeroProps) {
           <Button asChild variant="yellow" size="sm" className="border-cream px-3 sm:px-5">
             <Link href="/tokens">توكنز</Link>
           </Button>
-          <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
-            <Link href="/settings">الإعدادات</Link>
+          <Button asChild variant="outline" size="icon" className="border-cream">
+            <Link href="/settings" aria-label="الإعدادات">
+              <Icon name="settings" className="size-5" />
+            </Link>
           </Button>
           <Button asChild variant="cyan" size="sm" className="border-cream px-3 sm:px-5">
             <Link href="/contact">تواصل معانا</Link>

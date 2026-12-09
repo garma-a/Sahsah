@@ -12,9 +12,10 @@
   --color-white: #FFFFFF;
   --color-logo-blue: #1B4FA0; /* Logo artwork only. */
 
-  --font-heading: var(--font-rakkas), "Rakkas", system-ui, sans-serif;
-  --font-poster: var(--font-heading);
   --font-sans: var(--font-cairo), "Cairo", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-poster: var(--font-lalezar), "Lalezar", var(--font-sans);
+  --font-score: var(--font-poster);
 
   --radius-card: 28px;
   --radius-panel: 16px;
@@ -145,6 +146,10 @@
 @layer utilities {
   .font-heading {
     font-family: var(--font-heading);
+    font-weight: 800;
+  }
+  .font-poster,
+  .font-score {
     font-weight: 400;
   }
   /* Cream paper with grain. */
