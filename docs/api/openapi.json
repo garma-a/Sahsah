@@ -2929,7 +2929,21 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400"
+            "description": "INVALID_INPUT, or INVALID_PHONE when `phone` is present but not an Egyptian mobile number.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Problem401"

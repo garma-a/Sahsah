@@ -167,11 +167,11 @@ export default function QuestionScreen({
             {stages && answering && <HintStages stageIndex={stages.stageIndex} suggestions={stages.stageSuggestions} />}
             {answer && (
               <div
-                className="w-full max-w-4xl origin-top animate-[reveal_0.65s_ease-out_both] rounded-panel border-4 border-navy bg-green px-6 py-4 shadow-chip short:max-w-none short:px-3 short:py-1.5"
+                className="w-full max-w-4xl origin-top animate-[reveal_0.65s_ease-out_both] rounded-panel border-4 border-navy bg-green px-6 py-4 shadow-chip compact:py-2 short:max-w-none short:px-3 short:py-1.5"
                 role="status"
               >
                 <p className="font-heading text-xl leading-none text-navy/70">الإجابة</p>
-                <p className="mt-2 flex items-center justify-center gap-4 text-balance font-heading text-4xl leading-[1.3] lg:text-6xl short:text-3xl">
+                <p className="mt-2 flex items-center justify-center gap-4 text-balance font-heading text-4xl leading-[1.3] lg:text-6xl compact:lg:text-5xl short:text-3xl">
                   {swatch && <span aria-hidden className="size-14 shrink-0 rounded-full border-4 border-navy lg:size-20" style={{ backgroundColor: swatch }} />}
                   {answer.text}
                 </p>
@@ -186,7 +186,7 @@ export default function QuestionScreen({
               onRetry={media.retry}
               alt={answerImage ? "صورة الإجابة" : question.format === "IMAGE_CLUES" && question.stageIndex > 0 ? "كارت التلميحات" : "صورة السؤال"}
               questionFrame
-              className="w-[min(100%,36rem,60dvh)] shrink-0 self-center short:w-[min(44%,74dvh)]"
+              className="w-[min(100%,36rem,60dvh)] shrink-0 self-center compact:w-[min(100%,36rem,34dvh)] short:w-[min(44%,74dvh)] min-[901px]:lg:w-[min(100%,44rem,58dvh)]"
             />
           )}
           {cardUrl && (
