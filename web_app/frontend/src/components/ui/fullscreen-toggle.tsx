@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { Maximize } from "lucide-react";
+import { Maximize, Minimize } from "lucide-react";
+import Button from "@/components/ui/button";
+import { enterPageFullscreen, exitPageFullscreen, pageFullscreenState } from "@/lib/fullscreen";
+import { cn } from "@/lib/utils";
 
-// Phones only: a touch screen whose short side is under 600px. Tablets and desktops keep the browser chrome.
+// Keep the first-tap shortcut on phones, including in landscape.
 const PHONE_QUERY = "(pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 599px)";
 
 function subscribe(onChange: () => void) {
@@ -16,45 +19,53 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** True when this is a phone that can go fullscreen and is not fullscreen yet. */
-function canEnter() {
-  return document.fullscreenEnabled && window.matchMedia(PHONE_QUERY).matches && !document.fullscreenElement;
+function getState() {
+  return pageFullscreenState(document, window.matchMedia(PHONE_QUERY).matches);
 }
 
-async function enterFullscreen() {
-  if (!canEnter()) return;
-  try {
-    // No orientation lock here: the home page and the passcode dialog are used upright. The game screens lock
-    // landscape themselves (components/ui/rotate-notice.tsx).
-    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-  } catch {
-    // Refused (no user gesture, or the browser said no): the page keeps working with the address bar.
-  }
-}
-
-/**
- * Hides the browser's address bar on phones, where it takes a large share of a landscape screen. Browsers allow
- * fullscreen only from a tap, so the first tap on the page enters it; after the player leaves fullscreen (back
- * gesture), this corner button brings it back. iPhone Safari has no fullscreen for pages, so nothing shows there.
- */
 export default function FullscreenToggle() {
-  const visible = useSyncExternalStore(subscribe, canEnter, () => false);
+  const state = useSyncExternalStore(subscribe, getState, () => "unavailable");
+  if (state === "unavailable") return null;
+  return <FullscreenButton active={state === "fullscreen"} />;
+}
+
+export function SiteFullscreen({ room, preview }: { room: boolean; preview: boolean }) {
+  const state = useSyncExternalStore(subscribe, getState, () => "unavailable");
 
   useEffect(() => {
-    const onFirstTap = () => void enterFullscreen();
+    if (preview) return;
+    const onFirstTap = (event: PointerEvent) => {
+      // The control has its own activation handler, so a tap on it must only toggle once.
+      if (event.target instanceof Element && event.target.closest("[data-fullscreen-toggle]")) return;
+      if (getState() === "phone") void enterPageFullscreen(document);
+    };
     document.addEventListener("pointerup", onFirstTap, { once: true, capture: true });
     return () => document.removeEventListener("pointerup", onFirstTap, { capture: true });
-  }, []);
+  }, [preview]);
 
-  if (!visible) return null;
+  const active = state === "fullscreen";
+  if (!active && (room || preview || state !== "phone")) return null;
   return (
-    <button
-      type="button"
-      onClick={() => void enterFullscreen()}
-      aria-label="ملء الشاشة"
-      className="fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] z-[90] grid size-11 place-items-center rounded-full bg-navy/85 text-cream ring-2 ring-cyan/70 shadow-lg active:translate-y-px"
+    <FullscreenButton active={active} className={cn(
+      "fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] z-[110] bg-navy/85 text-cream ring-2 ring-cyan/70 shadow-lg",
+      // In a room only the portrait rotation notice covers the header control.
+      room && "hidden portrait-touch:inline-flex",
+    )} />
+  );
+}
+
+function FullscreenButton({ active, className }: { active: boolean; className?: string }) {
+  const Icon = active ? Minimize : Maximize;
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      data-fullscreen-toggle
+      onClick={() => void (document.fullscreenElement ? exitPageFullscreen(document) : enterPageFullscreen(document))}
+      aria-label={active ? "اخرج من الشاشة الكاملة" : "شاشة كاملة"}
+      className={cn("shrink-0", className)}
     >
-      <Maximize aria-hidden className="size-5" strokeWidth={2.5} />
-    </button>
+      <Icon aria-hidden className="size-5" strokeWidth={2.5} />
+    </Button>
   );
 }

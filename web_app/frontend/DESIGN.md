@@ -70,11 +70,11 @@ Smaller version: 4px border, `0 6px 0 #A31212` shadow. One main button per scree
 
 **Marquee bulbs**: yellow bulbs on a dark red strip, slow glow animation (1.6s) and alternate blinking. Used on the hero curve, around the game board and on the winners page. Keep animations subtle and stop them if the user has "reduce motion" on.
 
-**Poster tile**: the category poster, 2:3 ratio, 3px navy border. States: available, picked (red "اختار" badge, yellow frame), used up (greyed with a "خلصت!" stamp), locked/coming soon (dashed dark red border, cream fill, lock icon, "قريباً").
+**Poster tile**: the category poster, 2:3 ratio, 3px navy border. States: available, picked (red "اختار" badge, yellow frame), used up (greyed with a "خلصت!" stamp), locked/coming soon (dashed dark red border, cream fill, lock icon, "قريباً"). Category help opens with focus on the heading and the description scrolled to the top.
 
 **Team score card**: rounded card in the team colour, team name in Cairo 800, members underneath, score in large Lalezar digits, lifeline buttons below. The active team gets a "دوركم!" tag and a glowing frame.
 
-**Question card**: white card that fills most of the screen. Category and points on top, question text large, image if any, timer ring, and under it: like/dislike, "ارجع للسؤال", fullscreen, help.
+**Question card**: white card that fills most of the screen. Category and points on top, question text large, image if any, timer ring, and under it: like/dislike, "ارجع للسؤال", help. Fullscreen is in the room header, clear of the card and team scores. Leaving the room exits fullscreen, with a site-wide exit control available if fullscreen is still active.
 
 **Icons**: `05_icons/`, 24px grid, 2.4px stroke, rounded ends, navy by default. Use these instead of an icon library so the line weight matches.
 

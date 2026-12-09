@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Backdrop from "@/components/brand/backdrop";
 import GameScreen from "@/components/room/game-screen";
 import HostLobby from "@/components/room/host-lobby";
@@ -15,6 +15,7 @@ import { type Auth } from "@/lib/api/client";
 import { closeRoom, getControlStatus, previewSession, takeControl } from "@/lib/api/endpoints";
 import { isConflict, messageOf, requireField } from "@/lib/api/errors";
 import type { Category, LobbyView } from "@/lib/api/types";
+import { exitPageFullscreen } from "@/lib/fullscreen";
 import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
 import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { newOperationId, newSecret } from "@/lib/ids";
@@ -30,6 +31,18 @@ import type { GuestSeat } from "@/stores/identity-store";
 type CategoryIndex = ReadonlyMap<string, { category: Category; index: number }>;
 
 export default function RoomView({ roomId }: { roomId: string }) {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // React can replay the effect at mount. Exit only if the room stays unmounted.
+      queueMicrotask(() => {
+        if (!mounted.current) void exitPageFullscreen(document);
+      });
+    };
+  }, []);
+
   const hydrated = useIdentity((s) => s.hydrated);
   const host = usePlayerIdentity();
   const site = useSiteSettingsState();

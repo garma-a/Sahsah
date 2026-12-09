@@ -215,7 +215,7 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
         categoryName={column?.name}
         tone={toneAt(toneIndex)}
         isHost={isHost}
-        mediaSource={{ gameId, auth }}
+        mediaSource={{ gameId, links: channel.media }}
         clockOffsetMs={channel.clockOffsetMs}
         live={channel.status === "live"}
         playback={channel.playback}

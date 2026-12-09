@@ -9,10 +9,10 @@ import { QRCodeSVG } from "qrcode.react";
 import TimerDial from "@/components/game/timer-dial";
 import type { Tone } from "@/components/brand/tones";
 import ErrorBanner from "@/components/ui/error-banner";
-import type { Auth } from "@/lib/api/client";
-import type { AudioRef, ImageRef, MediaRef, Playback, QuestionContent, QuestionView, TeamNumber } from "@/lib/api/types";
+import type { AudioRef, Playback, QuestionContent, QuestionView, TeamNumber } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
-import { mediaKey, useMediaLinks, type MediaLinks } from "@/lib/use-media-links";
+import { questionMedia } from "@/lib/question-media";
+import { mediaKey, type MediaLinks } from "@/lib/use-media-links";
 import { cn } from "@/lib/utils";
 
 type QuestionScreenProps = {
@@ -22,7 +22,7 @@ type QuestionScreenProps = {
   tone: Tone;
   /** This device runs the game: it gets the controls and the audio. */
   isHost: boolean;
-  mediaSource: { gameId: string; auth: Auth } | { links: MediaLinks };
+  mediaSource: { gameId?: string; links: MediaLinks };
   clockOffsetMs: number;
   /** The live connection is up (the host clip pauses when it is not). */
   live: boolean;
@@ -42,10 +42,6 @@ type QuestionScreenProps = {
 function promptOf(question: QuestionContent): string {
   if (question.format === "COMPOSED") return question.prompt ?? question.label;
   return "prompt" in question ? question.prompt : question.instruction;
-}
-
-function imageOf(question: QuestionContent): ImageRef | undefined {
-  return "image" in question ? question.image : undefined;
 }
 
 /** Memory has two quiet moments before the clock runs: the instruction, and the picture while it is shown. */
@@ -83,29 +79,15 @@ export default function QuestionScreen({
   const answering = view.phase === "question";
   const hostView = isHost && view.audience === "host";
   const { question, answer } = view;
-  const promptImage = imageOf(question);
-  const answerImage = answer?.image;
-
-  // The clip this device may play: the question's, or the forward answer clip after the reveal. Viewers get none.
-  const audio: AudioRef | undefined = hostView
-    ? (answer?.forwardAudio ?? answer?.audio ?? ("audio" in question ? question.audio : undefined))
-    : undefined;
+  const { answerImage, shown, audio } = questionMedia(view, isHost);
   const hasSound = audio !== undefined || ("durationMs" in question && question.durationMs !== undefined);
   // A composed answer clip has its own length; every other clip is the question's.
   const soundMs = (answer?.audio && audio === answer.audio ? answer.durationMs : undefined) ?? ("durationMs" in question ? (question.durationMs ?? 0) : 0);
   // Only the host, and only after the reveal, has the forward (original) clip of a reversed question.
   const forwardClip = answer?.forwardAudio !== undefined && audio === answer.forwardAudio;
 
-  // Pictures and the host's clip come over short-lived signed links, asked for only while this view carries them.
-  // After the reveal only the picture on screen is needed (the answer image, else the question image).
-  // Older API projections may still carry the current clue in a separate field.
-  const clue = question.format === "IMAGE_CLUES" ? question.clue : undefined;
-  const shown = answerImage ?? clue ?? promptImage;
   const cardUrl = answering && question.format === "CHARADES" ? question.cardUrl : undefined;
-  const refs: MediaRef[] = [shown, audio].filter((ref): ref is MediaRef => ref !== undefined);
-  const gameId = "gameId" in mediaSource ? mediaSource.gameId : null;
-  const liveMedia = useMediaLinks(gameId, "auth" in mediaSource ? mediaSource.auth : { kind: "none" }, refs);
-  const media = "links" in mediaSource ? mediaSource.links : liveMedia;
+  const { gameId, links: media } = mediaSource;
   const controls = view.controls ?? [];
   const stages = "stageSuggestions" in question && question.stageSuggestions ? { stageIndex: question.stageIndex, stageSuggestions: question.stageSuggestions } : undefined;
   const composedLabel = question.format === "COMPOSED" && question.prompt ? question.label : undefined;
@@ -212,7 +194,7 @@ export default function QuestionScreen({
           {hasSound &&
             (audio ? (
               <HostSound
-                key={`${view.phase}:${mediaKey(audio)}`}
+                key={`${gameId}:${view.phase}:${mediaKey(audio)}`}
                 url={media.urls.get(mediaKey(audio))}
                 failed={media.failed}
                 onRetry={media.retry}

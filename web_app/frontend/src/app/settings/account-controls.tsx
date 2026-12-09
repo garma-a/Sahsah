@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { Fragment, useId, useRef, useState, type FormEvent } from "react";
 import ProfileAvatar, { profileIcons } from "@/components/brand/profile-avatar";
 import SessionDialog from "@/components/setup/session-dialog";
 import Button from "@/components/ui/button";
@@ -11,6 +11,7 @@ import Input from "@/components/ui/input";
 import { updateAccountProfile } from "@/lib/api/endpoints";
 import { messageOf } from "@/lib/api/errors";
 import type { AvatarKey } from "@/lib/api/types";
+import { signOutOfFirebase } from "@/lib/firebase-session";
 import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
 import { signInHref } from "@/lib/safe-link";
 import { useIntentKeys } from "@/lib/use-intent-keys";
@@ -35,7 +36,12 @@ export default function AccountControls() {
     );
   }
   if (!hydrated || !mode || (mode === "phone" && !accountReady)) return <p role="status">ثانية…</p>;
-  if (host) return <ProfileForm key={host.accountId} host={host} />;
+  if (host) return (
+    <Fragment key={host.accountId}>
+      <ProfileForm host={host} />
+      {mode === "phone" && <SignOut />}
+    </Fragment>
+  );
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p className="font-semibold">سجّل دخول عشان تختار اسمك وصورتك.</p>
@@ -48,6 +54,48 @@ export default function AccountControls() {
         </>
       )}
     </div>
+  );
+}
+
+function SignOut() {
+  const identity = useIdentityApi();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const title = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function confirm() {
+    setBusy(true);
+    setError(false);
+    try {
+      await signOutOfFirebase();
+      identity.setState({ account: null });
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="outline" size="sm" aria-haspopup="dialog" onClick={(event) => {
+        event.currentTarget.focus();
+        setError(false);
+        dialog.current?.showModal();
+        cancel.current?.focus();
+      }}>اخرج من الحساب</Button>
+      <dialog ref={dialog} aria-labelledby={title} onCancel={(event) => { if (busy) event.preventDefault(); }}
+        className="card-sa7 m-auto max-h-[90dvh] w-[min(92vw,25rem)] space-y-4 overflow-y-auto p-5 text-navy backdrop:bg-navy/70">
+        <h3 id={title} className="font-heading text-2xl">متأكد إنك عايز تخرج؟</h3>
+        {error && <ErrorBanner>مقدرناش نخرجك من الحساب. جرّب تاني.</ErrorBanner>}
+        <div className="flex flex-wrap gap-3">
+          <Button ref={cancel} variant="outline" size="sm" disabled={busy} onClick={() => dialog.current?.close()}>إلغاء</Button>
+          <Button size="sm" disabled={busy} onClick={confirm}>{busy ? "ثانية…" : "اخرج من الحساب"}</Button>
+        </div>
+      </dialog>
+    </>
   );
 }
 
