@@ -54,7 +54,8 @@ void main() {
     }
 
     // Ask, reveal and award: the confirmation sits clear of the board's
-    // question dots.
+    // question dots, and at the top, clear of the scores and the "+points"
+    // tag at the foot.
     await press(tester, 'اعرض الصورة');
     await press(tester, RegExp('حفظناها'));
     await press(tester, 'إظهار الإجابة');
@@ -69,6 +70,7 @@ void main() {
           .overlaps(note),
       isFalse,
     );
+    expect(note.bottom, lessThan(80));
     await tester.pump(const Duration(seconds: 5));
     await settle(tester);
     semantics.dispose();
