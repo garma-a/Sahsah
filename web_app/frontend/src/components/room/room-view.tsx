@@ -20,11 +20,12 @@ import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings"
 import { newOperationId, newSecret } from "@/lib/ids";
 import { saveRoster } from "@/lib/roster";
 import { useRoomChannel } from "@/lib/realtime/use-room-channel";
-import { selectRoomRole } from "@/lib/room-role";
-import { useCategories } from "@/lib/use-categories";
+import { reconnectableSeat, selectRoomRole } from "@/lib/room-role";
+import { useCategories, type CategoriesState } from "@/lib/use-categories";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 import { useOwnedRoom } from "@/lib/use-owned-room";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
+import type { GuestSeat } from "@/stores/identity-store";
 
 type CategoryIndex = ReadonlyMap<string, { category: Category; index: number }>;
 
@@ -39,16 +40,31 @@ export default function RoomView({ roomId }: { roomId: string }) {
   const hostRoom = useIdentity((s) => s.hostRooms[roomId]);
   const seat = useIdentity((s) => s.guestSeats[roomId]);
   const { lookup, retry } = useOwnedRoom(identityReady ? host : null);
-  const { state: catalog } = useCategories();
+  const { state: catalog, retry: retryCatalog } = useCategories();
+  const [useSavedSeat, setUseSavedSeat] = useState(false);
 
   const categories: CategoryIndex = useMemo(
     () => new Map((catalog.status === "ready" ? catalog.categories : []).map((category, index) => [category.id, { category, index }])),
     [catalog],
   );
 
+  const catalogProp = { status: catalog.status, retry: retryCatalog };
+  // When the account checks fail, a saved seat that still holds its own proof can be reopened on request.
+  const savedSeat = reconnectableSeat(seat, host?.accountId);
+  const guestRoom = (guest: GuestSeat) => {
+    const auth: Auth = guest.accountId && proof
+      ? proof
+      : { kind: "guest", membershipId: guest.membershipId, secret: requireField(guest.secret) };
+    return <LiveRoom key={`${roomId}:${guest.membershipId}`} roomId={roomId} auth={auth} role="guest" membershipId={guest.membershipId} categories={categories} catalog={catalogProp} />;
+  };
+  const reconnect = savedSeat && (
+    <Button variant="outline" onClick={() => setUseSavedSeat(true)}>كمّل بمكانك المحفوظ</Button>
+  );
+  if (useSavedSeat && savedSeat) return guestRoom(savedSeat);
   if (hydrated && site.status === "error") {
     return <RoomShell><StatusCard title="مقدرناش نحمّل إعدادات تسجيل الدخول">
       <Button onClick={loadSiteSettings}>جرّب تاني</Button>
+      {reconnect}
     </StatusCard></RoomShell>;
   }
   if (!identityReady || (host && !lookup)) {
@@ -61,21 +77,16 @@ export default function RoomView({ roomId }: { roomId: string }) {
   if (lookup?.status === "error") {
     return <RoomShell><StatusCard title="مقدرناش نفتح الغرفة" text={lookup.message}>
       <Button onClick={retry}>جرّب تاني</Button>
+      {reconnect}
     </StatusCard></RoomShell>;
   }
   const role = selectRoomRole({ roomId, accountId: host?.accountId, ownedRoomId: lookup?.room?.roomId, hostRoom, seat });
   if (role.kind === "host" && host && proof) {
     const { controlSecret, generation } = role.control;
     const auth: Auth = { ...proof, kind: "host", controlSecret, generation };
-    return <LiveRoom key={`${roomId}:${host.accountId}:${controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} />;
+    return <LiveRoom key={`${roomId}:${host.accountId}:${controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} catalog={catalogProp} />;
   }
-  if (role.kind === "guest") {
-    const { seat } = role;
-    const auth: Auth = seat.accountId && proof
-      ? proof
-      : { kind: "guest", membershipId: seat.membershipId, secret: requireField(seat.secret) };
-    return <LiveRoom key={`${roomId}:${seat.membershipId}`} roomId={roomId} auth={auth} role="guest" membershipId={seat.membershipId} categories={categories} />;
-  }
+  if (role.kind === "guest") return guestRoom(role.seat);
   if (role.kind === "claim" && host) return <Claim key={`${roomId}:${host.accountId}`} roomId={roomId} host={host} />;
   return (
     <RoomShell>
@@ -145,9 +156,10 @@ type LiveRoomProps = {
   role: "host" | "guest";
   membershipId?: string;
   categories: CategoryIndex;
+  catalog: { status: CategoriesState["status"]; retry: () => void };
 };
 
-function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProps) {
+function LiveRoom({ roomId, auth, role, membershipId, categories, catalog }: LiveRoomProps) {
   const router = useRouter();
   const identity = useIdentityApi();
   const isHost = role === "host";
@@ -272,7 +284,7 @@ function LiveRoom({ roomId, auth, role, membershipId, categories }: LiveRoomProp
   if (view.phase === "lobby") {
     return shell(
       isHost ? (
-        <HostLobby roomId={roomId} view={view as LobbyView} roomVersion={source.roomVersion} auth={auth} categories={categories} connected={channel.connected} onRefresh={channel.refresh} />
+        <HostLobby roomId={roomId} view={view as LobbyView} roomVersion={source.roomVersion} auth={auth} categories={categories} catalog={catalog} connected={channel.connected} onRefresh={channel.refresh} />
       ) : membershipId ? (
         <PlayerLobby roomId={roomId} view={view as LobbyView} auth={auth} membershipId={membershipId} connected={channel.connected} onRefresh={channel.refresh} />
       ) : null,

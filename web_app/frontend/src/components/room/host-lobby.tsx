@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Clock } from "lucide-react";
-import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import ProfileAvatar from "@/components/brand/profile-avatar";
@@ -12,7 +11,7 @@ import { teamTone, toneAt } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import { ApiError, type Auth } from "@/lib/api/client";
-import { firstPack, getInvitation, resolveRoomSetup, saveRoomSetup, startGame } from "@/lib/api/endpoints";
+import { firstPack, getInvitation, removeMember, resolveRoomSetup, saveRoomSetup, startGame } from "@/lib/api/endpoints";
 import { isConflict, messageOf } from "@/lib/api/errors";
 import type { Category, Invitation, LobbySelection, LobbyView, Selection } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
@@ -27,20 +26,22 @@ type HostLobbyProps = {
   roomVersion: string;
   auth: Auth;
   categories: ReadonlyMap<string, { category: Category; index: number }>;
+  catalog: { status: "loading" | "error" | "ready"; retry: () => void };
   connected: ReadonlySet<string>;
   onRefresh: () => void;
 };
 
-export default function HostLobby({ roomId, view, roomVersion, auth, categories, connected, onRefresh }: HostLobbyProps) {
+export default function HostLobby({ roomId, view, roomVersion, auth, categories, catalog, connected, onRefresh }: HostLobbyProps) {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [invitationError, setInvitationError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [problem, setProblem] = useState<{ message: string; code?: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState<LobbySelection | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedVersion, setSavedVersion] = useState<string | null>(null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; step: "confirm" | "busy" } | null>(null);
   const picker = useRef<HTMLDialogElement>(null);
   const pickerTitle = useRef<HTMLHeadingElement>(null);
   const intents = useIntentKeys();
@@ -73,6 +74,12 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const canStart = waiting.length === 0 && decisions.length === 0 && view.selections.length === 6 && !needsRefresh;
 
   useEffect(() => {
+    if (removing?.step !== "confirm") return;
+    const timer = setTimeout(() => setRemoving(null), 5000);
+    return () => clearTimeout(timer);
+  }, [removing]);
+
+  useEffect(() => {
     if (editing && picker.current?.open) pickerTitle.current?.focus();
   }, [editing]);
 
@@ -92,6 +99,26 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
     onRefresh();
   }
 
+  async function remove(memberId: string) {
+    if (removing?.id !== memberId) {
+      setRemoving({ id: memberId, step: "confirm" });
+      return;
+    }
+    setRemoving({ id: memberId, step: "busy" });
+    setProblem(null);
+    const signature = `remove:${memberId}:${roomVersion}`;
+    try {
+      await removeMember(roomId, memberId, auth, intents.key(signature), roomVersion);
+      intents.done(signature);
+      onRefresh();
+    } catch (cause) {
+      setProblem(messageOf(cause));
+      if (isConflict(cause)) onRefresh();
+    } finally {
+      setRemoving(null);
+    }
+  }
+
   async function refreshSelections() {
     setSaving(true);
     setProblem(null);
@@ -99,7 +126,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       if (refreshing) onRefresh();
       else await resolve();
     } catch (cause) {
-      setProblem({ message: messageOf(cause) });
+      setProblem(messageOf(cause));
       if (isConflict(cause)) onRefresh();
     } finally {
       setSaving(false);
@@ -125,11 +152,11 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         try {
           await resolve();
         } catch (refreshError) {
-          setProblem({ message: messageOf(refreshError) });
+          setProblem(messageOf(refreshError));
           onRefresh();
         }
       } else {
-        setProblem(cause instanceof ApiError ? cause : { message: messageOf(cause) });
+        setProblem(messageOf(cause));
         if (isConflict(cause)) onRefresh();
       }
     } finally {
@@ -146,7 +173,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         const pack = await firstPack(category.id, auth, { freshOnly: true, roomId })
           ?? await firstPack(category.id, auth, { roomId });
         if (!pack) {
-          setProblem({ message: `مفيش أسئلة جاهزة في ${category.name}.` });
+          setProblem(`مفيش أسئلة جاهزة في ${category.name}.`);
           return;
         }
         replacement = {
@@ -178,11 +205,11 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
           await resolve();
           picker.current?.close();
         } catch (refreshError) {
-          setProblem({ message: messageOf(refreshError) });
+          setProblem(messageOf(refreshError));
           onRefresh();
         }
       } else {
-        setProblem({ message: messageOf(cause) });
+        setProblem(messageOf(cause));
         if (isConflict(cause)) onRefresh();
       }
     } finally {
@@ -197,7 +224,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setProblem({ message: "مقدرناش ننسخ الرابط. انسخه من الكود." });
+      setProblem("مقدرناش ننسخ الرابط. انسخه من الكود.");
     }
   }
 
@@ -257,14 +284,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
             <Button variant="outline" size="sm" disabled={starting || saving} onClick={refreshSelections}>حدّث الفئات</Button>
           )}
           {problem && (
-            <ErrorBanner className="w-full">
-              {problem.message}
-              {problem.code === "INSUFFICIENT_TOKENS" && (
-                <Button asChild variant="link" size="sm" className="ms-2 mt-2">
-                  <Link href="/tokens">صفحة التوكنز</Link>
-                </Button>
-              )}
-            </ErrorBanner>
+            <ErrorBanner className="w-full">{problem}</ErrorBanner>
           )}
         </div>
       </section>
@@ -341,6 +361,10 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                           {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
                           {member.ready ? "جاهز" : "مستنيينه"}
                         </span>
+                        <Button variant="outline" size="sm" disabled={busy || removing?.step === "busy"} onClick={() => remove(member.id)}
+                          aria-label={`شيل ${member.displayName} من الغرفة`} className="shrink-0 short:px-1">
+                          {removing?.id === member.id ? "متأكد؟ شيل" : "شيل"}
+                        </Button>
                       </li>
                     ))}
                   </ul>
@@ -358,9 +382,16 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
           </h2>
           <Button variant="outline" size="sm" onClick={() => picker.current?.close()}>رجوع</Button>
         </div>
-        {editing ? (
+        {catalog.status !== "ready" ? (
+          catalog.status === "loading" ? <p role="status" className="px-2 pb-3 font-bold">بنحمّل الفئات…</p> : (
+            <div className="flex flex-wrap items-center gap-3 px-2 pb-3">
+              <ErrorBanner className="w-full">مقدرناش نحمّل الفئات.</ErrorBanner>
+              <Button variant="outline" size="sm" onClick={catalog.retry}>جرّب تاني</Button>
+            </div>
+          )
+        ) : editing ? (
           <>
-            {problem && <ErrorBanner className="mb-4">{problem.message}</ErrorBanner>}
+            {problem && <ErrorBanner className="mb-4">{problem}</ErrorBanner>}
             {busy && <p role="status" className="mb-4 font-bold">بنراجع الفئات…</p>}
             <div className="grid grid-cols-3 gap-4 px-2 pb-3 sm:grid-cols-5">
               {Array.from(categories.values(), ({ category, index }) => {

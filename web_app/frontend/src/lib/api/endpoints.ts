@@ -201,6 +201,11 @@ export function returnToLobby(roomId: Id, auth: Auth, operationId: string, expec
   return request(`/rooms/${roomId}/lobby`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
 }
 
+/** Host: remove a member from the lobby. A known account is also blocked from rejoining. */
+export function removeMember(roomId: Id, membershipId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {
+  return request(`/rooms/${roomId}/memberships/${membershipId}/removal`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
+}
+
 export function closeRoom(roomId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {
   return request(`/rooms/${roomId}/closure`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
 }

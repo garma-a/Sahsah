@@ -18,3 +18,12 @@ export function selectRoomRole({
   }
   return { kind: "join" } as const;
 }
+
+/**
+ * The explicit fallback when the site or ownership check fails: a saved seat that can still prove itself.
+ * An anonymous seat carries its own secret; an account seat needs the signed-in account it belongs to.
+ */
+export function reconnectableSeat(seat: GuestSeat | undefined, accountId?: string) {
+  if (!seat) return undefined;
+  return seat.accountId ? (seat.accountId === accountId ? seat : undefined) : seat.secret ? seat : undefined;
+}

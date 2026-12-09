@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectRoomRole } from "../src/lib/room-role.ts";
+import { reconnectableSeat, selectRoomRole } from "../src/lib/room-role.ts";
 
 const roomId = "room";
 const owner = { roomId, accountId: "owner", ownedRoomId: roomId };
@@ -28,4 +28,15 @@ test("a signed-out browser restores an anonymous seat or goes to join", () => {
   assert.deepEqual(selectRoomRole({ roomId, seat: anonymousSeat }), { kind: "guest", seat: anonymousSeat });
   assert.deepEqual(selectRoomRole({ roomId }), { kind: "join" });
   assert.deepEqual(selectRoomRole({ roomId, seat: { ...anonymousSeat, accountId: "player", secret: undefined } }), { kind: "join" });
+});
+
+test("a saved seat can be reopened by choice only when it still holds its own proof", () => {
+  const accountSeat = { code: "123456", membershipId: "player", displayName: "Player", accountId: "player" };
+  assert.equal(reconnectableSeat(anonymousSeat), anonymousSeat);
+  assert.equal(reconnectableSeat(anonymousSeat, "owner"), anonymousSeat);
+  assert.equal(reconnectableSeat({ ...anonymousSeat, secret: undefined }), undefined);
+  assert.equal(reconnectableSeat(accountSeat), undefined);
+  assert.equal(reconnectableSeat(accountSeat, "other"), undefined);
+  assert.equal(reconnectableSeat(accountSeat, "player"), accountSeat);
+  assert.equal(reconnectableSeat(undefined, "player"), undefined);
 });
