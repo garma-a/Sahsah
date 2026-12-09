@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { uuid } from "../contract.js";
 import { canonical, equalProof } from "../platform/proof.js";
-import type { SignInConfig } from "./config.js";
+import { WELCOME_PHONE_FINGERPRINT_KEY_VERSION, type SignInConfig } from "./config.js";
 import { codeRequestProblem } from "./phone.js";
 
 export const SIGN_IN_PURPOSE = "sign_in";
@@ -37,6 +37,10 @@ export class SignInProofs {
 
   receipt(version: number, operationId: string, route: string, body: object) {
     return this.mac(version, "sign_in_receipt", canonical([operationId, route, body]));
+  }
+
+  welcomePhoneFingerprint(phone: string) {
+    return this.mac(WELCOME_PHONE_FINGERPRINT_KEY_VERSION, "welcome_grant_phone", phone);
   }
 
   ticket(version: number, challengeId: string, phone: string, expiresAt: number) {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
 import { hashPassword } from "../dist/admin/passwords.js";
@@ -81,6 +81,13 @@ test("players: search, ledger history, credit, flags, bulk grant and deletion re
   assert.equal(detail.account.gamesHosted, 0);
   assert.match(detail.ledger[0].label, /^Complimentary credit by race@example.invalid: Disposable fixture$/);
   assert.equal((await admin.read(`?view=account&id=${randomUUID()}`)).error, "not_found");
+  const welcomeAccount = (await o.query("SELECT id FROM accounts WHERE phone_e164=$1", [internationalPhone])).rows[0].id;
+  await o.query("INSERT INTO welcome_grants(account_id,phone_fingerprint,phone_fingerprint_key_version) VALUES($1,$2,1)", [welcomeAccount, randomBytes(32)]);
+  await o.query(`INSERT INTO token_ledger_entries(id,account_id,entry_kind,amount,idempotency_key,welcome_grant_account_id)
+    VALUES($1,$2,'credit',1,$3,$2)`, [randomUUID(), welcomeAccount, randomUUID()]);
+  const welcomeDetail = await admin.read(`?view=account&id=${welcomeAccount}`);
+  assert.equal(welcomeDetail.account.tokenBalance, 1);
+  assert.equal(welcomeDetail.ledger[0].label, "Welcome token");
 
   // ---- complimentary credit -----------------------------------------------------------------
   const key = randomUUID();

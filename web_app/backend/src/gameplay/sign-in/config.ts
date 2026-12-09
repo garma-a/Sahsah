@@ -3,6 +3,8 @@ import { cert, deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { requireState } from "../platform/problem.js";
 
+export const WELCOME_PHONE_FINGERPRINT_KEY_VERSION = 1;
+
 function valid(condition: unknown, name: string): asserts condition {
   requireState(condition, `INVALID_SIGN_IN_CONFIGURATION:${name}`, 500);
 }
@@ -41,6 +43,7 @@ export function configureSignIn(env: NodeJS.ProcessEnv) {
   }
   const keyVersion = Number(setting(env, "OTP_MAC_KEY_VERSION", /^[1-9][0-9]*$/));
   valid(versions.has(keyVersion), "OTP_MAC_KEY_VERSION");
+  valid(versions.has(WELCOME_PHONE_FINGERPRINT_KEY_VERSION), "OTP_MAC_KEYS");
 
   const encoded = setting(env, "FIREBASE_SERVICE_ACCOUNT_JSON", /^\S+$/);
   const decoded = decode(encoded, "FIREBASE_SERVICE_ACCOUNT_JSON").toString("utf8");

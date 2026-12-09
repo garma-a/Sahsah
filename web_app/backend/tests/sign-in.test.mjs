@@ -68,6 +68,14 @@ test("phone-mode configuration defaults and fail-fast validation", async (t) => 
     delete incomplete[key];
     assert.throws(() => configureSignIn(incomplete), new RegExp(key));
   }
+  const nextKey = `2:${randomBytes(32).toString("base64")}`;
+  const rotated = configureSignIn({ ...env, OTP_MAC_KEYS: `${env.OTP_MAC_KEYS},${nextKey}`, OTP_MAC_KEY_VERSION: "2" });
+  t.after(() => rotated.close());
+  assert.deepEqual(
+    new SignInProofs(rotated).welcomePhoneFingerprint("+201000000001"),
+    new SignInProofs(config).welcomePhoneFingerprint("+201000000001"),
+  );
+  assert.throws(() => configureSignIn({ ...env, OTP_MAC_KEYS: nextKey, OTP_MAC_KEY_VERSION: "2" }), /OTP_MAC_KEYS/);
 });
 
 test("code MAC binds phone, challenge and version and ticket expires or rejects tampering", () => {
@@ -181,6 +189,8 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
   const age = (id, seconds) => owner.query(`UPDATE phone_verification_challenges
     SET created_at=created_at-make_interval(secs=>$2), sent_at=sent_at-make_interval(secs=>$2),
       expires_at=expires_at-make_interval(secs=>$2) WHERE id=$1`, [id, seconds]);
+  const ledger = async (id) => (await owner.query(`SELECT entry_kind, amount, welcome_grant_account_id
+    FROM token_ledger_entries WHERE account_id=$1 ORDER BY created_at, id`, [id])).rows;
 
   await start();
   await t.test("preview discovery and route gating precede request validation and authentication", async () => {
@@ -236,6 +246,7 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     assert.notEqual(replay.body.customToken, first.body.customToken);
     assert.equal(auth.mock.callCount(), 2);
     assertProblem(await verify(issued), 410, "CODE_EXPIRED");
+    assert.deepEqual(await ledger(accountId), []);
   });
 
   await t.test("wrong guesses are idempotent, exhaustion, expiry and superseding are distinct", async () => {
@@ -279,7 +290,7 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     metaCode = undefined;
   });
 
-  await t.test("new-number verification, ticket replay, expiration, tamper, and signup race", async () => {
+  await t.test("new-number sign-up credits one welcome token across a race and receipt replay", async () => {
     const issued = await sendCode(8);
     const key = randomUUID();
     const profile = await verify(issued, undefined, { key });
@@ -301,19 +312,70 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     assert.deepEqual(created.body.account, raced.body.account);
     assert.ok(["New", "Other"].includes(created.body.account.displayName));
     assert.equal(created.body.account.preferredLocale, "franco");
-    const [db] = (await owner.query("SELECT id, firebase_project_id, firebase_uid, phone_verified_at FROM accounts WHERE phone_e164=$1", [issued.phone])).rows;
+    assert.equal(created.body.account.tokenBalance, 1);
+    const [db] = (await owner.query("SELECT id, firebase_project_id, firebase_uid, phone_verified_at, token_balance FROM accounts WHERE phone_e164=$1", [issued.phone])).rows;
     assert.equal(db.id, created.body.account.accountId);
     assert.equal(db.firebase_uid, db.id);
     assert.equal(db.firebase_project_id, project);
     assert.ok(db.phone_verified_at);
+    assert.equal(db.token_balance, 1);
     const replay = await request("/sign-in/accounts", body, { key: signupKey });
     assert.equal(replay.status, 200);
     assert.deepEqual(replay.body.account, created.body.account);
     assert.notEqual(replay.body.customToken, created.body.customToken);
+    assert.deepEqual(await ledger(db.id), [{ entry_kind: "credit", amount: 1, welcome_grant_account_id: db.id }]);
     const receipts = await owner.query("SELECT result FROM sign_in_receipts WHERE operation_id IN ($1,$2)", [key, signupKey]);
     assert.equal(receipts.rows.length, 2);
     const json = JSON.stringify(receipts.rows);
     assert.ok(!json.includes(issued.phone) && !json.includes("Token") && !json.includes("signUpTicket"));
+  });
+
+  await t.test("deleting and recreating an account preserves the phone's welcome grant limit", async () => {
+    const address = "192.0.2.6";
+    const signup = async () => {
+      const issued = await sendCode(9, { address });
+      const profile = await verify(issued, undefined, { address });
+      assert.equal(profile.status, 200, JSON.stringify(profile.body));
+      assert.equal(profile.body.outcome, "profile_required");
+      const result = await request("/sign-in/accounts", {
+        signUpTicket: profile.body.signUpTicket, displayName: "Welcome player",
+      }, { address });
+      assert.equal(result.status, 200, JSON.stringify(result.body));
+      return { account: result.body.account, challengeId: issued.body.challengeId };
+    };
+    const { account, challengeId } = await signup();
+    const id = account.accountId;
+    assert.equal(account.tokenBalance, 1);
+
+    // Complete the database deletion workflow, which keeps the ledger and clears the phone.
+    const deletionId = randomUUID();
+    await owner.query("BEGIN");
+    try {
+      await owner.query("INSERT INTO account_deletion_requests(id,account_id,request_key,requested_at) VALUES($1,$2,$3,now())", [deletionId, id, randomUUID()]);
+      await owner.query("UPDATE accounts SET state='deletion_pending' WHERE id=$1", [id]);
+      await owner.query(`UPDATE account_deletion_requests SET funding_cleared_at=clock_timestamp(),
+        state='confirmed', confirmed_bank=1, confirmed_at=clock_timestamp() WHERE id=$1`, [deletionId]);
+      await owner.query(`INSERT INTO token_ledger_entries
+        (id,account_id,entry_kind,amount,idempotency_key,deletion_request_id,reason_text)
+        VALUES($1,$2,'deletion_forfeiture',-1,$3,$4,'Explicit consent')`, [randomUUID(), id, randomUUID(), deletionId]);
+      await owner.query(`UPDATE accounts SET state='deleted', deleted_at=clock_timestamp(), display_name=NULL,
+        phone_e164=NULL, phone_verified_at=NULL, firebase_uid=NULL, firebase_project_id=NULL WHERE id=$1`, [id]);
+      await owner.query("UPDATE account_deletion_requests SET state='completed', completed_at=clock_timestamp() WHERE id=$1", [deletionId]);
+      await owner.query("COMMIT");
+    } catch (error) {
+      await owner.query("ROLLBACK");
+      throw error;
+    }
+    await age(challengeId, 61);
+
+    const { account: recreated } = await signup();
+    assert.notEqual(recreated.accountId, id);
+    assert.equal(recreated.tokenBalance, 0);
+    assert.deepEqual(await ledger(recreated.accountId), []);
+    assert.deepEqual(await ledger(id), [
+      { entry_kind: "credit", amount: 1, welcome_grant_account_id: id },
+      { entry_kind: "deletion_forfeiture", amount: -1, welcome_grant_account_id: null },
+    ]);
   });
 
   await t.test("mode discovery, /me, and bans through the real identity path", async () => {

@@ -10,7 +10,7 @@ Date: 2026-10-26. Product rules through Q48 and the latest no-customer-cashout c
 - If a started game ends or expires without any question ever opening, automatically restore one token to its original payer.
 - Once any question opens, ordinary host ending/departure or inactivity does not automatically restore the token.
 - Recover an interrupted game first. For a verified unrecoverable platform failure, staff may restore one token once with a recorded reason and reference to the original charge. Client timeout alone is not proof of failure.
-- All paid, gifted, promotional and complimentary tokens share one bank without expiry. Code validity can end without reclaiming previously granted credits. Unclaimed gifts also do not expire.
+- All paid, gifted, promotional, complimentary and welcome tokens share one bank without expiry. Code validity can end without reclaiming previously granted credits. Unclaimed gifts also do not expire.
 - Every purchased quantity is 1–20; preset 1/2/5 values are quantity shortcuts. Base price is 100 EGP/token, with quantity discounts followed by one winning gift/promo discount. The order freezes these amounts.
 - Valid 100% discounts create accepted zero-cost orders without Paymob. Consume applicable promo allowance and grant once in the acceptance transaction; a free unbound gift waits for verified recipient claim.
 - Each code targets an exact fixed 1/2/5 bundle and requires an end date. The same quantity through the custom counter qualifies; another quantity does not.
@@ -37,14 +37,14 @@ These are game-token movements, not cash refunds through Paymob.
 
 The current draft models four entry kinds:
 
-- `credit`: positive funding with its own unique settled paid/free order source matching recipient/quantity/settlement kind, or a unique reasoned Admin audit source.
+- `credit` comes from a settled order matching the recipient, amount and settlement kind, a reasoned staff audit, or a welcome grant for exactly one token to the account created during verified phone sign-up. A unique phone fingerprint in `welcome_grants` preserves the once-per-phone limit across account deletion. [ADR 0028](../adr/0028-welcome-token.md)
 - `game_debit`: exactly -1, tied to one game and its signed-in host.
 - `game_restoration`: exactly +1, tied to an existing same-host/same-game `game_debit` and a restoration reason.
 - `deletion_forfeiture`: one negative entry for the explicitly confirmed remaining bank, linked to the same account/deletion request. A zero bank needs no entry; this is not expiry or cash refund.
 
 Unique `(game_id, entry_kind)` permits one debit and one restoration per game while allowing nongame credits with null game IDs. A typed composite source reference includes account, game, original entry and debit kind, so a restoration cannot reference another account's debit, another game's charge or another restoration. The fixed source-kind discriminator adds a supporting unique key; it serves integrity rather than a new product concept.
 
-An explicit idempotency key is server-namespaced and uniquely stored. A duplicate must match account, source and amount before returning the existing result. Idempotency keys do not authorize credit, and an arbitrary client-supplied amount is not trusted. Positive ledger source FKs bind settled order/recipient/quantity and staff audit directly; proof eligibility, current permission and atomic write paths remain implementation requirements. See [commerce design](commerce-design.md).
+An explicit idempotency key is server-namespaced and uniquely stored. A duplicate must match account, source and amount before returning the existing result. Positive ledger source FKs reference settled orders, staff audits or welcome grants. The write paths enforce proof eligibility and authorization in the same transaction as their effects. [Commerce design](commerce-design.md)
 
 ## Durable first opening
 

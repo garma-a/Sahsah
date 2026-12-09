@@ -28,7 +28,7 @@ The principal consolidations are:
 - `games` includes the two fixed teams, score totals, current-question pointer and controller identity.
 - `game_questions` includes separate snapshot, runtime, resolution and feedback fields in one row per question. `game_question_media` still pins retained assets relationally.
 - `game_actions` combines accepted command receipts and optional score effects. This uses current state plus action history, not full event sourcing.
-- `token_ledger_entries` includes the unique originating order/staff credit authorization; no separate grant table or source-based bank is required.
+- `token_ledger_entries` references originating orders, staff audits and welcome grants. Welcome grants retain the verified phone fingerprint after account deletion. All credits use the same bank. [ADR 0028](../adr/0028-welcome-token.md)
 - `shop_settings` includes the small tier and fixed-bundle configurations; orders preserve accepted values.
 - `token_orders` includes gift fields and its single accepted settlement. Verified payment evidence still has explicit records.
 - `payment_events` combines verified callback intake and authenticated inquiries with typed proof/processing fields. Actual transactions and provider-reference mappings stay separate.

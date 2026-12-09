@@ -32,10 +32,10 @@ Only the actual winning promo is applied/held/consumed. An entered code that los
 | `shop_settings` | Unit/gift price, bounded tier array and fixed 1/2/5 bundle configuration; orders copy accepted values. |
 | `promotions`, `promo_usages` | Code/automatic rules, holds, paid/free consumption and confirmed-unpaid release. |
 | `token_orders` | Frozen purchase, optional gift fields/account binding and one accepted settlement field group. |
-| `token_ledger_entries`, `accounts.token_balance` | Direct uniquely sourced order/staff credit and its available balance projection. |
+| `token_ledger_entries`, `accounts.token_balance` | Source-backed order, staff and welcome credits and their available balance projection. |
 | `staff_accounts`, `staff_sessions`, `staff_audit_events` | Separate email identity, fixed role, persistent login and privileged-action evidence. |
 
-One purchase/recipient per order needs no basket/items. Source uniqueness now means one positive ledger credit per order. Grant is the business authorization, represented on that ledger entry; it is not another SQL table. Gift corrections are structured staff audit actions. [ADR 0007](../adr/0007-consolidate-launch-schema.md) records this simplification.
+One purchase/recipient per order needs no basket/items. Each order can source one positive ledger credit. Order and staff credit authorizations are recorded directly on the ledger entry. Gift corrections are structured staff audit actions. Welcome credits reference `welcome_grants`, which records the verified phone fingerprint independently of any order or staff action. [ADR 0007](../adr/0007-consolidate-launch-schema.md) · [ADR 0028](../adr/0028-welcome-token.md)
 
 ## Recipient and quantity integrity
 
