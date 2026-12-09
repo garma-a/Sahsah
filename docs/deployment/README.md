@@ -67,6 +67,7 @@ Both Railway services run one replica in **EU West, Amsterdam** (`europe-west4-d
     - `GAMEPLAY_PREVIEW_SECRET` signs preview credentials.
     - Real identity (`GAMEPLAY_IDENTITY_*`) replaces this later; the two never coexist.
     - Phone mode is pending the live WhatsApp number. Enabling it requires the `GAMEPLAY_IDENTITY_*` settings, `FIREBASE_SERVICE_ACCOUNT_JSON`, the `WHATSAPP_*` sender settings, `OTP_MAC_KEYS`, `OTP_MAC_KEY_VERSION`, and the frontend's `NEXT_PUBLIC_FIREBASE_*` settings. No database exporter is needed: without `GAMEPLAY_DB_PRESSURE_URL`, admission measures pressure inside the API. See the [phone sign-in configuration](../api/sign-in.md#configuration).
+  - `WELCOME_PHONE_KEY` (phone mode only; `openssl rand -base64 32`, keep a copy in the credential store): turns on the one-time welcome token for new phone accounts (ADR 0028). Unset means no welcome token, and the API logs `WELCOME_GRANTS_DISABLED` at boot. Never rotate or lose it, and keep it out of `OTP_MAC_KEYS`. To roll back welcome grants, unset it and restart; do not roll the schema back (migration 0020 stays applied).
   - `GAMEPLAY_JOIN_BASE_URL=https://sa7sa7.cc/join`
   - `R2_*` holds the read-only key. `GAMEPLAY_PUBLIC_MEDIA_BASE_URL` is the public bucket address.
   - `ADMIN_ENABLED=false`: AdminJS sessions are in memory and need a persistent store before production use.

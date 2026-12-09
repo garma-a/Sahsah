@@ -117,6 +117,7 @@ Backend (`web_app/backend/.env.example`, placeholders only):
 - `FIREBASE_SERVICE_ACCOUNT_JSON` (base64 of the service-account key JSON)
 - `WHATSAPP_GRAPH_VERSION`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_OTP_TEMPLATE_LANGUAGE` (default `ar`), `WHATSAPP_OTP_DAILY_CAP`
 - `OTP_MAC_KEYS` (versioned keys, e.g. `1:<base64>,2:<base64>`) and `OTP_MAC_KEY_VERSION` (the one used for new codes); also signs sign-up tickets.
+- `WELCOME_PHONE_KEY` (optional; base64 of at least 32 random bytes, different from every OTP key): fingerprints phones for the one-time welcome token (ADR 0028). Never rotate it. When unset, sign-up works but grants no welcome token, and boot logs a warning.
 
 Phone mode fails fast if any listed backend variable is missing, except that `WHATSAPP_OTP_TEMPLATE_LANGUAGE` may be omitted (defaults to `ar`) and `WHATSAPP_OTP_DAILY_CAP` may be omitted (defaults to 50). Use `WHATSAPP_GRAPH_VERSION=v27.0` for the pinned Graph API version.
 

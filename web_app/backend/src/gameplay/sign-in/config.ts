@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { cert, deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { log } from "../platform/logging.js";
 import { requireState } from "../platform/problem.js";
 
 export const WELCOME_PHONE_FINGERPRINT_KEY_VERSION = 1;
@@ -43,7 +44,14 @@ export function configureSignIn(env: NodeJS.ProcessEnv) {
   }
   const keyVersion = Number(setting(env, "OTP_MAC_KEY_VERSION", /^[1-9][0-9]*$/));
   valid(versions.has(keyVersion), "OTP_MAC_KEY_VERSION");
-  valid(versions.has(WELCOME_PHONE_FINGERPRINT_KEY_VERSION), "OTP_MAC_KEYS");
+
+  // Welcome fingerprints must outlive the sign-in keyring, so they have their own secret. Without it
+  // sign-in still works and welcome grants stay off.
+  let welcomeKey: Buffer | undefined;
+  if (env.WELCOME_PHONE_KEY) {
+    welcomeKey = decode(env.WELCOME_PHONE_KEY, "WELCOME_PHONE_KEY");
+    valid(welcomeKey.length >= 32 && ![...versions.values()].some((key) => key.equals(welcomeKey!)), "WELCOME_PHONE_KEY");
+  } else log.warn("sign-in.config", { code: "WELCOME_GRANTS_DISABLED" });
 
   const encoded = setting(env, "FIREBASE_SERVICE_ACCOUNT_JSON", /^\S+$/);
   const decoded = decode(encoded, "FIREBASE_SERVICE_ACCOUNT_JSON").toString("utf8");
@@ -55,7 +63,7 @@ export function configureSignIn(env: NodeJS.ProcessEnv) {
   const app = initializeApp({ credential, projectId }, `sahsah-sign-in-${randomUUID()}`);
   return {
     projectId, graphVersion, phoneNumberId, accessToken, templateName, templateLanguage, dailyCap,
-    versions, keyVersion,
+    versions, keyVersion, welcomeKey,
     auth: getAuth(app),
     close: () => deleteApp(app),
   };

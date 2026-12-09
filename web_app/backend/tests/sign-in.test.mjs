@@ -5,6 +5,7 @@ import { exportJWK, SignJWT } from "jose";
 import { createApplication } from "../dist/application.js";
 import { GameplayRuntime } from "../dist/gameplay/platform/runtime.js";
 import { existingIdentity } from "../dist/gameplay/platform/integrations.js";
+import { log } from "../dist/gameplay/platform/logging.js";
 import { configureSignIn } from "../dist/gameplay/sign-in/config.js";
 import { SignInProofs } from "../dist/gameplay/sign-in/proofs.js";
 import { WhatsAppSender } from "../dist/gameplay/sign-in/whatsapp.js";
@@ -32,6 +33,8 @@ const env = {
   WHATSAPP_ACCESS_TOKEN: "mock-token",
   WHATSAPP_OTP_TEMPLATE_NAME: "sign_in",
 };
+// Optional: welcome grants are off without it, so it stays out of the required settings above.
+const welcomeEnv = { ...env, WELCOME_PHONE_KEY: randomBytes(32).toString("base64") };
 
 async function idToken(accountId, claims = {}) {
   return new SignJWT({ account_id: accountId, auth_time: Math.floor(Date.now() / 1000), firebase: { sign_in_provider: "custom" }, ...claims })
@@ -69,13 +72,28 @@ test("phone-mode configuration defaults and fail-fast validation", async (t) => 
     assert.throws(() => configureSignIn(incomplete), new RegExp(key));
   }
   const nextKey = `2:${randomBytes(32).toString("base64")}`;
-  const rotated = configureSignIn({ ...env, OTP_MAC_KEYS: `${env.OTP_MAC_KEYS},${nextKey}`, OTP_MAC_KEY_VERSION: "2" });
+
+  // Welcome fingerprints use their own secret: absent means grants are off with one warning, not a failed boot.
+  const warn = t.mock.method(log, "warn");
+  const without = configureSignIn(env);
+  t.after(() => without.close());
+  assert.equal(without.welcomeKey, undefined);
+  assert.equal(new SignInProofs(without).welcomePhoneFingerprint("+201000000001"), undefined);
+  assert.deepEqual(warn.mock.calls.map((call) => call.arguments[1]), [{ code: "WELCOME_GRANTS_DISABLED" }]);
+  const configured = configureSignIn(welcomeEnv);
+  t.after(() => configured.close());
+  assert.equal(warn.mock.callCount(), 1);
+
+  // Rotating or removing sign-in keys never changes a phone's fingerprint.
+  const rotated = configureSignIn({ ...welcomeEnv, OTP_MAC_KEYS: nextKey, OTP_MAC_KEY_VERSION: "2" }); // key 1 revoked
   t.after(() => rotated.close());
-  assert.deepEqual(
-    new SignInProofs(rotated).welcomePhoneFingerprint("+201000000001"),
-    new SignInProofs(config).welcomePhoneFingerprint("+201000000001"),
-  );
-  assert.throws(() => configureSignIn({ ...env, OTP_MAC_KEYS: nextKey, OTP_MAC_KEY_VERSION: "2" }), /OTP_MAC_KEYS/);
+  const fingerprint = new SignInProofs(configured).welcomePhoneFingerprint("+201000000001");
+  assert.equal(fingerprint.length, 32);
+  assert.deepEqual(new SignInProofs(rotated).welcomePhoneFingerprint("+201000000001"), fingerprint);
+  assert.notDeepEqual(new SignInProofs(configured).welcomePhoneFingerprint("+201000000002"), fingerprint);
+
+  for (const bad of ["not base64!", randomBytes(31).toString("base64"), env.OTP_MAC_KEYS.slice(2)])
+    assert.throws(() => configureSignIn({ ...env, WELCOME_PHONE_KEY: bad }), /WELCOME_PHONE_KEY/);
 });
 
 test("code MAC binds phone, challenge and version and ticket expires or rejects tampering", () => {
@@ -200,7 +218,7 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     assertProblem(await request("/me"), 404, "NOT_FOUND");
   });
   await app.close();
-  Object.assign(process.env, env);
+  Object.assign(process.env, welcomeEnv);
   delete process.env.WHATSAPP_ACCESS_TOKEN;
   await assert.rejects(createApplication({ gameplay: { enabled: true } }), /WHATSAPP_ACCESS_TOKEN/);
   process.env.WHATSAPP_ACCESS_TOKEN = env.WHATSAPP_ACCESS_TOKEN;
@@ -328,6 +346,30 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     assert.equal(receipts.rows.length, 2);
     const json = JSON.stringify(receipts.rows);
     assert.ok(!json.includes(issued.phone) && !json.includes("Token") && !json.includes("signUpTicket"));
+  });
+
+  await t.test("sign-up grants nothing without a verified ticket or without WELCOME_PHONE_KEY", async () => {
+    const count = async () => Number((await owner.query("SELECT count(*) FROM welcome_grants")).rows[0].count);
+    const before = await count();
+    const issued = await sendCode(11, { address: "192.0.2.7" });
+    const forged = new SignInProofs({ versions: new Map([[1, randomBytes(32)]]) }).ticket(1, issued.body.challengeId, issued.phone, Date.now() + 60_000);
+    for (const signUpTicket of [forged, "garbage", ""])
+      assert.ok((await request("/sign-in/accounts", { signUpTicket, displayName: "Nope" }, { address: "192.0.2.7" })).status >= 400);
+    assert.equal((await owner.query("SELECT 1 FROM accounts WHERE phone_e164=$1", [issued.phone])).rowCount, 0);
+    assert.equal(await count(), before);
+
+    // Sign-in stays available when the key is missing, and the new account is created without a grant.
+    const profile = await verify(issued, undefined, { address: "192.0.2.7" });
+    assert.equal(profile.body.outcome, "profile_required");
+    const key = runtime.signIn.welcomeKey;
+    runtime.signIn.welcomeKey = undefined;
+    try {
+      const result = await request("/sign-in/accounts", { signUpTicket: profile.body.signUpTicket, displayName: "No key" }, { address: "192.0.2.7" });
+      assert.equal(result.status, 200, JSON.stringify(result.body));
+      assert.equal(result.body.account.tokenBalance, 0);
+      assert.deepEqual(await ledger(result.body.account.accountId), []);
+      assert.equal(await count(), before);
+    } finally { runtime.signIn.welcomeKey = key; }
   });
 
   await t.test("deleting and recreating an account preserves the phone's welcome grant limit", async () => {

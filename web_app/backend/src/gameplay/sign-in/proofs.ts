@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { uuid } from "../contract.js";
 import { canonical, equalProof } from "../platform/proof.js";
-import { WELCOME_PHONE_FINGERPRINT_KEY_VERSION, type SignInConfig } from "./config.js";
+import type { SignInConfig } from "./config.js";
 import { codeRequestProblem } from "./phone.js";
 
 export const SIGN_IN_PURPOSE = "sign_in";
@@ -21,7 +21,7 @@ const ticketPayload = z.tuple([uuid, z.string(), z.number().int()]);
 type TicketPayload = z.infer<typeof ticketPayload>;
 
 export class SignInProofs {
-  constructor(private config: Pick<SignInConfig, "versions">) {}
+  constructor(private config: Pick<SignInConfig, "versions"> & { welcomeKey?: Buffer }) {}
 
   private mac(version: number, purpose: string, input: string) {
     const secret = this.config.versions.get(version);
@@ -39,8 +39,13 @@ export class SignInProofs {
     return this.mac(version, "sign_in_receipt", canonical([operationId, route, body]));
   }
 
+  /** Undefined when WELCOME_PHONE_KEY is not configured: welcome grants are off. */
   welcomePhoneFingerprint(phone: string) {
-    return this.mac(WELCOME_PHONE_FINGERPRINT_KEY_VERSION, "welcome_grant_phone", phone);
+    const secret = this.config.welcomeKey;
+    return secret && createHmac("sha256", secret)
+      .update("sahsah:v1:welcome_grant_phone\0")
+      .update(phone)
+      .digest();
   }
 
   ticket(version: number, challengeId: string, phone: string, expiresAt: number) {

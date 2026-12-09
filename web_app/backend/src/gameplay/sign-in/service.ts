@@ -207,13 +207,13 @@ export class SignInService {
         preferredLocale: body.preferredLocale ?? "ar", firebaseProjectId: config.projectId, firebaseUid: id,
       }).onConflictDoNothing({ target: accounts.phoneE164 }).returning({ id: accounts.id });
       if (created) {
+        // No WELCOME_PHONE_KEY means no fingerprint: the account is created without a welcome grant.
         const phoneFingerprint = proofs.welcomePhoneFingerprint(ticket.phone);
-        requireState(phoneFingerprint, "SERVICE_UNAVAILABLE", 503);
-        const [grant] = await db.insert(welcomeGrants).values({
+        const [grant] = phoneFingerprint ? await db.insert(welcomeGrants).values({
           accountId: created.id,
           phoneFingerprint,
           phoneFingerprintKeyVersion: WELCOME_PHONE_FINGERPRINT_KEY_VERSION,
-        }).onConflictDoNothing({ target: welcomeGrants.phoneFingerprint }).returning({ accountId: welcomeGrants.accountId });
+        }).onConflictDoNothing({ target: welcomeGrants.phoneFingerprint }).returning({ accountId: welcomeGrants.accountId }) : [];
         if (grant) {
           await db.insert(tokenLedgerEntries).values({
             id: randomUUID(), accountId: created.id, entryKind: "credit", amount: 1,
