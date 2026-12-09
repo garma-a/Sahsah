@@ -188,6 +188,20 @@ void main() {
       find.byKey(const ValueKey('contact-message')),
       'اللعبة وقفت مني',
     );
+    // The phone is required too, and checked before anything is sent.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    await tapText(tester, 'ابعت');
+    await settle(tester);
+    expect(
+      find.text('رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠').hitTestable(),
+      findsOneWidget,
+    );
+    expect(sent, isEmpty);
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-phone')),
+      '٠١٠ ١٢٣٤ ٥٦٧٨',
+    );
     // A focused field keeps itself on screen; let go of it first.
     FocusManager.instance.primaryFocus?.unfocus();
     await settle(tester);
@@ -210,6 +224,7 @@ void main() {
     expect(sent[1].$2, {
       'kind': 'support',
       'email': 'mona@example.com',
+      'phone': '+201012345678',
       'reason': 'technical',
       'message': 'اللعبة وقفت مني',
     });
