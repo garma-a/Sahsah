@@ -90,8 +90,9 @@ export async function putOnce(media: AdminMedia, scope: Scope, key: string, body
 }
 
 export function logStorageWriteFailure(error: unknown, scope: Scope, operation: string) {
-  const failure = error as { name?: unknown; Code?: unknown; $metadata?: { httpStatusCode?: unknown } } | null | undefined;
-  const name = failure?.name, code = failure?.Code, status = failure?.$metadata?.httpStatusCode;
+  const failure = error as { name?: unknown; Code?: unknown; code?: unknown; $metadata?: { httpStatusCode?: unknown } } | null | undefined;
+  // `Code` is the S3 response code; `code` is Node's (ENOTFOUND, ECONNRESET) or the local disk's (ENOSPC).
+  const name = failure?.name, code = failure?.Code ?? failure?.code, status = failure?.$metadata?.httpStatusCode;
   // S3 names and codes are identifiers. Never forward the error object or its message.
   const identifier = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
   log.error("admin.storage.write", {

@@ -51,7 +51,7 @@ function client(base, cookie) {
   const read = async (query) => ({ status: 0, ...(await (await fetch(url + query, { headers: { Cookie: cookie } })).json()) });
   const send = async (init) => {
     const response = await fetch(url, { method: "POST", headers: { Cookie: cookie }, ...init });
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, headers: response.headers, body: await response.json() };
   };
   const post = (body, requestKey = randomUUID()) => send({ headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify({ requestKey, ...body }) });
   const check = (file, categoryId) => {
@@ -108,6 +108,8 @@ test("question upload and import commit log safe R2 write failures", { timeout: 
   const writes = t.mock.method(S3Client.prototype, "send", async (command) => {
     assert.ok(command instanceof PutObjectCommand);
     const signedUrl = `https://media.example.test/${command.input.Key}?signature=test-signature`;
+    // The second write fails before R2 answers: Node reports a lowercase `code` and no HTTP status.
+    if (writes.mock.callCount() > 0) throw Object.assign(new Error(`connect ${signedUrl}`), { code: "ECONNRESET", signedUrl });
     throw Object.assign(new Error(`Denied ${signedUrl} using ${accessKeyId} and ${secretAccessKey}`), {
       name: "AccessDenied",
       Code: "AccessDenied",
@@ -142,11 +144,15 @@ test("question upload and import commit log safe R2 write failures", { timeout: 
   assert.equal(commit.body.error, "storage_unavailable");
 
   assert.equal(writes.mock.callCount(), 2);
-  const summary = { level: 50, scope: "admin.storage.write", bucketRole: "gameplay", name: "AccessDenied", code: "AccessDenied", status: 403, msg: "" };
+  const summary = { level: 50, scope: "admin.storage.write", bucketRole: "gameplay", msg: "" };
   assert.deepEqual(logs.map(({ time, requestId, ...fields }) => fields), [
-    { ...summary, operation: "content.media.upload" },
-    { ...summary, operation: "content.import.run" },
+    { ...summary, operation: "content.media.upload", name: "AccessDenied", code: "AccessDenied", status: 403 },
+    { ...summary, operation: "content.import.run", name: "Error", code: "ECONNRESET" },
   ]);
+  // Each failure log carries the ID its own response returned, so staff reports can be matched to logs.
+  const ids = [upload.headers.get("x-request-id"), commit.headers.get("x-request-id")];
+  assert.ok(ids.every(Boolean) && ids[0] !== ids[1]);
+  assert.deepEqual(logs.map((entry) => entry.requestId), ids);
   for (const value of [accessKeyId, secretAccessKey, "test-signature", ...writes.mock.calls.map(({ arguments: [command] }) => command.input.Key)]) {
     assert.ok(!JSON.stringify(logs).includes(value), "storage details stay out of logs");
   }
