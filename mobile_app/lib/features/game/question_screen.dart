@@ -172,8 +172,9 @@ class _QuestionScreenState extends State<QuestionScreen> {
     final ink = team == null
         ? AppColors.ivory
         : AppColors.inkOn(teamColors[team]);
-    // Over the foot of the pack's side panel, clear of the tiles; centred
-    // at the bottom if the pack has no side panel (portrait).
+    // Over the foot of the pack's side panel, clear of the tiles; with no
+    // side panel (the board) centred at the top, over the turn banner, so it
+    // never covers the scores or the "+points" tag at the foot.
     // Measured against the app's own overlay, the space the snack bar is
     // laid out in (on a tablet the app is scaled, so screen pixels differ).
     final root = Overlay.of(context).context.findRenderObject();
@@ -188,9 +189,13 @@ class _QuestionScreenState extends State<QuestionScreen> {
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          width: over == null ? 460 : null,
           margin: over == null
-              ? null
+              ? EdgeInsets.fromLTRB(
+                  math.max(0, (screen.width - 460) / 2),
+                  0,
+                  math.max(0, (screen.width - 460) / 2),
+                  math.max(0, screen.height - 64),
+                )
               : EdgeInsets.fromLTRB(
                   math.max(0, over.left + 8),
                   0,
