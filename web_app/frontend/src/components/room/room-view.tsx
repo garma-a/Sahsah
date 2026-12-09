@@ -186,7 +186,8 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
   const hostRoomEnded = isHost && hostRoomGone(status, error?.code, { fromFrame: channel.fromFrame, bound });
   // A legacy proof (no account) answered NOT_FOUND may belong to another account: say so, keep the proof.
   const notYourRoom = isHost && !bound && status === "failed" && error?.code === "NOT_FOUND";
-  const gone = status === "closed" || (status === "revoked" && !isHost) || hostRoomEnded || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
+  const [closedHere, setClosedHere] = useState(false);
+  const gone = closedHere || status === "closed" || (status === "revoked" && !isHost) || hostRoomEnded || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
   useEffect(() => {
     if (fenced) identity.getState().forgetRoom(roomId); // the view falls through to the takeover at once
   }, [fenced, roomId, identity]);
@@ -222,7 +223,7 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
     try {
       await closeRoom(roomId, auth, intents.key(signature), snapshot.source.roomVersion);
       intents.done(signature);
-      identity.getState().forgetRoom(roomId);
+      setClosedHere(true); // the proofs are dropped when this view unmounts, so no takeover card flashes
       router.replace("/");
     } catch (cause) {
       setCloseError(messageOf(cause));
@@ -261,7 +262,7 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
     );
   if (status === "closed" || hostRoomEnded)
     return shell(
-      <StatusCard title="الغرفة اتقفلت" text="المضيف أنهى الغرفة.">
+      <StatusCard title="الغرفة اتقفلت" text="الغرفة دي مبقتش شغالة.">
         <Button asChild>
           <Link href="/">الرئيسية</Link>
         </Button>
