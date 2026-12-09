@@ -210,6 +210,7 @@ const SlotEditor = ({ data, slot, published, isPublic, onDone, setNotice }) => {
       {composed && <Notice notice={{ kind: "ok", text: `${composed.nameEn}: ${composed.stageKinds.length + 1} stage${composed.stageKinds.length ? "s" : ""}. Upload every file below as a finished file; the game shows them in order. Staff-defined formats play on the website; the mobile app cannot draw them yet.` }} />}
       <Text fontWeight="bold" mb="sm">Files</Text>
       <Text fontSize="sm" color="grey60" mb="md">Upload finished files prepared elsewhere: Sahsah does not edit pictures or audio. Pictures: PNG, JPEG or WebP up to 10 MB. Audio: MP3 up to 25 MB and 10 minutes.</Text>
+      {specs.some((spec) => spec.kind === "image") && <Text fontSize="sm" color="grey60" mb="md"><bdi dir="rtl">المقاس المقترح: ٤:٣ — ١٦٠٠×١٢٠٠ بكسل</bdi> · Recommended 4:3, 1600×1200 px</Text>}
       {!data.mediaEnabled && <Notice notice={{ kind: "danger", text: "File storage is not configured, so files cannot be uploaded." }} />}
       {specs.map((spec) => {
         const m = form.media[`${spec.role}:${spec.variant}`];

@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { and, eq, isNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { Request } from "express";
 import { randomUUID } from "node:crypto";
+import { isValidPhoneNumber } from "libphonenumber-js/mobile";
 import { DatabaseService } from "../../database/database.module.js";
 import * as s from "../../database/schema/index.js";
 import { id, type Contract } from "../contract.js";
@@ -135,6 +136,7 @@ export class SiteService {
       log.info("site.contact", { outcome: "honeypot" });
       return { receipt: { id: operationId, receivedAt: new Date().toISOString() }, replayed: false };
     }
+    requireState(isValidPhoneNumber(body.phone), "INVALID_PHONE", 400);
     let accountId: string | undefined;
     if (req.headers.authorization) {
       try {
@@ -157,6 +159,7 @@ export class SiteService {
       businessKind: body.kind === "business" ? body.businessKind : null,
       name: ("name" in body ? body.name : undefined) ?? null,
       email: ("email" in body ? body.email : undefined) ?? null,
+      phone: body.phone,
       handle: body.kind === "business" ? (body.handle ?? null) : null,
       message: ("message" in body ? body.message : undefined) ?? null,
       rating: body.kind === "experience" ? (body.rating ?? null) : null,

@@ -98,11 +98,11 @@ export default function QuestionScreen({
 
   // Pictures and the host's clip come over short-lived signed links, asked for only while this view carries them.
   // After the reveal only the picture on screen is needed (the answer image, else the question image).
-  const shown = answerImage ?? promptImage;
-  // A clue question keeps its picture and adds the latest clue card (each card repeats the earlier clues).
-  const clue = answering && question.format === "IMAGE_CLUES" ? question.clue : undefined;
+  // Older API projections may still carry the current clue in a separate field.
+  const clue = question.format === "IMAGE_CLUES" ? question.clue : undefined;
+  const shown = answerImage ?? clue ?? promptImage;
   const cardUrl = answering && question.format === "CHARADES" ? question.cardUrl : undefined;
-  const refs: MediaRef[] = [shown, clue, audio].filter((ref): ref is MediaRef => ref !== undefined);
+  const refs: MediaRef[] = [shown, audio].filter((ref): ref is MediaRef => ref !== undefined);
   const gameId = "gameId" in mediaSource ? mediaSource.gameId : null;
   const liveMedia = useMediaLinks(gameId, "auth" in mediaSource ? mediaSource.auth : { kind: "none" }, refs);
   const media = "links" in mediaSource ? mediaSource.links : liveMedia;
@@ -115,56 +115,53 @@ export default function QuestionScreen({
   const short = prompt.length <= 40 && !shown && !hasSound && !cardUrl;
 
   return (
-    <section aria-labelledby="question-title" className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row short:flex-row short:gap-2">
-      <div className="card-sa7 flex min-w-0 flex-1 flex-col p-5 ring-2 ring-cyan short:rounded-panel short:p-2.5 short:shadow-chip">
-        <header className="flex flex-wrap items-start justify-between gap-3 short:gap-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-3 short:gap-1.5">
-            {categoryName && (
-              <p className={cn("max-w-full truncate rounded-pill border-[3px] bg-yellow px-4 py-1 font-heading text-2xl leading-tight text-navy short:px-2 short:text-lg", tone.border.replace("border-logo-blue", "border-navy"))}>{categoryName}</p>
-            )}
-            <p className="tabular flex items-center gap-2 rounded-pill border-[3px] border-navy bg-cream px-4 py-1 text-2xl leading-tight font-extrabold shadow-chip short:px-2 short:text-lg">
-              <span className="sr-only">قيمة السؤال</span>
-              {formatNumber(view.suggestedPoints)}
-              <span className="text-base font-bold">نقطة</span>
-              {view.suggestedPoints < view.basePoints && (
-                <span className="text-base font-bold text-navy/70">
-                  <span className="sr-only">من</span> {formatNumber(view.basePoints)}
-                </span>
+    <section aria-labelledby="question-title" className="flex min-h-0 flex-1 flex-col gap-3 rounded-card border-[3px] border-cyan bg-navy p-2 shadow-chip sm:flex-row sm:border-4 sm:p-3 short:flex-row short:gap-2 short:p-1.5">
+      <div className="flex min-w-0 flex-1 flex-col rounded-panel bg-cream p-3 text-navy sm:rounded-card sm:p-5 short:rounded-panel short:p-2.5">
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-3 short:gap-2", shown && "short:flex-row short:items-center short:gap-3")}>
+          <div className="flex min-w-0 flex-col gap-3 short:flex-1 short:gap-2">
+            <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:gap-x-4 short:gap-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-3 short:gap-1.5">
+                {categoryName && (
+                  <p className={cn("max-w-full truncate rounded-pill border-[3px] bg-yellow px-4 py-1 font-heading text-2xl leading-tight text-navy short:px-2 short:text-lg", tone.border.replace("border-logo-blue", "border-navy"))}>{categoryName}</p>
+                )}
+                <p className="tabular flex items-center gap-2 rounded-pill border-[3px] border-navy bg-cream px-4 py-1 text-2xl leading-tight font-extrabold shadow-chip short:px-2 short:text-lg">
+                  <span className="sr-only">قيمة السؤال</span>
+                  {formatNumber(view.suggestedPoints)}
+                  <span className="text-base font-bold">نقطة</span>
+                  {view.suggestedPoints < view.basePoints && (
+                    <span className="text-base font-bold text-navy/70">
+                      <span className="sr-only">من</span> {formatNumber(view.basePoints)}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <h1
+                id="question-title"
+                tabIndex={-1}
+                className={cn(
+                  "col-start-1 row-start-2 text-balance break-words font-sans font-extrabold text-navy focus:outline-none",
+                  answering
+                    ? short
+                      ? "text-5xl leading-[1.35] lg:text-7xl short:text-4xl"
+                      : "text-xl leading-snug sm:text-3xl lg:text-4xl short:text-[clamp(1.5rem,3.35vw,2.25rem)]"
+                    : "col-span-2 text-2xl leading-snug lg:text-3xl short:text-xl",
+                  // Beside a picture on a phone, smaller type keeps the question to two wide lines.
+                  shown && "short:text-xl short:leading-snug",
+                )}
+              >
+                {prompt}
+              </h1>
+              {answering && (
+                <div className="col-start-2 row-span-2 row-start-1">
+                  <TimerDial
+                    timer={view.timer}
+                    clockOffsetMs={clockOffsetMs}
+                    note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined}
+                    soundQuestionKey={hostView && gameId ? `${gameId}:${view.boardPosition}:${view.questionPosition}` : undefined}
+                  />
+                </div>
               )}
-            </p>
-          </div>
-          {answering && (
-            <div className="ms-auto">
-              <TimerDial
-                timer={view.timer}
-                clockOffsetMs={clockOffsetMs}
-                note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined}
-                soundQuestionKey={hostView && gameId ? `${gameId}:${view.boardPosition}:${view.questionPosition}` : undefined}
-              />
-            </div>
-          )}
-        </header>
-
-        {/* The question reads across the top in one or two wide lines; a QR card or sound sits under it. A picture sits
-            under it too, except on a phone held sideways, where it stands beside a wide text column so it stays big. */}
-        <div className={cn("flex min-h-0 flex-1 flex-col items-center justify-center gap-5 py-4 short:gap-2 short:py-1", shown && "short:flex-row short:gap-4")}>
-          <div className={cn("flex w-full min-w-0 max-w-5xl flex-col items-center gap-4 text-center short:max-w-none short:gap-2", shown && "short:flex-1")}>
-            <h1
-              id="question-title"
-              tabIndex={-1}
-              className={cn(
-                "text-balance break-words font-sans font-extrabold text-navy focus:outline-none",
-                answering
-                  ? short
-                    ? "text-5xl leading-[1.35] lg:text-7xl short:text-4xl"
-                    : "text-3xl leading-[1.35] lg:text-5xl short:text-[clamp(1.5rem,3.35vw,2.25rem)]"
-                  : "text-2xl leading-snug lg:text-3xl short:text-xl",
-                // Beside a picture on a phone, smaller type keeps the question to two wide lines.
-                shown && "short:text-xl short:leading-snug",
-              )}
-            >
-              {prompt}
-            </h1>
+            </header>
             {composedLabel && <p className="rounded-full border-[3px] border-navy bg-white px-5 py-1 font-heading text-xl">{composedLabel}</p>}
             {hint && answering && <p className="rounded-pill border-[3px] border-navy bg-cyan px-5 py-1 font-heading text-2xl short:text-base">تلميح: {hint}</p>}
             {stages && answering && <HintStages stageIndex={stages.stageIndex} suggestions={stages.stageSuggestions} />}
@@ -182,32 +179,18 @@ export default function QuestionScreen({
             )}
           </div>
           {shown && (
-            <div
-              className={cn(
-                "min-h-0 shrink short:max-w-[45%]",
-                clue ? "grid w-full max-w-3xl grid-cols-[2fr_3fr] items-center gap-4" : "flex max-w-full flex-col items-center",
-              )}
-            >
-              <MediaImage
-                url={media.urls.get(mediaKey(shown))}
-                failed={media.failed}
-                onRetry={media.retry}
-                alt={answerImage ? "صورة الإجابة" : "صورة السؤال"}
-                className={cn(clue ? "w-full" : "w-fit max-w-full")}
-              />
-              {clue && (
-                <MediaImage
-                  url={media.urls.get(mediaKey(clue))}
-                  failed={media.failed}
-                  onRetry={media.retry}
-                  alt="كارت التلميحات"
-                  className="w-full"
-                />
-              )}
-            </div>
+            <MediaImage
+              key={question.format === "IMAGE_CLUES" ? mediaKey(shown) : undefined}
+              url={media.urls.get(mediaKey(shown))}
+              failed={media.failed}
+              onRetry={media.retry}
+              alt={answerImage ? "صورة الإجابة" : question.format === "IMAGE_CLUES" && question.stageIndex > 0 ? "كارت التلميحات" : "صورة السؤال"}
+              questionFrame
+              className="w-[min(100%,36rem,60dvh)] shrink-0 self-center short:w-[min(44%,74dvh)]"
+            />
           )}
           {cardUrl && (
-            <div className="flex max-w-xl shrink-0 items-center gap-5 rounded-card border-[3px] border-navy bg-cream p-4 shadow-chip short:max-w-full short:gap-3 short:rounded-2xl short:p-2">
+            <div className="flex max-w-xl shrink-0 items-center gap-5 self-center rounded-card border-[3px] border-navy bg-cream p-4 shadow-chip short:max-w-full short:gap-3 short:rounded-2xl short:p-2">
               <div className="w-40 shrink-0 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full lg:w-44 short:w-[clamp(4.5rem,18dvh,6rem)]">
                 <QRCodeSVG value={cardUrl} size={176} level="M" marginSize={1} fgColor="#02011E" bgColor="#FFFFFF" role="img" title="كود كارت التمثيل" />
               </div>

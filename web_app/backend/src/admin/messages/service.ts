@@ -93,6 +93,7 @@ export class MessagesService {
         name: contactSubmissions.name,
         email: contactSubmissions.email,
         handle: contactSubmissions.handle,
+        phone: contactSubmissions.phone,
         message: contactSubmissions.message,
         rating: contactSubmissions.rating,
         state: contactSubmissions.state,

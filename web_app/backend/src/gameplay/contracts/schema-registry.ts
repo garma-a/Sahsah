@@ -201,6 +201,7 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     ContentPreviewAnswer: factory<WireTypes["ContentPreviewAnswer"]>("ContentPreviewAnswer"),
     ContentPreviewSlot: factory<WireTypes["ContentPreviewSlot"]>("ContentPreviewSlot"),
     ContentPreview: factory<WireTypes["ContentPreview"]>("ContentPreview"),
+    MobilePhone: factory<WireTypes["MobilePhone"]>("MobilePhone"),
     SignInCodeRequest: factory<WireTypes["SignInCodeRequest"]>("SignInCodeRequest"),
     SignInCodeSent: factory<WireTypes["SignInCodeSent"]>("SignInCodeSent"),
     SignInVerificationRequest: factory<WireTypes["SignInVerificationRequest"]>("SignInVerificationRequest"),

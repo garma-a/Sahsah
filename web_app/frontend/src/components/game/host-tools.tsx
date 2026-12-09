@@ -17,7 +17,7 @@ type HostToolsProps = {
   teams: Team[];
   busy: boolean;
   /** Resolves to an error message, or null once the score is corrected. */
-  onAdjust: (team: TeamNumber, targetTotal: string) => Promise<string | null>;
+  onAdjust?: (team: TeamNumber, targetTotal: string) => Promise<string | null>;
   onEnd: () => void;
 };
 
@@ -37,10 +37,10 @@ export default function HostTools({ teams, busy, onAdjust, onEnd }: HostToolsPro
   return (
     <div className="flex shrink-0 flex-col items-center gap-2 short:gap-1">
       <div className="flex max-w-full flex-wrap justify-center gap-2 short:w-full short:flex-nowrap short:gap-1.5">
-        <Button variant="dark" size="sm" disabled={busy} onClick={() => setAdjusting(true)} className="border-cream short:h-12 short:min-w-0 short:px-2 short:text-xs short:whitespace-normal">
+        {onAdjust && <Button variant="dark" size="sm" disabled={busy} onClick={() => setAdjusting(true)} className="border-cream short:h-12 short:min-w-0 short:px-2 short:text-xs short:whitespace-normal">
           <PencilLine aria-hidden className="size-4" />
           صحّح النتيجة
-        </Button>
+        </Button>}
         <Button
           variant={armed ? "default" : "dark"}
           size="sm"
@@ -61,12 +61,14 @@ export default function HostTools({ teams, busy, onAdjust, onEnd }: HostToolsPro
           اللعبة هتخلص والنقط هتتثبت. اضغط تاني للتأكيد.
         </p>
       )}
-      <AdjustDialog open={adjusting} teams={teams} onAdjust={onAdjust} onClose={() => setAdjusting(false)} />
+      {onAdjust && <AdjustDialog open={adjusting} teams={teams} onAdjust={onAdjust} onClose={() => setAdjusting(false)} />}
     </div>
   );
 }
 
-function AdjustDialog({ open, teams, onAdjust, onClose }: { open: boolean; teams: Team[]; onAdjust: HostToolsProps["onAdjust"]; onClose: () => void }) {
+type AdjustScore = NonNullable<HostToolsProps["onAdjust"]>;
+
+function AdjustDialog({ open, teams, onAdjust, onClose }: { open: boolean; teams: Team[]; onAdjust: AdjustScore; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -86,7 +88,7 @@ function AdjustDialog({ open, teams, onAdjust, onClose }: { open: boolean; teams
   );
 }
 
-function AdjustForm({ teams, onAdjust, onClose }: { teams: Team[]; onAdjust: HostToolsProps["onAdjust"]; onClose: () => void }) {
+function AdjustForm({ teams, onAdjust, onClose }: { teams: Team[]; onAdjust: AdjustScore; onClose: () => void }) {
   const [team, setTeam] = useState<TeamNumber>(1);
   const [text, setText] = useState("");
   const [step, setStep] = useState<"edit" | "confirm">("edit");

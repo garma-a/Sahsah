@@ -119,6 +119,7 @@ test("messages: inbox, replies by email, mailto fallback, close and reopen", { t
   // ---- detail -------------------------------------------------------------------------------
   const detail = await admin.read(`?view=message&id=${supportId}`);
   assert.equal(detail.message.email, "player@example.test");
+  assert.equal(detail.message.phone, null);
   assert.equal(detail.message.supportReason, "technical");
   assert.equal(detail.subject, "Re: Your Sahsah support request (technical)");
   assert.equal(detail.emailConfigured, true);

@@ -119,6 +119,7 @@ const MessageView = ({ id, navigate, setNotice }) => {
           {message.kind === "experience" && <Fact label="Rating">{message.rating ? <Stars rating={message.rating} /> : "No rating"}</Fact>}
           <Fact label="Name"><span dir="auto">{message.name ?? "Not given"}</span></Fact>
           <Fact label="Email"><span dir="auto">{message.email ?? "Not given"}</span></Fact>
+          <Fact label="Contact phone"><bdi dir="ltr">{message.phone ?? "Not given"}</bdi></Fact>
           {message.handle && <Fact label="Handle"><span dir="auto">{message.handle}</span></Fact>}
           <Fact label="Account">{message.accountId ? account : "Not signed in"}</Fact>
           {message.closedAt && <Fact label="Closed">{when(message.closedAt)} by {message.closedBy}</Fact>}

@@ -260,10 +260,7 @@ export function questionView(
     });
   else if (q.format === "IMAGE_CLUES")
     Object.assign(result, {
-      image: ref(q, "prompt_image"),
-      ...(q.stageIndex > 0
-        ? { clue: ref(q, "hint_image", q.stageIndex - 1) }
-        : {}),
+      image: q.stageIndex === 0 ? ref(q, "prompt_image") : ref(q, "hint_image", q.stageIndex - 1),
       stageIndex: q.stageIndex,
       stageSuggestions: cfg.stageSuggestions,
     });

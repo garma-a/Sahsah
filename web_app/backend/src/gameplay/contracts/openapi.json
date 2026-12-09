@@ -10218,9 +10218,11 @@
             "maxLength": 4000
           },
           "image": {
+            "description": "The main picture at stage 0, or the current clue card at a revealed stage.",
             "$ref": "#/components/schemas/ImageRef"
           },
           "clue": {
+            "deprecated": true,
             "$ref": "#/components/schemas/ImageRef"
           },
           "stageIndex": {
@@ -10935,6 +10937,9 @@
               "account"
             ]
           },
+          "phone": {
+            "$ref": "#/components/schemas/MobilePhone"
+          },
           "email": {
             "type": "string",
             "format": "email",
@@ -10958,6 +10963,7 @@
         },
         "required": [
           "kind",
+          "phone",
           "reason",
           "email",
           "message"
@@ -10979,6 +10985,9 @@
               "business",
               "influencer"
             ]
+          },
+          "phone": {
+            "$ref": "#/components/schemas/MobilePhone"
           },
           "email": {
             "type": "string",
@@ -11008,6 +11017,7 @@
         },
         "required": [
           "kind",
+          "phone",
           "businessKind",
           "email",
           "message"
@@ -11033,6 +11043,9 @@
             "minLength": 1,
             "maxLength": 1000
           },
+          "phone": {
+            "$ref": "#/components/schemas/MobilePhone"
+          },
           "email": {
             "type": "string",
             "format": "email",
@@ -11050,7 +11063,8 @@
           }
         },
         "required": [
-          "kind"
+          "kind",
+          "phone"
         ],
         "anyOf": [
           {
@@ -11821,13 +11835,17 @@
           "serverTime"
         ]
       },
+      "MobilePhone": {
+        "type": "string",
+        "pattern": "^\\+[1-9][0-9]{7,14}$",
+        "description": "A valid mobile number in E.164 format."
+      },
       "SignInCodeRequest": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "phone": {
-            "type": "string",
-            "pattern": "^\\+[1-9][0-9]{7,14}$"
+            "$ref": "#/components/schemas/MobilePhone"
           }
         },
         "required": [

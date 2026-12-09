@@ -12,6 +12,7 @@ import { GENERIC_ERROR } from "@/lib/api/errors";
 import { contactProblemMessage } from "@/lib/api/problems";
 import type { ContactRequest } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
+import { normalizePhoneNumber } from "@/lib/phone-number";
 import { whatsappLink } from "@/lib/safe-link";
 import { cn } from "@/lib/utils";
 import { useIntentKeys } from "@/lib/use-intent-keys";
@@ -33,12 +34,13 @@ export default function ContactForm() {
   const settings = useSiteSettings();
   const whatsapp = settings?.whatsapp ? whatsappLink(settings.whatsapp) : null;
   const keys = useIntentKeys();
-  const ids = { reason: useId(), business: useId(), email: useId(), handle: useId(), name: useId(), message: useId(), error: useId(), rating: useId() };
+  const ids = { reason: useId(), business: useId(), email: useId(), phone: useId(), handle: useId(), name: useId(), message: useId(), error: useId(), rating: useId() };
   const [kind, setKind] = useState<Kind>("support");
   const [reason, setReason] = useState<keyof typeof REASONS>("technical");
   const [businessKind, setBusinessKind] = useState<keyof typeof BUSINESS>("business");
   const [rating, setRating] = useState<number | null>(null);
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [handle, setHandle] = useState("");
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
@@ -56,7 +58,9 @@ export default function ContactForm() {
   }
 
   function build(): ContactRequest | string {
-    const text = message.trim(), mail = email.trim(), common = { ...(name.trim() ? { name: name.trim() } : {}), ...(website ? { website } : {}) };
+    const mobile = normalizePhoneNumber("EG", phone);
+    if (!mobile) return "اكتب رقم موبايل صحيح.";
+    const text = message.trim(), mail = email.trim(), common = { phone: mobile, ...(name.trim() ? { name: name.trim() } : {}), ...(website ? { website } : {}) };
     if (kind === "experience") {
       if (rating === null && !text) return "اختار تقييم أو اكتب رأيك.";
       if (mail && !EMAIL.test(mail)) return "الإيميل مش مظبوط.";
@@ -192,11 +196,15 @@ export default function ContactForm() {
               <Input id={ids.name} autoComplete="name" value={name} onChange={(e) => edit(setName, e.target.value)} maxLength={80} />
             </div>
             <div className="space-y-2">
-              <label htmlFor={ids.email} className={label}>
-                الإيميل{kind === "experience" && <span className="text-sm font-semibold"> (اختياري)</span>}
-              </label>
-              <Input id={ids.email} type="email" dir="ltr" autoComplete="email" value={email} onChange={(e) => edit(setEmail, e.target.value)} maxLength={254} className="text-start" />
+              <label htmlFor={ids.phone} className={label}>رقم موبايلك</label>
+              <Input id={ids.phone} type="tel" dir="ltr" autoComplete="tel" required value={phone} onChange={(e) => edit(setPhone, e.target.value)} maxLength={40} className="text-start" />
             </div>
+          </div>
+          <div className="space-y-2">
+            <label htmlFor={ids.email} className={label}>
+              الإيميل{kind === "experience" && <span className="text-sm font-semibold"> (اختياري)</span>}
+            </label>
+            <Input id={ids.email} type="email" dir="ltr" autoComplete="email" value={email} onChange={(e) => edit(setEmail, e.target.value)} maxLength={254} className="text-start" />
           </div>
           {kind === "business" && (
             <div className="space-y-2">

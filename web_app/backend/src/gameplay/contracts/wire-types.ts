@@ -176,9 +176,9 @@ export interface WireTypes {
   FaqItem: ({ "question": (string); "answer": (string) });
   PublicPage: ({ "slug": ("about" | "privacy" | "terms" | "faq"); "title": (string); "body"?: (string); "items"?: (((WireTypes["FaqItem"]))[]); "updatedAt": (string) });
   SiteSettings: ({ "logoUrl"?: (string); "logoWidth"?: (number); "logoHeight"?: (number); "supportPhone"?: (string); "whatsapp"?: (string); "supportEmail"?: (string); "facebookUrl"?: (string); "instagramUrl"?: (string); "tiktokUrl"?: (string); "identityMode": ("preview" | "phone"); "repeatConsent": (boolean) });
-  ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account"); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
-  ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer"); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
-  ContactExperience: ({ "kind": ("experience"); "rating"?: (number); "message"?: (string); "email"?: (string); "name"?: (string); "website"?: (string) }) & (((({ "rating": unknown })) | (({ "message": unknown }))));
+  ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account"); "phone": (WireTypes["MobilePhone"]); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
+  ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer"); "phone": (WireTypes["MobilePhone"]); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
+  ContactExperience: ({ "kind": ("experience"); "rating"?: (number); "message"?: (string); "phone": (WireTypes["MobilePhone"]); "email"?: (string); "name"?: (string); "website"?: (string) }) & (((({ "rating": unknown })) | (({ "message": unknown }))));
   ContactRequest: ((((WireTypes["ContactSupport"])) | ((WireTypes["ContactBusiness"])) | ((WireTypes["ContactExperience"]))));
   ContactReceipt: ({ "id": (WireTypes["Id"]); "receivedAt": (string) });
   ComposedViewerAnswer: ({ "format": ("COMPOSED"); "text": (string); "image"?: (WireTypes["ImageRef"]) });
@@ -199,7 +199,8 @@ export interface WireTypes {
   ContentPreviewAnswer: ((((WireTypes["StandardHostAnswer"])) | ((WireTypes["ImageBlurHostAnswer"])) | ((WireTypes["ImageZoomHostAnswer"])) | ((WireTypes["AudioGuessHostAnswer"])) | ((WireTypes["AudioReverseHostAnswer"])) | ((WireTypes["ImagePersonHostAnswer"])) | ((WireTypes["ImageColorHostAnswer"])) | ((WireTypes["ImageRiddleHostAnswer"])) | ((WireTypes["AudioVoiceHostAnswer"])) | ((WireTypes["ImageMemoryHostAnswer"])) | ((WireTypes["ImageCluesHostAnswer"])) | ((WireTypes["CharadesHostAnswer"])) | ((WireTypes["ComposedHostAnswer"]))));
   ContentPreviewSlot: ({ "questionPosition": (number); "basePoints": (200 | 400 | 600); "question": (((({ "steps": (((WireTypes["ContentPreviewStep"]))[]) })) | (({ "incomplete": (true); "format": ("STANDARD" | "IMAGE_BLUR" | "IMAGE_ZOOM" | "IMAGE_PERSON" | "IMAGE_COLOR" | "IMAGE_RIDDLE" | "IMAGE_MEMORY" | "AUDIO_GUESS" | "AUDIO_REVERSE" | "AUDIO_VOICE" | "IMAGE_CLUES" | "CHARADES" | "COMPOSED"); "prompt": (string); "answer": (string) })) | ((null)))) });
   ContentPreview: ({ "category": ({ "id": (WireTypes["Id"]); "name": (string); "coverUrl"?: (string) }); "packNumber": (number); "slots": (((WireTypes["ContentPreviewSlot"]))[]); "links": (((WireTypes["MediaLink"]))[]); "expiresAt": (WireTypes["Time"]); "serverTime": (WireTypes["Time"]) });
-  SignInCodeRequest: ({ "phone": (string) });
+  MobilePhone: (string);
+  SignInCodeRequest: ({ "phone": (WireTypes["MobilePhone"]) });
   SignInCodeSent: ({ "challengeId": (WireTypes["Id"]); "expiresAt": (WireTypes["Time"]); "resendAfter": (WireTypes["Time"]); "codeLength": (6) });
   SignInVerificationRequest: ({ "challengeId": (WireTypes["Id"]); "code": (string) });
   SignedInAccount: ({ "accountId": (WireTypes["Id"]); "displayName": (string); "avatarKey": (WireTypes["ProfileAvatar"]); "phone": (string); "preferredLocale": (WireTypes["Language"]); "tokenBalance": (number) });
