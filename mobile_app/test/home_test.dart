@@ -198,7 +198,7 @@ void main() {
     final play = tester.getCenter(find.bySemanticsLabel(RegExp(r'^العب\. ')));
     // The stage is a banner carousel, opening on the new challenges.
     final title = tester.getCenter(find.text('باقات تجريبية'));
-    final menu = tester.getCenter(find.text('الباقات'));
+    final menu = tester.getCenter(find.text('الفئات'));
     expect(play.dx, lessThan(title.dx));
     expect(menu.dx, greaterThan(title.dx));
     expect(find.text('معاك كود؟ ادخل'), findsOneWidget);
@@ -222,7 +222,7 @@ void main() {
     await settle(tester);
 
     // Category shelf with section tabs, "All" first and open.
-    await tapText(tester, 'الباقات');
+    await tapText(tester, 'الفئات');
     expect(find.text('الكل'), findsOneWidget);
     expect(find.text('الكورة المصرية'), findsOneWidget);
     await tapText(tester, 'كلاسيكيات');

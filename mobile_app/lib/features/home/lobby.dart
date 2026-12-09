@@ -127,7 +127,7 @@ class _MenuPanel extends StatelessWidget {
       ),
       (
         LucideIcons600.package,
-        lang.t('الباقات', 'El Bakat'),
+        lang.t('الفئات', 'El Fe2at'),
         AppRoute.categories,
         AppColors.green,
       ),

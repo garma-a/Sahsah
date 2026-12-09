@@ -786,16 +786,17 @@ class _TeamScoreState extends State<TeamScore>
 
     return OverlayPortal(
       controller: _portal,
-      // "+400" drops out under the pill, holds, then fades.
+      // "+400" rises from the top edge of the pill (the foot of the screen
+      // is clipped and the award snack bar covers it), holds, then fades.
       overlayChildBuilder: (context) => Positioned(
         left: 0,
         top: 0,
         child: CompositedTransformFollower(
           link: _link,
           showWhenUnlinked: false,
-          targetAnchor: Alignment.bottomCenter,
-          followerAnchor: Alignment.topCenter,
-          offset: const Offset(0, -8),
+          targetAnchor: Alignment.topCenter,
+          followerAnchor: Alignment.bottomCenter,
+          offset: const Offset(0, 8),
           child: IgnorePointer(
             // With animations off the chip just shows while the pop
             // runs, then goes: no drop, no fade.
@@ -821,7 +822,7 @@ class _TeamScoreState extends State<TeamScore>
                     child: SlideTransition(
                       position:
                           Tween(
-                            begin: const Offset(0, -0.6),
+                            begin: const Offset(0, 0.6),
                             end: Offset.zero,
                           ).animate(
                             CurvedAnimation(
