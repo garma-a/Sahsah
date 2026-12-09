@@ -14,12 +14,12 @@ abstract final class AppColors {
   static const red = Color(0xFFFF3131);
   static const darkRed = Color(0xFFA31212);
   static const brandGreen = Color(0xFF2FBF5B);
-  static const brandCream = Color(0xFFFCF0DC);
+  static const brandCream = Color(0xFFFFF3DC);
 
   static const charcoal = navy;
   static const orangeRed = press;
   static const amber = sun;
-  static const logoBlue = Color(0xFF2B4FA0);
+  static const logoBlue = Color(0xFF1B4FA0);
 
   /// The chunky button face, any red that carries words (the ticker, red
   /// text on cream), and its lip. The brand sheet's [red] carries small
