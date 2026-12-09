@@ -60,11 +60,23 @@ test("a legacy control proof without an account still works for the signed-in ho
   assert.deepEqual(selectRoomRole({ roomId, accountId: "a", ownedRoomId: roomId, hostRoom: control }), { kind: "host", control });
 });
 
-test("a host sees a closed room when the server answers revoked or missing", () => {
-  assert.equal(hostRoomGone("revoked"), true);
-  for (const code of ["MEMBERSHIP_REVOKED", "NOT_FOUND", "ROOM_CLOSED"]) assert.equal(hostRoomGone("failed", code), true);
+test("a host sees a closed room when an HTTP call or the handshake answers revoked, missing or expired", () => {
+  assert.equal(hostRoomGone("revoked", "MEMBERSHIP_REVOKED"), true);
+  for (const code of ["MEMBERSHIP_REVOKED", "NOT_FOUND", "ROOM_CLOSED", "ROOM_EXPIRED"]) assert.equal(hostRoomGone("failed", code), true);
   assert.equal(hostRoomGone("failed", "UNAUTHENTICATED"), false);
   assert.equal(hostRoomGone("failed"), false);
+  assert.equal(hostRoomGone("revoked"), false);
   assert.equal(hostRoomGone("live"), false);
   assert.equal(hostRoomGone("control-lost", "MEMBERSHIP_REVOKED"), false);
+});
+
+test("a pushed revocation is not a closed room for the host", () => {
+  for (const code of ["CREDENTIAL_EXPIRED", "FORBIDDEN", "NOT_FOUND", "PROJECTION_UNAVAILABLE", "MEMBERSHIP_REVOKED"]) {
+    assert.equal(hostRoomGone("revoked", code, { fromFrame: true }), false);
+  }
+});
+
+test("NOT_FOUND means closed only for a proof bound to the signed-in account", () => {
+  assert.equal(hostRoomGone("failed", "NOT_FOUND", { bound: false }), false);
+  assert.equal(hostRoomGone("failed", "ROOM_CLOSED", { bound: false }), true);
 });

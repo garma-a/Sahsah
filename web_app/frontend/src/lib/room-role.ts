@@ -34,10 +34,16 @@ export function reconnectableSeat(seat: GuestSeat | undefined, accountId?: strin
 }
 
 /**
- * For a host, a revoked or missing answer means the room is gone: closed and expired rooms answer
- * MEMBERSHIP_REVOKED or NOT_FOUND before ROOM_CLOSED, and a host cannot be removed from their own room.
+ * For a host, a revoked or missing answer from an HTTP call or the handshake means the room is gone: closed and
+ * expired rooms answer MEMBERSHIP_REVOKED or NOT_FOUND before ROOM_CLOSED, and a host cannot be removed from
+ * their own room. A pushed `membership_revoked` frame is never that (it also reports an expired credential or
+ * a projection problem), and NOT_FOUND only counts when the saved proof is bound to the signed-in account.
  */
-export function hostRoomGone(status: string, code?: string) {
-  return status === "revoked"
-    || (status === "failed" && (code === "MEMBERSHIP_REVOKED" || code === "NOT_FOUND" || code === "ROOM_CLOSED"));
+export function hostRoomGone(
+  status: string,
+  code?: string,
+  { fromFrame = false, bound = true }: { fromFrame?: boolean; bound?: boolean } = {},
+) {
+  if (fromFrame || (status !== "revoked" && status !== "failed")) return false;
+  return code === "MEMBERSHIP_REVOKED" || code === "ROOM_CLOSED" || code === "ROOM_EXPIRED" || (bound && code === "NOT_FOUND");
 }

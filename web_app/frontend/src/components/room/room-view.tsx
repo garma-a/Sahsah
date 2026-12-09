@@ -84,7 +84,7 @@ export default function RoomView({ roomId }: { roomId: string }) {
   if (role.kind === "host" && host && proof) {
     const { controlSecret, generation } = role.control;
     const auth: Auth = { ...proof, kind: "host", controlSecret, generation };
-    return <LiveRoom key={`${roomId}:${host.accountId}:${controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} catalog={catalogProp} />;
+    return <LiveRoom key={`${roomId}:${host.accountId}:${controlSecret}`} roomId={roomId} auth={auth} role="host" bound={role.control.accountId !== undefined} categories={categories} catalog={catalogProp} />;
   }
   if (role.kind === "guest") return guestRoom(role.seat);
   if (role.kind === "claim" && host) return <Claim key={`${roomId}:${host.accountId}`} roomId={roomId} host={host} />;
@@ -155,11 +155,13 @@ type LiveRoomProps = {
   auth: Auth;
   role: "host" | "guest";
   membershipId?: string;
+  /** Host only: the saved control proof is bound to the signed-in account (legacy proofs are not). */
+  bound?: boolean;
   categories: CategoryIndex;
   catalog: { status: CategoriesState["status"]; retry: () => void };
 };
 
-function LiveRoom({ roomId, auth, role, membershipId, categories, catalog }: LiveRoomProps) {
+function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, catalog }: LiveRoomProps) {
   const router = useRouter();
   const identity = useIdentityApi();
   const isHost = role === "host";
@@ -181,8 +183,10 @@ function LiveRoom({ roomId, auth, role, membershipId, categories, catalog }: Liv
   // secret is out of date then falls through to the explicit takeover; a guest returns to joining.
   const fenced = status === "failed" && (error?.code === "CONTROLLER_FENCED" || error?.code === "FRESH_CONTROL_SECRET_REQUIRED");
   // A host cannot be removed from their own room: a revoked or missing answer for them means the room is closed.
-  const hostRoomEnded = isHost && hostRoomGone(status, error?.code);
-  const gone = status === "closed" || status === "revoked" || hostRoomEnded || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
+  const hostRoomEnded = isHost && hostRoomGone(status, error?.code, { fromFrame: channel.fromFrame, bound });
+  // A legacy proof (no account) answered NOT_FOUND may belong to another account: say so, keep the proof.
+  const notYourRoom = isHost && !bound && status === "failed" && error?.code === "NOT_FOUND";
+  const gone = status === "closed" || (status === "revoked" && !isHost) || hostRoomEnded || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
   useEffect(() => {
     if (fenced) identity.getState().forgetRoom(roomId); // the view falls through to the takeover at once
   }, [fenced, roomId, identity]);
@@ -263,7 +267,13 @@ function LiveRoom({ roomId, auth, role, membershipId, categories, catalog }: Liv
         </Button>
       </StatusCard>,
     );
-  if (status === "revoked")
+  if (notYourRoom)
+    return shell(
+      <StatusCard title="إنت مش في الغرفة دي" text="ادخل الغرفة بالكود اللي مع المضيف.">
+        <Button asChild><Link href="/join">ادخل بكود</Link></Button>
+      </StatusCard>,
+    );
+  if (status === "revoked" && !isHost)
     return shell(
       <StatusCard title="المضيف شالك من الغرفة" text="تقدر تدخل بكود جديد لو عايز.">
         <Button asChild>
@@ -271,7 +281,8 @@ function LiveRoom({ roomId, auth, role, membershipId, categories, catalog }: Liv
         </Button>
       </StatusCard>,
     );
-  if (status === "failed")
+  // A pushed revocation for a host (an expired credential, say) is not a removal: offer a reload, keep the proof.
+  if (status === "failed" || (status === "revoked" && isHost))
     return shell(
       <StatusCard title="مش قادرين نفتح الغرفة" text={error?.message ?? messageOf(null)}>
         <Button onClick={() => window.location.reload()}>جرّب تاني</Button>
