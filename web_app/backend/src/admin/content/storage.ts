@@ -3,6 +3,7 @@ import type { RequestHandler } from "express";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { localMedia, publicMediaBaseUrl, r2Signer } from "../../gameplay/media/media.js";
+import { log } from "../../gameplay/platform/logging.js";
 import type { MediaObject, SignedMedia } from "../../gameplay/platform/ports.js";
 
 export type Scope = "private" | "public";
@@ -86,4 +87,19 @@ export async function putOnce(media: AdminMedia, scope: Scope, key: string, body
     if (e.code === "EEXIST" || e.name === "PreconditionFailed" || e.$metadata?.httpStatusCode === 412) return;
     throw error;
   }
+}
+
+export function logStorageWriteFailure(error: unknown, scope: Scope, operation: string) {
+  const failure = error as { name?: unknown; Code?: unknown; code?: unknown; $metadata?: { httpStatusCode?: unknown } } | null | undefined;
+  // `Code` is the S3 response code; `code` is Node's (ENOTFOUND, ECONNRESET) or the local disk's (ENOSPC).
+  const name = failure?.name, code = failure?.Code ?? failure?.code, status = failure?.$metadata?.httpStatusCode;
+  // S3 names and codes are identifiers. Never forward the error object or its message.
+  const identifier = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+  log.error("admin.storage.write", {
+    operation,
+    bucketRole: scope === "private" ? "gameplay" : "public",
+    name: typeof name === "string" && identifier.test(name) ? name : undefined,
+    code: typeof code === "string" && identifier.test(code) ? code : undefined,
+    status: typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599 ? status : undefined,
+  });
 }

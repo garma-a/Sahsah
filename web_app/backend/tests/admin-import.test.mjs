@@ -4,6 +4,8 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { pino } from "pino";
 import { createAdminApplication } from "../dist/admin/app.js";
 import { csvLine, parseCsv } from "../dist/admin/content/csv.js";
 import { IMPORT_COLUMNS, IMPORT_LIMITS, IMPORT_SLOTS } from "../dist/admin/content/import.js";
@@ -13,6 +15,7 @@ import { hashPassword } from "../dist/admin/passwords.js";
 import { QUESTION_SETTING_LIMITS } from "../dist/gameplay/games/content.js";
 import { slotPoints } from "../dist/gameplay/games/rules/points.js";
 import { FORMAT_SLOTS, MAX_QUESTION_TEXT } from "../dist/gameplay/games/rules/question-content.js";
+import { loggerOptions, rootLogger } from "../dist/gameplay/platform/logging.js";
 import { cluster } from "./database/cluster.mjs";
 import { mp3, png } from "./fixtures/media-files.mjs";
 import { zip } from "./fixtures/zip.mjs";
@@ -48,7 +51,7 @@ function client(base, cookie) {
   const read = async (query) => ({ status: 0, ...(await (await fetch(url + query, { headers: { Cookie: cookie } })).json()) });
   const send = async (init) => {
     const response = await fetch(url, { method: "POST", headers: { Cookie: cookie }, ...init });
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, headers: response.headers, body: await response.json() };
   };
   const post = (body, requestKey = randomUUID()) => send({ headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify({ requestKey, ...body }) });
   const check = (file, categoryId) => {
@@ -85,6 +88,75 @@ function goodImport() {
   return { rows, files };
 }
 const archive = (rows, files, name = "pack.csv") => zip([file(name, csv(rows)), ...files]);
+
+test("question upload and import commit log safe R2 write failures", { timeout: 120000 }, async (t) => {
+  const pg = await cluster(t);
+  const name = "sahsah_admin_storage_failure";
+  await pg.database(name);
+  const staging = await mkdtemp(path.join(tmpdir(), "sahsah-import-stage-"));
+  t.after(() => rm(staging, { recursive: true, force: true }));
+  const accessKeyId = "test-r2-access-key", secretAccessKey = "test-r2-secret";
+  const base = await startAdmin(t, pg.url("sahsah_app", name), undefined, {
+    ADMIN_IMPORT_DIR: staging,
+    R2_ACCOUNT_ID: "a".repeat(32),
+    R2_ACCESS_KEY_ID: accessKeyId,
+    R2_SECRET_ACCESS_KEY: secretAccessKey,
+    R2_GAMEPLAY_BUCKET: "test-gameplay-bucket",
+    R2_PUBLIC_BUCKET: "test-public-bucket",
+    GAMEPLAY_PUBLIC_MEDIA_BASE_URL: "https://media.example.test",
+  });
+  const writes = t.mock.method(S3Client.prototype, "send", async (command) => {
+    assert.ok(command instanceof PutObjectCommand);
+    const signedUrl = `https://media.example.test/${command.input.Key}?signature=test-signature`;
+    // The second write fails before R2 answers: Node reports a lowercase `code` and no HTTP status.
+    if (writes.mock.callCount() > 0) throw Object.assign(new Error(`connect ${signedUrl}`), { code: "ECONNRESET", signedUrl });
+    throw Object.assign(new Error(`Denied ${signedUrl} using ${accessKeyId} and ${secretAccessKey}`), {
+      name: "AccessDenied",
+      Code: "AccessDenied",
+      $metadata: { httpStatusCode: 403 },
+      credentials: { accessKeyId, secretAccessKey },
+      key: command.input.Key,
+      signedUrl,
+      body: command.input.Body,
+    });
+  });
+  const logs = [];
+  const logger = pino({ ...loggerOptions(), level: "error" }, { write: (line) => logs.push(JSON.parse(line)) });
+  t.mock.method(rootLogger(), "error", logger.error.bind(logger));
+  const cookie = await login(base);
+  const c = client(base, cookie);
+  const form = new FormData();
+  form.append("requestKey", randomUUID());
+  form.append("op", "media.upload");
+  form.append("purpose", "image");
+  form.append("file", new Blob([png1]), "image.png");
+  const upload = await fetch(`${base}/admin/api/pages/content`, { method: "POST", headers: { Cookie: cookie }, body: form });
+  assert.equal(upload.status, 502);
+  assert.equal((await upload.json()).error, "storage_unavailable");
+
+  const section = (await c.post({ op: "section.create", nameAr: "قسم" })).body.id;
+  const category = (await c.post({ op: "category.create", nameAr: "استيراد", sectionId: section })).body.id;
+  const rows = [row("Alpha", 1, "STANDARD", { prompt_file: "image.png" }), ...[2, 3, 4, 5, 6].map((n) => row("Alpha", n, "STANDARD"))];
+  const checked = await c.check(archive(rows, [file("image.png", png1)]), category);
+  assert.equal(checked.body.canImport, true, JSON.stringify(checked.body));
+  const commit = await c.post({ op: "import.run", id: checked.body.id });
+  assert.equal(commit.status, 502);
+  assert.equal(commit.body.error, "storage_unavailable");
+
+  assert.equal(writes.mock.callCount(), 2);
+  const summary = { level: 50, scope: "admin.storage.write", bucketRole: "gameplay", msg: "" };
+  assert.deepEqual(logs.map(({ time, requestId, ...fields }) => fields), [
+    { ...summary, operation: "content.media.upload", name: "AccessDenied", code: "AccessDenied", status: 403 },
+    { ...summary, operation: "content.import.run", name: "Error", code: "ECONNRESET" },
+  ]);
+  // Each failure log carries the ID its own response returned, so staff reports can be matched to logs.
+  const ids = [upload.headers.get("x-request-id"), commit.headers.get("x-request-id")];
+  assert.ok(ids.every(Boolean) && ids[0] !== ids[1]);
+  assert.deepEqual(logs.map((entry) => entry.requestId), ids);
+  for (const value of [accessKeyId, secretAccessKey, "test-signature", ...writes.mock.calls.map(({ arguments: [command] }) => command.input.Key)]) {
+    assert.ok(!JSON.stringify(logs).includes(value), "storage details stay out of logs");
+  }
+});
 
 test("bulk import: templates, dry run, safe ZIP handling, draft import, replay and cleanup", { timeout: 300000 }, async (t) => {
   const cleanup = [], media = await mkdtemp(path.join(tmpdir(), "sahsah-import-media-")), staging = await mkdtemp(path.join(tmpdir(), "sahsah-import-stage-"));

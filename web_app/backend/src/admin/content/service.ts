@@ -13,7 +13,7 @@ import { StaffError } from "../staff-service.js";
 import { inspectMedia, MediaRefusal, type Inspected } from "./inspect.js";
 import { loadPackContent } from "../../gameplay/catalog/pack-content.js";
 import { packIssues, questionStats, retiredQuestions, type PackIssue } from "./packs.js";
-import { putOnce, type AdminMedia } from "./storage.js";
+import { logStorageWriteFailure, putOnce, type AdminMedia } from "./storage.js";
 
 /** A refusal with a stable code; `issues` lists what stops a pack from being published. */
 export class ContentError extends StaffError {
@@ -425,7 +425,8 @@ export class ContentService {
   private async store(scope: "private" | "public", key: string, body: Buffer, contentType: string) {
     try {
       await putOnce(this.media!, scope, key, body, contentType);
-    } catch {
+    } catch (error) {
+      logStorageWriteFailure(error, scope, scope === "private" ? "content.media.upload" : "content.category.cover");
       throw new ContentError("storage_unavailable", 502);
     }
   }

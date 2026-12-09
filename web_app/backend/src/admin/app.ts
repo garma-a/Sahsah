@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseConnection } from "../database/connection.js";
 import { edgeProtection } from "../gameplay/platform/http.js";
-import { errorStack, log } from "../gameplay/platform/logging.js";
+import { errorStack, log, requestLogging } from "../gameplay/platform/logging.js";
 import { components, componentLoader } from "./components.js";
 import { readAdminConfig } from "./config.js";
 import { dashboardHandler } from "./home/dashboard.js";
@@ -75,6 +75,8 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
     const app = express();
     app.disable("x-powered-by");
     if (config.trustedProxyHops) app.set("trust proxy", config.trustedProxyHops);
+    // First, so every log line from a request (and its X-Request-Id header) shares one ID.
+    app.use(requestLogging());
     app.use(edgeProtection(env));
     app.get("/health", async (_req, res) => {
       const ready = await database.ready();

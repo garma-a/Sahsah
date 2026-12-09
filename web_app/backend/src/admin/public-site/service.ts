@@ -7,7 +7,7 @@ import type { JsonObject } from "../../database/schema/types.js";
 import { applyOnce, recordAudit, requestKeySeen } from "../audit.js";
 import { assetIdFor } from "../content/service.js";
 import { inspectMedia, MediaRefusal } from "../content/inspect.js";
-import { putOnce, type AdminMedia } from "../content/storage.js";
+import { logStorageWriteFailure, putOnce, type AdminMedia } from "../content/storage.js";
 import { StaffError } from "../staff-service.js";
 import { cleanPageContent, cleanSettings, cleanAnnouncement, PAGE_SLUGS, type PageSlug } from "./validation.js";
 
@@ -247,7 +247,8 @@ export class PublicSiteService {
     const key = `site/logo-${assetId}.${found.extension}`;
     try {
       await putOnce(this.media, "public", key, body, found.contentType);
-    } catch {
+    } catch (error) {
+      logStorageWriteFailure(error, "public", "site.logo.upload");
       throw new PublicSiteError("storage_unavailable", 502);
     }
     return applyOnce(this.database, async (tx) => {

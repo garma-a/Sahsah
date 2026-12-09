@@ -33,6 +33,8 @@ Staff upload category covers and question files through the dashboard, which val
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | An API token with Object Read & Write on both buckets. This is a different, more powerful token than the API's read-only one; keep it only on this service. |
 | `GAMEPLAY_LOCAL_MEDIA_DIR` | Development and tests only: store files in a directory instead of R2 (refused in production). The dashboard serves it at `/dev-media`. Use the same directory as the API's local setup to preview in the game. |
 
+A read-only R2 key causes uploads to return `storage_unavailable` and produces an `AccessDenied` 403 entry in the admin logs.
+
 Rules the dashboard enforces on upload: the file type is read from its bytes (PNG, JPEG or WebP pictures; MP3 audio), pictures are 32 to 8192 pixels per side and at most 10 MB, audio is at most 25 MB and 10 minutes, and a category cover is a portrait 4:5 picture 400 to 2400 pixels wide and at most 5 MB. Sahsah does not resize, recode or otherwise process files: staff upload the finished file. Every upload gets a new random object key (`content/<id>.<ext>` private, `covers/<id>.<ext>` public) and never replaces an existing object. Only the key and the measured metadata go in `media_assets`. A file whose save fails or is abandoned stays in the bucket unreferenced; cleaning up unreferenced objects is a later maintenance task.
 
 ## Support replies (email)
