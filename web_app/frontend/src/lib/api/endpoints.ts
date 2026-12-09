@@ -72,8 +72,8 @@ export function updateAccountProfile(auth: Auth, operationId: string, body: Part
   return request("/accounts/me", { method: "PATCH", auth, operationId, body });
 }
 
-export function currentOwnedRoom(auth: Auth): Promise<{ room?: CurrentRoom }> {
-  return request("/rooms/current", { auth });
+export function currentOwnedRoom(auth: Auth, signal?: AbortSignal): Promise<{ room?: CurrentRoom }> {
+  return request("/rooms/current", { auth, signal });
 }
 
 let supportsRepeatConsent = false;

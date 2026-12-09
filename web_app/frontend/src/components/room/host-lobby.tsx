@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Clock } from "lucide-react";
+import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import ProfileAvatar from "@/components/brand/profile-avatar";
@@ -35,12 +36,13 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const [invitationError, setInvitationError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ message: string; code?: string } | null>(null);
   const [editing, setEditing] = useState<LobbySelection | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedVersion, setSavedVersion] = useState<string | null>(null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const picker = useRef<HTMLDialogElement>(null);
+  const pickerTitle = useRef<HTMLHeadingElement>(null);
   const intents = useIntentKeys();
   const identity = useIdentityApi();
 
@@ -65,9 +67,20 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const players = view.members.filter((m) => !m.host);
   const waiting = players.filter((m) => !m.ready);
   const decisions = view.selections.filter((selection) => selection.decision);
+  const selectionsByPosition = view.selections.slice().sort((a, b) => a.boardPosition - b.boardPosition);
   const refreshing = savedVersion !== null && BigInt(savedVersion) > BigInt(roomVersion);
   const busy = starting || saving || refreshing;
   const canStart = waiting.length === 0 && decisions.length === 0 && view.selections.length === 6 && !needsRefresh;
+
+  useEffect(() => {
+    if (editing && picker.current?.open) pickerTitle.current?.focus();
+  }, [editing]);
+
+  function openCategoryPicker(selection: LobbySelection | null) {
+    setProblem(null);
+    setEditing(selection);
+    picker.current?.showModal();
+  }
 
   async function resolve() {
     const signature = `resolve:${roomVersion}`;
@@ -86,7 +99,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       if (refreshing) onRefresh();
       else await resolve();
     } catch (cause) {
-      setProblem(messageOf(cause));
+      setProblem({ message: messageOf(cause) });
       if (isConflict(cause)) onRefresh();
     } finally {
       setSaving(false);
@@ -112,11 +125,11 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         try {
           await resolve();
         } catch (refreshError) {
-          setProblem(messageOf(refreshError));
+          setProblem({ message: messageOf(refreshError) });
           onRefresh();
         }
       } else {
-        setProblem(messageOf(cause));
+        setProblem(cause instanceof ApiError ? cause : { message: messageOf(cause) });
         if (isConflict(cause)) onRefresh();
       }
     } finally {
@@ -133,7 +146,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         const pack = await firstPack(category.id, auth, { freshOnly: true, roomId })
           ?? await firstPack(category.id, auth, { roomId });
         if (!pack) {
-          setProblem(`مفيش أسئلة جاهزة في ${category.name}.`);
+          setProblem({ message: `مفيش أسئلة جاهزة في ${category.name}.` });
           return;
         }
         replacement = {
@@ -165,11 +178,11 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
           await resolve();
           picker.current?.close();
         } catch (refreshError) {
-          setProblem(messageOf(refreshError));
+          setProblem({ message: messageOf(refreshError) });
           onRefresh();
         }
       } else {
-        setProblem(messageOf(cause));
+        setProblem({ message: messageOf(cause) });
         if (isConflict(cause)) onRefresh();
       }
     } finally {
@@ -184,7 +197,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setProblem("مقدرناش ننسخ الرابط. انسخه من الكود.");
+      setProblem({ message: "مقدرناش ننسخ الرابط. انسخه من الكود." });
     }
   }
 
@@ -232,14 +245,26 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                 ? `لسه ${formatDigits(waiting.length)} من اللاعبين مش جاهزين`
                 : "كله جاهز. يلا نبدأ!"}
           </p>
-          <Button size="lg" onClick={start} disabled={!canStart || busy} className="short:h-11 short:border-4 short:px-4 short:text-lg short:shadow-cta-sm">
-            {busy ? "ثانية…" : "ابدأ اللعبة"}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button size="lg" onClick={start} disabled={!canStart || busy} className="short:h-11 short:border-4 short:px-4 short:text-lg short:shadow-cta-sm">
+              {busy ? "ثانية…" : "ابدأ اللعبة"}
+            </Button>
+            <Button variant="outline" size="sm" disabled={busy || selectionsByPosition.length === 0} onClick={() => openCategoryPicker(null)}>
+              رجوع للفئات
+            </Button>
+          </div>
           {(needsRefresh || refreshing || decisions.length > 0) && (
             <Button variant="outline" size="sm" disabled={starting || saving} onClick={refreshSelections}>حدّث الفئات</Button>
           )}
           {problem && (
-            <ErrorBanner className="w-full">{problem}</ErrorBanner>
+            <ErrorBanner className="w-full">
+              {problem.message}
+              {problem.code === "INSUFFICIENT_TOKENS" && (
+                <Button asChild variant="link" size="sm" className="ms-2 mt-2">
+                  <Link href="/tokens">صفحة التوكنز</Link>
+                </Button>
+              )}
+            </ErrorBanner>
           )}
         </div>
       </section>
@@ -249,24 +274,21 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
         <section aria-label="فئات اللعبة" className="rounded-card border-4 border-cyan bg-navy p-4 text-cream ring-4 ring-navy short:rounded-panel short:p-2">
           <h2 className="mb-2 font-heading text-3xl leading-tight short:mb-1 short:text-xl">فئات اللعبة</h2>
           <ol className="grid grid-cols-3 justify-items-center gap-3 short:grid-cols-6 short:gap-1.5">
-            {view.selections
-              .slice()
-              .sort((a, b) => a.boardPosition - b.boardPosition)
-              .map((selection, i) => {
-                const entry = categories.get(selection.categoryId);
-                return (
-                  <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:max-w-[5.25rem]">
-                    <div className={cn("border-[3px] bg-cream", toneAt(entry?.index ?? i).border.replace("border-logo-blue", "border-navy"))}>
-                      <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
-                    </div>
-                    {selection.substitution && (
-                      <p className="mt-1 text-xs font-bold leading-snug">{selection.substitution === "fresh"
-                        ? "اتغيرت الباقة لواحدة محدش شاف أسئلتها."
-                        : "اتغيرت الباقة عشان الاختيار القديم اتغيّر."}</p>
-                    )}
-                  </li>
-                );
-              })}
+            {selectionsByPosition.map((selection, i) => {
+              const entry = categories.get(selection.categoryId);
+              return (
+                <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:max-w-[5.25rem]">
+                  <div className={cn("border-[3px] bg-cream", toneAt(entry?.index ?? i).border.replace("border-logo-blue", "border-navy"))}>
+                    <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
+                  </div>
+                  {selection.substitution && (
+                    <p className="mt-1 text-xs font-bold leading-snug">{selection.substitution === "fresh"
+                      ? "اتغيرت الباقة لواحدة محدش شاف أسئلتها."
+                      : "اتغيرت الباقة عشان الاختيار القديم اتغيّر."}</p>
+                  )}
+                </li>
+              );
+            })}
           </ol>
           {decisions.map((selection) => (
             <div key={selection.boardPosition} className="mt-3 flex flex-wrap items-center gap-2 rounded-panel border-2 border-navy bg-yellow p-2 text-navy">
@@ -275,11 +297,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                   ? "في لاعبين ممكن يكونوا شافوا أسئلة من الفئة دي قبل كده"
                   : "مفيش أسئلة جاهزة في الفئة دي."}
               </p>
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => {
-                setProblem(null);
-                setEditing(selection);
-                picker.current?.showModal();
-              }}>غيّر الفئة</Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => openCategoryPicker(selection)}>غيّر الفئة</Button>
               {selection.decision === "repeat" && selection.eligibilityBasis && (
                 <Button variant="dark" size="sm" disabled={busy} onClick={() => changeSelection(selection)}>كمّل بيها</Button>
               )}
@@ -334,13 +352,15 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       </div>
       <dialog ref={picker} onClose={() => setEditing(null)} aria-labelledby="category-picker-title"
         className="card-sa7 m-auto max-h-[90dvh] w-[min(92vw,44rem)] overscroll-contain p-4 text-navy backdrop:bg-navy/70 sm:p-6">
-        {editing && (
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 ref={pickerTitle} id="category-picker-title" tabIndex={-1} className="font-heading text-3xl">
+            {editing ? "اختار فئة تانية" : "اختار الفئة اللي عايز تغيّرها"}
+          </h2>
+          <Button variant="outline" size="sm" onClick={() => picker.current?.close()}>رجوع</Button>
+        </div>
+        {editing ? (
           <>
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 id="category-picker-title" className="font-heading text-3xl">اختار فئة تانية</h2>
-              <Button variant="outline" size="sm" onClick={() => picker.current?.close()}>رجوع</Button>
-            </div>
-            {problem && <ErrorBanner className="mb-4">{problem}</ErrorBanner>}
+            {problem && <ErrorBanner className="mb-4">{problem.message}</ErrorBanner>}
             {busy && <p role="status" className="mb-4 font-bold">بنراجع الفئات…</p>}
             <div className="grid grid-cols-3 gap-4 px-2 pb-3 sm:grid-cols-5">
               {Array.from(categories.values(), ({ category, index }) => {
@@ -351,6 +371,14 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
               })}
             </div>
           </>
+        ) : (
+          <div className="flex flex-wrap gap-3 px-2 pb-3">
+            {selectionsByPosition.map((selection) => (
+              <Button key={selection.boardPosition} variant="outline" size="sm" disabled={busy} onClick={() => setEditing(selection)}>
+                {categories.get(selection.categoryId)?.category.name ?? selection.categoryName ?? `الفئة ${formatDigits(selection.boardPosition)}`}
+              </Button>
+            ))}
+          </div>
         )}
       </dialog>
     </div>

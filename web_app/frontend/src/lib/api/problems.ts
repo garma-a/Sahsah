@@ -60,7 +60,7 @@ const byCode: Record<string, string> = {
   CONTENT_NOT_READY: "في فئة لسه مش جاهزة. اختار فئة تانية.",
   REPEAT_CONSENT_REQUIRED: "في فئة ممكن تكون أسئلتها اتشافت قبل كده. راجع الفئة قبل ما تبدأ.",
   REPEAT_BASIS_CHANGED: "الاختيار اللي وافقت عليه اتغير. راجع الفئة تاني.",
-  INSUFFICIENT_TOKENS: "مش قادرين نبدأ اللعبة دلوقتي. كلم فريق صحصح.",
+  INSUFFICIENT_TOKENS: "رصيدك من التوكنز خلص. اشحن من صفحة التوكنز وارجع ابدأ.",
   // versions and conflicts
   STALE_ROOM_VERSION: "الغرفة اتحدثت من شخص تاني. جرّب تاني.",
   STALE_MEMBER_VERSION: "بياناتك اتحدثت. جرّب تاني.",

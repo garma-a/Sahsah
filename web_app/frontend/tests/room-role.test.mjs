@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { selectRoomRole } from "../src/lib/room-role.ts";
+
+const roomId = "room";
+const owner = { roomId, accountId: "owner", ownedRoomId: roomId };
+const anonymousSeat = { code: "123456", membershipId: "guest", displayName: "Guest", secret: "guest-proof" };
+const control = { controlSecret: "host-proof", generation: "1" };
+
+test("the owner claims the room instead of using a saved anonymous seat", () => {
+  assert.deepEqual(selectRoomRole({ ...owner, seat: anonymousSeat }), { kind: "claim" });
+});
+
+test("the owner with saved control opens the host view", () => {
+  assert.deepEqual(selectRoomRole({ ...owner, seat: anonymousSeat, hostRoom: control }), { kind: "host", control });
+});
+
+test("a signed-in non-owner can reconnect to their saved seat", () => {
+  const player = { roomId, accountId: "player", ownedRoomId: "other-room", hostRoom: control };
+  const accountSeat = { code: "123456", membershipId: "player", displayName: "Player", accountId: "player" };
+  for (const seat of [anonymousSeat, accountSeat]) {
+    assert.deepEqual(selectRoomRole({ ...player, seat }), { kind: "guest", seat });
+  }
+  assert.deepEqual(selectRoomRole({ ...player, seat: { ...accountSeat, accountId: "other-account" } }), { kind: "join" });
+});
+
+test("a signed-out browser restores an anonymous seat or goes to join", () => {
+  assert.deepEqual(selectRoomRole({ roomId, seat: anonymousSeat }), { kind: "guest", seat: anonymousSeat });
+  assert.deepEqual(selectRoomRole({ roomId }), { kind: "join" });
+  assert.deepEqual(selectRoomRole({ roomId, seat: { ...anonymousSeat, accountId: "player", secret: undefined } }), { kind: "join" });
+});

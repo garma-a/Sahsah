@@ -20,8 +20,10 @@ import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings"
 import { newOperationId, newSecret } from "@/lib/ids";
 import { saveRoster } from "@/lib/roster";
 import { useRoomChannel } from "@/lib/realtime/use-room-channel";
+import { selectRoomRole } from "@/lib/room-role";
 import { useCategories } from "@/lib/use-categories";
 import { useIntentKeys } from "@/lib/use-intent-keys";
+import { useOwnedRoom } from "@/lib/use-owned-room";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 
 type CategoryIndex = ReadonlyMap<string, { category: Category; index: number }>;
@@ -32,9 +34,11 @@ export default function RoomView({ roomId }: { roomId: string }) {
   const site = useSiteSettingsState();
   const mode = site.status === "ready" ? site.settings.identityMode : undefined;
   const accountReady = useIdentity((s) => s.accountReady);
+  const identityReady = hydrated && (mode === "preview" || (mode === "phone" && accountReady));
   const proof = useMemo(() => host && accountAuth(host), [host]);
   const hostRoom = useIdentity((s) => s.hostRooms[roomId]);
   const seat = useIdentity((s) => s.guestSeats[roomId]);
+  const { lookup, retry } = useOwnedRoom(identityReady ? host : null);
   const { state: catalog } = useCategories();
 
   const categories: CategoryIndex = useMemo(
@@ -42,41 +46,53 @@ export default function RoomView({ roomId }: { roomId: string }) {
     [catalog],
   );
 
-  const anonymousSeat = seat && !seat.accountId;
-  if (hydrated && !anonymousSeat && site.status === "error") {
+  if (hydrated && site.status === "error") {
     return <RoomShell><StatusCard title="مقدرناش نحمّل إعدادات تسجيل الدخول">
       <Button onClick={loadSiteSettings}>جرّب تاني</Button>
     </StatusCard></RoomShell>;
   }
-  if (!hydrated || (!anonymousSeat && (!mode || (mode === "phone" && !accountReady)))) {
+  if (!identityReady || (host && !lookup)) {
     return (
       <RoomShell>
         <StatusCard title="ثانية…" busy />
       </RoomShell>
     );
   }
-  if (host && proof && hostRoom) {
-    const auth: Auth = { ...proof, kind: "host", controlSecret: hostRoom.controlSecret, generation: hostRoom.generation };
-    return <LiveRoom key={`${roomId}:${host.accountId}:${hostRoom.controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} />;
+  if (lookup?.status === "error") {
+    return <RoomShell><StatusCard title="مقدرناش نفتح الغرفة" text={lookup.message}>
+      <Button onClick={retry}>جرّب تاني</Button>
+    </StatusCard></RoomShell>;
   }
-  if (seat && (!seat.accountId || seat.accountId === host?.accountId)) {
+  const role = selectRoomRole({ roomId, accountId: host?.accountId, ownedRoomId: lookup?.room?.roomId, hostRoom, seat });
+  if (role.kind === "host" && host && proof) {
+    const { controlSecret, generation } = role.control;
+    const auth: Auth = { ...proof, kind: "host", controlSecret, generation };
+    return <LiveRoom key={`${roomId}:${host.accountId}:${controlSecret}`} roomId={roomId} auth={auth} role="host" categories={categories} />;
+  }
+  if (role.kind === "guest") {
+    const { seat } = role;
     const auth: Auth = seat.accountId && proof
       ? proof
       : { kind: "guest", membershipId: seat.membershipId, secret: requireField(seat.secret) };
     return <LiveRoom key={`${roomId}:${seat.membershipId}`} roomId={roomId} auth={auth} role="guest" membershipId={seat.membershipId} categories={categories} />;
   }
-  return <Claim roomId={roomId} />;
+  if (role.kind === "claim" && host) return <Claim key={`${roomId}:${host.accountId}`} roomId={roomId} host={host} />;
+  return (
+    <RoomShell>
+      <StatusCard title="إنت مش في الغرفة دي" text="ادخل الغرفة بالكود اللي مع المضيف.">
+        <Button asChild><Link href="/join">ادخل بكود</Link></Button>
+      </StatusCard>
+    </RoomShell>
+  );
 }
 
 /** A signed-in host opening a room this browser holds no control proof for: take control explicitly. */
-function Claim({ roomId }: { roomId: string }) {
-  const host = usePlayerIdentity();
+function Claim({ roomId, host }: { roomId: string; host: NonNullable<ReturnType<typeof usePlayerIdentity>> }) {
   const identity = useIdentityApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function claim() {
-    if (!host) return;
     setBusy(true);
     setError(null);
     try {
@@ -110,23 +126,15 @@ function Claim({ roomId }: { roomId: string }) {
 
   return (
     <RoomShell>
-      {host ? (
-        <StatusCard title="الغرفة دي مفتوحة من جهاز تاني" text="لو دي غرفتك، كمّل منها هنا. الجهاز التاني هيفقد التحكم.">
-          <Button onClick={claim} disabled={busy}>
-            {busy ? "ثانية…" : "كمّل من هنا"}
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/join">ادخل بكود</Link>
-          </Button>
-          {error && <ErrorBanner className="w-full">{error}</ErrorBanner>}
-        </StatusCard>
-      ) : (
-        <StatusCard title="إنت مش في الغرفة دي" text="ادخل الغرفة بالكود اللي مع المضيف.">
-          <Button asChild>
-            <Link href="/join">ادخل بكود</Link>
-          </Button>
-        </StatusCard>
-      )}
+      <StatusCard title="الغرفة دي مفتوحة من جهاز تاني" text="كمّل غرفتك من هنا. الجهاز التاني هيفقد التحكم.">
+        <Button onClick={claim} disabled={busy}>
+          {busy ? "ثانية…" : "كمّل من هنا"}
+        </Button>
+        <Button asChild variant="outline">
+          <Link href="/join">ادخل بكود</Link>
+        </Button>
+        {error && <ErrorBanner className="w-full">{error}</ErrorBanner>}
+      </StatusCard>
     </RoomShell>
   );
 }

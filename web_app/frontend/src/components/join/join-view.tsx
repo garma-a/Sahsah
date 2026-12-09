@@ -16,7 +16,7 @@ import type { InvitationPreview, TeamNumber } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
 import { accountAuth } from "@/lib/player-identity";
 import { signInHref } from "@/lib/safe-link";
-import { useSiteSettings } from "@/lib/use-site-settings";
+import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { newOperationId, newSecret } from "@/lib/ids";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 import { cn } from "@/lib/utils";
@@ -28,8 +28,10 @@ export default function JoinView({ code }: { code: string }) {
   const router = useRouter();
   const identity = useIdentityApi();
   const hydrated = useIdentity((s) => s.hydrated);
-  const mode = useSiteSettings()?.identityMode;
+  const site = useSiteSettingsState();
+  const mode = site.status === "ready" ? site.settings.identityMode : undefined;
   const accountReady = useIdentity((s) => s.accountReady);
+  const identityReady = hydrated && (mode === "preview" || (mode === "phone" && accountReady));
   const account = useIdentity((s) => mode === "phone" ? s.account : null);
   const accountId = account?.accountId;
   const submitting = useRef(false);
@@ -54,11 +56,11 @@ export default function JoinView({ code }: { code: string }) {
     return () => controller.abort();
   }, [code]);
 
-  // A seat already held for this code goes straight to its room instead of joining twice.
+  // Resolve sign-in first. The saved code finds the room, and RoomView resolves ownership before using a seat.
   const heldRoomId = Object.entries(guestSeats).find(([, seat]) => seat.code === code && (!seat.accountId || seat.accountId === accountId))?.[0];
   useEffect(() => {
-    if (hydrated && heldRoomId) router.replace(`/room/${heldRoomId}`);
-  }, [hydrated, heldRoomId, router]);
+    if (identityReady && heldRoomId) router.replace(`/room/${heldRoomId}`);
+  }, [identityReady, heldRoomId, router]);
 
   // A join that was sent but never answered is retried with its own name and team, so the key and secret match.
   const retry = pendingJoin?.code === code && pendingJoin.accountId === accountId ? pendingJoin : null;
@@ -103,7 +105,18 @@ export default function JoinView({ code }: { code: string }) {
     }
   }
 
-  if (preview.status === "loading" || !hydrated || heldRoomId || (mode === "phone" && !accountReady)) {
+  if (hydrated && site.status === "error") {
+    return (
+      <JoinShell>
+        <div className="space-y-4 text-center">
+          <ErrorBanner>مقدرناش نحمّل إعدادات تسجيل الدخول.</ErrorBanner>
+          <Button onClick={loadSiteSettings}>جرّب تاني</Button>
+        </div>
+      </JoinShell>
+    );
+  }
+
+  if (preview.status === "loading" || !identityReady || heldRoomId) {
     return (
       <JoinShell>
         <p role="status" className="py-10 text-center font-heading text-3xl">
