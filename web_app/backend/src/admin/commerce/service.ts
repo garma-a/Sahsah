@@ -187,7 +187,10 @@ export class CommerceService {
       if (current) {
         await tx.update(shopSettings).set({ baseUnitPriceMinor: BigInt(base), giftDiscountBps: gift, quantityTiers: tiers, bundles, pricingVersion: version + 1n, updatedAt: sql`now()` }).where(eq(shopSettings.id, 1));
       } else {
-        await tx.insert(shopSettings).values({ id: 1, baseUnitPriceMinor: BigInt(base), giftDiscountBps: gift, quantityTiers: tiers, bundles, pricingVersion: 1n });
+        // A checkout can commit the default row between the read above and this insert; that save is stale too.
+        const inserted = await tx.insert(shopSettings).values({ id: 1, baseUnitPriceMinor: BigInt(base), giftDiscountBps: gift, quantityTiers: tiers, bundles, pricingVersion: 1n })
+          .onConflictDoNothing({ target: shopSettings.id }).returning({ id: shopSettings.id });
+        if (!inserted.length) throw new CommerceError("stale_pricing", 409);
       }
       return { version: String(version + 1n) };
     });

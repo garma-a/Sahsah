@@ -22,13 +22,17 @@ function gamesPhrase(quantity: number) {
   return `${formatDigits(quantity)} ${gamesWord(quantity)}`;
 }
 
+function tokensPhrase(count: number) {
+  return count === 1 ? "توكن واحد" : `${formatScore(count)} ${count === 0 || count > 10 ? "توكن" : "توكنز"}`;
+}
+
 /** The design's "رصيدك دلوقتي" chip: only for a signed-in player whose balance the API reported. */
 function BalanceChip() {
   const mode = useSiteSettings()?.identityMode;
   const accountReady = useIdentity((state) => state.accountReady);
   const balance = useIdentity((state) => state.account?.tokenBalance);
   if (mode !== "phone" || !accountReady || typeof balance !== "number") return null;
-  const tokens = balance === 1 ? "توكن واحد" : `${formatScore(balance)} ${balance === 0 || balance > 10 ? "توكن" : "توكنز"}`;
+  const tokens = tokensPhrase(balance);
   return (
     <span className="inline-flex items-center gap-2 self-start rounded-pill border-[3px] border-navy bg-yellow px-4 py-0.5 text-lg font-extrabold text-navy">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
@@ -186,7 +190,7 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
           )}
           {confirmation && (
             <p role="status" className="rounded-panel border-[3px] border-navy bg-green px-4 py-3 font-extrabold">
-              التوكنز اتضافت لحسابك. تقدر تبدأ {gamesPhrase(confirmation.quote.quantity)}.
+              اتضاف لحسابك {tokensPhrase(confirmation.quote.quantity)}.
               {typeof confirmation.balance === "number" && (
                 <span className="block">رصيدك دلوقتي: {formatScore(confirmation.balance)} توكن.</span>
               )}

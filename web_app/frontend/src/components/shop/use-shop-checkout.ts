@@ -18,6 +18,11 @@ type QuoteResult = { accountId: string; applied: AppliedCode; quantity: number }
   ({ quote: ShopCheckoutQuote; issue?: never } | { issue: string; quote?: never });
 type AcceptedOrder = { accountId: string; quote: ShopCheckoutQuote; balance?: number };
 
+/** Drops the account the API rejected, so sign-in shows its form instead of sending the buyer straight back. */
+function dropRejectedAccount(identity: ReturnType<typeof useIdentityApi>, accountId: string) {
+  identity.setState((state) => (state.account?.accountId === accountId ? { account: null } : state));
+}
+
 function returnToShop(quantity: number, code: string) {
   return signInHref(`/tokens?${new URLSearchParams({ code, quantity: String(quantity) })}`);
 }
@@ -35,14 +40,16 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
   const identity = useIdentityApi();
   const accountId = useIdentity((state) => state.account?.accountId);
   const accountReady = useIdentity((state) => state.accountReady);
-  const saved = useIdentity((state) => state.pendingShopOrder);
+  const pendingOrders = useIdentity((state) => state.pendingShopOrders);
   const mode = useSiteSettings()?.identityMode;
   const router = useRouter();
 
-  const pending = saved?.accountId === accountId ? saved : null;
+  const pending = (accountId ? pendingOrders[accountId] : undefined) ?? null;
   const normalizedCode = code.trim().toUpperCase();
   const activeCode = applied?.code === normalizedCode ? applied : null;
-  const current = result?.accountId === accountId && result?.applied === activeCode && result?.quantity === quantity ? result : undefined;
+  // While an order is pending, only a quote for that very order may be shown (another tab can change it).
+  const current = result?.accountId === accountId && result?.applied === activeCode && result?.quantity === quantity
+    && (!pending || (result.quantity === pending.quantity && result.applied.code === pending.promoCode)) ? result : undefined;
   const confirmation = accepted?.accountId === accountId ? accepted : undefined;
   const quoting = mode === "phone" && !!accountId && !!activeCode && !pending && !current && !confirmation;
 
@@ -63,6 +70,7 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && isIdentityRejected(error.code)) {
+        dropRejectedAccount(identity, accountId);
         router.replace(returnToShop(quantity, activeCode.code));
         return;
       }
@@ -108,16 +116,15 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
   async function order() {
     const account = identity.getState().account;
     if (submitting.current || !account || account.accountId !== accountId) return;
-    const stored = identity.getState().pendingShopOrder;
-    const previous = stored?.accountId === account.accountId ? stored : null;
+    const previous = identity.getState().pendingShopOrders[account.accountId] ?? null;
     const intent = previous ?? (current?.quote?.totalMinor === 0 && activeCode && !confirmation
       ? { accountId: account.accountId, quantity, promoCode: activeCode.code, operationId: newOperationId() }
       : null);
     if (!intent) return;
     const clearIntent = () => {
-      if (identity.getState().pendingShopOrder?.operationId !== intent.operationId) return;
+      if (identity.getState().pendingShopOrders[intent.accountId]?.operationId !== intent.operationId) return;
       try {
-        identity.setState({ pendingShopOrder: null });
+        identity.getState().setPendingShopOrder(intent.accountId, null);
       } catch {
         // A retained copy can still safely replay the same receipt after a reload.
       }
@@ -129,7 +136,7 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
     try {
       try {
         if (!identity.persist) throw new Error("Storage unavailable");
-        identity.setState({ pendingShopOrder: intent });
+        identity.getState().setPendingShopOrder(intent.accountId, intent);
       } catch {
         throw new ApiError(0, "SHOP_ORDER_STORAGE_UNAVAILABLE");
       }
@@ -148,6 +155,8 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
       setAccepted({ ...completion, balance });
     } catch (error) {
       if (error instanceof ApiError && isIdentityRejected(error.code)) {
+        // The saved order stays, so signing back in recovers its receipt.
+        dropRejectedAccount(identity, account.accountId);
         router.replace(returnToShop(intent.quantity, intent.promoCode));
         return;
       }

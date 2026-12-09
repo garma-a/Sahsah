@@ -26,6 +26,7 @@ export class GameplayMaintenance implements OnModuleInit, OnModuleDestroy {
   private stopped = false;
   private lastHousekeeping = 0;
   private lastDispatch = 0;
+  private nextPromoPhoneClear = 0;
   private current?: Promise<void>;
   constructor(
     readonly runtime: GameplayRuntime,
@@ -94,6 +95,12 @@ export class GameplayMaintenance implements OnModuleInit, OnModuleDestroy {
             await queries.deleteOldReceipts(db);
             await queries.cleanSignIn(db);
           });
+          if (Date.now() >= this.nextPromoPhoneClear) {
+            const cleared = await this.database.transaction(queries.clearEndedPromoPhones);
+            // A full batch means more remain; otherwise look again in a minute.
+            this.nextPromoPhoneClear = cleared >= queries.PROMO_PHONE_CLEAR_BATCH ? 0 : Date.now() + 60_000;
+            if (cleared) log.info("shop.promo_phones_cleared", { count: cleared });
+          }
           await this.runtime.reconcileOccupancy();
         });
       }

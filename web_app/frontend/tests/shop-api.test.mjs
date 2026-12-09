@@ -39,3 +39,30 @@ test("a promo quote sends no order or idempotency key", async (t) => {
     path: "/api/v1/shop/orders", method: "POST", key, auth: "Bearer local-buyer", body,
   });
 });
+
+test("unsettled shop orders are kept per buyer and bounded", async (t) => {
+  const source = new URL("../src/", import.meta.url);
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier.startsWith("@/")) specifier = new URL(`${specifier.slice(2)}.ts`, source).href;
+      return nextResolve(specifier, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+
+  const items = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value), removeItem: (key) => items.delete(key),
+  };
+  t.after(() => delete globalThis.localStorage);
+  const { createIdentityStore } = await import("../src/stores/identity-store.ts");
+  const store = createIdentityStore();
+  const order = (accountId) => ({ accountId, operationId: `${accountId}-key`, quantity: 2, promoCode: "FREE" });
+  store.getState().setPendingShopOrder("a", order("a"));
+  store.getState().setPendingShopOrder("b", order("b"));
+  assert.deepEqual(Object.keys(store.getState().pendingShopOrders), ["a", "b"], "a second buyer keeps the first one's key");
+  store.getState().setPendingShopOrder("a", null);
+  assert.deepEqual(Object.keys(store.getState().pendingShopOrders), ["b"]);
+  for (const id of ["c", "d", "e", "f", "g"]) store.getState().setPendingShopOrder(id, order(id));
+  assert.deepEqual(Object.keys(store.getState().pendingShopOrders), ["c", "d", "e", "f", "g"], "the oldest is dropped past the cap");
+});

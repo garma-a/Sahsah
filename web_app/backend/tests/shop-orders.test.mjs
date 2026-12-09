@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "../dist/database/schema/index.js";
+import * as queries from "../dist/gameplay/maintenance/queries.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240000 }, async (t) => {
@@ -142,4 +145,46 @@ test("first zero-cost order snapshots persisted default pricing", { timeout: 240
   assert.equal(result.body.quote.pricingVersion, "1");
   assert.equal(result.body.quote.unitPriceMinor, 10000);
   assert.equal((await f.owner.query("SELECT pricing_version FROM shop_settings WHERE id = 1")).rows[0].pricing_version, "1");
+});
+
+test("ended campaigns lose their phone markers in bounded batches and keep their history", { timeout: 240000 }, async (t) => {
+  const f = await gameplayFixture(t, { hosts: 3, tokens: 1 });
+  const key = process.env.SHOP_PROMO_PHONE_KEY;
+  process.env.SHOP_PROMO_PHONE_KEY = randomBytes(32).toString("base64");
+  t.after(() => {
+    if (key === undefined) delete process.env.SHOP_PROMO_PHONE_KEY;
+    else process.env.SHOP_PROMO_PHONE_KEY = key;
+  });
+  const promotion = async (code, ends) => {
+    const id = randomUUID();
+    await f.owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at, per_buyer_limit)
+      VALUES ($1, $2, 10000, 1, now() - interval '3 days', now() + $3::interval, 1)`, [id, code, ends]);
+    return id;
+  };
+  const ended = await promotion("ENDED", "1 day");
+  const live = await promotion("LIVE", "1 day");
+  for (const [account, code] of [[0, "ENDED"], [1, "ENDED"], [2, "LIVE"]]) {
+    const result = await f.call("POST", "/shop/orders", { quantity: 1, promoCode: code }, { account });
+    assert.equal(result.status, 201, JSON.stringify(result.body));
+  }
+  const markers = async (id) => (await f.owner.query(
+    `SELECT count(*) FILTER (WHERE buyer_phone_fingerprint IS NOT NULL)::int AS held,
+            count(*) FILTER (WHERE phone_fingerprint_cleared_at IS NOT NULL)::int AS cleared, count(*)::int AS total
+       FROM promo_usages WHERE promotion_id = $1`, [id])).rows[0];
+  const client = await f.pg.connect("sahsah_app", "sahsah_gameplay_races");
+  t.after(() => client.end());
+  const db = drizzle(client, { schema });
+  const clear = () => db.transaction(queries.clearEndedPromoPhones);
+
+  assert.equal(await clear(), 0, "a running campaign keeps its markers");
+  assert.deepEqual(await markers(ended), { held: 2, cleared: 0, total: 2 });
+
+  await f.owner.query("UPDATE promotions SET starts_at = now() - interval '3 days', ends_at = now() - interval '1 second' WHERE id = $1", [ended]);
+  assert.equal(await clear(), 2);
+  assert.deepEqual(await markers(ended), { held: 0, cleared: 2, total: 2 }, "usage rows stay, only the marker goes");
+  assert.deepEqual(await markers(live), { held: 1, cleared: 0, total: 1 });
+  assert.equal(await clear(), 0, "nothing is cleared twice");
+  assert.equal((await f.owner.query("SELECT count(*)::int AS n FROM token_orders WHERE applied_promotion_id = $1", [ended])).rows[0].n, 2);
+  const reopen = await f.owner.query("UPDATE promotions SET ends_at = now() + interval '1 day' WHERE id = $1", [ended]).then(() => "reopened", (error) => error.code);
+  assert.equal(reopen, "23514", "a campaign cannot reopen after its markers were cleared");
 });

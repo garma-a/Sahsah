@@ -1,6 +1,7 @@
 import {
   and,
   eq,
+  exists,
   inArray,
   isNotNull,
   isNull,
@@ -239,4 +240,31 @@ export async function cleanSignIn(db: Tx) {
     sql`${c.purpose} = 'sign_in'`, isNull(c.redactedAt),
     lte(finishedAt, sql`now() - (${RETENTION_MS} * interval '1 millisecond')`),
   )).orderBy(finishedAt, c.id).for("update", { skipLocked: true }).limit(100)));
+}
+
+/** Rows of one ended campaign cleared per pass, so the promotion lock stays short. */
+export const PROMO_PHONE_CLEAR_BATCH = 200;
+
+/**
+ * Clears the keyed phone markers of the earliest ended campaign that still has some, and stamps
+ * `phone_fingerprint_cleared_at`. The promotion is locked first, as the database guard requires; orders
+ * and usage history stay. Returns the rows cleared, so a full batch tells the caller to continue.
+ * `promotions` is a small staff-written table; the usage lookups use `promo_usages_phone_allowance`.
+ */
+export async function clearEndedPromoPhones(db: Tx) {
+  const p = s.promotions, u = s.promoUsages;
+  const [ended] = await db.select({ id: p.id }).from(p)
+    .where(and(
+      lte(p.endsAt, wallClock),
+      exists(db.select({ one: sql`1` }).from(u).where(and(eq(u.promotionId, p.id), isNotNull(u.buyerPhoneFingerprint)))),
+    ))
+    .orderBy(p.endsAt, p.id).limit(1).for("no key update", { skipLocked: true });
+  if (!ended) return 0;
+  const cleared = await db.update(u)
+    .set({ buyerPhoneFingerprint: null, phoneFingerprintClearedAt: wallClock })
+    .where(inArray(u.orderId, db.select({ id: u.orderId }).from(u)
+      .where(and(eq(u.promotionId, ended.id), isNotNull(u.buyerPhoneFingerprint)))
+      .limit(PROMO_PHONE_CLEAR_BATCH)))
+    .returning({ id: u.orderId });
+  return cleared.length;
 }
