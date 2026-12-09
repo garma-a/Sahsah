@@ -15,7 +15,9 @@ import '../shared/form_widgets.dart';
 /// shared passcode and the host's name, once per phone (the website's
 /// "قبل ما نبدأ"). Phone: a name and a number, then the WhatsApp code; a
 /// [name] and [phone] already typed send the code straight away. Pops true
-/// when signed in. [reason] says why it's asked, before how.
+/// when signed in. [reason] says why it's asked, before how. If the app
+/// couldn't ask the server which sign-in it runs, it asks again first; still
+/// no answer says there's no connection, rather than guess the wrong form.
 Future<bool> showSignInSheet(
   BuildContext context,
   HostSession session, {
@@ -23,6 +25,23 @@ Future<bool> showSignInSheet(
   String? phone,
   String? reason,
 }) async {
+  if (session.site == null) await session.loadMode();
+  if (!context.mounted) return false;
+  if (session.site == null) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.ui,
+          content: Text(
+            const ApiError(0, 'NETWORK').message(context.lang),
+            style: AppText.sans(14, weight: FontWeight.w600),
+          ),
+        ),
+      );
+    return false;
+  }
   final done = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,

@@ -29,10 +29,16 @@ class PhoneServer {
   int idTokens = 0;
   int balance = 0;
 
+  /// `/v1/site` can't be reached (offline when the app started).
+  bool siteDown = false;
+
   late final api = SahsahApi(
     baseUrl: 'http://api.test/api',
     client: MockClient((r) async {
       requests.add(r);
+      if (siteDown && r.url.path == '/api/v1/site') {
+        throw http.ClientException('offline');
+      }
       final body = r.body.isEmpty ? null : jsonDecode(r.body);
       final account = {
         'accountId': '7',
@@ -293,6 +299,47 @@ void main() {
     await openMoreFromHome(tester);
     expect(find.text('سجّل دخولك'), findsNothing);
     expect(find.text('منى'), findsOneWidget);
+  });
+
+  testWidgets('a sign-in mode missed at start is asked for before the sheet', (
+    tester,
+  ) async {
+    final s = session();
+    server.siteDown = true;
+    await s.loadMode();
+    expect(s.site, isNull);
+    bool? done;
+    await tester.pumpWidget(
+      LangScope(
+        controller: LangController(),
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async => done = await showSignInSheet(context, s),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Still unreachable: no form at all, and it says why.
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(done, isFalse);
+    expect(find.byKey(const ValueKey('sign-in-phone')), findsNothing);
+    expect(find.byKey(const ValueKey('sign-in-passcode')), findsNothing);
+    expect(find.textContaining('مفيش اتصال'), findsOneWidget);
+
+    // Back online: the phone sign-in, never the passcode one.
+    server.siteDown = false;
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(s.phoneMode, isTrue);
+    expect(find.byKey(const ValueKey('sign-in-phone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sign-in-passcode')), findsNothing);
   });
 
   testWidgets('the sheet: number, then the WhatsApp code, then signed in', (

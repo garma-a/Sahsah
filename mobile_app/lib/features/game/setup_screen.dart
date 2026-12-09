@@ -202,7 +202,16 @@ class _SetupScreenState extends State<SetupScreen> {
       );
       return;
     }
-    // Hosting needs this phone signed in (the passcode, once).
+    // Hosting needs this phone signed in. Which sign-in depends on the
+    // server: not asked yet (offline at start), ask now, and say so here
+    // if it still can't be reached.
+    if (!game.session.signedIn && game.session.site == null) {
+      await game.session.loadMode();
+      if (!mounted) return;
+      if (game.session.site == null) {
+        return _showProblem(const ApiError(0, 'NETWORK').message(lang));
+      }
+    }
     if (!game.session.signedIn &&
         !await showSignInSheet(
           context,
