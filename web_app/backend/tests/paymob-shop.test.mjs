@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { readPaymobConfig } from "../dist/gameplay/shop/paymob.js";
+import { WhatsAppSender } from "../dist/gameplay/sign-in/whatsapp.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 const config = {
@@ -37,25 +38,12 @@ function signature(t) {
   return createHmac("sha512", config.PAYMOB_HMAC_SECRET).update(values.join("")).digest("hex");
 }
 
-test("sandbox configuration validates official test keys and refuses live keys", () => {
-  assert.deepEqual(readPaymobConfig(config).config.integrations, [41, 42]);
-  for (const [key, live] of [
-    ["PAYMOB_SECRET_KEY", "sk_live_example"], ["PAYMOB_SECRET_KEY", "skl_example"],
-    ["PAYMOB_PUBLIC_KEY", "egy_pk_live_example"], ["PAYMOB_PUBLIC_KEY", "pkl_example"],
-  ]) assert.deepEqual(readPaymobConfig({ ...config, [key]: live }), { reason: "PAYMOB_LIVE_KEYS_REJECTED" });
-  assert.equal(readPaymobConfig({ ...config, PAYMOB_CARD_INTEGRATION_ID: "4.1" }).config, undefined);
-  assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_WALLET_INTEGRATION_ID: "" }).config.integrations, [41]);
-  assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_API_KEY: "", PAYMOB_CALLBACK_BASE: "http://localhost:3001" }),
-    { reason: "PAYMOB_INQUIRY_KEY_REQUIRED_LOCALLY" });
-});
-
-test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { timeout: 120000 }, async (t) => {
-  Object.assign(process.env, config, { SHOP_PROMO_PHONE_KEY: randomBytes(32).toString("base64") });
+function mockPaymob(t) {
   const realFetch = globalThis.fetch;
   const intentions = [];
   const inquiries = [];
   const inquiryReplies = new Map();
-  let timeout = false;
+  const provider = { intentions, inquiries, inquiryReplies, intentionTimeout: false };
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (!String(url).startsWith(config.PAYMOB_API_BASE)) return realFetch(url, init);
     const data = JSON.parse(init.body);
@@ -64,7 +52,7 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
         assert.equal(init.headers.Authorization, `Token ${config.PAYMOB_SECRET_KEY}`);
         const id = 500 + intentions.length;
         intentions.push({ id, data });
-        if (timeout) throw new DOMException("Mock provider timeout", "TimeoutError");
+        if (provider.intentionTimeout) throw new DOMException("Mock provider timeout", "TimeoutError");
         return Response.json({ id: `pi_test_${id}`, intention_order_id: id, client_secret: `checkout_test_${id}` });
       }
       case "/api/auth/tokens":
@@ -80,6 +68,25 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
       default: assert.fail("Unexpected provider endpoint");
     }
   });
+  return provider;
+}
+
+test("sandbox configuration validates official test keys and refuses live keys", () => {
+  assert.deepEqual(readPaymobConfig(config).config.integrations, [41, 42]);
+  for (const [key, live] of [
+    ["PAYMOB_SECRET_KEY", "sk_live_example"], ["PAYMOB_SECRET_KEY", "skl_example"],
+    ["PAYMOB_PUBLIC_KEY", "egy_pk_live_example"], ["PAYMOB_PUBLIC_KEY", "pkl_example"],
+  ]) assert.deepEqual(readPaymobConfig({ ...config, [key]: live }), { reason: "PAYMOB_LIVE_KEYS_REJECTED" });
+  assert.equal(readPaymobConfig({ ...config, PAYMOB_CARD_INTEGRATION_ID: "4.1" }).config, undefined);
+  assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_WALLET_INTEGRATION_ID: "" }).config.integrations, [41]);
+  assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_API_KEY: "", PAYMOB_CALLBACK_BASE: "http://localhost:3001" }),
+    { reason: "PAYMOB_INQUIRY_KEY_REQUIRED_LOCALLY" });
+});
+
+test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { timeout: 120000 }, async (t) => {
+  Object.assign(process.env, config, { SHOP_PROMO_PHONE_KEY: randomBytes(32).toString("base64") });
+  const provider = mockPaymob(t);
+  const { intentions, inquiries, inquiryReplies } = provider;
 
   const f = await gameplayFixture(t, { hosts: 2, tokens: 1 });
   const order = (body = { quantity: 1 }, options) => f.call("POST", "/shop/orders", body, options);
@@ -164,7 +171,7 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   assert.deepEqual((await f.owner.query("SELECT case_type FROM payment_reconciliation_cases ORDER BY case_type")).rows.map((r) => r.case_type),
     ["amount_currency_mismatch", "payment_reversal", "second_successful_payment", "unmatched_reference"]);
 
-  timeout = true;
+  provider.intentionTimeout = true;
   const lostId = randomUUID();
   const lost = await order(undefined, { operationId: lostId });
   assert.equal(lost.status, 201);
@@ -182,7 +189,7 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   assert.equal(await credits(), 2);
   assert.equal((await callback(transaction(502))).status, 204);
   assert.equal(await credits(), 2);
-  timeout = false;
+  provider.intentionTimeout = false;
 
   assert.equal((await order({ quantity: 1, gift: { phone: "01230000000" } })).body.code, "SHOP_SELF_GIFT");
   await f.owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at)
@@ -216,4 +223,94 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
     FROM payment_transactions action JOIN payment_transactions parent ON parent.id=action.parent_transaction_id
     WHERE action.provider_transaction_id='2503'`)).rows, [{ transaction_kind: "refund", provider_transaction_id: "1503" }]);
   assert.equal(await balance(f.accounts[1]), 3);
+});
+
+test("polling a paid gift claims only its own Paymob attempt and delivers once on verified sign-in", { timeout: 120000 }, async (t) => {
+  const project = "sahsah-test";
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  Object.assign(process.env, config, {
+    GAMEPLAY_IDENTITY_JWKS_URL: "https://firebase.example.invalid/keys",
+    GAMEPLAY_IDENTITY_AUDIENCE: project,
+    GAMEPLAY_IDENTITY_ISSUER: `https://securetoken.google.com/${project}`,
+    FIREBASE_SERVICE_ACCOUNT_JSON: Buffer.from(JSON.stringify({
+      project_id: project,
+      client_email: "test@example.invalid",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
+    })).toString("base64"),
+    OTP_MAC_KEYS: `1:${randomBytes(32).toString("base64")}`,
+    OTP_MAC_KEY_VERSION: "1",
+    WHATSAPP_GRAPH_VERSION: "v27.0",
+    WHATSAPP_PHONE_NUMBER_ID: "123",
+    WHATSAPP_ACCESS_TOKEN: "mock-token",
+    WHATSAPP_OTP_TEMPLATE_NAME: "sign_in",
+  });
+  const { intentions, inquiries, inquiryReplies } = mockPaymob(t);
+  const f = await gameplayFixture(t, { hosts: 1, tokens: 1 });
+  const phone = "+201001101234";
+  let otp;
+  t.mock.method(f.app.get(WhatsAppSender), "send", async (_config, recipient, code) => {
+    assert.equal(recipient, phone);
+    otp = code;
+    return { messageId: "wamid.test-gift" };
+  });
+
+  const personal = await f.call("POST", "/shop/orders", { quantity: 1 });
+  const gift = await f.call("POST", "/shop/orders", { quantity: 1, gift: { phone } });
+  for (const response of [personal, gift]) {
+    assert.equal(response.status, 201, JSON.stringify(response.body));
+    assert.equal(response.body.paymentState, "pending");
+  }
+  assert.equal(gift.body.quote.totalMinor, 9000);
+
+  const [personalIntention, giftIntention] = intentions;
+  const poll = (orderId) => f.call("GET", `/shop/orders/${orderId}`);
+  inquiryReplies.set(String(personalIntention.id), transaction(personalIntention.id));
+  inquiryReplies.set(String(giftIntention.id), transaction(giftIntention.id, { amount_cents: 9000 }));
+  assert.equal((await poll(personal.body.orderId)).body.status, "paid");
+  assert.deepEqual(inquiries, [String(personalIntention.id)]);
+
+  // Age the settled attempt past the cooldown without sleeping.
+  const [aged] = (await f.owner.query(`UPDATE payment_attempts
+    SET last_inquired_at = clock_timestamp() - interval '30 seconds'
+    WHERE order_id = $1 AND state = 'paid' RETURNING last_inquired_at::text AS last_inquired_at`, [personal.body.orderId])).rows;
+  assert.ok(aged);
+  const paid = await poll(gift.body.orderId);
+  const [afterPoll] = (await f.owner.query(`SELECT last_inquired_at::text AS last_inquired_at
+    FROM payment_attempts WHERE order_id = $1`, [personal.body.orderId])).rows;
+  assert.deepEqual({ reference: inquiries.at(-1), ...afterPoll }, {
+    reference: String(giftIntention.id), last_inquired_at: aged.last_inquired_at,
+  });
+  assert.equal(paid.status, 200, JSON.stringify(paid.body));
+  assert.deepEqual(paid.body, { orderId: gift.body.orderId, isGift: true, status: "paid", recipientPhone: phone });
+  assert.deepEqual((await poll(gift.body.orderId)).body, paid.body);
+  assert.deepEqual(inquiries, [String(personalIntention.id), String(giftIntention.id)]);
+
+  const giftOrder = async () => (await f.owner.query(`SELECT payment_state, beneficiary_account_id
+    FROM token_orders WHERE id = $1`, [gift.body.orderId])).rows[0];
+  const credits = async () => (await f.owner.query(`SELECT account_id, amount
+    FROM token_ledger_entries WHERE source_order_id = $1`, [gift.body.orderId])).rows;
+  assert.equal((await f.owner.query(`SELECT count(*)::int AS count FROM payment_events e
+    JOIN payment_attempts a ON a.id = e.attempt_id WHERE a.order_id = $1
+    AND e.verification_method = 'authenticated_inquiry' AND e.state = 'processed'`, [gift.body.orderId])).rows[0].count, 1);
+  assert.deepEqual(await giftOrder(), { payment_state: "paid", beneficiary_account_id: null });
+  assert.deepEqual(await credits(), []);
+
+  const requestSignIn = (path, body) => f.call("POST", `/sign-in/${path}`, body, { authorization: "" });
+  const sent = await requestSignIn("codes", { phone });
+  assert.equal(sent.status, 200, JSON.stringify(sent.body));
+  const verified = await requestSignIn("verifications", { challengeId: sent.body.challengeId, code: otp });
+  assert.equal(verified.status, 200, JSON.stringify(verified.body));
+  assert.equal(verified.body.outcome, "profile_required");
+  const signUp = { signUpTicket: verified.body.signUpTicket, displayName: "Gift Recipient" };
+  const firstSignIn = await requestSignIn("accounts", signUp);
+  assert.equal(firstSignIn.status, 200, `Sign-up response status for gift: ${firstSignIn.body.code ?? "unknown"}`);
+  assert.equal(firstSignIn.body.outcome, "signed_in");
+  const { accountId, tokenBalance } = firstSignIn.body.account;
+  assert.equal(tokenBalance, 1);
+  assert.deepEqual(await giftOrder(), { payment_state: "paid", beneficiary_account_id: accountId });
+  // A fresh operation runs the claim path again rather than returning the first receipt.
+  const repeated = await requestSignIn("accounts", signUp);
+  assert.equal(repeated.status, 200);
+  assert.deepEqual(repeated.body.account, firstSignIn.body.account);
+  assert.deepEqual(await credits(), [{ account_id: accountId, amount: 1 }]);
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { DatabaseService } from "../../database/database.module.js";
 import {
   accounts, paymentAttempts, paymentEvents, paymentProviderReferences, paymentReconciliationCases,
@@ -100,7 +100,7 @@ export class ShopPayments {
     const [attempt] = await this.database.db.update(a).set({ lastInquiredAt: now }).where(and(
       eq(a.orderId, orderId), eq(a.providerNamespace, config.namespace), eq(a.environment, "test"),
       inArray(a.state, fromCallback ? ["initializing", "ready", "unknown", "paid"] : ["initializing", "ready", "unknown"]),
-      sql`${a.lastInquiredAt} IS NULL OR ${a.lastInquiredAt} <= clock_timestamp() - interval '15 seconds'`,
+      or(isNull(a.lastInquiredAt), lte(a.lastInquiredAt, sql`clock_timestamp() - interval '15 seconds'`)),
     )).returning();
     if (!attempt) return;
     const providerOrder = await this.providerOrder(attempt);

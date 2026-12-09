@@ -7,6 +7,9 @@ import * as queries from "../dist/gameplay/maintenance/queries.js";
 import { promoPhoneKey } from "../dist/gameplay/shop/orders.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
+// These tests expect paid checkout to be unavailable; never reach a real Paymob account from a developer's env.
+for (const key of Object.keys(process.env)) if (key.startsWith("PAYMOB_")) delete process.env[key];
+
 test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240000 }, async (t) => {
   const f = await gameplayFixture(t, { hosts: 3, tokens: 1 });
   const key = process.env.SHOP_PROMO_PHONE_KEY;
