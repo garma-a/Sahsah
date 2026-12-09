@@ -11,15 +11,21 @@ export const QUEUE_RULES = {
 } as const;
 
 /**
- * Unfinished drafts: a draft, not archived pack of an active category with fewer than six current
- * questions. Cheap on purpose: one partial index plus the current-slot index per pack. A complete
- * draft that still fails publish validation is not listed here; its pack page shows the problems.
- * Used by both the home count and the Content list so the two always agree.
+ * Unfinished drafts: a draft, not archived pack with fewer than six current questions, in an
+ * active category or in a category staff created hidden and have not yet revealed or withdrawn
+ * (an audit "create" and no "archive" event). Drafts of a category staff archived on purpose, and
+ * of older archived categories with no creation record, stay out. Cheap on purpose: one partial
+ * index plus the current-slot index per pack, and the audit target index for archived categories.
+ * A complete draft that still fails publish validation is not listed here; its pack page shows
+ * the problems. Used by both the home count and the Content list so the two always agree.
  */
 export const incompleteDraftsFrom = sql`
   FROM question_packs p
-  JOIN categories c ON c.id = p.category_id AND c.archived_at IS NULL
+  JOIN categories c ON c.id = p.category_id
   WHERE p.publication_state = 'draft' AND p.archived_at IS NULL
+    AND (c.archived_at IS NULL OR (
+      EXISTS (SELECT 1 FROM staff_audit_events e WHERE e.target_kind = 'category' AND e.target_key = c.id::text AND e.action_code = 'content.category.create')
+      AND NOT EXISTS (SELECT 1 FROM staff_audit_events e WHERE e.target_kind = 'category' AND e.target_key = c.id::text AND e.action_code = 'content.category.archive')))
     AND (SELECT count(*) FROM questions q WHERE q.pack_id = p.id AND q.retired_at IS NULL) < ${QUEUE_RULES.draftSlotsRequired}`;
 
 /**

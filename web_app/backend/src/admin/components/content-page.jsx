@@ -146,7 +146,7 @@ const HomeView = ({ navigate, setNotice }) => {
                 <td style={{ overflowWrap: "anywhere", paddingRight: 12 }}><span dir="rtl">{c.sectionName ?? "—"}</span></td>
                 <td style={{ whiteSpace: "nowrap" }}>{c.packs.published} / {c.packs.drafts}{c.packs.archived ? ` (+${c.packs.archived} archived)` : ""}</td>
                 <td>{c.archived ? "Archived (hidden)" : "Active"}</td>
-                <td>{filters.section && filters.section !== "none" && filters.status === "active" ? <Arrows busy={busy} first={index === 0} last={index === data.categories.length - 1 && !data.nextCursor} onMove={(d) => move(c.id, d)} /> : <span style={{ color: colors.muted, fontSize: 12 }}>filter by one section to reorder</span>}</td>
+                <td>{filters.section && filters.section !== "none" && (filters.status === "active" || filters.status === "all") ? <Arrows busy={busy} first={index === 0} last={index === data.categories.length - 1 && !data.nextCursor} onMove={(d) => move(c.id, d)} /> : <span style={{ color: colors.muted, fontSize: 12 }}>filter by one section to reorder</span>}</td>
               </tr>
             ))}
           </tbody>

@@ -187,6 +187,8 @@ test("staff build a pack of mixed formats; publish validates; edit and replace d
   assert.equal((await c.post({ op: "category.move", id: movies, direction: "up" })).status, 200);
   home = await c.read(`?view=home&section=${first.body.id}&status=archived`);
   assert.deepEqual(home.categories.map((x) => x.nameAr), ["أفلام", "كورة"]);
+  // The single-section All view lists the same neighbours the move swaps, so it is where new hidden categories are reordered.
+  assert.deepEqual((await c.read(`?view=home&section=${first.body.id}&status=all`)).categories.map((x) => x.nameAr), ["أفلام", "كورة"]);
   assert.equal((await c.post({ op: "category.update", id: football, nameAr: "كرة القدم", sectionId: first.body.id })).status, 200);
   assert.equal((await c.read("?view=home&status=bogus")).error, "invalid_filter");
 
