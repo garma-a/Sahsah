@@ -4268,6 +4268,141 @@
           }
         }
       }
+    },
+    "/shop/quote": {
+      "post": {
+        "operationId": "quoteShopOrder",
+        "summary": "Quote a personal website token order",
+        "description": "Uses the current price and entered promo code eligibility for the signed-in buyer. Private, no-store. Automatic campaigns are out of scope. See shop.md for problem codes.",
+        "tags": [
+          "Shop"
+        ],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current quote. No allowance is reserved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopCheckoutQuote"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        }
+      }
+    },
+    "/shop/orders": {
+      "post": {
+        "operationId": "placeShopOrder",
+        "summary": "Accept and credit a personal zero-cost order",
+        "description": "Reprices and rechecks eligibility against current data. An accepted order is the durable receipt. A matching replay recovers the frozen quote. Positive totals return PAYMENT_NOT_AVAILABLE. Private, no-store. See shop.md for problem codes.",
+        "tags": [
+          "Shop"
+        ],
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopCheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Accepted order receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopOrderReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7799,6 +7934,15 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4
+          },
+          "eligibleQuantity": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              5
+            ],
+            "description": "Exact bundle for PROMO_CODE_WRONG_QUANTITY."
           }
         },
         "required": [
@@ -12213,7 +12357,7 @@
           "pricingVersion": {
             "type": "string",
             "pattern": "^[0-9]{1,19}$",
-            "description": "Changes whenever staff save pricing; \"0\" means the defaults."
+            "description": "Changes on staff pricing saves; \"0\" means pricing defaults have yet to be persisted."
           },
           "unitPriceMinor": {
             "type": "integer",
@@ -12265,6 +12409,141 @@
           "quotes"
         ],
         "description": "Website token prices as staff set them in AdminJS."
+      },
+      "ShopCheckoutRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "promoCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Optional entered code, trimmed and matched case-insensitively."
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "ShopCheckoutQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "EGP minor units (piastres)."
+          },
+          "tierMinimumQuantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "The quantity tier that applied, if any."
+          },
+          "tierDiscountBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "tierReductionMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "EGP minor units (piastres)."
+          },
+          "totalMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "EGP minor units (piastres)."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "EGP"
+            ]
+          },
+          "pricingVersion": {
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Changes on staff pricing saves; \"0\" means pricing defaults have yet to be persisted."
+          },
+          "unitPriceMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "offerSubtotalMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "EGP minor units (piastres)."
+          },
+          "promoDiscountBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "promoReductionMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "EGP minor units (piastres)."
+          }
+        },
+        "required": [
+          "quantity",
+          "subtotalMinor",
+          "tierDiscountBps",
+          "tierReductionMinor",
+          "totalMinor",
+          "currency",
+          "pricingVersion",
+          "unitPriceMinor",
+          "offerSubtotalMinor",
+          "promoDiscountBps",
+          "promoReductionMinor"
+        ]
+      },
+      "ShopOrderReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "orderId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "operationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paymentState": {
+            "type": "string",
+            "enum": [
+              "not_required"
+            ]
+          },
+          "quote": {
+            "$ref": "#/components/schemas/ShopCheckoutQuote"
+          }
+        },
+        "required": [
+          "orderId",
+          "operationId",
+          "acceptedAt",
+          "paymentState",
+          "quote"
+        ]
       }
     },
     "responses": {

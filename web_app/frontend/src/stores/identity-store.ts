@@ -12,6 +12,8 @@ export type HostIdentity = Omit<PreviewSession, "avatarKey"> & Partial<Pick<Prev
 export type HostRoom = { controlSecret: string; generation: string; accountId?: Id };
 /** A takeover saved before sending: key, new secret and the generation it replaces, so a retry is identical. */
 export type PendingTakeover = { roomId: Id; operationId: string; controlSecret: string; expectedGeneration: string };
+/** Saved before submitting so a reload can recover the same order. */
+export type PendingShopOrder = { accountId: Id; operationId: Id; quantity: number; promoCode: string };
 /** A guest's private seat proof, with the invitation code it was joined by. It lives only in this browser. */
 export type GuestSeat = { code: string; membershipId: Id; displayName: string }
   & ({ accountId?: undefined; secret: string } | { accountId: Id; secret?: undefined });
@@ -33,6 +35,7 @@ type IdentityState = {
   guestName: string;
   pendingJoin: PendingJoin | null;
   pendingTakeover: PendingTakeover | null;
+  pendingShopOrder: PendingShopOrder | null;
 };
 type IdentityActions = {
   setPendingTakeover: (pending: PendingTakeover | null) => void;
@@ -65,6 +68,7 @@ export const createIdentityStore = () =>
         guestName: "",
         pendingJoin: null,
         pendingTakeover: null,
+        pendingShopOrder: null,
         setPendingTakeover: (pendingTakeover) => set({ pendingTakeover }),
         setHost: (host) => set({ host }),
         renewHost: (held, session) => set((s) => {
@@ -88,13 +92,14 @@ export const createIdentityStore = () =>
         name: IDENTITY_STORAGE_KEY,
         skipHydration: true,
         storage: createJSONStorage(() => localStorage),
-        partialize: ({ host, hostRooms, guestSeats, guestName, pendingJoin, pendingTakeover }) => ({
+        partialize: ({ host, hostRooms, guestSeats, guestName, pendingJoin, pendingTakeover, pendingShopOrder }) => ({
           host,
           hostRooms,
           guestSeats,
           guestName,
           pendingJoin,
           pendingTakeover,
+          pendingShopOrder,
         }),
       },
     ),

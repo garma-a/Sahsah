@@ -22,6 +22,9 @@ import type {
   PromoPosterList,
   Receipt,
   Selection,
+  ShopCheckoutRequest,
+  ShopCheckoutQuote,
+  ShopOrderReceipt,
   Snapshot,
   SiteSettings,
   SignedInAccount,
@@ -137,6 +140,14 @@ export function signUp(body: SignUpRequest, operationId: string): Promise<SignIn
 
 export function getMe(auth: Auth, signal?: AbortSignal): Promise<SignedInAccount> {
   return request("/me", { auth, signal });
+}
+
+export function getShopQuote(auth: Auth, body: ShopCheckoutRequest, signal?: AbortSignal): Promise<ShopCheckoutQuote> {
+  return request("/shop/quote", { method: "POST", auth, body, signal });
+}
+
+export function placeShopOrder(auth: Auth, operationId: string, body: ShopCheckoutRequest): Promise<ShopOrderReceipt> {
+  return request("/shop/orders", { method: "POST", auth, operationId, body });
 }
 
 // Every mutating call below takes its Idempotency-Key from the caller, which creates and keeps one key per

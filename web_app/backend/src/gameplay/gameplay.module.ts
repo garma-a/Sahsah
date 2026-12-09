@@ -20,6 +20,7 @@ import { GameplayHttpInterceptor } from "./platform/http.js";
 import { GameplayMaintenance } from "./maintenance/maintenance.js";
 import { SiteService } from "./site/site.js";
 import { ShopService } from "./shop/shop.js";
+import { ShopOrders } from "./shop/orders.js";
 import { PreviewController } from "./preview/controller.js";
 
 import { SignInController } from "./sign-in/controller.js";
@@ -44,6 +45,7 @@ import { WhatsAppSender } from "./sign-in/whatsapp.js";
     MediaService,
     SiteService,
     ShopService,
+    ShopOrders,
     SignInService,
     WhatsAppSender,
     GameplayRealtime,

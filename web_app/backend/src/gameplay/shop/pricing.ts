@@ -4,6 +4,8 @@ import type { QuantityTier, ShopBundle } from "../../database/schema/types.js";
 export const MIN_TOKEN_QUANTITY = 1;
 export const MAX_TOKEN_QUANTITY = 20;
 export const BUNDLE_QUANTITIES = [1, 2, 5] as const;
+export const PROMO_CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/;
+export const normalizeCode = (value: unknown) => (typeof value === "string" ? value.trim().toUpperCase() : "");
 /** Used until staff first save pricing: the accepted 100 EGP base and the historical 10% gift discount. */
 export const DEFAULT_UNIT_PRICE_MINOR = 10_000;
 export const DEFAULT_GIFT_DISCOUNT_BPS = 1_000;
@@ -35,7 +37,7 @@ export function reductionOf(amountMinor: bigint, bps: number): bigint {
   return (amountMinor * BigInt(bps) + 5_000n) / 10_000n;
 }
 
-/** The quantity discount alone; promo and gift reductions apply after it (later checkout work). */
+/** The quantity discount alone; additional discounts apply to the remaining amount. */
 export function quote(unitPriceMinor: bigint, tiers: readonly QuantityTier[], quantity: number): Quote {
   if (!Number.isSafeInteger(quantity) || quantity < MIN_TOKEN_QUANTITY || quantity > MAX_TOKEN_QUANTITY) throw new RangeError("quantity out of range");
   const subtotalMinor = unitPriceMinor * BigInt(quantity);

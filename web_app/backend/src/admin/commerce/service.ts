@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { DatabaseConnection, SahsahDatabase } from "../../database/connection.js";
 import { accounts, paymentAttempts, paymentEvents, paymentReconciliationCases, promotions, shopSettings, staffAccounts, staffAuditEvents, storeProducts, storePurchases, tokenOrders } from "../../database/schema/index.js";
 import type { JsonObject, QuantityTier, ShopBundle } from "../../database/schema/types.js";
-import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY } from "../../gameplay/shop/pricing.js";
+import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, normalizeCode, PROMO_CODE_PATTERN } from "../../gameplay/shop/pricing.js";
 import { applyOnce, recordAudit } from "../audit.js";
 import { normalizePhone } from "../players/phones.js";
 import { StaffError } from "../staff-service.js";
@@ -91,9 +91,6 @@ function parseBundles(input: unknown): ShopBundle[] {
 }
 
 // ---- promotion validation -------------------------------------------------------------------------
-
-const CODE = /^[A-Z0-9_-]{3,32}$/;
-export const normalizeCode = (value: unknown) => (typeof value === "string" ? value.trim().toUpperCase() : "");
 
 function parseDate(value: unknown) {
   if (typeof value !== "string" || !value) throw new CommerceError("dates_invalid");
@@ -236,7 +233,7 @@ export class CommerceService {
     let code: string | null = null;
     if (trigger === "code") {
       code = normalizeCode(input.code);
-      if (!CODE.test(code)) throw new CommerceError("code_invalid");
+      if (!PROMO_CODE_PATTERN.test(code)) throw new CommerceError("code_invalid");
     }
     const discountBps = trigger === "code" ? parseDiscount(input.discountBps) : 10000;
     const bundle = parseBundle(input.bundle);
@@ -271,7 +268,7 @@ export class CommerceService {
         const [current] = await tx.select().from(promotions).where(eq(promotions.id, promotionId)).for("update");
         if (!current) throw new CommerceError("not_found", 404);
         const code = current.trigger === "code" ? normalizeCode(input.code) : null;
-        if (current.trigger === "code" && !CODE.test(code!)) throw new CommerceError("code_invalid");
+        if (current.trigger === "code" && !PROMO_CODE_PATTERN.test(code!)) throw new CommerceError("code_invalid");
         const discountBps = current.trigger === "code" ? parseDiscount(input.discountBps) : 10000;
         const after: PromoFields = { code, discountBps, bundle, startsAt: starts.toISOString(), endsAt: ends.toISOString(), maximumRedemptions, perBuyerLimit };
         const before: PromoFields = { code: current.code, discountBps: current.discountBps, bundle: current.eligibleBundleQuantity, startsAt: iso(current.startsAt), endsAt: iso(current.endsAt), maximumRedemptions: current.maximumRedemptions, perBuyerLimit: current.perBuyerLimit };
