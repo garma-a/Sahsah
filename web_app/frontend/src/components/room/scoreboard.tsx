@@ -46,7 +46,7 @@ export default function Scoreboard({ teams, members, connected, tools, rail }: S
               className="@container grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-panel border-[3px] border-navy bg-cream px-3 py-2 text-navy sm:px-4 short:gap-1 short:px-1.5 short:py-0.5"
             >
               <div className="min-w-0">
-                <h3 className={cn("inline-block max-w-full rounded-pill [overflow-wrap:anywhere] border-[3px] border-navy px-3 py-0.5 align-middle font-heading text-xl leading-tight in-[.board-layout]:text-3xl short:px-1.5 short:py-0 short:text-sm/none", tone.fill)}>
+                <h3 className={cn("inline-block max-w-full rounded-pill [overflow-wrap:anywhere] border-[3px] border-navy px-3 py-0.5 align-middle font-heading text-xl leading-tight in-[.board-layout]:text-3xl short:px-1.5 short:py-px short:text-sm/tight", tone.fill)}>
                   {team.name}
                 </h3>
                 <ul aria-label={`لاعبين ${team.name}`} className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 short:mt-0.5 short:flex-nowrap short:gap-x-0.5">
