@@ -10219,11 +10219,19 @@
           },
           "image": {
             "description": "The main picture at stage 0, or the current clue card at a revealed stage.",
-            "$ref": "#/components/schemas/ImageRef"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageRef"
+              }
+            ]
           },
           "clue": {
             "deprecated": true,
-            "$ref": "#/components/schemas/ImageRef"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImageRef"
+              }
+            ]
           },
           "stageIndex": {
             "type": "integer",
@@ -10919,6 +10927,12 @@
         ],
         "description": "Public site settings and the active identity mode."
       },
+      "ContactPhone": {
+        "type": "string",
+        "maxLength": 64,
+        "description": "Egyptian mobile number, in national or international format. Arabic digits are accepted. The API stores the number in E.164. The web form requires it; clients may omit it, in which case it is stored as null.",
+        "example": "010 1234 5678"
+      },
       "ContactSupport": {
         "type": "object",
         "additionalProperties": false,
@@ -10938,7 +10952,7 @@
             ]
           },
           "phone": {
-            "$ref": "#/components/schemas/MobilePhone"
+            "$ref": "#/components/schemas/ContactPhone"
           },
           "email": {
             "type": "string",
@@ -10963,7 +10977,6 @@
         },
         "required": [
           "kind",
-          "phone",
           "reason",
           "email",
           "message"
@@ -10987,7 +11000,7 @@
             ]
           },
           "phone": {
-            "$ref": "#/components/schemas/MobilePhone"
+            "$ref": "#/components/schemas/ContactPhone"
           },
           "email": {
             "type": "string",
@@ -11017,7 +11030,6 @@
         },
         "required": [
           "kind",
-          "phone",
           "businessKind",
           "email",
           "message"
@@ -11044,7 +11056,7 @@
             "maxLength": 1000
           },
           "phone": {
-            "$ref": "#/components/schemas/MobilePhone"
+            "$ref": "#/components/schemas/ContactPhone"
           },
           "email": {
             "type": "string",
@@ -11063,8 +11075,7 @@
           }
         },
         "required": [
-          "kind",
-          "phone"
+          "kind"
         ],
         "anyOf": [
           {

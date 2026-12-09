@@ -22,6 +22,11 @@ export function normalizePhoneNumber(country: CountryCode, value: string): E164N
   return parsed?.isValid() && /^\+[1-9][0-9]{7,14}$/.test(parsed.number) ? parsed.number : null;
 }
 
+export function normalizeEgyptianMobile(value: string): E164Number | null {
+  const parsed = parsePhoneNumber(value.trim(), { defaultCountry: "EG", extract: false });
+  return parsed?.country === "EG" && parsed.getType() === "MOBILE" && parsed.isValid() && !parsed.ext ? parsed.number : null;
+}
+
 export function formatInternationalPhone(phone: string): string {
   return parseInternationalPhone(phone)?.formatInternational() ?? phone;
 }

@@ -28,11 +28,11 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
   const [url, setUrl] = useState(latest);
   if (latest && latest !== url) setUrl(latest);
   const broken = failed || (url !== undefined && brokenUrl === url);
-  return (
+  const picture = (
     <figure className={cn(
       "relative rounded-panel border-[3px] border-navy shadow-chip",
-      questionFrame ? "aspect-[4/3] overflow-hidden bg-navy" : "bg-white p-1.5",
-      className,
+      questionFrame ? "aspect-[4/3] w-full overflow-hidden bg-navy" : "bg-white p-1.5",
+      !questionFrame && className,
     )}>
       {broken ? (
         <div className={cn("grid w-full content-center justify-items-center gap-2 p-2 text-center", questionFrame ? "absolute inset-0 overflow-auto bg-cream" : "aspect-[4/3] rounded-lg bg-navy/10")}>
@@ -51,12 +51,19 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
       ) : (
         <div role="status" aria-label="بنحمّل الصورة" className={cn("animate-pulse", questionFrame ? "absolute inset-0 bg-cream/15" : "aspect-[4/3] w-[min(24rem,60vw)] max-w-full rounded-lg bg-navy/10")} />
       )}
-      {questionFrame && url && !broken && (
+    </figure>
+  );
+
+  if (!questionFrame) return picture;
+  return (
+    <div className={cn("grid justify-items-start gap-2", className)}>
+      {picture}
+      {url && !broken && (
         <button
           ref={trigger}
           type="button"
           aria-haspopup="dialog"
-          className="absolute start-1 bottom-1 inline-flex min-h-11 items-center gap-1.5 rounded-pill border-2 border-cream bg-navy px-3 text-sm font-extrabold text-cream focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-yellow"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border-2 border-cream bg-navy px-3 text-sm font-extrabold text-cream focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-yellow"
           onClick={() => {
             dialog.current?.showModal();
             setExpanded(true);
@@ -66,30 +73,28 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
           كبّر الصورة
         </button>
       )}
-      {questionFrame && (
-        <dialog
-          ref={dialog}
-          aria-label={alt}
-          onClose={() => {
-            setExpanded(false);
-            trigger.current?.focus({ preventScroll: true });
-          }}
-          className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-navy p-3 text-cream open:flex open:flex-col open:gap-2"
+      <dialog
+        ref={dialog}
+        aria-label={alt}
+        onClose={() => {
+          setExpanded(false);
+          trigger.current?.focus({ preventScroll: true });
+        }}
+        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-navy p-3 text-cream open:flex open:flex-col open:gap-2"
+      >
+        <button
+          type="button"
+          onClick={() => dialog.current?.close()}
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 self-end rounded-pill border-2 border-cream px-4 font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
         >
-          <button
-            type="button"
-            onClick={() => dialog.current?.close()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 self-end rounded-pill border-2 border-cream px-4 font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
-          >
-            <X aria-hidden className="size-5" />
-            اقفل الصورة
-          </button>
-          {expanded && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt={alt} className="min-h-0 w-full flex-1 object-contain" />
-          )}
-        </dialog>
-      )}
-    </figure>
+          <X aria-hidden className="size-5" />
+          اقفل الصورة
+        </button>
+        {expanded && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt={alt} className="min-h-0 w-full flex-1 object-contain" />
+        )}
+      </dialog>
+    </div>
   );
 }

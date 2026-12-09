@@ -12,7 +12,7 @@ import { GENERIC_ERROR } from "@/lib/api/errors";
 import { contactProblemMessage } from "@/lib/api/problems";
 import type { ContactRequest } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
-import { normalizePhoneNumber } from "@/lib/phone-number";
+import { normalizeEgyptianMobile } from "@/lib/phone-number";
 import { whatsappLink } from "@/lib/safe-link";
 import { cn } from "@/lib/utils";
 import { useIntentKeys } from "@/lib/use-intent-keys";
@@ -58,8 +58,8 @@ export default function ContactForm() {
   }
 
   function build(): ContactRequest | string {
-    const mobile = normalizePhoneNumber("EG", phone);
-    if (!mobile) return "اكتب رقم موبايل صحيح.";
+    const mobile = normalizeEgyptianMobile(phone);
+    if (!mobile) return contactProblemMessage("INVALID_PHONE", 400);
     const text = message.trim(), mail = email.trim(), common = { phone: mobile, ...(name.trim() ? { name: name.trim() } : {}), ...(website ? { website } : {}) };
     if (kind === "experience") {
       if (rating === null && !text) return "اختار تقييم أو اكتب رأيك.";

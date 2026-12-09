@@ -160,7 +160,7 @@ export interface WireTypes {
   InitialSelections: (((WireTypes["InitialSelection"]))[]);
   CategorySection: ({ "id": (WireTypes["Id"]); "name": (string); "displayOrder": (number) });
   TeamPlayer: ({ "membershipId": (WireTypes["Id"]); "displayName": (string) });
-  ImageCluesQuestion: ({ "format": ("IMAGE_CLUES"); "prompt": (string); "image": (WireTypes["ImageRef"]); "clue"?: (WireTypes["ImageRef"]); "stageIndex": (number); "stageSuggestions": (((number))[]) });
+  ImageCluesQuestion: ({ "format": ("IMAGE_CLUES"); "prompt": (string); "image": (((WireTypes["ImageRef"]))); "clue"?: (((WireTypes["ImageRef"]))); "stageIndex": (number); "stageSuggestions": (((number))[]) });
   CharadesQuestion: ({ "format": ("CHARADES"); "prompt": (string); "cardUrl": (string) });
   ImageCluesViewerAnswer: ({ "format": ("IMAGE_CLUES"); "text": (string); "image"?: (WireTypes["ImageRef"]) });
   ViewerImageCluesAnswerView: ({ "phase": ("answer"); "audience": ("viewer"); "roomId": (WireTypes["Id"]); "gameId": (WireTypes["Id"]); "boardPosition": (number); "questionPosition": (number); "basePoints": (200 | 400 | 600); "suggestedPoints": (number); "teams": (WireTypes["Teams"]); "timer": (WireTypes["Timer"]); "idleExpiresAt": (WireTypes["Time"]); "question": (WireTypes["ImageCluesQuestion"]); "answer": (WireTypes["ImageCluesViewerAnswer"]) });
@@ -176,9 +176,10 @@ export interface WireTypes {
   FaqItem: ({ "question": (string); "answer": (string) });
   PublicPage: ({ "slug": ("about" | "privacy" | "terms" | "faq"); "title": (string); "body"?: (string); "items"?: (((WireTypes["FaqItem"]))[]); "updatedAt": (string) });
   SiteSettings: ({ "logoUrl"?: (string); "logoWidth"?: (number); "logoHeight"?: (number); "supportPhone"?: (string); "whatsapp"?: (string); "supportEmail"?: (string); "facebookUrl"?: (string); "instagramUrl"?: (string); "tiktokUrl"?: (string); "identityMode": ("preview" | "phone"); "repeatConsent": (boolean) });
-  ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account"); "phone": (WireTypes["MobilePhone"]); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
-  ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer"); "phone": (WireTypes["MobilePhone"]); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
-  ContactExperience: ({ "kind": ("experience"); "rating"?: (number); "message"?: (string); "phone": (WireTypes["MobilePhone"]); "email"?: (string); "name"?: (string); "website"?: (string) }) & (((({ "rating": unknown })) | (({ "message": unknown }))));
+  ContactPhone: (string);
+  ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account"); "phone"?: (WireTypes["ContactPhone"]); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
+  ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer"); "phone"?: (WireTypes["ContactPhone"]); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
+  ContactExperience: ({ "kind": ("experience"); "rating"?: (number); "message"?: (string); "phone"?: (WireTypes["ContactPhone"]); "email"?: (string); "name"?: (string); "website"?: (string) }) & (((({ "rating": unknown })) | (({ "message": unknown }))));
   ContactRequest: ((((WireTypes["ContactSupport"])) | ((WireTypes["ContactBusiness"])) | ((WireTypes["ContactExperience"]))));
   ContactReceipt: ({ "id": (WireTypes["Id"]); "receivedAt": (string) });
   ComposedViewerAnswer: ({ "format": ("COMPOSED"); "text": (string); "image"?: (WireTypes["ImageRef"]) });

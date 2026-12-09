@@ -371,7 +371,7 @@ export type ShopPricing = {
   bundleQuantities: (1 | 2 | 5)[];
   quotes: ShopQuote[];
 };
-export type ContactRequest = { phone: string } & (
+export type ContactRequest = { phone?: string } & (
   | { kind: "support"; reason: "technical" | "purchase" | "account"; email: string; message: string; name?: string; website?: string }
   | { kind: "business"; businessKind: "business" | "influencer"; email: string; message: string; handle?: string; name?: string; website?: string }
   | { kind: "experience"; rating?: number; message?: string; email?: string; name?: string; website?: string }

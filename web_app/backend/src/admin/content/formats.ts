@@ -25,7 +25,7 @@ export const BUILT_IN_DESCRIPTIONS: Record<BuiltInFormat, string> = {
   IMAGE_RIDDLE: "A riddle illustration.",
   AUDIO_VOICE: "A voice clip with an optional hint line.",
   IMAGE_MEMORY: "A scene shown, then hidden before answering. Interaction is built in.",
-  IMAGE_CLUES: "Show a main picture and reveal clue cards in order alongside it.",
+  IMAGE_CLUES: "Start with the main picture, then replace it with one clue card at a time. Include any visual context players still need on each card.",
   CHARADES: "A QR code opens a private card on the actor's phone. Interaction is built in.",
 };
 

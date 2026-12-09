@@ -178,6 +178,7 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     FaqItem: factory<WireTypes["FaqItem"]>("FaqItem"),
     PublicPage: factory<WireTypes["PublicPage"]>("PublicPage"),
     SiteSettings: factory<WireTypes["SiteSettings"]>("SiteSettings"),
+    ContactPhone: factory<WireTypes["ContactPhone"]>("ContactPhone"),
     ContactSupport: factory<WireTypes["ContactSupport"]>("ContactSupport"),
     ContactBusiness: factory<WireTypes["ContactBusiness"]>("ContactBusiness"),
     ContactExperience: factory<WireTypes["ContactExperience"]>("ContactExperience"),
