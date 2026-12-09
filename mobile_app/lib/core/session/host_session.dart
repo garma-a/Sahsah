@@ -68,6 +68,10 @@ class HostSession extends ChangeNotifier {
   /// The signed-in account's tokens (phone mode); null until known.
   int? tokens;
 
+  /// The signed-in account's profile picture (phone mode); null: none, or
+  /// not known yet.
+  String? avatarKey;
+
   /// The site's public settings (the team's accounts); null until loaded
   /// or while offline.
   SiteSettings? site;
@@ -119,12 +123,49 @@ class HostSession extends ChangeNotifier {
     final auth = this.auth;
     if (auth == null) return;
     try {
-      tokens = (await _api.me(auth)).tokenBalance;
-      notifyListeners();
+      final me = await _api.me(auth);
+      tokens = me.tokenBalance;
+      avatarKey = me.avatarKey;
+      // A name changed on the website shows here too.
+      if (_session case final held? when held.displayName != me.displayName) {
+        _save(_renamed(held, me.displayName));
+      } else {
+        notifyListeners();
+      }
     } on ApiError {
       return;
     }
   }
+
+  /// Renames the signed-in account and sets its picture ([avatarKey] null:
+  /// none). The same change sent again after a lost answer is the same
+  /// operation. Throws [ApiError].
+  Future<void> updateProfile({
+    required String displayName,
+    required String? avatarKey,
+  }) async {
+    await renewIfDue();
+    final auth = this.auth;
+    if (auth == null) throw const ApiError(401, 'SIGN_IN_AGAIN');
+    final intent = 'profile:$displayName:$avatarKey';
+    final saved = await _api.updateProfile(
+      auth,
+      displayName: displayName,
+      avatarKey: avatarKey,
+      operationId: _key(intent),
+    );
+    _keys.remove(intent);
+    this.avatarKey = saved.avatarKey;
+    if (_session case final held?) _save(_renamed(held, saved.displayName));
+  }
+
+  PreviewSession _renamed(PreviewSession held, String displayName) =>
+      PreviewSession(
+        credential: held.credential,
+        expiresAt: held.expiresAt,
+        accountId: held.accountId,
+        displayName: displayName,
+      );
 
   /// Asks the server for the token prices. A failure keeps the last ones.
   Future<void> loadPricing() async {
@@ -191,6 +232,7 @@ class HostSession extends ChangeNotifier {
     _refreshToken = tokens.refreshToken;
     _phone = account.phone;
     this.tokens = account.tokenBalance;
+    avatarKey = account.avatarKey;
     _keys.clear();
     _save(
       PreviewSession(
@@ -258,6 +300,7 @@ class HostSession extends ChangeNotifier {
     _refreshToken = null;
     _phone = null;
     tokens = null;
+    avatarKey = null;
     _prefs?.remove(storageKey);
     notifyListeners();
   }

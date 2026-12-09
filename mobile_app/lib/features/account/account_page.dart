@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
+import '../../core/api/sahsah_api.dart' show ApiError;
 import '../../core/i18n/lang.dart';
 import '../../core/session/host_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/game_button.dart';
+import '../../core/ui/pressable.dart';
+import '../../core/ui/profile_avatar.dart';
 import '../../core/ui/surfaces.dart';
 import '../../data/shop.dart';
 import '../game/room_route.dart';
@@ -138,23 +141,7 @@ class _AccountPageState extends State<AccountPage> {
                 style: AppText.sans(16, weight: FontWeight.w800),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  lang.t('إنت مسجّل', 'Enta msagel'),
-                  style: AppText.display(22, height: 1.2, color: AppColors.ink),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  lang.t(
-                    'ألعابك على الحساب ده بتفضل معاك على أي موبايل تسجّل منه.',
-                    'Al3abak 3al 7esab da betefdal ma3ak 3ala ay mobile tesagel meno.',
-                  ),
-                  style: AppText.sans(14, weight: FontWeight.w600),
-                ),
-              ],
-            ),
+            child: _Profile(session: session),
           )
         : DesignPanel(
             footer: sendCode,
@@ -275,6 +262,7 @@ class _AccountPageState extends State<AccountPage> {
     final who = _Who(
       name: signedIn ? session.displayName : null,
       phone: signedIn ? session.phone : null,
+      avatarKey: signedIn ? session.avatarKey : null,
     );
 
     return LayoutBuilder(
@@ -324,11 +312,12 @@ class _AccountPageState extends State<AccountPage> {
 /// Who's playing: a guest (whose games stay on this phone), or the
 /// signed-in name and number.
 class _Who extends StatelessWidget {
-  const _Who({this.name, this.phone});
+  const _Who({this.name, this.phone, this.avatarKey});
 
   /// The signed-in player; null for a guest.
   final String? name;
   final String? phone;
+  final String? avatarKey;
 
   @override
   Widget build(BuildContext context) {
@@ -345,20 +334,23 @@ class _Who extends StatelessWidget {
         decoration: sheetDecoration(radius: BorderRadius.circular(22)),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.press,
-                border: Border.all(color: AppColors.ink, width: 3),
-              ),
-              child: const Icon(
-                LucideIcons600.userRound,
-                size: 24,
-                color: Colors.white,
-              ),
-            ),
+            if (guest)
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.press,
+                  border: Border.all(color: AppColors.ink, width: 3),
+                ),
+                child: const Icon(
+                  LucideIcons600.userRound,
+                  size: 24,
+                  color: Colors.white,
+                ),
+              )
+            else
+              ProfileAvatar(avatarKey, size: 52),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -405,6 +397,154 @@ class _Who extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The signed-in account's name and picture, saved to the account
+/// (`PATCH /v1/accounts/me`), so the website shows them too.
+class _Profile extends StatefulWidget {
+  const _Profile({required this.session});
+
+  final HostSession session;
+
+  @override
+  State<_Profile> createState() => _ProfileState();
+}
+
+class _ProfileState extends State<_Profile> {
+  late final _name = TextEditingController(text: widget.session.displayName);
+  late String? _avatar = widget.session.avatarKey;
+  bool _saving = false;
+  bool _saved = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  bool get _changed =>
+      _name.text.trim() != widget.session.displayName ||
+      _avatar != widget.session.avatarKey;
+
+  void _edited() => setState(() {
+    _saved = false;
+    _error = null;
+  });
+
+  Future<void> _save() async {
+    final lang = context.lang;
+    final name = _name.text.trim();
+    if (name.length < 2) {
+      return setState(() => _error = lang.t('اكتب اسمك.', 'Ekteb esmak.'));
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.session.updateProfile(displayName: name, avatarKey: _avatar);
+      if (mounted) setState(() => _saved = true);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message(lang));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    final save = GameButton(
+      key: const ValueKey('profile-save'),
+      height: 48,
+      radius: 999,
+      depth: 4,
+      color: AppColors.green,
+      onTap: _saving || !_changed ? null : _save,
+      child: Text(
+        _saving ? lang.t('بيتحفظ…', 'Beyet7efez…') : lang.t('احفظ', 'E7faz'),
+        maxLines: 1,
+        style: AppText.sans(16, weight: FontWeight.w800, color: AppColors.ink),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: SahsahField(
+                fieldKey: const ValueKey('profile-name'),
+                label: lang.t('اسمك', 'Esmak'),
+                controller: _name,
+                maxLength: 40,
+                autofillHints: const [AutofillHints.name],
+                onChanged: (_) => _edited(),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(width: 120, child: save),
+          ],
+        ),
+        if (_error != null)
+          FormError(_error)
+        else if (_saved && !_changed)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                lang.t('اتحفظ.', 'Et7afaz.'),
+                style: AppText.sans(
+                  14,
+                  weight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 10),
+        Text(
+          lang.t('صورتك', 'Sortak'),
+          style: AppText.sans(13, weight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final MapEntry(key: key, value: (ar, franco, _))
+                in profileAvatars.entries)
+              Pressable(
+                semanticLabel: lang.t(ar, franco),
+                selected: _avatar == key,
+                onTap: () {
+                  _avatar = key;
+                  _edited();
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _avatar == key ? AppColors.gold : Colors.transparent,
+                    border: Border.all(
+                      color: _avatar == key
+                          ? AppColors.ink
+                          : Colors.transparent,
+                      width: 2.5,
+                    ),
+                  ),
+                  child: ProfileAvatar(key, size: 40),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:sahsah_mobile/core/api/sahsah_api.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/session/host_session.dart';
+import 'package:sahsah_mobile/core/ui/game_button.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/features/game/game_controller.dart';
 import 'package:sahsah_mobile/features/game/sign_in_sheet.dart';
@@ -28,6 +29,11 @@ class PhoneServer {
   int refreshStatus = 200;
   int idTokens = 0;
   int balance = 0;
+  String name = 'منى';
+  String? avatar;
+
+  /// `/v1/accounts/me` answers with this status instead of saving.
+  int profileStatus = 200;
 
   /// `/v1/site` can't be reached (offline when the app started).
   bool siteDown = false;
@@ -42,11 +48,20 @@ class PhoneServer {
       final body = r.body.isEmpty ? null : jsonDecode(r.body);
       final account = {
         'accountId': '7',
-        'displayName': 'منى',
+        'displayName': name,
+        'avatarKey': avatar,
         'phone': '+201012345678',
         'preferredLocale': 'ar',
         'tokenBalance': balance,
       };
+      if (r.url.path == '/api/v1/accounts/me') {
+        if (profileStatus != 200) {
+          return json({'code': 'SERVICE_UNAVAILABLE'}, profileStatus);
+        }
+        name = body['displayName'] as String;
+        avatar = body['avatarKey'] as String?;
+        return json({'displayName': name, 'avatarKey': avatar});
+      }
       return switch (r.url.path) {
         '/api/v1/site' => json({'identityMode': 'phone'}),
         '/api/v1/me' => json(account),
@@ -318,6 +333,85 @@ void main() {
     await openMoreFromHome(tester);
     expect(find.text('سجّل دخولك'), findsNothing);
     expect(find.text('منى'), findsOneWidget);
+  });
+
+  test('a new name and picture are saved to the account', () async {
+    final s = session();
+    await signIn(s);
+    expect(s.avatarKey, isNull);
+
+    // A lost answer: the retry is the same change, under the same key.
+    server.profileStatus = 503;
+    await expectLater(
+      s.updateProfile(displayName: 'منى علي', avatarKey: 'oud'),
+      throwsA(isA<ApiError>()),
+    );
+    final first = server.last('/accounts/me');
+    server.profileStatus = 200;
+    await s.updateProfile(displayName: 'منى علي', avatarKey: 'oud');
+    final saved = server.last('/accounts/me');
+    expect(saved.method, 'PATCH');
+    expect(saved.headers['authorization'], 'Bearer id-1');
+    expect(saved.headers['idempotency-key'], first.headers['idempotency-key']);
+    expect(jsonDecode(saved.body), {
+      'displayName': 'منى علي',
+      'avatarKey': 'oud',
+    });
+    expect(s.displayName, 'منى علي');
+    expect(s.avatarKey, 'oud');
+
+    // Kept for the next start.
+    expect(session().displayName, 'منى علي');
+  });
+
+  test('a name and picture changed on the website show here', () async {
+    final s = session();
+    await signIn(s);
+    server.name = 'منى من الموقع';
+    server.avatar = 'cat';
+    await s.refreshTokens();
+    expect(s.displayName, 'منى من الموقع');
+    expect(s.avatarKey, 'cat');
+  });
+
+  testWidgets('the account page renames the account and picks a picture', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(892 * 3, 412 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = session();
+    await tester.runAsync(() => signIn(s));
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: GameController(api: server.api, session: s, prefs: prefs),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey('home-menu-account')));
+    await tester.pumpAndSettle();
+
+    // Nothing changed yet: nothing to save.
+    final save = find.byKey(const ValueKey('profile-save'));
+    expect(tester.widget<GameButton>(save).onTap, isNull);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('profile-name')),
+      'منى علي',
+    );
+    await tester.tap(find.bySemanticsLabel('عود'));
+    await tester.pump();
+    await tester.runAsync(() async {
+      tester.widget<GameButton>(save).onTap!();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(server.name, 'منى علي');
+    expect(server.avatar, 'oud');
+    expect(find.text('اتحفظ.'), findsOneWidget);
+    expect(find.text('منى علي'), findsWidgets);
   });
 
   testWidgets('a sign-in mode missed at start is asked for before the sheet', (
