@@ -57,7 +57,7 @@ void main() {
     // Each page off the home menu, and contact from More.
     for (final page in [
       ['حسابي'],
-      ['الباقات'],
+      ['الفئات'],
       ['التوكنز'],
       ['المزيد', 'تواصل معنا'],
     ]) {
