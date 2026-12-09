@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reconnectableSeat, selectRoomRole } from "../src/lib/room-role.ts";
+import { hostRoomGone, reconnectableSeat, selectRoomRole } from "../src/lib/room-role.ts";
 
 const roomId = "room";
 const owner = { roomId, accountId: "owner", ownedRoomId: roomId };
@@ -46,4 +46,25 @@ test("a saved control proof the lookup does not confirm still opens as host so t
     assert.deepEqual(selectRoomRole({ roomId, accountId: "owner", ownedRoomId, hostRoom: control }), { kind: "host", control });
   }
   assert.deepEqual(selectRoomRole({ roomId, ownedRoomId: undefined, hostRoom: control }), { kind: "join" });
+});
+
+test("a control proof saved by another account is ignored", () => {
+  const proofOfA = { ...control, accountId: "a" };
+  assert.deepEqual(selectRoomRole({ roomId, accountId: "b", ownedRoomId: undefined, hostRoom: proofOfA }), { kind: "join" });
+  assert.deepEqual(selectRoomRole({ roomId, accountId: "b", ownedRoomId: roomId, hostRoom: proofOfA }), { kind: "claim" });
+  assert.deepEqual(selectRoomRole({ roomId, accountId: "a", ownedRoomId: undefined, hostRoom: proofOfA }), { kind: "host", control: proofOfA });
+  assert.deepEqual(selectRoomRole({ roomId, accountId: "a", ownedRoomId: roomId, hostRoom: proofOfA }), { kind: "host", control: proofOfA });
+});
+
+test("a legacy control proof without an account still works for the signed-in host", () => {
+  assert.deepEqual(selectRoomRole({ roomId, accountId: "a", ownedRoomId: roomId, hostRoom: control }), { kind: "host", control });
+});
+
+test("a host sees a closed room when the server answers revoked or missing", () => {
+  assert.equal(hostRoomGone("revoked"), true);
+  for (const code of ["MEMBERSHIP_REVOKED", "NOT_FOUND", "ROOM_CLOSED"]) assert.equal(hostRoomGone("failed", code), true);
+  assert.equal(hostRoomGone("failed", "UNAUTHENTICATED"), false);
+  assert.equal(hostRoomGone("failed"), false);
+  assert.equal(hostRoomGone("live"), false);
+  assert.equal(hostRoomGone("control-lost", "MEMBERSHIP_REVOKED"), false);
 });

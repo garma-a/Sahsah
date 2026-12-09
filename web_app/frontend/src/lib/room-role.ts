@@ -10,6 +10,8 @@ export function selectRoomRole({
   hostRoom?: HostRoom;
   seat?: GuestSeat;
 }) {
+  // A control proof saved by another account on this browser is not this account's.
+  hostRoom = hostRoom && (!hostRoom.accountId || hostRoom.accountId === accountId) ? hostRoom : undefined;
   if (accountId && ownedRoomId === roomId) {
     return hostRoom ? { kind: "host", control: hostRoom } as const : { kind: "claim" } as const;
   }
@@ -29,4 +31,13 @@ export function selectRoomRole({
 export function reconnectableSeat(seat: GuestSeat | undefined, accountId?: string) {
   if (!seat) return undefined;
   return seat.accountId ? (seat.accountId === accountId ? seat : undefined) : seat.secret ? seat : undefined;
+}
+
+/**
+ * For a host, a revoked or missing answer means the room is gone: closed and expired rooms answer
+ * MEMBERSHIP_REVOKED or NOT_FOUND before ROOM_CLOSED, and a host cannot be removed from their own room.
+ */
+export function hostRoomGone(status: string, code?: string) {
+  return status === "revoked"
+    || (status === "failed" && (code === "MEMBERSHIP_REVOKED" || code === "NOT_FOUND" || code === "ROOM_CLOSED"));
 }

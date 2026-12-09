@@ -20,7 +20,7 @@ import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings"
 import { newOperationId, newSecret } from "@/lib/ids";
 import { saveRoster } from "@/lib/roster";
 import { useRoomChannel } from "@/lib/realtime/use-room-channel";
-import { reconnectableSeat, selectRoomRole } from "@/lib/room-role";
+import { hostRoomGone, reconnectableSeat, selectRoomRole } from "@/lib/room-role";
 import { useCategories, type CategoriesState } from "@/lib/use-categories";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 import { useOwnedRoom } from "@/lib/use-owned-room";
@@ -121,7 +121,7 @@ function Claim({ roomId, host }: { roomId: string; host: NonNullable<ReturnType<
           expectedControllerGeneration: pending.expectedGeneration,
           proposedControlSecret: pending.controlSecret,
         });
-        identity.getState().setHostRoom(roomId, { controlSecret: pending.controlSecret, generation: requireField(receipt.controllerGeneration) });
+        identity.getState().setHostRoom(roomId, { controlSecret: pending.controlSecret, generation: requireField(receipt.controllerGeneration), accountId: host.accountId });
         identity.getState().setPendingTakeover(null);
       } catch (cause) {
         // A conflict means the generation moved: the saved intent is stale, so the next try reads it again.
@@ -180,7 +180,9 @@ function LiveRoom({ roomId, auth, role, membershipId, categories, catalog }: Liv
   // Once the room is gone, or this browser's proof is no longer accepted, forget it. A host whose control
   // secret is out of date then falls through to the explicit takeover; a guest returns to joining.
   const fenced = status === "failed" && (error?.code === "CONTROLLER_FENCED" || error?.code === "FRESH_CONTROL_SECRET_REQUIRED");
-  const gone = status === "closed" || status === "revoked" || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
+  // A host cannot be removed from their own room: a revoked or missing answer for them means the room is closed.
+  const hostRoomEnded = isHost && hostRoomGone(status, error?.code);
+  const gone = status === "closed" || status === "revoked" || hostRoomEnded || (status === "failed" && !isHost && [401, 403, 404, 410].includes(error?.status ?? 0));
   useEffect(() => {
     if (fenced) identity.getState().forgetRoom(roomId); // the view falls through to the takeover at once
   }, [fenced, roomId, identity]);
@@ -253,19 +255,19 @@ function LiveRoom({ roomId, auth, role, membershipId, categories, catalog }: Liv
         <Button onClick={() => identity.getState().forgetRoom(roomId)}>خد التحكم تاني</Button>
       </StatusCard>,
     );
+  if (status === "closed" || hostRoomEnded)
+    return shell(
+      <StatusCard title="الغرفة اتقفلت" text="المضيف أنهى الغرفة.">
+        <Button asChild>
+          <Link href="/">الرئيسية</Link>
+        </Button>
+      </StatusCard>,
+    );
   if (status === "revoked")
     return shell(
       <StatusCard title="المضيف شالك من الغرفة" text="تقدر تدخل بكود جديد لو عايز.">
         <Button asChild>
           <Link href="/join">ادخل بكود</Link>
-        </Button>
-      </StatusCard>,
-    );
-  if (status === "closed")
-    return shell(
-      <StatusCard title="الغرفة اتقفلت" text="المضيف أنهى الغرفة.">
-        <Button asChild>
-          <Link href="/">الرئيسية</Link>
         </Button>
       </StatusCard>,
     );

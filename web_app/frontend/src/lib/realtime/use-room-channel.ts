@@ -86,6 +86,8 @@ export function useRoomChannel(input: {
   const [connected, setConnected] = useState<ReadonlySet<Id>>(new Set());
   const [reloads, setReloads] = useState(0);
   const [playback, setPlayback] = useState<Playback | null>(null);
+  // Set once the socket reached a final answer (closed, revoked, replaced...): a late HTTP failure must not overwrite it.
+  const stoppedRef = useRef(false);
   const sendRef = useRef<(frame: object) => void>(() => {});
   const playbackSequence = useRef(0);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
@@ -123,7 +125,7 @@ export function useRoomChannel(input: {
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         // A failed refresh keeps the last good state; only a room that never loaded is a hard failure.
-        if (!snapshotRef.current) {
+        if (!snapshotRef.current && !stoppedRef.current) {
           setError(asApiError(cause));
           setStatus("failed");
         }
@@ -148,8 +150,10 @@ export function useRoomChannel(input: {
       timer = undefined;
     };
 
+    stoppedRef.current = false;
     const stop = (next: ChannelStatus, failure?: ApiError) => {
       stopped = true;
+      stoppedRef.current = true;
       if (failure) setError(failure);
       clearTimer();
       setStatus(next);

@@ -115,6 +115,7 @@ export default function TeamSetup() {
       identity.getState().setHostRoom(receipt.roomId, {
         controlSecret: pending.controlSecret,
         generation: requireField(receipt.controllerGeneration),
+        accountId: current.accountId,
       });
       draft.getState().clear();
       router.replace(`/room/${receipt.roomId}`);
