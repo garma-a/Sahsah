@@ -4,6 +4,7 @@ import Link from "next/link";
 import Icon from "@/components/brand/icon";
 import Cover from "@/components/brand/cover";
 import Logo from "@/components/brand/logo";
+import PromoPosterPopup from "@/components/home/promo-poster-popup";
 import Ticker from "@/components/home/ticker";
 import AccountPill from "@/components/site/account-pill";
 import Button from "@/components/ui/button";
@@ -53,6 +54,7 @@ export default function Hero({ categories, onPlay, playDisabled }: HeroProps) {
         </Button>
         <div className="flex flex-wrap gap-2">
           <AccountPill />
+          <PromoPosterPopup />
           <Button asChild variant="yellow" size="sm" className="border-cream px-3 sm:px-5">
             <Link href="/tokens">توكنز</Link>
           </Button>

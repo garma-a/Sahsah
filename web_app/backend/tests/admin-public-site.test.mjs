@@ -196,3 +196,85 @@ test("the analytics link must be an https address", async () => {
   assert.equal(readAdminConfig(env).cloudflareAnalyticsUrl, undefined);
   assert.throws(() => readAdminConfig({ ...env, CLOUDFLARE_ANALYTICS_URL: "http://insecure.example" }), /CLOUDFLARE_ANALYTICS_URL/);
 });
+
+test("Editors can manage promo posters with public uploads and one audit row per write", { timeout: 240000 }, async (t) => {
+  const cleanup = [], dir = await mkdtemp(path.join(tmpdir(), "sahsah-promo-posters-"));
+  const pg = await cluster({ after: (fn) => cleanup.push(fn) });
+  const owner = await pg.database("sahsah_promo_posters");
+  t.after(async () => {
+    await owner.end();
+    await rm(dir, { recursive: true, force: true });
+    for (const fn of cleanup) await fn();
+  });
+  const base = await startAdmin(t, pg.url("sahsah_app", "sahsah_promo_posters"), dir);
+  const { rows: [staff] } = await owner.query("UPDATE staff_accounts SET role='editor' WHERE normalized_email=$1 RETURNING id", [EMAIL]);
+  const login = await fetch(`${base}/admin/login`, { method: "POST", body: new URLSearchParams({ email: EMAIL, password: PASSWORD }), redirect: "manual" });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const url = `${base}/admin/api/pages/public-site`;
+  const read = async () => {
+    const response = await fetch(`${url}?view=promo-posters`, { headers: { Cookie: cookie } });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const write = async (fields, file, requestKey = randomUUID()) => {
+    const headers = { Cookie: cookie };
+    let body;
+    if (file) {
+      body = new FormData();
+      for (const [key, value] of Object.entries({ requestKey, ...fields })) body.append(key, value);
+      body.append("file", new Blob([file], { type: "image/jpeg" }), "poster.jpg");
+    } else {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify({ requestKey, ...fields });
+    }
+    const response = await fetch(url, { method: "POST", headers, body });
+    return { status: response.status, body: await response.json() };
+  };
+  const fields = { op: "promo_poster.create", title: "خمّن المكان", body: "شوف الفئة الجديدة", tag: "فئة جديدة!", position: 20, linkLabel: "العب", linkUrl: "/#shelves" };
+  const wide = png(1200, 600);
+  assert.deepEqual((await read()).rows, []);
+  assert.equal((await write(fields)).body.error, "file_required");
+  assert.equal((await write(fields, Buffer.from("fake image"))).body.error, "unsupported_image");
+  assert.equal((await write(fields, png(8, 8))).body.error, "image_dimensions");
+  assert.equal((await write(fields, Buffer.alloc(10 * 1024 * 1024 + 1))).status, 413);
+  assert.equal((await write({ ...fields, position: -1 }, wide)).body.error, "invalid_position");
+  assert.equal((await write({ ...fields, linkUrl: "//example.test" }, wide)).body.error, "invalid_link");
+  assert.equal((await write({ ...fields, linkUrl: "" }, wide)).body.error, "link_incomplete");
+  assert.equal((await write({ ...fields, startsAt: iso(5), endsAt: iso(-5) }, wide)).body.error, "window_invalid");
+
+  const createKey = randomUUID();
+  const [first, retry] = await Promise.all([write(fields, wide, createKey), write(fields, wide, createKey)]);
+  assert.equal(first.status, 200, JSON.stringify(first));
+  assert.equal(retry.status, 200, JSON.stringify(retry));
+  const id = first.body.id ?? retry.body.id;
+  assert.ok(id);
+  assert.deepEqual(first.body.id ? retry.body : first.body, { replayed: true });
+  assert.equal((await write({ ...fields, title: "عرض تاني", position: 10 }, png(1080, 1350))).status, 200);
+  let { rows } = await read();
+  assert.deepEqual(rows.map((row) => [row.title, row.position, row.isActive]), [["عرض تاني", 10, false], ["خمّن المكان", 20, false]]);
+  const originalImage = rows[1].imageUrl;
+  assert.match(originalImage, /\/public\/promo-posters\/.*\.png$/);
+  assert.deepEqual((await owner.query("SELECT width_px, height_px, access_scope, content_type FROM media_assets WHERE id=$1", [rows[1].imageAssetId])).rows[0],
+    { width_px: 1200, height_px: 600, access_scope: "public", content_type: "image/png" });
+
+  assert.equal((await write({ ...fields, op: "promo_poster.update", id, title: "عنوان جديد", position: 5 })).status, 200);
+  rows = (await read()).rows;
+  assert.deepEqual([rows[0].title, rows[0].position, rows[0].imageUrl], ["عنوان جديد", 5, originalImage]);
+  assert.equal((await write({ ...fields, op: "promo_poster.update", id, position: 5 }, png(1080, 1350, 220))).status, 200);
+  assert.notEqual((await read()).rows[0].imageUrl, originalImage);
+  const toggle = (action, key) => write({ op: `promo_poster.${action}`, id }, undefined, key);
+  assert.equal((await toggle("activate")).status, 200);
+  assert.equal((await read()).rows[0].isActive, true);
+  assert.equal((await toggle("deactivate")).status, 200);
+  assert.equal((await read()).rows[0].isActive, false);
+  const deleteKey = randomUUID();
+  assert.equal((await toggle("delete", deleteKey)).status, 200);
+  assert.deepEqual((await toggle("delete", deleteKey)).body, { replayed: true });
+  assert.equal((await toggle("delete")).status, 404);
+  assert.equal((await read()).rows.length, 1);
+
+  const audit = (await owner.query("SELECT action_code, staff_account_id FROM staff_audit_events WHERE target_kind='promo_poster' ORDER BY created_at")).rows;
+  assert.deepEqual(audit.map(({ action_code }) => action_code), ["create", "create", "update", "update", "activate", "deactivate", "delete"].map((action) => `promo_poster.${action}`));
+  assert.ok(audit.every((row) => row.staff_account_id === staff.id));
+  assert.equal((await readdir(path.join(dir, "public", "promo-posters"))).length, 3);
+});

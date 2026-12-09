@@ -5,7 +5,7 @@ import { GameplayRuntime } from "./platform/runtime.js";
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res, SerializeOptions, StandardSchemaSerializerInterceptor, UseFilters, UseInterceptors } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { id, position, schemas } from "./contract.js";
-import { GameplayProblemFilter } from "./platform/problem.js";
+import { GameplayProblemFilter, requireState } from "./platform/problem.js";
 import type { Contract } from "./contract.js";
 import { RoomOperations } from "./rooms/operations.js";
 import { ProjectionService } from "./games/projection.js";
@@ -57,6 +57,15 @@ export class GameplayController {
   @SerializeOptions({ schema: schemas.AnnouncementList })
   async announcements(@Query() query: Record<string, unknown>) {
     return this.site.announcements(query);
+  }
+  @Get("promo-posters")
+  @SerializeOptions({ schema: schemas.PromoPosterList })
+  async promoPosters(@Query() query: Record<string, unknown>, @Res({ passthrough: true }) res: Response) {
+    requireState(Object.keys(query).length === 0, "INVALID_INPUT", 400);
+    const { until, value } = await this.site.promoPosters();
+    const maxAge = Math.max(0, Math.floor((until - Date.now()) / 1000));
+    res.setHeader("Cache-Control", `public, max-age=${maxAge}, must-revalidate`);
+    return value;
   }
   @Get("pages/:slug")
   @SerializeOptions({ schema: schemas.PublicPage })

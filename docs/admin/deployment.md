@@ -59,7 +59,9 @@ If a send fails the reply is kept as failed with a plain reason (key or domain r
 
 ## Public site
 
-Public site has three tabs. Announcements are dated messages the website shows to everyone (not push notifications): title and message in Arabic (Franco optional), an optional link (an https address or a path such as `/faq`), a start, an optional end and an on/off switch. An announcement that was ever shown cannot be deleted, only deactivated. Pages edits About, Privacy, Terms and FAQ (question and answer items); a page is hidden from the website until it is published, and text pages are plain text (blank line = paragraph, `## ` heading, `- ` list item), never HTML. Site settings holds the logo (public bucket, PNG/JPEG/WebP up to 2 MB) and the support phone, WhatsApp, email and social addresses shown in the footer.
+Public site has four tabs. Announcements are dated messages the website shows to everyone (not push notifications): title and message in Arabic (Franco optional), an optional link (an https address or a path such as `/faq`), a start, an optional end and an on/off switch. An announcement that was ever shown cannot be deleted, only deactivated. Pages edits About, Privacy, Terms and FAQ (question and answer items); a page is hidden from the website until it is published, and text pages are plain text (blank line = paragraph, `## ` heading, `- ` list item), never HTML. Site settings holds the logo (public bucket, PNG/JPEG/WebP up to 2 MB) and the support phone, WhatsApp, email and social addresses shown in the footer.
+
+Editors and above can create, edit, activate, deactivate and delete slides in **Promo posters**. Lower position numbers appear first on Home. New posters start inactive. Activating a poster makes it eligible to appear during its optional start and end window. Upload a PNG, JPEG or WebP of up to 10 MB to the public bucket. The recommended size is 1080×1350 px (4:5), and Home shows the full image at any ratio. Staff edits can take up to 30 seconds to reach new Home visits.
 
 | Variable | Service | Purpose |
 | --- | --- | --- |

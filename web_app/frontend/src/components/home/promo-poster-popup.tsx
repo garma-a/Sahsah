@@ -1,0 +1,198 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import Icon from "@/components/brand/icon";
+import Button from "@/components/ui/button";
+import { listPromoPosters } from "@/lib/api/endpoints";
+import type { PromoPoster } from "@/lib/api/types";
+import { formatDigits } from "@/lib/format";
+import { linkKind } from "@/lib/safe-link";
+import styles from "./promo-poster-popup.module.css";
+
+const SESSION_KEY = "sahsah.promo-posters.seen.v1";
+const SLIDE_DURATION_MS = 5000;
+let shownOnPageLoad = false;
+
+export default function PromoPosterPopup() {
+  const [posters, setPosters] = useState<PromoPoster[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listPromoPosters(controller.signal)
+      .then(({ items }) => { if (!controller.signal.aborted) setPosters(items); })
+      .catch(() => { /* The Home slideshow is optional. */ });
+    return () => controller.abort();
+  }, []);
+
+  return posters.length > 0 ? <Slideshow posters={posters} /> : null;
+}
+
+function Slideshow({ posters }: { posters: PromoPoster[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const focusShelves = useRef(false);
+  const dialogId = useId();
+  const [index, setIndex] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const count = posters.length;
+  const slide = posters[index]!;
+  const cta = linkKind(slide.linkUrl);
+  const offset = (step: number) => setIndex((current) => (current + step + count) % count);
+
+  function show() {
+    const element = dialog.current;
+    if (!element || element.open) return;
+    setIndex(0);
+    setOpen(true);
+    element.showModal();
+    element.focus({ preventScroll: true });
+    setHovered(window.matchMedia("(hover: hover)").matches && !!panel.current?.matches(":hover"));
+  }
+
+  useEffect(() => {
+    if (shownOnPageLoad) return;
+    try {
+      if (sessionStorage.getItem(SESSION_KEY)) return;
+    } catch {
+      // The page-load flag also works when session storage is blocked.
+    }
+    // Wait until the dialog has mounted and let a manual open take priority.
+    const frame = requestAnimationFrame(() => {
+      if (shownOnPageLoad) return;
+      shownOnPageLoad = true;
+      show();
+      try { sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* Storage is optional. */ }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!open || count < 2 || hovered || focused) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (!motion.matches) {
+        timer = window.setTimeout(() => {
+          if (dialog.current?.open) setIndex((current) => (current + 1) % count);
+        }, SLIDE_DURATION_MS);
+      }
+    }
+    schedule();
+    motion.addEventListener("change", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      motion.removeEventListener("change", schedule);
+    };
+  }, [count, focused, hovered, index, open]);
+
+  return (
+    <>
+      <Button ref={trigger} variant="outline" size="icon" aria-label="العروض" title="العروض" aria-haspopup="dialog" aria-controls={dialogId} className="border-cream motion-reduce:transition-none" onClick={show}>
+        <Icon name="posters" />
+      </Button>
+      <dialog
+        ref={dialog}
+        id={dialogId}
+        aria-label="عروض صحصح"
+        className={styles.popup}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        onClose={() => {
+          setOpen(false);
+          setFocused(false);
+          setHovered(false);
+          const target = focusShelves.current ? document.getElementById("shelves") : trigger.current;
+          focusShelves.current = false;
+          target?.focus({ preventScroll: true });
+        }}
+        onKeyDown={(event) => {
+          if (count < 2 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+          event.preventDefault();
+          offset(event.key === "ArrowLeft" ? 1 : -1);
+        }}
+      >
+        <div
+          ref={panel}
+          className={styles.panel}
+          onMouseEnter={() => setHovered(window.matchMedia("(hover: hover)").matches)}
+          onMouseLeave={() => setHovered(false)}
+          onFocusCapture={() => setFocused(true)}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+          }}
+        >
+          <div className="flex justify-end">
+            <Button onClick={() => dialog.current?.close()} variant="dark" size="icon" aria-label="اقفل العروض" className="border-cream shadow-none">
+              <span aria-hidden>×</span>
+            </Button>
+          </div>
+
+          <div className={styles.slide}>
+            <div
+              className={styles.artwork}
+              onTouchStart={(event) => {
+                const start = event.touches[0];
+                touch.current = start && event.touches.length === 1 ? { x: start.clientX, y: start.clientY } : null;
+              }}
+              onTouchCancel={() => { touch.current = null; }}
+              onTouchEnd={(event) => {
+                const start = touch.current;
+                const end = event.changedTouches[0];
+                touch.current = null;
+                if (!start || !end || count < 2 || event.touches.length > 0) return;
+                const dx = end.clientX - start.x;
+                const dy = end.clientY - start.y;
+                if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) offset(dx < 0 ? 1 : -1);
+              }}
+            >
+              {open && <Image src={slide.imageUrl} alt="" fill unoptimized draggable={false} className="object-contain" />}
+            </div>
+            <div className={styles.caption} aria-live={hovered || focused ? "polite" : "off"}>
+              {slide.tag && <span className="inline-block rounded-pill bg-red px-3 py-0.5 text-sm font-extrabold text-cream">{slide.tag}</span>}
+              <h2 className="mt-1 font-poster text-[clamp(1.75rem,5vw,2.5rem)] leading-tight">{slide.title}</h2>
+              <p className="mt-1 text-sm font-bold leading-snug">{slide.body}</p>
+              {cta && slide.linkUrl && slide.linkLabel && (
+                <Button asChild size="sm" className="mt-3 h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center">
+                  {cta === "internal" ? (
+                    <Link href={slide.linkUrl} onNavigate={() => {
+                      focusShelves.current = slide.linkUrl === "/#shelves";
+                      dialog.current?.close();
+                    }}>{slide.linkLabel}</Link>
+                  ) : (
+                    <a href={slide.linkUrl} onClick={() => dialog.current?.close()}>{slide.linkLabel}</a>
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {count > 1 && (
+            <div className="flex min-w-0 items-center justify-center gap-2">
+              <Button size="icon" variant="outline" aria-label="العرض اللي قبله" onClick={() => offset(-1)} className="shrink-0 bg-cream">
+                <Icon name="back" className="rotate-180" />
+              </Button>
+              <div className="flex min-w-0 overflow-x-auto" role="group" aria-label="اختار عرض">
+                {posters.map(({ id }, position) => (
+                  <button key={id} type="button" onClick={() => setIndex(position)} aria-label={`عرض ${formatDigits(position + 1)}`} aria-current={position === index ? "true" : undefined} className="grid size-9 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-yellow">
+                    <span aria-hidden className={position === index ? "size-3 rounded-full bg-yellow" : "size-3 rounded-full bg-cream"} />
+                  </button>
+                ))}
+              </div>
+              <Button size="icon" variant="outline" aria-label="العرض اللي بعده" onClick={() => offset(1)} className="shrink-0 bg-cream">
+                <Icon name="back" />
+              </Button>
+            </div>
+          )}
+        </div>
+      </dialog>
+    </>
+  );
+}

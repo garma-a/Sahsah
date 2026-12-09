@@ -339,6 +339,18 @@ export type PublicPageSlug = "about" | "privacy" | "terms" | "faq";
 export type FaqItem = { question: string; answer: string };
 /** About, privacy and terms carry plain-text `body`; the FAQ carries `items`. Never HTML. */
 export type PublicPage = { slug: PublicPageSlug; title: string; body?: string; items?: FaqItem[]; updatedAt: string };
+export type PromoPoster = {
+  id: Id;
+  imageUrl: string;
+  title: string;
+  body: string;
+  tag?: string;
+  linkLabel?: string;
+  linkUrl?: string;
+};
+
+export type PromoPosterList = { items: PromoPoster[] };
+
 export type SiteSettings = {
   identityMode: IdentityMode;
   repeatConsent?: boolean;

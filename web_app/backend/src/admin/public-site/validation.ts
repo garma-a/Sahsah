@@ -11,7 +11,7 @@ const refuse = (code: string): never => {
   throw new StaffError(code);
 };
 
-function text(value: unknown, code: string, max: number, required: boolean): string | null {
+export function text(value: unknown, code: string, max: number, required: boolean): string | null {
   const trimmed = typeof value === "string" ? value.trim() : "";
   if (!trimmed) return required ? refuse(`${code}_required`) : null;
   if (trimmed.length > max) return refuse(`${code}_too_long`);
@@ -31,7 +31,7 @@ export function cleanLink(value: string): string {
   return refuse("invalid_link");
 }
 
-function instant(value: unknown, code: string, required: boolean): string | null {
+export function instant(value: unknown, code: string, required: boolean): string | null {
   if (value === undefined || value === null || value === "") return required ? refuse(`${code}_required`) : null;
   const date = typeof value === "string" ? new Date(value) : new Date(NaN);
   if (Number.isNaN(date.getTime())) return refuse(`invalid_${code}`);

@@ -175,6 +175,8 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     CharadesCard: factory<WireTypes["CharadesCard"]>("CharadesCard"),
     Announcement: factory<WireTypes["Announcement"]>("Announcement"),
     AnnouncementList: factory<WireTypes["AnnouncementList"]>("AnnouncementList"),
+    PromoPoster: factory<WireTypes["PromoPoster"]>("PromoPoster"),
+    PromoPosterList: factory<WireTypes["PromoPosterList"]>("PromoPosterList"),
     FaqItem: factory<WireTypes["FaqItem"]>("FaqItem"),
     PublicPage: factory<WireTypes["PublicPage"]>("PublicPage"),
     SiteSettings: factory<WireTypes["SiteSettings"]>("SiteSettings"),

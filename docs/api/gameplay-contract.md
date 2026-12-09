@@ -27,6 +27,7 @@ All room/game reads are authorized projections, never raw table rows. Paths belo
 | --- | --- |
 | `GET /categories` | Bounded published category summaries and permitted cover images; no question/answer payloads. |
 | `GET /categories/{categoryId}/packs` | Published pack summaries, stable numbering/revisions and requester progress where authorized. Optional `freshOnly=true` filters for the tracked roster; `limit=1` supplies its first fresh default. Room context requires current host proof and never exposes others' raw histories. |
+| `GET /promo-posters` | Public Home slideshow with active promo posters in ascending position. The cache lasts up to 30 seconds and expires by the next start or end. |
 | `GET /gameplay/availability` | Cheap advisory open/paused admission state, without exact internal occupancy/quotas or a capacity reservation. |
 | `GET /rooms/current` | Verified owner finds its open room after refresh/new-device access; no control transfer or history browser. |
 | `POST /rooms` | Host creates its one recoverable unpaid open room and initial setup. Repeated accepted creation recovers the same source room. New allocation obeys admission control; a different creation while a room is open returns an actionable conflict. |

@@ -44,6 +44,12 @@ const artwork = {
     </>
   ),
   play: <path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none" />,
+  posters: (
+    <>
+      <rect x="6" y="3" width="14" height="16" rx="2" />
+      <path d="M3 7v12a3 3 0 0 0 3 3h10M6 15l4-4 3 3 3-4 4 5" />
+    </>
+  ),
   refund: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5" />,
   restart: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5" />,
   search: (
