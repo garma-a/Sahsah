@@ -7,6 +7,7 @@ import Backdrop from "@/components/brand/backdrop";
 import Bulbs from "@/components/brand/bulbs";
 import Button from "@/components/ui/button";
 import FitBox from "@/components/ui/fit-box";
+import FullscreenToggle from "@/components/ui/fullscreen-toggle";
 import RotateNotice from "@/components/ui/rotate-notice";
 import type { ChannelStatus } from "@/lib/realtime/use-room-channel";
 import { useSoundSettings } from "@/lib/sound";
@@ -33,7 +34,7 @@ export default function RoomShell({ status, actions, children, stage, isHost, he
     <div className={cn("relative h-dvh overflow-hidden", !stage && "isolate bg-cream")}>
       {!packPreview && <RotateNotice />}
       {!stage && <Backdrop page="lobby" />}
-      <div className="mx-auto flex h-dvh max-w-[1280px] flex-col px-5 pt-3 pb-2 short:max-w-none short:px-3 short:pt-1.5 short:pb-1">
+      <div className="mx-auto flex h-dvh max-w-[1280px] flex-col ps-[max(1.25rem,env(safe-area-inset-right))] pe-[max(1.25rem,env(safe-area-inset-left))] pt-3 pb-2 short:max-w-none short:ps-[max(0.75rem,env(safe-area-inset-right))] short:pe-[max(0.75rem,env(safe-area-inset-left))] short:pt-1.5 short:pb-1">
         <header className="relative z-10 mb-4 flex shrink-0 items-center justify-between gap-3 rounded-panel border-[3px] border-navy bg-red px-5 py-2 text-cream shadow-chip short:mb-1.5 short:px-2 short:py-0">
           {stage && <Bulbs className="absolute inset-x-2 top-0 h-2.5 w-auto rounded-pill [background-position:center] short:hidden" />}
           <div className="relative flex min-w-0 flex-1 items-center gap-3">{actions}</div>
@@ -45,6 +46,7 @@ export default function RoomShell({ status, actions, children, stage, isHost, he
           <div className="relative flex min-w-0 flex-1 items-center justify-end gap-2">
             <ConnectionLight status={status} />
             {isHost && <SoundToggle />}
+            {!packPreview && <FullscreenToggle />}
           </div>
           {stage && <Bulbs className="absolute inset-x-2 bottom-0 h-2.5 w-auto rounded-pill [background-position:center] short:hidden" />}
         </header>

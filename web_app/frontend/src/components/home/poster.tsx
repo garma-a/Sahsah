@@ -20,6 +20,7 @@ type PosterProps = {
 export default function Poster({ category, toneIndex, selected, full, eager, disabled, onToggle }: PosterProps) {
   const unavailable = category.publishedPackCount < 1;
   const details = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const title = useId();
   const description = useId();
 
@@ -59,8 +60,12 @@ export default function Poster({ category, toneIndex, selected, full, eager, dis
         aria-haspopup="dialog"
         aria-label={`عن فئة ${category.name}`}
         onClick={(event) => {
+          const dialog = details.current;
+          if (!dialog || !heading.current) return;
           event.currentTarget.focus();
-          details.current?.showModal();
+          heading.current.autofocus = true;
+          dialog.showModal();
+          dialog.scrollTop = 0;
         }}
         className="absolute -bottom-3 -end-3 grid size-11 cursor-pointer place-items-center rounded-full"
       >
@@ -78,7 +83,7 @@ export default function Poster({ category, toneIndex, selected, full, eager, dis
         className="m-auto max-h-[90dvh] w-[min(92vw,24rem)] overflow-y-auto overscroll-contain bg-transparent p-0 pb-3 text-navy backdrop:bg-navy/70"
       >
         <div className="card-sa7 space-y-3 p-4">
-          <h2 id={title} className="break-words font-heading text-2xl">{category.name}</h2>
+          <h2 ref={heading} id={title} tabIndex={-1} className="break-words font-heading text-2xl focus:outline-none">{category.name}</h2>
           <p id={description} className="whitespace-pre-line break-words">{category.description?.trim() || "لسه مفيش وصف للفئة دي."}</p>
           <Button variant="outline" size="sm" onClick={() => details.current?.close()}>اقفل</Button>
         </div>

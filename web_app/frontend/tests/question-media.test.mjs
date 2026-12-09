@@ -17,3 +17,11 @@ test("requests only the active clip for the controlling device with a host proje
   assert.deepEqual(questionMedia({ ...view, audience: "viewer" }, true).refs, []);
   assert.deepEqual(questionMedia({ ...view, phase: "answer", answer: { forwardAudio } }, true).refs, [forwardAudio]);
 });
+
+test("an image-clues question shows its clue card as the one signed picture", () => {
+  const clue = { ...position, kind: "image", role: "clue_card" };
+  const image = { ...position, kind: "image", role: "question_image" };
+  const clues = { phase: "question", audience: "viewer", question: { format: "IMAGE_CLUES", prompt: "ايه ده", image, clue } };
+  assert.deepEqual(questionMedia(clues, false).refs, [clue]);
+  assert.deepEqual(questionMedia({ ...clues, question: { ...clues.question, clue: undefined } }, false).refs, [image]);
+});
