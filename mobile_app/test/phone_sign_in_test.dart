@@ -414,6 +414,32 @@ void main() {
     expect(find.text('منى علي'), findsWidgets);
   });
 
+  testWidgets('signed in, the contact form starts with their number', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(892 * 3, 412 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = session();
+    await tester.runAsync(() => signIn(s));
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: GameController(api: server.api, session: s, prefs: prefs),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await openMoreFromHome(tester);
+    final contact = find.text('تواصل معنا');
+    await tester.ensureVisible(contact);
+    await tester.pumpAndSettle();
+    await tester.tap(contact);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('contact-phone')), findsOneWidget);
+    expect(find.text('01012345678'), findsOneWidget);
+  });
+
   testWidgets('a sign-in mode missed at start is asked for before the sheet', (
     tester,
   ) async {

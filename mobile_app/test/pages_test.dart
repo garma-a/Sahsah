@@ -188,7 +188,8 @@ void main() {
       find.byKey(const ValueKey('contact-message')),
       'اللعبة وقفت مني',
     );
-    // The phone is required too, and checked before anything is sent.
+    // The phone is optional, but a wrong one is caught before sending.
+    await tester.enterText(find.byKey(const ValueKey('contact-phone')), '0123');
     FocusManager.instance.primaryFocus?.unfocus();
     await settle(tester);
     await tapText(tester, 'ابعت');
@@ -231,6 +232,19 @@ void main() {
     await tapText(tester, 'تمام');
     // Sent: the message is cleared for the next one.
     expect(find.text('اللعبة وقفت مني'), findsNothing);
+
+    // Without a phone, the message goes without one.
+    await tester.enterText(find.byKey(const ValueKey('contact-phone')), '');
+    await tester.enterText(
+      find.byKey(const ValueKey('contact-message')),
+      'الصوت مش شغال',
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    await tapText(tester, 'ابعت');
+    await settle(tester);
+    expect(sent.last.$2.containsKey('phone'), isFalse);
+    await tapText(tester, 'تمام');
 
     // Feedback needs a rating or a comment, not an email.
     await tapText(tester, 'شاركنا تجربتك');
