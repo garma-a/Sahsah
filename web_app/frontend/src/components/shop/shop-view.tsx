@@ -192,7 +192,7 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
             <p role="status" className="rounded-panel border-[3px] border-navy bg-green px-4 py-3 font-extrabold">
               اتضاف لحسابك {tokensPhrase(confirmation.quote.quantity)}.
               {typeof confirmation.balance === "number" && (
-                <span className="block">رصيدك دلوقتي: {formatScore(confirmation.balance)} توكن.</span>
+                <span className="block">رصيدك دلوقتي: {tokensPhrase(confirmation.balance)}.</span>
               )}
             </p>
           )}
