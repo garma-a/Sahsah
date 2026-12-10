@@ -2737,6 +2737,52 @@
         }
       }
     },
+    "/promo-posters": {
+      "get": {
+        "operationId": "listPromoPosters",
+        "summary": "List currently active promo posters",
+        "tags": [
+          "Site"
+        ],
+        "security": [
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Cached for up to 30 seconds, ending by the next scheduled change."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoPosterList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        }
+      }
+    },
     "/pages/{slug}": {
       "get": {
         "operationId": "getPublicPage",
@@ -10813,6 +10859,72 @@
           "items"
         ],
         "description": "Live announcements, newest start first. Cached briefly by the server."
+      },
+      "PromoPoster": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "imageUrl": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://"
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "linkLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "linkUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(https://[^\\s\\\\]+|/([^/\\s\\\\][^\\s\\\\]*)?)$"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "imageUrl",
+          "title",
+          "body"
+        ],
+        "description": "A currently active slide in the Home slideshow."
+      },
+      "PromoPosterList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromoPoster"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "description": "Currently active promo posters in ascending position, with ties sorted by ID."
       },
       "FaqItem": {
         "type": "object",

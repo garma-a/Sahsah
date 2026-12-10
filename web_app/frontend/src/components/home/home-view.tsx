@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Hero from "@/components/home/hero";
 import SelectionBar from "@/components/home/selection-bar";
 import Backdrop from "@/components/brand/backdrop";
-import PromotionPopup from "@/components/home/promotion-popup";
 import Shelves from "@/components/home/shelves";
 import AnnouncementBanner from "@/components/site/announcement-banner";
 import SiteFooter from "@/components/site/site-footer";
@@ -154,7 +153,6 @@ export default function HomeView() {
       </div>
 
       <SiteFooter />
-      <PromotionPopup />
       {mode === "preview" && <SessionDialog open={dialog !== null} onClose={closeDialog} onDone={dialogDone} />}
     </div>
   );

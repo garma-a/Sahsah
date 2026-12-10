@@ -7,7 +7,7 @@ import { Field, Notice, button, card, colors, get, input, useSend } from "./cont
 const PAGE = "/admin/pages/public-site";
 const PAGE_NAME = "public-site";
 const PROPAGATION = "Live announcement and site settings changes can take about a minute to reach visitors.";
-const TABS = [["announcements", "Announcements"], ["pages", "Pages"], ["settings", "Site settings"]];
+const TABS = [["announcements", "Announcements"], ["promo-posters", "Promo posters"], ["pages", "Pages"], ["settings", "Site settings"]];
 // Postgres text: "2026-11-20 10:00:00.123456+00".
 const toDate = (value) => new Date(value.replace(" ", "T").replace(/\+00$/, "Z"));
 const when = (value) => (value ? toDate(value).toLocaleString() : "");
@@ -44,6 +44,14 @@ const Tabs = ({ view, navigate, analyticsUrl }) => {
 const emptyAnnouncement = () => ({ titleAr: "", titleFranco: "", bodyAr: "", bodyFranco: "", linkLabel: "", linkUrl: "", startsAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), endsAt: "" });
 const fromRow = (row) => ({ titleAr: row.titleAr, titleFranco: row.titleFranco ?? "", bodyAr: row.bodyAr, bodyFranco: row.bodyFranco ?? "", linkLabel: row.linkLabel ?? "", linkUrl: row.linkUrl ?? "", startsAt: local(row.startsAt), endsAt: local(row.endsAt) });
 const toPayload = (form) => ({ ...form, startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : "", endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : "" });
+
+/**
+ * A datetime-local value cannot tell the two 23:30s of a clock change apart, so a schedule field the editor
+ * left alone is sent as the stored instant instead of being parsed again.
+ */
+const unchangedSchedule = (row, form) => Object.fromEntries(
+  ["startsAt", "endsAt"].filter((key) => row?.[key] && form[key] === local(row[key])).map((key) => [key, toDate(row[key]).toISOString()]),
+);
 
 const AnnouncementForm = ({ initial, onSave, onCancel, busy, submitLabel }) => {
   const [form, setForm] = useState(initial);
@@ -253,6 +261,107 @@ const Settings = ({ setNotice }) => {
   );
 };
 
+const PosterForm = ({ row, uploadsEnabled, busy, onSave, onCancel }) => {
+  const [file, setFile] = useState(null);
+  const [form, setForm] = useState(() => ({
+    title: row?.title ?? "",
+    body: row?.body ?? "",
+    tag: row?.tag ?? "",
+    linkLabel: row?.linkLabel ?? "",
+    linkUrl: row?.linkUrl ?? "",
+    position: row?.position ?? 0,
+    startsAt: local(row?.startsAt),
+    endsAt: local(row?.endsAt),
+  }));
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value });
+  return (
+    <form style={{ ...card, marginBottom: 16 }} onSubmit={(event) => {
+      event.preventDefault();
+      onSave({ ...toPayload(form), ...unchangedSchedule(row, form), file });
+    }}>
+      <Field label={row ? "Replace image (optional)" : "Image"} required={!row} hint="PNG, JPEG or WebP, up to 10 MB. Recommended 4:5, 1080×1350 px. Other ratios are accepted. Images are public.">
+        {row?.imageUrl && <img src={row.imageUrl} alt="" style={{ maxWidth: 160, maxHeight: 140, display: "block", marginBottom: 8 }} />}
+        <input aria-label="Poster image" type="file" accept="image/png,image/jpeg,image/webp" required={!row} disabled={!uploadsEnabled || busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+      </Field>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
+        <Field label="Title (Arabic)" required><input aria-label="Poster title" style={{ ...input, ...rtl }} value={form.title} required maxLength={120} onChange={set("title")} /></Field>
+        <Field label="Tag (optional)" hint="For example, فئة جديدة!"><input aria-label="Poster tag" style={{ ...input, ...rtl }} value={form.tag} maxLength={40} onChange={set("tag")} /></Field>
+        <Field label="Body (Arabic)" required><textarea aria-label="Poster body" style={{ ...input, ...rtl }} value={form.body} required maxLength={240} onChange={set("body")} /></Field>
+        <Field label="Position" required hint="Lower numbers show first."><input aria-label="Position" type="number" min="0" max="2147483647" step="1" style={input} value={form.position} required onChange={set("position")} /></Field>
+        <Field label="CTA label (optional)"><input aria-label="CTA label" style={{ ...input, ...rtl }} value={form.linkLabel} maxLength={60} onChange={set("linkLabel")} /></Field>
+        <Field label="CTA address (optional)" hint="An https address or a path like /faq."><input aria-label="CTA address" style={input} value={form.linkUrl} maxLength={500} onChange={set("linkUrl")} /></Field>
+        <Field label="Starts (optional)" hint="Leave empty to show as soon as the poster is active."><input aria-label="Starts" type="datetime-local" style={input} value={form.startsAt} onChange={set("startsAt")} /></Field>
+        <Field label="Ends (optional)" hint="Leave empty to keep showing it while active."><input aria-label="Ends" type="datetime-local" style={input} value={form.endsAt} onChange={set("endsAt")} /></Field>
+      </div>
+      <button style={button("primary", busy)} disabled={busy || (!row && !uploadsEnabled)}>{busy ? "Saving…" : row ? "Save changes" : "Create promo poster"}</button>
+      <button type="button" style={{ ...button("secondary"), marginLeft: 8 }} disabled={busy} onClick={onCancel}>Cancel</button>
+    </form>
+  );
+};
+
+const PromoPosters = ({ setNotice }) => {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(null);
+  const { send, busy } = useSend(setNotice, PAGE_NAME);
+  const navigate = useNavigate();
+  const reload = useCallback(async (cursor) => {
+    setLoading(true);
+    try {
+      const next = await get({ view: "promo-posters", ...(cursor ? { cursor } : {}) }, PAGE_NAME);
+      setData((previous) => cursor && previous ? { ...next, rows: [...previous.rows, ...next.rows] } : next);
+    } catch {
+      setNotice({ kind: "danger", text: "The promo posters could not be loaded." });
+    } finally {
+      setLoading(false);
+    }
+  }, [setNotice]);
+  useEffect(() => { reload(); }, [reload]);
+
+  const act = async (payload, success) => {
+    const done = await send(payload, { success: `${success} Changes can take up to 30 seconds to reach new Home visits.` });
+    if (done) { setEditing(null); await reload(); }
+  };
+  const disabled = busy || loading;
+  return (
+    <>
+      <Tabs view="promo-posters" navigate={navigate} analyticsUrl={data?.analyticsUrl} />
+      <Text mb="md">Active promo posters appear on Home in position order during their optional date window.</Text>
+      {data ? (
+        <div style={card}>
+          {!data.uploadsEnabled && <Text color="grey60">Image storage is unavailable. Existing promo posters can still be edited.</Text>}
+          <button type="button" style={button("primary", disabled)} disabled={disabled || !data.uploadsEnabled} onClick={() => setEditing("new")}>New promo poster</button>
+          {editing === "new" && <PosterForm uploadsEnabled={data.uploadsEnabled} busy={busy} onCancel={() => setEditing(null)} onSave={(fields) => act({ op: "promo_poster.create", ...fields }, "Promo poster created. Activate it when ready.")} />}
+          {data.rows.length ? (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%" }}>
+                <thead><tr><th style={th}>Promo poster</th><th style={th}>Position</th><th style={th}>Window</th><th style={th}>Status</th><th style={th}>Actions</th></tr></thead>
+                <tbody>{data.rows.map((row) => (
+                  <React.Fragment key={row.id}>
+                    <tr>
+                      <td style={td}>{row.imageUrl && <img src={row.imageUrl} alt="" loading="lazy" style={{ width: 64, height: 80, objectFit: "contain", verticalAlign: "middle", marginRight: 8 }} />}<b dir="rtl">{row.title}</b></td>
+                      <td style={td}>{row.position}</td>
+                      <td style={td}>{row.startsAt || row.endsAt ? `${when(row.startsAt) || "Any start"} – ${when(row.endsAt) || "No end"}` : "Any time"}</td>
+                      <td style={td}><Badge kind={row.isActive ? "green" : "red"}>{row.isActive ? "Active" : "Inactive"}</Badge></td>
+                      <td style={td}>
+                        <button style={button("secondary", disabled)} disabled={disabled} onClick={() => setEditing(row.id)}>Edit</button>{" "}
+                        <button style={button("secondary", disabled)} disabled={disabled} onClick={() => act({ op: row.isActive ? "promo_poster.deactivate" : "promo_poster.activate", id: row.id }, row.isActive ? "Promo poster deactivated." : "Promo poster activated.")}>{row.isActive ? "Deactivate" : "Activate"}</button>{" "}
+                        <button style={button("danger", disabled)} disabled={disabled} onClick={() => window.confirm("Delete this promo poster?") && act({ op: "promo_poster.delete", id: row.id }, "Promo poster deleted.")}>Delete</button>
+                      </td>
+                    </tr>
+                    {editing === row.id && <tr><td colSpan={5} style={td}><PosterForm row={row} uploadsEnabled={data.uploadsEnabled} busy={busy} onCancel={() => setEditing(null)} onSave={(fields) => act({ op: "promo_poster.update", id: row.id, ...fields }, "Promo poster saved.")} /></td></tr>}
+                  </React.Fragment>
+                ))}</tbody>
+              </table>
+            </div>
+          ) : <Text mt="md">No promo posters yet.</Text>}
+          {data.nextCursor && <button style={button("secondary", disabled)} disabled={disabled} onClick={() => reload(data.nextCursor)}>Load more</button>}
+        </div>
+      ) : loading ? <Text>Loading…</Text> : <button style={button("secondary")} onClick={() => reload()}>Try again</button>}
+    </>
+  );
+};
+
 const PublicSitePage = () => {
   const location = useLocation();
   const isEditor = useSelector((state) => state.session?.role === "editor");
@@ -262,9 +371,9 @@ const PublicSitePage = () => {
   return (
     <Box variant="white">
       <H3>Public site</H3>
-      <Text mb="md" color="grey60">{isEditor ? "Live announcement changes can take about a minute to reach visitors." : PROPAGATION}</Text>
+      {view !== "promo-posters" && <Text mb="md" color="grey60">{isEditor ? "Live announcement changes can take about a minute to reach visitors." : PROPAGATION}</Text>}
       <Notice notice={notice} />
-      {view === "pages" ? <Pages setNotice={setNotice} /> : view === "settings" ? <Settings setNotice={setNotice} /> : <Announcements setNotice={setNotice} />}
+      {view === "promo-posters" ? <PromoPosters setNotice={setNotice} /> : view === "pages" ? <Pages setNotice={setNotice} /> : view === "settings" ? <Settings setNotice={setNotice} /> : <Announcements setNotice={setNotice} />}
     </Box>
   );
 };

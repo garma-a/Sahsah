@@ -244,8 +244,12 @@ A dated staff message shown to everyone inside the website and app, with an opti
 _Avoid_: Notification, which implies delivery to a device while the app is closed.
 
 **Promotion**:
+A staff-configured discount campaign: either a promo code or a free campaign.
+_Avoid_: Promo poster, which is a home-page slide.
+
+**Promo poster**:
 A slide in the promotional slideshow that opens over the home page, such as an offer or a new category. It is separate from an announcement, which is the dated message bar at the top of the page.
-_Avoid_: Announcement, ad banner, when referring to the home-page slideshow.
+_Avoid_: Promotion, which is a discount campaign; Announcement, ad banner.
 
 **Backdrop**:
 The illustrated scene shown behind a page's content, with a colour wash on top so the content stays readable. Each page has its own backdrop and wash.

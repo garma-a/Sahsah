@@ -19,9 +19,12 @@ import { language } from "../catalog/catalog.js";
 
 const ANNOUNCEMENT_LIMIT = 5;
 const ANNOUNCEMENT_TTL_MS = 30_000;
+const PROMO_POSTER_TTL_MS = 30_000;
+const PROMO_POSTER_LIMIT = 10;
 const SETTINGS_TTL_MS = 60_000;
 const PAGE_SLUGS = ["about", "privacy", "terms", "faq"] as const;
 const isoOf = (column: SQLWrapper) => sql<string>`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+const epochMs = (column: SQLWrapper) => sql<number | null>`(extract(epoch from ${column}) * 1000)::double precision`;
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : undefined);
 
 /**
@@ -32,6 +35,7 @@ const text = (value: unknown) => (typeof value === "string" && value.trim() ? va
 @Injectable()
 export class SiteService {
   private announcementCache = new Map<string, { until: number; value: Contract<"AnnouncementList"> }>();
+  private posterCache?: { until: number; value: Contract<"PromoPosterList"> };
   private settingsCache?: { until: number; value: Contract<"SiteSettings"> };
   private contactRates = new GameplayRates();
   private policy = httpRatePolicy(process.env);
@@ -66,6 +70,47 @@ export class SiteService {
     if (this.announcementCache.size >= 4) this.announcementCache.clear();
     this.announcementCache.set(lang, { until: Date.now() + ANNOUNCEMENT_TTL_MS, value });
     return value;
+  }
+
+  @scoped("site.promoPosters")
+  async promoPosters(): Promise<{ until: number; value: Contract<"PromoPosterList"> }> {
+    const now = Date.now();
+    if (this.posterCache && this.posterCache.until > now) return this.posterCache;
+    const base = this.runtime.options.publicMediaBaseUrl;
+    if (!base) return { until: now + PROMO_POSTER_TTL_MS, value: { items: [] } };
+
+    const instant = new Date(now).toISOString();
+    const p = s.promoPosters, m = s.mediaAssets;
+    const active = sql`${p.isActive}`;
+    const [rows, [next]] = await Promise.all([
+      this.database.db.select({
+        id: p.id, title: p.title, body: p.body, tag: p.tag, linkLabel: p.linkLabel,
+        linkUrl: p.linkUrl, key: m.storageKey, endMs: epochMs(p.endsAt),
+      }).from(p)
+        .innerJoin(m, and(eq(m.id, p.imageAssetId), eq(m.accessScope, "public"), eq(m.mediaKind, "image"), eq(m.state, "ready"), isNull(m.archivedAt)))
+        .where(and(active, or(isNull(p.startsAt), sql`${p.startsAt} <= ${instant}`), or(isNull(p.endsAt), sql`${p.endsAt} > ${instant}`)))
+        .orderBy(p.position, p.id)
+        .limit(PROMO_POSTER_LIMIT),
+      this.database.db.select({ startMs: epochMs(p.startsAt) }).from(p)
+        .where(and(active, sql`${p.startsAt} > ${instant}`))
+        .orderBy(p.startsAt)
+        .limit(1),
+    ]);
+
+    // Keep both the in-process and HTTP caches inside the publication window.
+    let until = now + PROMO_POSTER_TTL_MS;
+    if (next?.startMs != null) until = Math.min(until, next.startMs);
+    const items = rows.map(({ id, title, body, tag, linkLabel, linkUrl, key, endMs }) => {
+      if (endMs != null) until = Math.min(until, endMs);
+      return {
+        id, title, body, imageUrl: `${base}/${key}`,
+        ...(tag ? { tag } : {}),
+        ...(linkLabel && linkUrl ? { linkLabel, linkUrl } : {}),
+        ...(endMs != null ? { endsAt: new Date(endMs).toISOString() } : {}),
+      };
+    });
+    this.posterCache = { until, value: { items } };
+    return this.posterCache;
   }
 
   @scoped("site.page")

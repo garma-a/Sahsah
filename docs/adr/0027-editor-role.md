@@ -11,7 +11,7 @@ Add `editor` as a third fixed staff role alongside `admin` and `super_admin`. Th
 | --- | --- | --- |
 | Content | Full access to sections, categories and covers, packs and questions, composed formats, ZIP import and its templates and brief, and media uploads. Pack operations include publishing, unpublishing, archiving, restoring and deleting unused packs where available. | Full access |
 | Messages | Read, reply by email, record an external reply, close and reopen. | Full access |
-| Public site | All announcement operations. Save, publish and unpublish About and FAQ. | Full access, including Terms, Privacy, site settings and the logo |
+| Public site | All announcement and promo poster operations. Save, publish and unpublish About and FAQ. | Full access, including Terms, Privacy, site settings and the logo |
 | Home | Unfinished drafts, disliked questions, unanswered messages and top categories. | All figures and queues |
 | Shop, Players and Audit log | No access | Full access |
 | Staff | No access | Super Admin only |

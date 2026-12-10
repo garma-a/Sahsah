@@ -19,6 +19,7 @@ import type {
   Pack,
   Page,
   PreviewSession,
+  PromoPosterList,
   Receipt,
   Selection,
   Snapshot,
@@ -225,6 +226,10 @@ export function takeControl(
 
 export function listAnnouncements(signal?: AbortSignal): Promise<AnnouncementList> {
   return request("/announcements", { query: { language: LANGUAGE }, signal });
+}
+
+export function listPromoPosters(signal?: AbortSignal): Promise<PromoPosterList> {
+  return request("/promo-posters", { signal });
 }
 
 export async function getSiteSettings(signal?: AbortSignal): Promise<SiteSettings> {

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import type { SahsahDatabase } from "../database/connection.js";
 import { auditActions, AuditFilterError, listAudit } from "./audit.js";
+import { LIMITS as MEDIA_LIMITS } from "./content/inspect.js";
 import { ContentError, type ContentService } from "./content/service.js";
 import type { ImportService } from "./content/import-service.js";
 import type { CommerceService } from "./commerce/service.js";
@@ -342,6 +343,8 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
       if (!isWrite) {
         const analyticsUrl = isEditor ? null : publicSite.analyticsUrl ?? null;
         switch (text(query.view) || "announcements") {
+          case "promo-posters":
+            return { ...(await publicSite.promoPosters.list(text(query.cursor))), analyticsUrl };
           case "pages":
             return { ...(await publicSite.pages(isEditor ? EDITOR_PAGE_SLUGS : undefined)), analyticsUrl };
           case "settings":
@@ -353,6 +356,18 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
       const body = req.payload ?? {}, requestKey = uuid(body.requestKey);
       const base = { actorId: actorId!, requestKey };
       switch (body.op) {
+        case "promo_poster.create":
+        case "promo_poster.update": {
+          const file = req.files?.file;
+          const image = file ? await readUpload(file, MEDIA_LIMITS.imageBytes) : undefined;
+          return await publicSite.promoPosters.save(base, body.op === "promo_poster.create" ? "create" : "update", body, image);
+        }
+        case "promo_poster.activate":
+          return await publicSite.promoPosters.change(base, body.id, "activate");
+        case "promo_poster.deactivate":
+          return await publicSite.promoPosters.change(base, body.id, "deactivate");
+        case "promo_poster.delete":
+          return await publicSite.promoPosters.change(base, body.id, "delete");
         case "announcement.create":
           return await publicSite.createAnnouncement({ ...base, fields: body });
         case "announcement.update":

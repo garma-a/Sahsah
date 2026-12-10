@@ -11,27 +11,28 @@ const refuse = (code: string): never => {
   throw new StaffError(code);
 };
 
-function text(value: unknown, code: string, max: number, required: boolean): string | null {
+export function text(value: unknown, code: string, max: number, required: boolean): string | null {
   const trimmed = typeof value === "string" ? value.trim() : "";
   if (!trimmed) return required ? refuse(`${code}_required`) : null;
   if (trimmed.length > max) return refuse(`${code}_too_long`);
   return trimmed;
 }
 
-/** Only an https address or a same-site path; never a protocol-relative address or a backslash. */
+/** Only an https address (scheme lowercased) or a same-site path; never a protocol-relative address or a backslash. */
 export function cleanLink(value: string): string {
   if (/[\s\\\u0000-\u001f]/.test(value) || value.length > LIMITS.link) return refuse("invalid_link");
   if (value.startsWith("/")) return value === "/" || !value.startsWith("//") ? value : refuse("invalid_link");
   try {
     const url = new URL(value);
-    if (url.protocol === "https:" && url.hostname && !url.username && !url.password) return value;
+    // The scheme is case-insensitive in a URL; store it lowercase and require the "//" the database check expects.
+    if (url.protocol === "https:" && /^https:\/\//i.test(value) && url.hostname && !url.username && !url.password) return `https://${value.slice(8)}`;
   } catch {
     // falls through
   }
   return refuse("invalid_link");
 }
 
-function instant(value: unknown, code: string, required: boolean): string | null {
+export function instant(value: unknown, code: string, required: boolean): string | null {
   if (value === undefined || value === null || value === "") return required ? refuse(`${code}_required`) : null;
   const date = typeof value === "string" ? new Date(value) : new Date(NaN);
   if (Number.isNaN(date.getTime())) return refuse(`invalid_${code}`);

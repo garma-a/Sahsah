@@ -11,6 +11,8 @@ import { logStorageWriteFailure, putOnce, type AdminMedia } from "../content/sto
 import { StaffError } from "../staff-service.js";
 import { cleanPageContent, cleanSettings, cleanAnnouncement, PAGE_SLUGS, type PageSlug } from "./validation.js";
 
+import { PromoPosterAdmin } from "./promo-posters.js";
+
 export class PublicSiteError extends StaffError {}
 
 type Actor = { actorId: string; requestKey: string };
@@ -39,12 +41,15 @@ const statusSql = sql<string>`CASE WHEN NOT ${announcements.isActive} THEN 'inac
 const PAGE_TITLES: Record<PageSlug, string> = { about: "About", privacy: "Privacy policy", terms: "Terms of use", faq: "FAQ" };
 
 export class PublicSiteService {
+  readonly promoPosters: PromoPosterAdmin;
   constructor(
     private readonly database: DatabaseConnection,
     private readonly media?: AdminMedia,
     /** Link to the Cloudflare Web Analytics dashboard, from `CLOUDFLARE_ANALYTICS_URL`. */
     readonly analyticsUrl?: string,
-  ) {}
+  ) {
+    this.promoPosters = new PromoPosterAdmin(database, media);
+  }
 
   private get db(): SahsahDatabase {
     return this.database.db;

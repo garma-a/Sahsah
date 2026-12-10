@@ -126,6 +126,7 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       path.includes("/packs") ||
       // Public site content and the contact form: no account is needed; the contact service limits each client.
       path.endsWith("/announcements") ||
+      /^\/api\/v1\/promo-posters\/?$/.test(path) ||
       path.includes("/v1/pages/") ||
       path.endsWith("/v1/site") ||
       path.endsWith("/v1/shop/pricing") ||

@@ -207,3 +207,64 @@ test("an invalid contact rate setting fails startup", async () => {
   assert.equal(httpRatePolicy({}).contactPerHour, 5);
   assert.throws(() => httpRatePolicy({ GAMEPLAY_CONTACT_PER_HOUR: "0" }), /INVALID_HTTP_RATE_CONFIGURATION|invalid/i);
 });
+
+test("promo posters are public, ordered and cached only until the next window boundary", { timeout: 240000 }, async (t) => {
+  process.env.GAMEPLAY_PUBLIC_MEDIA_BASE_URL = "https://media.example.test";
+  t.after(() => { delete process.env.GAMEPLAY_PUBLIC_MEDIA_BASE_URL; });
+  const fixture = await gameplayFixture(t, { hosts: 0 });
+  const { owner } = fixture, call = plain(fixture.base);
+  const staff = await staffId(owner);
+  const asset = async (scope) => {
+    const id = randomUUID();
+    await owner.query(`INSERT INTO media_assets
+      (id, media_kind, state, ready_at, access_scope, storage_provider, storage_namespace, storage_key, content_type, byte_size, width_px, height_px, sha256, uploaded_by_staff_id)
+      VALUES ($1, 'image', 'ready', now(), $2, 'local', 'test', $3, 'image/png', 50, 1080, 1350, $4, $5)`,
+    [id, scope, `promo-posters/${id}.png`, Buffer.alloc(32), staff]);
+    return id;
+  };
+  const image = await asset("public"), privateImage = await asset("private");
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const starts = now + 10_000, ends = now + 20_000;
+  const poster = async ({ title, position, isActive = true, start = null, end = null, imageId = image, link = null }) => {
+    const id = randomUUID();
+    await owner.query(`INSERT INTO promo_posters (id, image_asset_id, title, body, tag, position, is_active, starts_at, ends_at, link_label, link_url)
+      VALUES ($1,$2,$3,'تفاصيل العرض','جديد',$4,$5,$6,$7,$8,$9)`,
+    [id, imageId, title, position, isActive, start && new Date(start), end && new Date(end), link && "العب", link]);
+    return id;
+  };
+  await poster({ title: "inactive", position: 0, isActive: false });
+  assert.deepEqual((await call("GET", "/promo-posters")).body, { items: [] });
+  now += 31_000;
+  const nextStart = starts + 31_000, nextEnd = ends + 31_000;
+  const first = await poster({ title: "first", position: 2, end: nextEnd, link: "/#shelves" });
+  const later = await poster({ title: "later", position: 9 });
+  const tie = await poster({ title: "tie", position: 9 });
+  const scheduled = await poster({ title: "scheduled", position: 1, start: nextStart });
+  await poster({ title: "ended", position: 0, end: now - 1000 });
+  await poster({ title: "private image", position: 0, imageId: privateImage });
+
+  const ids = [later, tie].sort();
+  const list = await call("GET", "/promo-posters");
+  assert.equal(list.status, 200, JSON.stringify(list.body));
+  assert.deepEqual(list.body.items.map((item) => item.id), [first, ...ids]);
+  assert.deepEqual(list.body.items[0], {
+    id: first, imageUrl: `https://media.example.test/promo-posters/${image}.png`,
+    title: "first", body: "تفاصيل العرض", tag: "جديد", linkLabel: "العب", linkUrl: "/#shelves",
+    endsAt: new Date(nextEnd).toISOString(),
+  });
+  assert.match(list.headers.get("cache-control"), /public, max-age=10, must-revalidate/);
+  assert.equal((await call("GET", "/promo-posters?extra=1")).status, 400);
+  now = nextStart;
+  assert.deepEqual((await call("GET", "/promo-posters")).body.items.map((item) => item.id), [scheduled, first, ...ids]);
+  now = nextEnd;
+  assert.deepEqual((await call("GET", "/promo-posters")).body.items.map((item) => item.id), [scheduled, ...ids]);
+
+  // The public list is bounded: the first ten by position, then id.
+  now += 31_000;
+  const extra = [];
+  for (let position = 20; position < 29; position++) extra.push(await poster({ title: `extra ${position}`, position }));
+  const bounded = (await call("GET", "/promo-posters")).body.items.map((item) => item.id);
+  assert.deepEqual(bounded, [scheduled, ...ids, ...extra].slice(0, 10));
+  assert.equal(bounded.length, 10);
+});
