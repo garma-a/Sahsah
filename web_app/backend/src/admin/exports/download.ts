@@ -14,10 +14,11 @@ import { datasets, exportFilters } from "./queries.js";
 
 export const EXPORT_ROW_LIMIT = 50_000;
 const PAGE_SIZE = 500;
-const FORMULA_PREFIX = /^[=+@\t\r-]/;
-const FREE_TEXT_COLUMNS = new Set(["display_name", "category_name_ar", "promo_code"]);
+let exportInProgress = false;
+const FORMULA_PREFIX = /^(?:[\t\r\n]|[\s\p{White_Space}]*[=+@-])/u;
+const FREE_TEXT_COLUMNS = new Set(["display_name", "category_name_ar"]);
 const EMAIL = /[\p{L}\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
-const PHONE = /(?<!\p{Nd})\+?\p{Nd}(?:[ ().-]*\p{Nd}){7,}(?!\p{Nd})/gu;
+const PHONE = /(?<!\p{Nd})\+?\p{Nd}(?:[\p{Zs}().-]*\p{Nd}){7,}(?!\p{Nd})/gu;
 
 const redactContact = (value: string) => value.replace(EMAIL, "[redacted]").replace(PHONE, "[redacted]");
 
@@ -29,25 +30,30 @@ function exportCell(column: string, value: unknown): string {
 }
 
 export async function downloadExport(database: DatabaseConnection, actorId: string, req: Request, res: Response) {
+  if (res.destroyed || req.aborted) return;
   const kind = req.params.kind as keyof typeof datasets;
   if (typeof kind !== "string" || !Object.hasOwn(datasets, kind)) throw new StaffError("not_found", 404);
   const parsed = exportFilters.safeParse(req.query);
   if (!parsed.success) throw new StaffError("invalid_filter");
   const { from, to } = parsed.data;
   const dataset = datasets[kind];
+  if (exportInProgress) throw new StaffError("export_busy", 429);
+  exportInProgress = true;
 
   // Finish the CSV and commit its audit record before sending bytes. A slow client never holds a DB connection.
   const controller = new AbortController();
   const { signal } = controller;
   res.once("close", () => controller.abort());
-  const directory = await mkdtemp(path.join(tmpdir(), "sahsah-export-"));
-  const filename = path.join(directory, "export.csv");
+  let directory: string | undefined;
   try {
+    directory = await mkdtemp(path.join(tmpdir(), "sahsah-export-"));
+    const filename = path.join(directory, "export.csv");
     const file = await open(filename, "wx", 0o600);
     let rowCount = 0;
     let capped = false;
     try {
       await file.writeFile(`\uFEFF${csvLine(dataset.columns)}\r\n`);
+      signal.throwIfAborted();
       await database.transaction(async (tx) => {
         await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
         let cursor: { id: string; sortAt?: string } | undefined;
@@ -91,6 +97,7 @@ export async function downloadExport(database: DatabaseConnection, actorId: stri
   } catch (error) {
     if (!signal.aborted) throw error;
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    exportInProgress = false;
+    if (directory) await rm(directory, { recursive: true, force: true });
   }
 }

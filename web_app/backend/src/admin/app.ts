@@ -157,12 +157,20 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
     };
     const loadSession = session(sessionOptions);
     const currentStaff = (data: unknown) => (data as { adminUser?: CurrentStaff } | undefined)?.adminUser;
-    router.get("/api/exports/:kind", loadSession, async (req, res) => {
-      const actor = await requirePageAccess(staff, currentStaff(req.session)?.id, "exports");
-      if (req.method !== "GET") {
-        res.set("Allow", "GET").sendStatus(405);
+    router.all("/api/exports/:kind", (req, res, next) => {
+      if (req.method !== "POST") {
+        res.set("Allow", "POST").sendStatus(405);
         return;
       }
+      // Browsers set Sec-Fetch-Site themselves and page scripts cannot forge it. Origin is the fallback for older browsers.
+      const fetchSite = req.get("Sec-Fetch-Site");
+      const origin = req.get("Origin");
+      const sameOrigin = fetchSite !== undefined ? fetchSite === "same-origin"
+        : origin !== undefined && URL.canParse(origin) && new URL(origin).host === req.get("Host");
+      if (!sameOrigin) throw new StaffError("export_origin_required", 403);
+      next();
+    }, loadSession, async (req, res) => {
+      const actor = await requirePageAccess(staff, currentStaff(req.session)?.id, "exports");
       await downloadExport(database, actor.id, req, res);
     });
     // AdminJS serves the HTML shell without running the page handler. Check direct links before rendering.

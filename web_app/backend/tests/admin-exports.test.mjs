@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
 import { decodeUtf8, parseCsv } from "../dist/admin/content/csv.js";
+import { downloadExport } from "../dist/admin/exports/download.js";
 import { hashPassword } from "../dist/admin/passwords.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
@@ -43,10 +44,13 @@ async function startAdmin(t, f) {
     assert.equal(response.status, 302);
     sessions[role] = response.headers.get("set-cookie").split(";")[0];
   }
-  const request = (path, role = "admin", method = "GET") =>
-    fetch(`${root}${path}`, { headers: sessions[role] ? { Cookie: sessions[role] } : {}, redirect: "manual", method });
-  const download = async (kind, query = "", role) => {
-    const response = await request(`/api/exports/${kind}${query}`, role);
+  const origin = new URL(root).origin;
+  const request = (path, role = "admin", method = "GET", headers = {}) =>
+    fetch(`${root}${path}`, { headers: { ...(sessions[role] && { Cookie: sessions[role] }), ...headers }, redirect: "manual", method });
+  const exportRequest = (path, role, headers = { Origin: origin, "Sec-Fetch-Site": "same-origin" }) =>
+    request(`/api/exports/${path}`, role, "POST", headers);
+  const download = async (kind, query = "", role, intentHeaders) => {
+    const response = await exportRequest(kind + query, role, intentHeaders);
     if (response.status !== 200) assert.fail(`Export returned ${response.status}: ${await response.text()}`);
     assert.equal(response.headers.get("content-type"), "text/csv; charset=utf-8");
     assert.equal(response.headers.get("cache-control"), "no-store");
@@ -64,32 +68,52 @@ async function startAdmin(t, f) {
     });
     return { rows, raw, response };
   };
-  return { request, download, staffIds };
+  return { request, exportRequest, download, staffIds, origin, database: admin.database };
 }
 
 test("Admin CSV exports enforce roles and report existing data, filters and audit counts", { timeout: 240_000 }, async (t) => {
   const f = await gameplayFixture(t, { hosts: 5, tokens: 3 });
   const { owner, selections } = f;
-  const { request, download, staffIds } = await startAdmin(t, f);
+  const { request, exportRequest, download, staffIds, origin } = await startAdmin(t, f);
   const audit = async () => (await owner.query(
     "SELECT action_code, staff_account_id, details FROM staff_audit_events WHERE target_kind='export' ORDER BY created_at, id",
   )).rows;
   for (const kind of kinds) {
-    assert.equal((await request(`/api/exports/${kind}`, "editor")).status, 403);
+    const forbidden = await exportRequest(kind, "editor");
+    assert.equal(forbidden.status, 403);
+    assert.deepEqual(await forbidden.json(), { error: "forbidden" });
   }
   assert.equal((await request("/api/pages/exports", "editor")).status, 403);
   assert.equal((await request("/pages/exports", "editor")).headers.get("location"), "/admin");
-  assert.equal((await request("/api/exports/users", "anonymous")).status, 403);
-  assert.equal((await request("/api/exports/users", "admin", "HEAD")).status, 405);
-  assert.equal((await request("/api/exports/toString")).status, 404);
+  const anonymous = await exportRequest("users", "anonymous");
+  assert.equal(anonymous.status, 403);
+  assert.deepEqual(await anonymous.json(), { error: "forbidden" });
+  for (const method of ["GET", "HEAD"]) {
+    const response = await request("/api/exports/users", "admin", method);
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get("allow"), "POST");
+  }
+  for (const headers of [
+    {},
+    { Origin: "null" },
+    { Origin: "https://elsewhere.example" },
+    { Origin: origin, "Sec-Fetch-Site": "same-site" },
+    { Origin: origin, "Sec-Fetch-Site": "none" },
+    { "Sec-Fetch-Site": "cross-site" },
+  ]) {
+    const response = await exportRequest("users", "admin", headers);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "export_origin_required" });
+  }
+  assert.equal((await exportRequest("toString")).status, 404);
   for (const query of ["from=2025-02-29", "from=0000-01-01", "from=2025-07-10&to=2025-07-09", "from=2025-07-09&from=2025-07-10", "unexpected=1"]) {
-    assert.equal((await request(`/api/exports/users?${query}`)).status, 400, query);
+    assert.equal((await exportRequest(`users?${query}`)).status, 400, query);
   }
   assert.equal((await request("/api/pages/exports")).status, 200);
   assert.deepEqual(await audit(), []);
 
   const [host, banned, pending, before, after] = f.accounts;
-  const displayName = '=أحمد, "اسم"\r\nاسم';
+  const displayName = '\n\u00a0\u2009=أحمد, "اسم"\r\nاسم';
   const categoryName = '@ثقافة, "اسم"';
   await owner.query("UPDATE categories SET name_ar=$2 WHERE id=$1", [selections[0].categoryId, categoryName]);
 
@@ -106,7 +130,7 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
   const dayStart = "2025-07-08T21:00:00.000000Z"; // Midnight Cairo during daylight saving.
   await owner.query("UPDATE accounts SET display_name=$2, created_at=$3 WHERE id=$1", [host, displayName, dayStart]);
   await owner.query("UPDATE accounts SET display_name=$2, created_at='2025-07-09 20:59:59.999999+00' WHERE id=$1",
-    [banned, "حسن member@example.test +20 (123) 456 7890"]);
+    [banned, "حسن member@example.test +20 (123) 456 7890 +٢٠\u00a0١٢٣\u2009٤٥٦\u202f٧٨٩٠"]);
   await owner.query("UPDATE accounts SET state='deletion_pending', created_at=$2 WHERE id=$1", [pending, dayStart]);
   const deletedAccount = randomUUID();
   await owner.query("INSERT INTO accounts(id,state,created_at,deleted_at) VALUES($1,'deleted',$2,now())", [deletedAccount, dayStart]);
@@ -118,13 +142,13 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
   await owner.query("INSERT INTO account_bans(id,account_id,reason,banned_by,audit_event_id) VALUES($1,$2,'Fixture',$3,$4)",
     [randomUUID(), banned, staffIds.admin, banAudit]);
 
-  const otherNames = ["+SUM(A1)", "-SUM(A1)", "@NOW()", "\tunsafe", "\runsafe"];
+  const otherNames = ["\u00a0\u2009+SUM(A1)", "-SUM(A1)", "@NOW()", "\tunsafe", "\runsafe"];
   for (const [n, name] of otherNames.entries()) {
     await owner.query("INSERT INTO accounts(id,display_name,phone_e164,phone_verified_at,created_at) VALUES($1,$2,$3,now(),$4)",
       [randomUUID(), name, `+20112345000${n}`, dayStart]);
   }
 
-  const { raw, rows: users } = await download("users", range);
+  const { raw, rows: users } = await download("users", range, "admin", { Origin: origin });
   assert.equal(users.length, 9);
   assert.ok(raw.includes(`"'${displayName.replaceAll('"', '""')}"`));
   const hosted = users.find((row) => row.account_id === host);
@@ -135,7 +159,7 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
     last_game_at_utc: hosted.last_game_at_utc,
   });
   assert.deepEqual(users.filter((row) => row.account_id === banned).map(({ state, display_name, games_hosted, first_game_at_utc }) =>
-    [state, display_name, games_hosted, first_game_at_utc]), [["banned", "حسن [redacted] [redacted]", "0", "not captured"]]);
+    [state, display_name, games_hosted, first_game_at_utc]), [["banned", "حسن [redacted] [redacted] [redacted]", "0", "not captured"]]);
   assert.equal(users.find((row) => row.account_id === deletedAccount).display_name, "not captured");
   assert.equal(users.find((row) => row.account_id === deletedAccount).state, "deleted");
   assert.equal(users.find((row) => row.account_id === pending).state, "deletion_pending");
@@ -158,7 +182,7 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
     await owner.query("INSERT INTO staff_audit_events(id,staff_account_id,action_code,target_kind,target_key,request_key,created_at) VALUES($1,$2,'content.pack.publish','pack',$3,$4,$5)",
       [randomUUID(), staffIds.admin, published, randomUUID(), date]);
   }
-  const { rows: packs } = await download("packs", "", "super_admin");
+  const { rows: packs } = await download("packs", "", "super_admin", { "Sec-Fetch-Site": "same-origin" });
   assert.equal(packs.length, 6);
   assert.deepEqual(packs.filter((row) => row.pack_id === published).map(({ category_name_ar, question_count, times_played, last_published_at_utc }) =>
     [category_name_ar, question_count, times_played, last_published_at_utc]), [["New name", "6", "1", "2025-07-09T12:00:00.000001Z"]]);
@@ -169,7 +193,7 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
   const promo = randomUUID(), freeOrder = randomUUID(), gift = randomUUID(), native = randomUUID(), product = randomUUID();
   await owner.query("BEGIN");
   try {
-    await owner.query("INSERT INTO promotions(id,code,discount_bps,eligible_bundle_quantity,starts_at,ends_at) VALUES($1,'FREE',10000,1,now()-interval '1 day',now()+interval '1 day')", [promo]);
+    await owner.query("INSERT INTO promotions(id,code,discount_bps,eligible_bundle_quantity,starts_at,ends_at) VALUES($1,'WIN20251225',10000,1,now()-interval '1 day',now()+interval '1 day')", [promo]);
     await owner.query(`INSERT INTO token_orders(id,buyer_account_id,order_kind,beneficiary_account_id,token_quantity,
       currency,pricing_version,base_unit_price_minor,quantity_discount_bps,list_subtotal_minor,quantity_discount_minor,
       offer_subtotal_minor,additional_discount_kind,additional_discount_bps,additional_discount_minor,total_minor,
@@ -198,7 +222,7 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
   const { rows: payments } = await download("payments");
   assert.equal(payments.length, 3);
   const byId = (id) => payments.find((row) => row.order_id === id);
-  assert.deepEqual(Object.values(byId(freeOrder)).slice(4), ["1", "123.45", "123.45", "0.00", "EGP", "FREE", "not_required", "zero_cost"]);
+  assert.deepEqual(Object.values(byId(freeOrder)).slice(4), ["1", "123.45", "123.45", "0.00", "EGP", "WIN20251225", "not_required", "zero_cost"]);
   assert.equal(byId(gift).beneficiary_account_id, "not captured");
   assert.deepEqual(Object.values(byId(gift)).slice(4), ["2", "200.02", "29.00", "171.02", "EGP", "", "pending", "unsettled"]);
   assert.deepEqual(Object.values(byId(native)).slice(5, 9), Array(4).fill("not captured"));
@@ -232,4 +256,40 @@ test("CSV caps at 50,000 data rows and pages through tied timestamps without dup
   assert.equal(rows.at(-1).account_id, "00000000-0000-0000-0000-000000050000");
   const { rows: audit } = await f.owner.query("SELECT details FROM staff_audit_events WHERE action_code='export.users'");
   assert.deepEqual(audit, [{ details: { rowCount: rowLimit, capped: true, filters: { from: "2025-07-09", to: "2025-07-09", timezone: "Africa/Cairo" } } }]);
+});
+
+test("An active export leaves the admin dashboard available and refuses a concurrent export", { timeout: 240_000 }, async (t) => {
+  const f = await gameplayFixture(t, { hosts: 1, tokens: 1 });
+  const { request, exportRequest, download, database } = await startAdmin(t, f);
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const transaction = database.transaction.bind(database);
+  t.mock.method(database, "transaction", (work) => transaction(async (tx) => {
+    entered.resolve();
+    await release.promise;
+    return work(tx);
+  }), { times: 1 });
+
+  const first = download("users");
+  try {
+    await Promise.race([entered.promise, first.then(() => assert.fail("Export finished before its transaction was paused"))]);
+    assert.equal((await request("/api/pages/exports", "super_admin")).status, 200);
+    const concurrent = await exportRequest("payments", "super_admin");
+    assert.equal(concurrent.status, 429);
+    assert.deepEqual(await concurrent.json(), { error: "export_busy" });
+  } finally {
+    release.resolve();
+    await first;
+  }
+  assert.deepEqual((await f.owner.query("SELECT action_code FROM staff_audit_events WHERE target_kind='export'")).rows,
+    [{ action_code: "export.users" }]);
+  await download("payments", "", "super_admin");
+});
+
+test("CSV export skips work if the client disconnected before the close listener", async () => {
+  for (const [aborted, destroyed] of [[true, false], [false, true]]) {
+    const req = { aborted, params: { kind: "users" }, query: {} };
+    const res = { destroyed, once: () => assert.fail("Close listener attached after disconnect") };
+    await downloadExport({}, "staff", req, res);
+  }
 });

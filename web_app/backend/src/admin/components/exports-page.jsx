@@ -36,10 +36,22 @@ export default function ExportsPage() {
       const query = new URLSearchParams();
       if (from) query.set("from", from);
       if (to) query.set("to", to);
-      const response = await fetch(`/admin/api/exports/${kind}?${query}`);
-      if (response.status === 403) throw new Error("You need an active Admin or Super Admin session to export data.");
-      if (response.status === 400) throw new Error("Enter a valid date range and try again.");
-      if (!response.ok) throw new Error("The export could not be downloaded. Try again.");
+      const response = await fetch(`/admin/api/exports/${kind}?${query}`, {
+        method: "POST",
+        mode: "same-origin",
+        // The dashboard's default no-referrer policy can produce an opaque Origin on POST.
+        referrerPolicy: "strict-origin",
+      });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        if (problem?.error === "export_busy") {
+          throw new Error("Another export is in progress. Try again when it finishes. يجري تصدير ملف آخر الآن. حاول مرة أخرى بعد انتهائه.");
+        }
+        if (problem?.error === "export_origin_required") throw new Error("Start the download from the Exports page on this dashboard.");
+        if (problem?.error === "forbidden") throw new Error("You need an active Admin or Super Admin session to export data.");
+        if (problem?.error === "invalid_filter") throw new Error("Enter a valid date range and try again.");
+        throw new Error("The export could not be downloaded. Try again.");
+      }
 
       const capped = response.headers.get("X-Export-Capped") === "true";
       const rowCount = Number(response.headers.get("X-Export-Row-Count"));
