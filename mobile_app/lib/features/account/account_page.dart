@@ -54,7 +54,7 @@ class _AccountPageState extends State<AccountPage> {
     } else if (!isEgyptianMobile(_phone.text)) {
       field = _Field.phone;
       error = lang.t(
-        'رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠',
+        'رقم موبايل مصري مش صح. مثال: \u20660120 000 0000\u2069',
         'Raqam mobile masry mesh sa7. Masalan: 0120 000 0000',
       );
     }

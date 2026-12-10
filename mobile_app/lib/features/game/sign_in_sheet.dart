@@ -237,7 +237,7 @@ class _PhoneSheetState extends State<_PhoneSheet> {
       error = lang.t('اكتب اسمك.', 'Ekteb esmak.');
     } else if (!isEgyptianMobile(_phone.text)) {
       error = lang.t(
-        'رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠',
+        'رقم موبايل مصري مش صح. مثال: \u20660120 000 0000\u2069',
         'Raqam mobile masry mesh sa7. Masalan: 0120 000 0000',
       );
     }

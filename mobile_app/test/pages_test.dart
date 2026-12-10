@@ -195,7 +195,9 @@ void main() {
     await tapText(tester, 'ابعت');
     await settle(tester);
     expect(
-      find.text('رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠').hitTestable(),
+      find
+          .text('رقم موبايل مصري مش صح. مثال: \u20660120 000 0000\u2069')
+          .hitTestable(),
       findsOneWidget,
     );
     expect(sent, isEmpty);
