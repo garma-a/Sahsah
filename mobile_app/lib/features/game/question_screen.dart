@@ -1957,9 +1957,10 @@ class _Photo extends StatelessWidget {
   }
 }
 
-/// A clue round: the picture, with the latest clue card under it. Clue
-/// cards are wide, so theirs is a wide frame with as much room as the
-/// picture.
+/// A clue round: the picture, with the latest clue card under it, each with
+/// as much room as the other. Each frame takes its own picture's shape, so
+/// neither gets dark bars; until a picture's shape is known, clue cards
+/// assume wide.
 class _WithClue extends StatelessWidget {
   const _WithClue({required this.question});
 
@@ -1967,20 +1968,20 @@ class _WithClue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget framed(MediaRef image, double fallback) {
+      Widget photo(double aspect) =>
+          _Photo(question: question, image: image, aspect: aspect);
+      final provider = context.game.image(image);
+      if (provider == null) return photo(fallback);
+      return _ImageAspect(image: provider, fallback: fallback, builder: photo);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: _Photo(question: question, image: question.image!),
-        ),
+        Expanded(child: framed(question.image!, _photoAspect(question))),
         const SizedBox(height: 8),
-        Expanded(
-          child: _Photo(
-            question: question,
-            image: question.clue!,
-            aspect: 16 / 10,
-          ),
-        ),
+        Expanded(child: framed(question.clue!, 16 / 10)),
       ],
     );
   }
