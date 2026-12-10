@@ -995,10 +995,11 @@ class _QuestionView extends StatelessWidget {
         : null;
 
     // Back at the start, the main buttons at the end. Beside a picture
-    // the row is narrow, so "clarify" takes a row of its own there.
+    // the row is narrow, so "clarify" (its cost and all) takes a row of
+    // its own there.
     final actions = LayoutBuilder(
       builder: (context, box) {
-        final own = clarify != null && box.maxWidth < 520 ? clarify : null;
+        final own = clarify != null && box.maxWidth < 640 ? clarify : null;
         final inline = own == null ? clarify : null;
         final row = Row(
           children: [
@@ -1793,11 +1794,21 @@ class _AnswerView extends StatelessWidget {
         ],
       );
     }
-    return _MediaLayout(
-      aspect: _photoAspect(q),
-      media: media,
+    Widget layout(double aspect) => _MediaLayout(
+      aspect: aspect,
+      media: media is _Photo
+          ? _Photo(question: q, image: picture!, aspect: aspect)
+          : media,
       top: answer,
       bottom: foot,
+    );
+    // The answer's picture gets a frame of its own shape too.
+    final provider = media is _Photo ? context.game.image(picture!) : null;
+    if (provider == null) return layout(_photoAspect(q));
+    return _ImageAspect(
+      image: provider,
+      fallback: _photoAspect(q),
+      builder: layout,
     );
   }
 }
