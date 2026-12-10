@@ -9,6 +9,7 @@ const GROUPS = [
   { label: "Content", items: [{ label: "Content", href: `${ROOT}/pages/content` }] },
   { label: "Players", items: [{ label: "Players", href: `${ROOT}/pages/players`, adminOnly: true }] },
   { label: "Shop", items: [{ label: "Shop", href: `${ROOT}/pages/shop`, adminOnly: true }] },
+  { label: "Exports", items: [{ label: "Exports", href: `${ROOT}/pages/exports`, adminOnly: true }] },
   { label: "Messages", items: [{ label: "Messages", href: `${ROOT}/pages/messages` }] },
   { label: "Public site", items: [{ label: "Public site", href: `${ROOT}/pages/public-site` }] },
   {

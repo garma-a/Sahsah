@@ -1,0 +1,71 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Sahsah staff CSV exports",
+    "version": "1.0.0"
+  },
+  "servers": [{ "url": "/admin" }],
+  "paths": {
+    "/api/exports/{kind}": {
+      "post": {
+        "operationId": "downloadAdminCsvExport",
+        "summary": "Download a CSV from the staff dashboard",
+        "description": "Requires an active Admin or Super Admin session and a same-origin request. Sec-Fetch-Site must be same-origin. If a client omits it, Origin must match the dashboard host. GET and other methods return 405 with Allow: POST. The response contains up to 50,000 data rows and an audit event is committed before download.",
+        "security": [{ "staffSession": [] }],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "enum": ["users", "games", "packs", "payments"] }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Inclusive first day in Africa/Cairo. Filters creation date, or start date for games.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Inclusive last day in Africa/Cairo. Must be on or after from.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Used only when Sec-Fetch-Site is absent. Its host must match the dashboard host.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "schema": { "type": "string", "enum": ["same-origin"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV attachment with a BOM and UTC timestamps.",
+            "headers": {
+              "Content-Disposition": { "schema": { "type": "string" } },
+              "X-Export-Capped": { "schema": { "type": "boolean" } },
+              "X-Export-Row-Count": { "schema": { "type": "integer", "minimum": 0, "maximum": 50000 } }
+            },
+            "content": {
+              "text/csv": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "400": { "description": "invalid_filter. The date range or query parameters are invalid." },
+          "403": { "description": "export_origin_required for a cross-origin or unverifiable request. forbidden for a missing session or insufficient staff permissions." },
+          "404": { "description": "not_found. The export kind is unknown." },
+          "429": { "description": "export_busy while another export is in progress in this admin process. The edge rate limiter may also return 429." }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "staffSession": { "type": "apiKey", "in": "cookie", "name": "sahsah_admin" }
+    }
+  }
+}

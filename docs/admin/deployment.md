@@ -78,3 +78,9 @@ Content (sections, categories, packs, questions) is under Content for every staf
 ## Staff accounts
 
 Sign in at `/admin`. A Super Admin adds staff, deactivates or reactivates them, changes roles and resets passwords under Staff & audit. A temporary password is shown once on screen; share it privately. There is no email-based password recovery: a Super Admin resets it. The last active Super Admin cannot be demoted or deactivated, and nobody can deactivate or re-role themselves. Every change appears in the audit log.
+
+## CSV exports
+
+Admins and Super Admins can download Users, Games, Packs and Payments CSVs from the Exports page. Optional dates are inclusive in Cairo time. Each download contains at most 50,000 data rows and records an audit event before sending the file. The dashboard sends a same-origin POST. GET returns 405.
+
+Each admin process handles one export at a time. While it runs, another export returns 429 and the page displays a retry message in English and Arabic. Free-text fields redact email addresses and common phone-like patterns, including Arabic digits and Unicode separators. A download that the client stops reading is abandoned after 120 seconds. The exporter escapes formula prefixes even after leading whitespace and preserves validated promo identifiers from contact redaction. [Admin export OpenAPI contract](openapi.json)
