@@ -198,15 +198,22 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
                   <label className="font-bold" htmlFor="gift-phone">رقم موبايل صاحبك</label>
                   <Input id="gift-phone" type="tel" dir="ltr" maxLength={32} value={checkout.phone}
                     onChange={(event) => checkout.setPhone(event.target.value)} />
-                  <label className="font-bold" htmlFor="gift-note">رسالة قصيرة (اختياري)</label>
-                  <Input id="gift-note" maxLength={160} value={checkout.note} onChange={(event) => checkout.setNote(event.target.value)} />
                 </>
               )}
             </fieldset>
           )}
           {quoting && <p role="status" className="font-bold">بنحسب إجمالي الطلب…</p>}
           {checkout.issue && <ErrorBanner>{checkout.issue}</ErrorBanner>}
-          {pending && !ordering && !confirmation && <p className="font-bold">في طلب لسه محتاج تتأكد منه لعدد {gamesPhrase(pending.quantity)}.</p>}
+          {pending && !ordering && !confirmation && (
+            <p className="font-bold">
+              {pending.orderId
+                ? `في طلب مفتوح لعدد ${gamesPhrase(pending.quantity)}. كمّل الدفع منه. لو بدأت طلب جديد، الطلب القديم يفضل مفتوح وأي دفع عليه هيتحسب.`
+                : `في طلب لسه محتاج تتأكد منه لعدد ${gamesPhrase(pending.quantity)}.`}
+            </p>
+          )}
+          {pending?.orderId && !ordering && !confirmation && (
+            <Button type="button" variant="dark" size="sm" onClick={checkout.startNewOrder}>ابدأ طلب جديد</Button>
+          )}
           {!checkout.issue && !quote && !quoting && !pending && selected?.totalMinor === 0 && (
             <p className="font-bold">{problemMessage("SHOP_ZERO_COST_UNAVAILABLE", 409)}</p>
           )}
@@ -222,7 +229,7 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
             {!confirmation && (
               <Button type="button" size="xl" disabled={ordering || !checkout.canOrder} onClick={checkout.order}
                 className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
-                {ordering ? "ثانية…" : pending ? "اتأكد من طلب التوكنز" : !checkout.signedIn && checkout.mode === "phone" ? "سجّل دخولك عشان تكمل" : free ? (checkout.giftEnabled ? "ابعت الهدية" : "خد التوكنز ببلاش") : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
+                {ordering ? "ثانية…" : pending?.orderId ? "كمّل الدفع" : pending ? "اتأكد من طلب التوكنز" : !checkout.signedIn && checkout.mode === "phone" ? "سجّل دخولك عشان تكمل" : free ? (checkout.giftEnabled ? "ابعت الهدية" : "خد التوكنز ببلاش") : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
               </Button>
             )}
             {checkout.mode === "preview" && <p className="text-center font-bold">{problemMessage("PAYMENT_NOT_AVAILABLE", 409)}</p>}

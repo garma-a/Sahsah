@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../dist/database/schema/index.js";
 import * as queries from "../dist/gameplay/maintenance/queries.js";
 import { promoPhoneKey } from "../dist/gameplay/shop/orders.js";
+import { setTimeout as delay } from "node:timers/promises";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 // These tests expect paid checkout to be unavailable; never reach a real Paymob account from a developer's env.
@@ -130,10 +131,43 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
   await f.owner.query(`UPDATE shop_settings SET quantity_tiers =
     '[{"minimum_quantity":2,"discount_bps":10000,"is_active":true}]' WHERE id = 1`);
   assert.equal((await quote(2)).body.totalMinor, 0, "the active automatic campaign authorizes configured zero pricing");
-  await f.owner.query("UPDATE promotions SET is_active=false WHERE id=$1", [automatic]);
+  const newer = await promo(null, { starts: "-1 hour", max: 2 });
+  const applied = async ({ body, status }) => {
+    assert.equal(status, 201, JSON.stringify(body));
+    return (await f.owner.query("SELECT applied_promotion_id FROM token_orders WHERE id=$1", [body.orderId])).rows[0].applied_promotion_id;
+  };
+  assert.equal(await applied(await order(2)), newer);
+  assert.equal((await quote(2)).status, 200, "quote can fall back after the buyer exhausts the newer campaign");
+  assert.equal(await applied(await order(2)), automatic);
+  assert.equal(await applied(await order(2, undefined, { account: 1 })), newer);
+  assert.equal(await applied(await order(2, undefined, { account: 2 })), automatic);
+  await f.owner.query("UPDATE promotions SET is_active=false WHERE id=ANY($1::uuid[])", [[automatic, newer]]);
   expectProblem(await quote(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
   expectProblem(await order(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
-  assert.deepEqual(await counts(), { orders: 2, uses: 2, credits: 2, attempts: 0 });
+
+  const expiring = await promo(null, { ends: "3 seconds" });
+  const locker = await f.pg.connect("sahsah_owner", "sahsah_gameplay_races");
+  await locker.query("BEGIN");
+  await locker.query("SELECT id FROM promotions WHERE id=$1 FOR NO KEY UPDATE", [expiring]);
+  const duringWindow = order(2);
+  try {
+    const deadline = performance.now() + 2000;
+    let blocked = false;
+    while (!blocked && performance.now() < deadline) {
+      const result = await f.owner.query(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+        WHERE $1 = ANY(pg_blocking_pids(pid))) AS blocked`, [locker.processID]);
+      blocked = result.rows[0].blocked;
+      if (!blocked) await delay(20);
+    }
+    assert.ok(blocked, "checkout reached the campaign lock before expiry");
+    await locker.query(`SELECT pg_sleep(GREATEST(0, EXTRACT(epoch FROM ends_at - clock_timestamp())))
+      FROM promotions WHERE id=$1`, [expiring]);
+  } finally {
+    await locker.query("ROLLBACK");
+    await locker.end();
+  }
+  expectProblem(await duringWindow, 409, "SHOP_ZERO_COST_UNAVAILABLE");
+  assert.deepEqual(await counts(), { orders: 6, uses: 6, credits: 6, attempts: 0 });
 });
 
 test("first zero-cost order snapshots persisted default pricing", { timeout: 240000 }, async (t) => {

@@ -385,7 +385,7 @@ export type ShopPricing = {
   bundleQuantities: (1 | 2 | 5)[];
   quotes: ShopQuote[];
 };
-export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string; note?: string } };
+export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string } };
 export type ShopCheckoutQuote = ShopQuote & {
   currency: "EGP";
   pricingVersion: string;
@@ -406,7 +406,9 @@ export type ShopOrderReceipt = {
 };
 export type ShopOrderStatus = {
   orderId: Id;
-  status: "pending" | "paid" | "failed" | "needs_review";
+  status: "pending" | "declined" | "paid" | "failed" | "needs_review";
+  checkoutUrl?: string;
+  giftCredited?: boolean;
   tokensCredited?: number;
   balance?: number;
   isGift: boolean;
@@ -429,6 +431,7 @@ export type ProblemBody = {
   retryAt?: string;
   attemptsRemaining?: number;
   eligibleQuantity?: number;
+  orderId?: Id;
   existingRoomId?: Id;
   unreadyMembershipIds?: Id[];
   currentRoomVersion?: Revision;

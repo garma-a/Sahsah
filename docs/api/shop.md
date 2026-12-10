@@ -23,17 +23,17 @@ The server computes every price. The applied tier is the active tier with the hi
 
 ## `POST /api/v1/shop/quote`
 
-Requires a signed-in buyer. Send `{ "quantity": 2, "promoCode": "FREELOCAL" }` with a whole quantity from 1 through 20. Presets and the custom counter use the same rules. The code is optional and is trimmed and uppercased. A code applies only to its exact configured quantity. For gifts add `"gift": { "phone": "01012345678", "note": "مبروك" }`. The API normalizes valid Egyptian mobile numbers to E.164, checks the buyer has a verified phone, and blocks self-gifting. The optional note is trimmed and limited to 160 characters.
+Requires a signed-in buyer. Send `{ "quantity": 2, "promoCode": "FREELOCAL" }` with a whole quantity from 1 through 20. Presets and the custom counter use the same rules. The code is optional and is trimmed and uppercased. A code applies only to its exact configured quantity. For gifts add `"gift": { "phone": "01012345678" }`. The API normalizes valid Egyptian mobile numbers to E.164, checks the buyer has a verified phone, and blocks self-gifting.
 
 `200 ShopCheckoutQuote` includes the `ShopQuote` fields plus `currency`, `pricingVersion`, `unitPriceMinor`, `offerSubtotalMinor` (after the quantity discount), `promoDiscountBps`, and `promoReductionMinor`. A winning gift discount instead sets `giftDiscountBps` and `giftReductionMinor`. The final `totalMinor` subtracts the larger eligible saving from the offer subtotal, preferring the gift discount on a tie. Quotes are private, uncached, and do not reserve allowance. Opening `/tokens?code=FREELOCAL` prefills the field and quotes it after sign-in. Submitting an order requires a separate click.
 
-When configured quantity or gift pricing already makes the total zero, an active, eligible automatic free campaign must authorize it. Automatic campaigns do not change otherwise positive totals.
+When configured quantity or gift pricing already makes the total zero, an active, eligible automatic free campaign must authorize it. Among overlapping campaigns, the newest eligible campaign wins. Order admission rechecks its allowance and database time window under the promotion row lock. Automatic campaigns do not change otherwise positive totals.
 
 ## `POST /api/v1/shop/orders`
 
 Send the same body and a UUID `Idempotency-Key` saved before sending. The server locks the buyer and rechecks the price and allowance. Positive checkout requires valid Paymob sandbox configuration. Admission freezes the order and creates one attempt, then calls Paymob after releasing database locks. A promo hold counts toward allowance until consumed or confirmed safe to release. A declined transaction does not prove its intention is closed.
 
-`201 ShopOrderReceipt` includes `orderId`, `operationId`, `acceptedAt`, `paymentState`, and the accepted `quote`. Redirect the buyer to `checkoutUrl` when present. A matching replay returns the same order and frozen price with `Idempotency-Replayed: true`. For pending orders it returns the saved checkout URL once available. A timeout can leave a pending order without a checkout URL. Show status for that order and give authenticated inquiry time to recover it. A matching replay never creates another intention.
+`201 ShopOrderReceipt` includes `orderId`, `operationId`, `acceptedAt`, `paymentState`, and the accepted `quote`. Save the order reference and original key before redirecting the buyer to `checkoutUrl`. A matching replay returns the same order and frozen price with `Idempotency-Replayed: true`. For pending orders it returns the saved checkout URL once available. A timeout can leave a pending order without a checkout URL. Show status for that order and give authenticated inquiry time to recover it. If a fresh key matches an open purchase for the same buyer, quantity and recipient that was created within the last 30 minutes, the API refuses with the open order's ID so the buyer can resume it. An older open order remains payable and does not block a deliberate new order.
 
 An accepted zero-cost order has `paymentState: "not_required"`. It consumes its allowance and credits a bound beneficiary in the same transaction. Gift orders bind to the verified account matched at checkout, or to the first eligible verified claimant if unbound. A paid or free gift with an unverified recipient waits for their sign-in. The buyer sees the delivery phone without recipient account or balance details.
 
@@ -54,6 +54,7 @@ For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API wit
 | 409 | `PROMO_BUYER_LIMIT_REACHED`, `PROMO_GLOBAL_LIMIT_REACHED` | The buyer or promotion has reached its allowance |
 | 409 | `SHOP_ZERO_COST_UNAVAILABLE` | The quantity tier has already reduced the offer subtotal to zero |
 | 409 | `OPERATION_CONFLICT` | An accepted buyer/key pair has a different normalized request |
+| 409 | `SHOP_ORDER_ALREADY_PENDING` | This purchase already has a recent open order. Use the returned `orderId` to resume it. |
 | 409 | `PAYMENT_NOT_AVAILABLE` | Positive checkout is disabled by missing or invalid sandbox configuration |
 | 410 | `PROMO_CODE_EXPIRED` | The code has reached its end time |
 | 503 | `SHOP_PROMO_UNAVAILABLE` | Preview mode or the required phone fingerprint key is unavailable. It is raised before anything is written, so the client may treat the order as not placed |
@@ -64,11 +65,12 @@ For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API wit
 Buyer only. A missing order or an order owned by somebody else returns `404 NOT_FOUND`. The private, uncached response includes `orderId`, `isGift`, and `status`:
 
 - `pending` means the order is awaiting verified funding.
-- `paid` means the order settled, including locally accepted zero-cost orders. Personal orders include `tokensCredited` and current `balance`. Gifts use `recipientPhone` when retained.
-- `failed` means the latest known transaction failed or the order was cancelled. The buyer can start a new order.
+- `declined` means the latest payment transaction failed while the order is still open. Keep polling the same order. Both `pending` and `declined` can include the original `checkoutUrl`.
+- `paid` means the order settled, including locally accepted zero-cost orders. Personal orders include `tokensCredited` and current `balance`. Gifts include `giftCredited` and use `recipientPhone` when retained.
+- `failed` means the order was confirmed closed and unpaid. The buyer can start a new order.
 - `needs_review` means an open payment reconciliation case is linked to the order.
 
-For a pending order with inquiry configured, the API attempts an authenticated Paymob lookup at most once per attempt every 15 seconds. It uses the saved provider order ID, or the merchant reference to recover an unknown attempt. A provider error or missing transaction leaves the order pending. Both verified callbacks and authenticated inquiry use the same settlement transaction. A callback for a related transaction can also trigger a rate-limited inquiry to authenticate its parent reference.
+For an open order with inquiry configured, status polling attempts an authenticated Paymob lookup at most once per attempt every 15 seconds. It uses the saved provider order ID, or the merchant reference to recover an unknown attempt. A provider error or missing transaction leaves the order open. Both verified callbacks and authenticated inquiry use the same settlement transaction. Signed callbacks that need more evidence bypass the polling cooldown and retain the queued follow-up on a temporary error. The API returns `503` so Paymob can retry the same delivery. If the inquiry authenticates a different transaction, the callback is acknowledged and its own facts open a review case. Checkout requests use a separate bounded request budget.
 
 ## Paymob callback and return
 

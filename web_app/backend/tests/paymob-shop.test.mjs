@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { GameplayRuntime } from "../dist/gameplay/platform/runtime.js";
 import { readPaymobConfig } from "../dist/gameplay/shop/paymob.js";
 import { WhatsAppSender } from "../dist/gameplay/sign-in/whatsapp.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
@@ -57,6 +58,7 @@ function mockPaymob(t) {
       }
       case "/api/auth/tokens":
         assert.deepEqual(data, { api_key: config.PAYMOB_API_KEY });
+        await provider.onAuth?.();
         return Response.json({ token: "mock-token" });
       case "/api/ecommerce/orders/transaction_inquiry": {
         assert.equal(data.auth_token, "mock-token");
@@ -147,7 +149,14 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   assert.equal(inquiries.length, 1, "inquiry is throttled per order");
   assert.equal(await credits(), 0);
   assert.equal((await callback({ ...paid, success: false })).status, 204);
-  assert.equal((await status(first.body.orderId)).body.status, "failed");
+  assert.deepEqual((await status(first.body.orderId)).body, {
+    orderId: first.body.orderId, isGift: false, status: "declined", checkoutUrl: first.body.checkoutUrl,
+  });
+  const fresh = await order();
+  assert.equal(fresh.status, 409);
+  assert.equal(fresh.body.code, "SHOP_ORDER_ALREADY_PENDING");
+  assert.equal(fresh.body.orderId, first.body.orderId);
+  assert.equal(intentions.length, 1);
   assert.equal(await credits(), 0);
   const deliveries = await Promise.all([callback(paid), callback(paid)]);
   assert.deepEqual(deliveries.map((res) => res.status), [204, 204]);
@@ -173,21 +182,21 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
 
   provider.intentionTimeout = true;
   const lostId = randomUUID();
-  const lost = await order(undefined, { operationId: lostId });
+  const lost = await order({ quantity: 2 }, { operationId: lostId });
   assert.equal(lost.status, 201);
   assert.equal(lost.body.checkoutUrl, undefined);
-  assert.equal((await order(undefined, { operationId: lostId })).body.orderId, lost.body.orderId);
+  assert.equal((await order({ quantity: 2 }, { operationId: lostId })).body.orderId, lost.body.orderId);
   assert.equal(intentions.length, 3);
   const reference = intentions.at(-1).data.special_reference;
   assert.equal((await f.owner.query("SELECT state FROM payment_attempts WHERE order_id=$1", [lost.body.orderId])).rows[0].state, "unknown");
   assert.equal((await status(lost.body.orderId)).body.status, "pending");
   assert.equal(await credits(), 1);
   await f.owner.query("UPDATE payment_attempts SET last_inquired_at=NULL WHERE order_id=$1", [lost.body.orderId]);
-  inquiryReplies.set(reference, transaction(502, { order: { id: 502, merchant_order_id: reference } }));
+  inquiryReplies.set(reference, transaction(502, { amount_cents: 20000, order: { id: 502, merchant_order_id: reference } }));
   assert.equal((await status(lost.body.orderId)).body.status, "paid");
   assert.equal((await f.owner.query("SELECT count(*) FROM payment_events WHERE verification_method='authenticated_inquiry' AND state='processed'")).rows[0].count, "1");
   assert.equal(await credits(), 2);
-  assert.equal((await callback(transaction(502))).status, 204);
+  assert.equal((await callback(transaction(502, { amount_cents: 20000 }))).status, 204);
   assert.equal(await credits(), 2);
   provider.intentionTimeout = false;
 
@@ -195,34 +204,100 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   await f.owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at)
     VALUES ($1, 'SMALL', 500, 1, now() - interval '1 day', now() + interval '1 day'),
            ($2, 'LARGE', 2000, 1, now() - interval '1 day', now() + interval '1 day')`, [randomUUID(), randomUUID()]);
-  const gift = { phone: "٠١٢٣٠٠٠٠٠٠١", note: "  مبروك  " };
+  const gift = { phone: "٠١٢٣٠٠٠٠٠٠١" };
+  assert.equal((await order({ quantity: 1, gift: { ...gift, note: "مبروك" } })).body.code, "INVALID_INPUT");
   const gifted = await order({ quantity: 1, gift, promoCode: "SMALL" });
   assert.equal(gifted.status, 201, JSON.stringify(gifted.body));
   assert.equal(gifted.body.quote.giftReductionMinor, 1000);
   assert.equal(gifted.body.quote.promoReductionMinor, 0);
   const [bound] = (await f.owner.query("SELECT beneficiary_account_id, gift_note FROM token_orders WHERE id=$1", [gifted.body.orderId])).rows;
-  assert.deepEqual(bound, { beneficiary_account_id: f.accounts[1], gift_note: "مبروك" });
+  assert.deepEqual(bound, { beneficiary_account_id: f.accounts[1], gift_note: null });
+  assert.equal((await callback(transaction(503, { amount_cents: 9000, integration_id: 42 }))).status, 204);
   const promoGift = await order({ quantity: 1, gift, promoCode: "LARGE" });
   assert.equal(promoGift.body.quote.promoReductionMinor, 2000);
   assert.equal((await f.owner.query("SELECT state FROM promo_usages WHERE order_id=$1", [promoGift.body.orderId])).rows[0].state, "held");
-  assert.equal((await callback(transaction(503, { amount_cents: 9000, integration_id: 42 }))).status, 204);
   assert.equal((await callback(transaction(504, { amount_cents: 8000 }))).status, 204);
   assert.equal((await f.owner.query("SELECT state FROM promo_usages WHERE order_id=$1", [promoGift.body.orderId])).rows[0].state, "consumed");
   assert.equal(await balance(f.accounts[1]), 3);
   assert.deepEqual((await status(gifted.body.orderId)).body, {
-    orderId: gifted.body.orderId, isGift: true, status: "paid", recipientPhone: "+201230000001",
+    orderId: gifted.body.orderId, isGift: true, status: "paid", recipientPhone: "+201230000001", giftCredited: true,
   });
 
   const refund = transaction(503, {
     id: 2503, amount_cents: 500, integration_id: 42, has_parent_transaction: true, is_standalone_payment: false,
     is_refund: true, parent_transaction: 1503,
   });
+  await f.owner.query("UPDATE payment_attempts SET last_inquired_at=clock_timestamp() WHERE order_id=$1", [gifted.body.orderId]);
+  const pendingRefund = { ...refund, pending: true };
+  assert.equal((await callback(pendingRefund)).status, 503, "an unavailable follow-up asks Paymob to retry");
+  inquiryReplies.set("503", pendingRefund);
+  assert.equal((await callback(pendingRefund)).status, 204, "exact redelivery retries during the cooldown");
+  assert.equal((await status(gifted.body.orderId)).body.status, "paid");
+  assert.equal((await f.owner.query("SELECT outcome FROM payment_transactions WHERE provider_transaction_id='2503'")).rows[0].outcome, "pending");
   inquiryReplies.set("503", refund);
   assert.equal((await callback(refund)).status, 204);
   assert.deepEqual((await f.owner.query(`SELECT action.transaction_kind, parent.provider_transaction_id
     FROM payment_transactions action JOIN payment_transactions parent ON parent.id=action.parent_transaction_id
     WHERE action.provider_transaction_id='2503'`)).rows, [{ transaction_kind: "refund", provider_transaction_id: "1503" }]);
   assert.equal(await balance(f.accounts[1]), 3);
+
+  // An inquiry that authenticates another transaction cannot confirm this callback, but it ends the retries.
+  const stray = transaction(504, { id: 2504, amount_cents: 500, has_parent_transaction: true, is_standalone_payment: false });
+  inquiryReplies.set("504", transaction(504, { amount_cents: 8000 }));
+  await f.owner.query("UPDATE payment_attempts SET last_inquired_at=clock_timestamp() WHERE order_id=$1", [promoGift.body.orderId]);
+  const before = inquiries.length;
+  assert.equal((await callback(stray)).status, 204);
+  assert.equal(inquiries.length, before + 1, "the follow-up inquiry bypasses the cooldown");
+  const strayCases = () => f.owner.query(`SELECT e.state, c.case_type FROM payment_events e JOIN payment_reconciliation_cases c ON c.payment_event_id=e.id
+    WHERE e.provider_transaction_id='2504'`);
+  assert.deepEqual((await strayCases()).rows, [{ state: "needs_review", case_type: "unverified_payment_action" }]);
+  assert.equal((await callback(stray)).status, 204);
+  assert.equal(inquiries.length, before + 1, "an exact redelivery does not repeat a settled follow-up");
+  assert.equal((await strayCases()).rows.length, 1);
+
+  const original = transaction(504, { amount_cents: 8000 });
+  for (const [n, amount, expected] of [[1, 100, 100], [2, 8000, 8000], [3, 400, 8000], [4, 0, 8000]]) {
+    inquiryReplies.set("504", { ...original, refunded_amount_cents: amount });
+    assert.equal((await callback({ ...original, created_at: String(n), is_standalone_payment: false })).status, 204);
+    const result = (await f.owner.query("SELECT outcome, refunded_minor FROM payment_transactions WHERE provider_transaction_id='1504'")).rows[0];
+    assert.deepEqual(result, { outcome: "voided", refunded_minor: String(expected) });
+  }
+
+  // Block two real adapter inquiries and check that neither owns a gameplay slot.
+  const pending = await Promise.all([3, 4, 5].map((quantity) => order({ quantity })));
+  const released = Promise.withResolvers();
+  const budgetFull = Promise.withResolvers();
+  let started = 0;
+  provider.onAuth = async () => {
+    if (++started === 2) budgetFull.resolve();
+    await released.promise;
+  };
+  const polls = pending.map((result) => status(result.body.orderId));
+  try {
+    await budgetFull.promise;
+    assert.equal(f.app.get(GameplayRuntime).scheduler.stats().running, 0);
+    assert.equal((await f.call("GET", "/site")).status, 200);
+    assert.equal(started, 2);
+  } finally {
+    released.resolve();
+    await Promise.all(polls);
+  }
+  assert.equal(started, 3);
+
+  // Only a recent open order blocks a fresh key; an older one stays payable but does not trap the buyer.
+  assert.equal((await order({ quantity: 3 })).body.code, "SHOP_ORDER_ALREADY_PENDING");
+  await f.owner.query(`UPDATE payment_attempts SET created_at = created_at - interval '31 minutes' WHERE order_id=$1`, [pending[0].body.orderId]);
+  // Accepted order intent is immutable, so age it past the window with the guard briefly off.
+  await f.owner.query("ALTER TABLE token_orders DISABLE TRIGGER USER");
+  try {
+    await f.owner.query(`UPDATE token_orders SET created_at = created_at - interval '31 minutes' WHERE id=$1`, [pending[0].body.orderId]);
+  } finally {
+    await f.owner.query("ALTER TABLE token_orders ENABLE TRIGGER USER");
+  }
+  const again = await order({ quantity: 3 });
+  assert.equal(again.status, 201, JSON.stringify(again.body));
+  assert.notEqual(again.body.orderId, pending[0].body.orderId);
+  assert.equal((await order({ quantity: 4 })).body.orderId, pending[1].body.orderId);
 });
 
 test("polling a paid gift claims only its own Paymob attempt and delivers once on verified sign-in", { timeout: 120000 }, async (t) => {
@@ -281,7 +356,7 @@ test("polling a paid gift claims only its own Paymob attempt and delivers once o
     reference: String(giftIntention.id), last_inquired_at: aged.last_inquired_at,
   });
   assert.equal(paid.status, 200, JSON.stringify(paid.body));
-  assert.deepEqual(paid.body, { orderId: gift.body.orderId, isGift: true, status: "paid", recipientPhone: phone });
+  assert.deepEqual(paid.body, { orderId: gift.body.orderId, isGift: true, status: "paid", recipientPhone: phone, giftCredited: false });
   assert.deepEqual((await poll(gift.body.orderId)).body, paid.body);
   assert.deepEqual(inquiries, [String(personalIntention.id), String(giftIntention.id)]);
 
@@ -294,6 +369,34 @@ test("polling a paid gift claims only its own Paymob attempt and delivers once o
     AND e.verification_method = 'authenticated_inquiry' AND e.state = 'processed'`, [gift.body.orderId])).rows[0].count, 1);
   assert.deepEqual(await giftOrder(), { payment_state: "paid", beneficiary_account_id: null });
   assert.deepEqual(await credits(), []);
+
+  const callback = (obj) => fetch(`${f.base}/payments/paymob/callback?hmac=${signature(obj)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "TRANSACTION", obj }),
+  });
+  const declinedVoid = transaction(giftIntention.id, {
+    id: 2501, amount_cents: 9000, has_parent_transaction: true, is_standalone_payment: false,
+    is_void: true, parent_transaction: giftIntention.id + 1000, success: true, error_occured: true,
+  });
+  inquiryReplies.set(String(giftIntention.id), declinedVoid);
+  assert.equal((await callback(declinedVoid)).status, 204);
+  assert.equal((await poll(gift.body.orderId)).body.status, "paid");
+
+  const reversed = await f.call("POST", "/shop/orders", { quantity: 2, gift: { phone } });
+  assert.equal(reversed.status, 201);
+  const reversedIntention = intentions.at(-1).id;
+  assert.equal((await callback(transaction(reversedIntention, { amount_cents: 18000 }))).status, 204);
+  const child = transaction(reversedIntention, {
+    id: 2502, amount_cents: 500, has_parent_transaction: true, is_standalone_payment: false,
+    is_refund: true, parent_transaction: reversedIntention + 1000,
+  });
+  inquiryReplies.set(String(reversedIntention), child);
+  assert.equal((await callback(child)).status, 204);
+  const [review] = (await f.owner.query("SELECT id FROM payment_reconciliation_cases WHERE order_id=$1 AND case_type='payment_reversal'", [reversed.body.orderId])).rows;
+  const auditId = randomUUID();
+  await f.owner.query(`INSERT INTO staff_audit_events(id,staff_account_id,action_code,target_kind,target_key,request_key,reason)
+    SELECT $1,id,'payment_case.review','payment_reconciliation_case',$2,$3,'Reviewed reversal' FROM staff_accounts`,
+  [auditId, review.id, randomUUID()]);
+  await f.owner.query("UPDATE payment_reconciliation_cases SET state='resolved', resolved_at=now(), resolution_audit_event_id=$1 WHERE id=$2", [auditId, review.id]);
 
   const requestSignIn = (path, body) => f.call("POST", `/sign-in/${path}`, body, { authorization: "" });
   const sent = await requestSignIn("codes", { phone });
@@ -308,6 +411,8 @@ test("polling a paid gift claims only its own Paymob attempt and delivers once o
   const { accountId, tokenBalance } = firstSignIn.body.account;
   assert.equal(tokenBalance, 1);
   assert.deepEqual(await giftOrder(), { payment_state: "paid", beneficiary_account_id: accountId });
+  assert.equal((await poll(gift.body.orderId)).body.giftCredited, true);
+  assert.equal((await poll(reversed.body.orderId)).body.giftCredited, false);
   // A fresh operation runs the claim path again rather than returning the first receipt.
   const repeated = await requestSignIn("accounts", signUp);
   assert.equal(repeated.status, 200);

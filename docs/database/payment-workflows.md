@@ -37,6 +37,8 @@ Network timeout after creation is an unknown outcome. A worker must reload attem
 
 Actual provider reversals update confirmed financial evidence and open reconciliation. They do not erase an earlier grant/settlement, automatically debit a spent bank, restrict an account or create a customer cash-out flow. Preserve any separately supplied reversal identity and original-parent relationship; never treat its successful status as another sale.
 
+A reversal requires successful, completed evidence without a provider error. Later authenticated refund amounts may increase the recorded total while the reversal outcome and refunded amount remain monotonic.
+
 ## Late payment and quota exceptions
 
 Q79 honors a verified exact payment against the original frozen order even after local closure. If the order already settled, it remains a once-only grant and the extra payment is reconciled. Wrong amount/currency or a deleted beneficiary is review work; never redirect a gift or fabricate a successful credit.
@@ -54,6 +56,8 @@ Serialize admission on the promotion row and count held plus consumed use for gl
 ## Gifts and corrections
 
 Unclaimed paid/free gifts do not expire. Binding uses the account matched at checkout, or the first authorized verified claim if initially unbound. Later phone changes/payment retries never reroute that identity. Buyer self-gifting remains blocked.
+
+A confirmed reversal on the gift's funding transaction or a child refund or void blocks first delivery even after staff resolve its review. The buyer's receipt reports delivery from the sourced ledger credit.
 
 Only Admin may apply the audited gift-phone correction action, after verifying the original buyer's request and locking an unbound/unclaimed order. Record old/new phone, reason, request and staff audit. Validate the new recipient against self-gifting and current verified ownership; bind a matching account once at correction or continue unbound claim behavior. Already-bound gifts cannot be edited through this action.
 

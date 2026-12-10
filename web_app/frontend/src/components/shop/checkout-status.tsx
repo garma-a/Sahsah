@@ -16,6 +16,7 @@ import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 
 const messages = {
   pending: ["بنتأكد من طلبك", "لسه مستنيين تأكيد الدفع. الحالة هتتحدّث هنا تلقائي."],
+  declined: ["الدفع ما تمّش", "ممكن تكمّل الدفع من نفس الطلب. الحالة هتتحدّث هنا تلقائي."],
   paid: ["الطلب تم", "التوكنز اتضافت لحسابك."],
   failed: ["الدفع ما تمّش", "ممكن ترجع للمتجر وتبدأ طلب جديد."],
   needs_review: ["طلبك محتاج مراجعة", "في تفاصيل في عملية الدفع محتاجة مراجعة."],
@@ -40,10 +41,20 @@ export default function CheckoutStatus({ orderId }: { orderId?: string }) {
         if (controller.signal.aborted) return;
         setError(undefined);
         setResult({ owner, order });
-        if (order.status === "pending") {
+        if (order.status === "pending" || order.status === "declined") {
           timer = window.setTimeout(() => void poll(id, owner), 3000);
-        } else if (order.balance !== undefined) {
-          void refreshAccount(identity);
+        } else {
+          if (order.status === "paid" || order.status === "failed") {
+            const saved = identity.getState().pendingShopOrders[owner];
+            if (saved?.orderId === id) {
+              try {
+                identity.getState().setPendingShopOrder(owner, null);
+              } catch {
+                // The saved reference still opens this same receipt.
+              }
+            }
+          }
+          if (order.balance !== undefined) void refreshAccount(identity);
         }
       } catch (failure) {
         if (controller.signal.aborted) return;
@@ -80,9 +91,10 @@ export default function CheckoutStatus({ orderId }: { orderId?: string }) {
   } else if (order) {
     [title, content] = messages[order.status];
     if (order.status === "paid" && order.isGift) {
-      content = order.recipientPhone
-        ? `هتوصل التوكنز لصاحب الرقم \u2066${order.recipientPhone}\u2069 أول ما يدخل.`
-        : "هتوصل التوكنز لصاحب الرقم ده أول ما يدخل.";
+      const recipient = order.recipientPhone ? `\u2066${order.recipientPhone}\u2069` : "ده";
+      content = order.giftCredited
+        ? `وصلت التوكنز لصاحب الرقم ${recipient}.`
+        : `هتوصل التوكنز لصاحب الرقم ${recipient} أول ما يدخل.`;
     } else if (order.balance !== undefined && order.tokensCredited !== undefined) {
       const credited = `اتضاف لحسابك ${formatScore(order.tokensCredited)} توكن. رصيدك دلوقتي ${formatScore(order.balance)} توكن.`;
       content = order.status === "needs_review" ? `${content} ${credited}` : credited;
@@ -91,6 +103,11 @@ export default function CheckoutStatus({ orderId }: { orderId?: string }) {
   return (
     <div aria-live="polite">
       <StatusCard title={title} text={content}>
+        {!signIn && order?.checkoutUrl && (
+          <Button asChild variant="dark" size="sm">
+            <a href={order.checkoutUrl}>كمّل الدفع</a>
+          </Button>
+        )}
         <Button asChild variant="dark" size="sm">
           <Link href={signIn ? signInHref(`/tokens/checkout?order=${orderId}`) : "/tokens"}>
             {signIn ? "سجّل دخولك" : order?.status === "failed" ? "ابدأ طلب جديد" : "ارجع للمتجر"}

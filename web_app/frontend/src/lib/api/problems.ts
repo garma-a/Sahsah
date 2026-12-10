@@ -67,6 +67,7 @@ const byCode: Record<string, string> = {
   STALE_READY_GENERATION: "حد غيّر في الغرفة. أكد جاهزيتك تاني.",
   STALE_GAME_VERSION: "اللوحة اتحدثت. جرّب تاني.",
   OPERATION_CONFLICT: "الطلب ده اتبعت قبل كده بتفاصيل مختلفة. جرّب تاني.",
+  SHOP_ORDER_ALREADY_PENDING: "في طلب مفتوح للتوكنز دي. كمّل الدفع من نفس الطلب.",
   STATE_CONFLICT: "الحالة اتغيرت. جرّب تاني.",
   // token shop
   PROMO_CODE_INVALID: "اكتب كود خصم صحيح من ٣ لـ٣٢ حرف أو رقم.",

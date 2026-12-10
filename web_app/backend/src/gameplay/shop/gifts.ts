@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { parsePhoneNumberFromString } from "libphonenumber-js/mobile";
-import { accounts, paymentReconciliationCases, paymentTransactions, tokenLedgerEntries, tokenOrders } from "../../database/schema/index.js";
+import { accounts, paymentTransactions, tokenLedgerEntries, tokenOrders } from "../../database/schema/index.js";
 import { requireState } from "../platform/problem.js";
 import type { Tx } from "../platform/types.js";
 
@@ -34,18 +34,21 @@ export async function claimGifts(tx: Tx, id: string, phone: string) {
     sql`${accounts.phoneVerifiedAt} IS NOT NULL`,
   )).for("no key update");
   if (!account) return;
-  // An accepted but subsequently reversed payment needs staff review before first delivery.
+  // Reviewing a reversal never makes reversed funding eligible for delivery.
   const orders = await tx.update(tokenOrders).set({
     beneficiaryAccountId: id, recipientBoundAt: sql`clock_timestamp()`,
   }).where(and(
     eq(tokenOrders.recipientPhoneE164, phone), isNull(tokenOrders.beneficiaryAccountId), ne(tokenOrders.buyerAccountId, id),
     ne(tokenOrders.paymentState, "cancelled"),
-    sql`NOT EXISTS (SELECT 1 FROM ${paymentReconciliationCases} c WHERE c.order_id = ${tokenOrders.id}
-      AND c.state = 'open' AND c.case_type = 'payment_reversal')`,
     or(isNull(tokenOrders.settlementPaymentTransactionId), sql`EXISTS (
       SELECT 1 FROM ${paymentTransactions} p WHERE p.id = ${tokenOrders.settlementPaymentTransactionId}
       AND p.last_verification_event_id = ${tokenOrders.settlementVerificationEventId}
       AND p.outcome = 'succeeded' AND p.refunded_minor = 0
+      AND NOT EXISTS (
+        SELECT 1 FROM ${paymentTransactions} action WHERE action.order_id = p.order_id
+        AND action.parent_transaction_id = p.id
+        AND action.transaction_kind IN ('refund', 'void') AND action.outcome = 'voided'
+      )
     )`),
   )).returning();
   for (const order of orders) await creditOrder(tx, order);

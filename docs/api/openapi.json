@@ -8075,6 +8075,10 @@
               5
             ],
             "description": "Exact bundle for PROMO_CODE_WRONG_QUANTITY."
+          },
+          "orderId": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Existing buyer-owned order for SHOP_ORDER_ALREADY_PENDING."
           }
         },
         "required": [
@@ -12565,10 +12569,6 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 32
-              },
-              "note": {
-                "type": "string",
-                "maxLength": 160
               }
             },
             "required": [
@@ -12722,6 +12722,7 @@
             "type": "string",
             "enum": [
               "pending",
+              "declined",
               "paid",
               "failed",
               "needs_review"
@@ -12738,6 +12739,15 @@
           },
           "isGift": {
             "type": "boolean"
+          },
+          "checkoutUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "The original Paymob checkout for a resumable order."
+          },
+          "giftCredited": {
+            "type": "boolean",
+            "description": "Whether the gift has been credited, without recipient account details."
           },
           "recipientPhone": {
             "type": "string",

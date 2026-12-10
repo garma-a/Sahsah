@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { DatabaseService } from "../../database/database.module.js";
 import { accounts, paymentAttempts, promotions, promoUsages, tokenOrders } from "../../database/schema/index.js";
 import type { Contract } from "../contract.js";
@@ -96,7 +96,7 @@ function buyerPhoneFingerprint(buyer: Buyer, promotion: Promotion) {
     .digest();
 }
 
-async function checkAllowance(db: Tx, buyer: Buyer, promotion: Promotion, fingerprint?: Buffer) {
+async function allowanceProblem(db: Tx, buyer: Buyer, promotion: Promotion, fingerprint?: Buffer) {
   const p = promoUsages;
   const matchingBuyer = fingerprint
     ? sql`(${p.buyerAccountId} = ${buyer.id} OR ${p.buyerPhoneFingerprint} = ${fingerprint})`
@@ -109,8 +109,8 @@ async function checkAllowance(db: Tx, buyer: Buyer, promotion: Promotion, finger
     buyer: sql<string>`count(*) FILTER (WHERE ${matchingBuyer})`,
   }).from(p).where(and(...conditions)), "SHOP_PROMO_USAGE_COUNT");
 
-  requireState(promotion.perBuyerLimit === null || Number(usage.buyer) < promotion.perBuyerLimit, "PROMO_BUYER_LIMIT_REACHED");
-  requireState(promotion.maximumRedemptions === null || Number(usage.global) < promotion.maximumRedemptions, "PROMO_GLOBAL_LIMIT_REACHED");
+  if (promotion.perBuyerLimit !== null && Number(usage.buyer) >= promotion.perBuyerLimit) return "PROMO_BUYER_LIMIT_REACHED";
+  if (promotion.maximumRedemptions !== null && Number(usage.global) >= promotion.maximumRedemptions) return "PROMO_GLOBAL_LIMIT_REACHED";
 }
 
 async function priceCheckout(db: Tx, buyer: Buyer, input: CheckoutRequest, forOrder: boolean) {
@@ -144,21 +144,36 @@ async function priceCheckout(db: Tx, buyer: Buyer, input: CheckoutRequest, forOr
       discountBps = promotion.discountBps;
       reduction = savings;
       if (forOrder || base.totalMinor === reduction) fingerprint = buyerPhoneFingerprint(buyer, promotion);
-      await checkAllowance(db, buyer, promotion, base.totalMinor === reduction ? fingerprint : undefined);
+      const problem = await allowanceProblem(db, buyer, promotion, base.totalMinor === reduction ? fingerprint : undefined);
+      requireState(!problem, problem ?? "SHOP_PROMO_UNAVAILABLE");
     } else {
       promotion = undefined;
     }
   }
   if (base.totalMinor === reduction && !promotion) {
-    const automatic = db.select().from(promotions).where(and(
+    const automatic = await db.select().from(promotions).where(and(
       eq(promotions.trigger, "automatic_free"), eq(promotions.isActive, true),
       eq(promotions.eligibleBundleQuantity, input.quantity),
       sql`${promotions.startsAt} <= clock_timestamp() AND ${promotions.endsAt} > clock_timestamp()`,
-    )).orderBy(desc(promotions.startsAt), desc(promotions.id)).limit(1);
-    [promotion] = forOrder ? await automatic.for("no key update") : await automatic;
+    )).orderBy(desc(promotions.startsAt), desc(promotions.id));
+    for (const candidate of automatic) {
+      const [current] = forOrder
+        ? await db.select().from(promotions).where(eq(promotions.id, candidate.id)).for("no key update")
+        : [candidate];
+      if (!current || !current.isActive || current.trigger !== "automatic_free" || current.eligibleBundleQuantity !== input.quantity)
+        continue;
+      const mark = buyerPhoneFingerprint(buyer, current);
+      if (await allowanceProblem(db, buyer, current, mark)) continue;
+      const time = single((await db.execute<{ eligible: boolean }>(sql`
+        SELECT ${current.startsAt}::timestamptz <= clock_timestamp() AND
+               ${current.endsAt}::timestamptz > clock_timestamp() AS eligible
+      `)).rows, "SHOP_DATABASE_CLOCK");
+      if (!time.eligible) continue;
+      promotion = current;
+      fingerprint = mark;
+      break;
+    }
     requireState(promotion, "SHOP_ZERO_COST_UNAVAILABLE");
-    fingerprint = buyerPhoneFingerprint(buyer, promotion);
-    await checkAllowance(db, buyer, promotion, fingerprint);
   }
   return { base, unit, version, promotion, reduction, discountBps, discountKind, fingerprint };
 }
@@ -238,11 +253,28 @@ export class ShopOrders implements OnModuleInit {
       const requestDigest = digest("shop.order", buyer.id, input);
       const [existing] = await findOrder();
       if (existing) {
-        requireState(equalProof(existing.requestDigest, requestDigest), "OPERATION_CONFLICT");
+        // An old receipt may include a note in its digest. Reconstruct that
+        // digest from the original stored note without accepting new notes.
+        const legacyDigest = input.gift && existing.giftNote
+          ? digest("shop.order", buyer.id, { ...input, gift: { ...input.gift, note: existing.giftNote } })
+          : undefined;
+        requireState(equalProof(existing.requestDigest, requestDigest) ||
+          (legacyDigest && equalProof(existing.requestDigest, legacyDigest)), "OPERATION_CONFLICT");
         return { row: existing, replayed: true };
       }
       verifyGiftBuyer(buyer, input);
       requireState(!recipient || recipient.state === "active", "SHOP_GIFT_RECIPIENT_UNAVAILABLE");
+      // The buyer lock also serializes this check across devices and fresh keys. Only a recent open order
+      // blocks: an older one is still payable, but the buyer can deliberately start a new order.
+      const [pending] = await tx.select({ id: tokenOrders.id }).from(tokenOrders).where(and(
+        eq(tokenOrders.buyerAccountId, buyerId), eq(tokenOrders.purchaseChannel, "paymob"),
+        eq(tokenOrders.paymentState, "pending"), eq(tokenOrders.tokenQuantity, input.quantity),
+        sql`${tokenOrders.createdAt} > statement_timestamp() - interval '30 minutes'`,
+        input.gift
+          ? and(eq(tokenOrders.orderKind, "gift"), eq(tokenOrders.recipientPhoneE164, input.gift.phone))
+          : and(eq(tokenOrders.orderKind, "personal"), isNull(tokenOrders.recipientPhoneE164)),
+      )).orderBy(desc(tokenOrders.createdAt), desc(tokenOrders.id)).limit(1);
+      requireState(!pending, "SHOP_ORDER_ALREADY_PENDING", 409, pending ? { orderId: pending.id } : {});
       const { base, unit, version, promotion, reduction, discountBps, discountKind, fingerprint } = await this.price(tx, buyer, input, true);
       const total = base.totalMinor - reduction;
       const free = total === 0n;
@@ -259,7 +291,6 @@ export class ShopOrders implements OnModuleInit {
         beneficiaryAccountId: input.gift ? recipient?.id : buyer.id,
         orderKind: input.gift ? "gift" : "personal",
         recipientPhoneE164: input.gift?.phone,
-        giftNote: input.gift?.note,
         recipientBoundAt: recipient ? now : undefined,
         createdAt: now,
         purchaseChannel: "paymob",
@@ -327,11 +358,10 @@ export class ShopOrders implements OnModuleInit {
 }
 
 function normalizeRequest(input: CheckoutRequest): CheckoutRequest {
-  const note = input.gift?.note?.trim();
   return {
     quantity: input.quantity,
     ...(input.promoCode === undefined ? {} : { promoCode: normalizeCode(input.promoCode) }),
-    ...(input.gift ? { gift: { phone: giftPhone(input.gift.phone), ...(note ? { note } : {}) } } : {}),
+    ...(input.gift ? { gift: { phone: giftPhone(input.gift.phone) } } : {}),
   };
 }
 

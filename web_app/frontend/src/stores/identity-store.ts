@@ -1,6 +1,6 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
-import type { Id, PreviewSession, SignedInAccount, ShopCheckoutRequest, TeamNumber } from "@/lib/api/types";
+import type { Id, PreviewSession, SignedInAccount, TeamNumber } from "@/lib/api/types";
 import { clearRoster } from "@/lib/roster";
 
 /** localStorage key of the persisted identity; other tabs watch it (see the provider). */
