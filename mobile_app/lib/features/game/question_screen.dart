@@ -292,7 +292,9 @@ class _QuestionScreenState extends State<QuestionScreen> {
             Expanded(
               child: _QuestionCard(
                 category: categoryName,
-                points: lang.t('${lang.toAr(points)} نقطة', '$points no2ta'),
+                points: q.kind == QuestionKind.staged
+                    ? null
+                    : lang.t('${lang.toAr(points)} نقطة', '$points no2ta'),
                 onBack: host ? _leave : null,
                 child: content,
               ),
@@ -409,7 +411,9 @@ class _QuestionCard extends StatelessWidget {
   });
 
   final String category;
-  final String points;
+
+  /// Null where the stage boxes already show the points.
+  final String? points;
 
   /// Leave the question (the host's); null on a player's phone.
   final VoidCallback? onBack;
@@ -452,7 +456,9 @@ class _HeaderData extends InheritedWidget {
   });
 
   final String category;
-  final String points;
+
+  /// Null where the stage boxes already show the points.
+  final String? points;
   final VoidCallback? onBack;
 
   @override
@@ -489,49 +495,47 @@ class _Header extends StatelessWidget {
           Flexible(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: AppColors.sun,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.ink, width: 3),
                 boxShadow: [inkDrop(4)],
               ),
-              child: Text(
-                category,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.display(20, height: 1.1, color: AppColors.ink),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Shrinks rather than spill when system text is large.
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.ink, width: 3),
-                ),
+              // As wide as the name, as tall as the header.
+              child: Align(
+                widthFactor: 1,
                 child: Text(
-                  points,
+                  category,
                   maxLines: 1,
-                  style: AppText.sans(
-                    16,
-                    weight: FontWeight.w800,
-                    color: AppColors.ink,
-                    height: 1.1,
-                  ),
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.display(20, height: 1.1, color: AppColors.ink),
                 ),
               ),
             ),
           ),
-          const Spacer(),
+          if (points != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.ink, width: 3),
+              ),
+              child: Text(
+                points,
+                maxLines: 1,
+                style: AppText.sans(
+                  16,
+                  weight: FontWeight.w800,
+                  color: AppColors.ink,
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -967,20 +971,35 @@ class _QuestionView extends StatelessWidget {
       );
     }
 
-    final clarify = canClarify
+    // The button says what a clearer picture costs. At the last picture a
+    // note keeps its place, so nothing on the screen moves between stages.
+    final staged = q.kind == QuestionKind.staged && !p.revealed;
+    final Widget? clarify = canClarify
         ? GoldButton(
             height: 50,
             icon: LucideIcons600.zoomIn,
-            label: lang.t('وضّح الصورة', 'Wada7 el soora'),
+            label: switch (q.pointStages.elementAtOrNull(p.stage + 1)) {
+              final next? => lang.t(
+                'وضّح بـ ${lang.toAr(next)} نقطة',
+                'Wada7 b $next no2ta',
+              ),
+              null => lang.t('وضّح الصورة', 'Wada7 el soora'),
+            },
             onTap: () => game.advanceStage(questionId),
+          )
+        : staged
+        ? _Hint(
+            icon: LucideIcons.check,
+            label: lang.t('دي آخر صورة', 'Di akher soora'),
           )
         : null;
 
     // Back at the start, the main buttons at the end. Beside a picture
-    // the row is narrow, so "clarify" takes a row of its own there.
+    // the row is narrow, so "clarify" (its cost and all) takes a row of
+    // its own there.
     final actions = LayoutBuilder(
       builder: (context, box) {
-        final own = clarify != null && box.maxWidth < 520 ? clarify : null;
+        final own = clarify != null && box.maxWidth < 640 ? clarify : null;
         final inline = own == null ? clarify : null;
         final row = Row(
           children: [
@@ -1072,15 +1091,80 @@ class _QuestionView extends StatelessWidget {
         ],
       );
     }
-    return _MediaLayout(
-      aspect: actingRules ? 1 : _photoAspect(q),
-      media: media,
+    Widget layout(double aspect) => _MediaLayout(
+      aspect: aspect,
+      media: media is _Photo
+          ? _Photo(question: q, image: q.image!, aspect: aspect)
+          : media,
       top: actingRules
           ? const _ActingRules()
           : Align(alignment: AlignmentDirectional.centerStart, child: prompt),
       bottom: bottom,
     );
+    final fallback = actingRules ? 1.0 : _photoAspect(q);
+    // A single picture gets a frame of its own shape: no dark bars, and the
+    // room it doesn't need goes to the question.
+    final provider = media is _Photo ? game.image(q.image!) : null;
+    if (provider == null) return layout(fallback);
+    return _ImageAspect(image: provider, fallback: fallback, builder: layout);
   }
+}
+
+/// Builds with the [image]'s width / height once it's known, [fallback]
+/// until then. Kept between pictures, so a new stage doesn't jump.
+class _ImageAspect extends StatefulWidget {
+  const _ImageAspect({
+    required this.image,
+    required this.fallback,
+    required this.builder,
+  });
+
+  final ImageProvider<Object> image;
+  final double fallback;
+  final Widget Function(double aspect) builder;
+
+  @override
+  State<_ImageAspect> createState() => _ImageAspectState();
+}
+
+class _ImageAspectState extends State<_ImageAspect> {
+  ImageStream? _stream;
+  double? _aspect;
+  late final _listener = ImageStreamListener((info, _) {
+    // Very tall or wide pictures would squeeze the controls.
+    final aspect = (info.image.width / info.image.height).clamp(0.5, 2.0);
+    info.dispose();
+    if (mounted && aspect != _aspect) setState(() => _aspect = aspect);
+  }, onError: (_, _) {});
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_ImageAspect old) {
+    super.didUpdateWidget(old);
+    if (old.image != widget.image) _resolve();
+  }
+
+  void _resolve() {
+    final stream = widget.image.resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream..addListener(_listener);
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(_aspect ?? widget.fallback);
 }
 
 class _MainButton extends StatelessWidget {
@@ -1524,13 +1608,13 @@ class _StageLadder extends StatelessWidget {
                       ? context.faint
                       : Colors.white,
                   borderRadius: BorderRadius.circular(12),
+                  // Progress, not buttons: no lip, so nobody tries to tap.
                   border: Border.all(
                     color: i < stage
                         ? AppColors.ink.withValues(alpha: 0.3)
                         : AppColors.ink,
-                    width: 2.5,
+                    width: i == stage ? 2.5 : 1.5,
                   ),
-                  boxShadow: i == stage ? [inkDrop(3)] : null,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1546,7 +1630,24 @@ class _StageLadder extends StatelessWidget {
                           ? AppColors.ink
                           : AppColors.ink.withValues(alpha: 0.5),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        lang.t('صورة ${lang.toAr(i + 1)}', 'Soora ${i + 1}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.fade,
+                        softWrap: false,
+                        style: AppText.sans(
+                          13,
+                          weight: FontWeight.w700,
+                          color: AppColors.ink.withValues(
+                            alpha: i == stage ? 0.85 : 0.5,
+                          ),
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     Text(
                       lang.toAr(points),
                       style:
@@ -1693,11 +1794,21 @@ class _AnswerView extends StatelessWidget {
         ],
       );
     }
-    return _MediaLayout(
-      aspect: _photoAspect(q),
-      media: media,
+    Widget layout(double aspect) => _MediaLayout(
+      aspect: aspect,
+      media: media is _Photo
+          ? _Photo(question: q, image: picture!, aspect: aspect)
+          : media,
       top: answer,
       bottom: foot,
+    );
+    // The answer's picture gets a frame of its own shape too.
+    final provider = media is _Photo ? context.game.image(picture!) : null;
+    if (provider == null) return layout(_photoAspect(q));
+    return _ImageAspect(
+      image: provider,
+      fallback: _photoAspect(q),
+      builder: layout,
     );
   }
 }

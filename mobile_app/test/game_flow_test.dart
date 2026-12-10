@@ -155,7 +155,7 @@ void main() {
     await settle(tester);
 
     // Clearer picture, fewer points: 600 → 400.
-    await tapText(tester, 'وضّح الصورة');
+    await tapText(tester, 'وضّح بـ ٤٠٠ نقطة');
     expect(game.availablePoints('cat-90s-4'), 400);
 
     await tapText(tester, 'إظهار الإجابة');
