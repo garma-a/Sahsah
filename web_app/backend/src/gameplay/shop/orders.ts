@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { Injectable } from "@nestjs/common";
+import { Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { DatabaseService } from "../../database/database.module.js";
 import { accounts, promotions, promoUsages, tokenLedgerEntries, tokenOrders } from "../../database/schema/index.js";
@@ -7,8 +7,9 @@ import type { Contract } from "../contract.js";
 import { accountIsBanned, GameplayIdentity } from "../platform/identity.js";
 import { invariant, single } from "../platform/invariant.js";
 import { scoped, log } from "../platform/logging.js";
-import { requireState } from "../platform/problem.js";
+import { GameplayProblem, requireState } from "../platform/problem.js";
 import { digest, equalProof } from "../platform/proof.js";
+import { GameplayRates } from "../platform/rates.js";
 import { GameplayTransactions } from "../platform/transaction.js";
 import type { Actor, Tx } from "../platform/types.js";
 import { normalizeCode, PROMO_CODE_PATTERN, quote, reductionOf, type Quote } from "./pricing.js";
@@ -68,15 +69,21 @@ function receipt(row: typeof tokenOrders.$inferSelect): Contract<"ShopOrderRecei
   };
 }
 
+/** A wrong guess at a promo code is cheap to repeat, so each account gets a few per minute. */
+const PROMO_MISS_LIMIT = 10;
+const PROMO_MISS_WINDOW_MS = 60_000;
+
+/** The version 1 phone key: canonical base64 of 32 bytes, read as the environment holds it, minus stray whitespace. */
+export function promoPhoneKey(env: NodeJS.ProcessEnv = process.env) {
+  const encoded = (env.SHOP_PROMO_PHONE_KEY ?? "").trim();
+  const key = Buffer.from(encoded, "base64");
+  return key.length === 32 && key.toString("base64") === encoded ? key : undefined;
+}
+
 function buyerPhoneFingerprint(buyer: Buyer, promotion: Promotion) {
   requireState(buyer.phoneE164 && buyer.phoneVerifiedAt, "SHOP_VERIFIED_PHONE_REQUIRED", 403);
-  const encoded = process.env.SHOP_PROMO_PHONE_KEY ?? "";
-  const key = Buffer.from(encoded, "base64");
-  requireState(
-    promotion.phoneFingerprintKeyVersion === 1 && key.length === 32 && key.toString("base64") === encoded,
-    "SHOP_PROMO_UNAVAILABLE",
-    503,
-  );
+  const key = promoPhoneKey();
+  requireState(promotion.phoneFingerprintKeyVersion === 1 && key, "SHOP_PROMO_UNAVAILABLE", 503);
   return createHmac("sha256", key)
     .update(`sahsah:v1:promo-phone:${promotion.id}\0`)
     .update(buyer.phoneE164)
@@ -132,12 +139,30 @@ async function priceCheckout(db: Tx, buyer: Buyer, input: CheckoutRequest, forOr
 }
 
 @Injectable()
-export class ShopOrders {
+export class ShopOrders implements OnModuleInit {
+  private rates = new GameplayRates();
   constructor(
     private database: DatabaseService,
     private identity: GameplayIdentity,
     private transactions: GameplayTransactions,
   ) {}
+
+  onModuleInit() {
+    // Never the value. Quotes and sign-in work without it; only free-code redemption is refused.
+    if (!promoPhoneKey()) log.warn("shop.config", { code: "SHOP_PROMO_DISABLED" });
+  }
+
+  /** Prices a checkout; failed code lookups count against the account, successful ones and codeless requests do not. */
+  private async price(db: Tx, buyer: Buyer, input: CheckoutRequest, forOrder: boolean) {
+    const key = `promo-miss:${buyer.id}`;
+    if (input.promoCode !== undefined) this.rates.refuseWindow(key, PROMO_MISS_LIMIT, PROMO_MISS_WINDOW_MS, "PROMO_CODE_ATTEMPTS_LIMITED");
+    try {
+      return await priceCheckout(db, buyer, input, forOrder);
+    } catch (error) {
+      if (error instanceof GameplayProblem && error.code === "PROMO_CODE_NOT_FOUND") this.rates.recordWindow(key, PROMO_MISS_WINDOW_MS);
+      throw error;
+    }
+  }
 
   @scoped("shop.quote")
   async quote(actor: Actor, input: CheckoutRequest): Promise<CheckoutQuote> {
@@ -149,7 +174,7 @@ export class ShopOrders {
     }).from(accounts).where(eq(accounts.id, actor.account.accountId));
     requireState(buyer?.state === "active", "UNAUTHENTICATED", 401);
     requireState(!buyer.banned, "ACCOUNT_BANNED", 403);
-    const priced = await priceCheckout(db, buyer, normalizeRequest(input), false);
+    const priced = await this.price(db, buyer, normalizeRequest(input), false);
     return checkoutQuote(priced.base, priced.unit, priced.version, priced.promotion?.discountBps ?? 0, priced.reduction);
   }
 
@@ -169,7 +194,7 @@ export class ShopOrders {
         return { receipt: receipt(existing), replayed: true };
       }
 
-      const { base, unit, version, promotion, reduction, fingerprint } = await priceCheckout(tx, buyer, input, true);
+      const { base, unit, version, promotion, reduction, fingerprint } = await this.price(tx, buyer, input, true);
       const total = base.totalMinor - reduction;
       requireState(total === 0n, "PAYMENT_NOT_AVAILABLE");
       invariant(promotion && fingerprint, "SHOP_ZERO_COST_PROMO_MISSING");

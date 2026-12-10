@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../dist/database/schema/index.js";
 import * as queries from "../dist/gameplay/maintenance/queries.js";
+import { promoPhoneKey } from "../dist/gameplay/shop/orders.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240000 }, async (t) => {
@@ -187,4 +188,63 @@ test("ended campaigns lose their phone markers in bounded batches and keep their
   assert.equal((await f.owner.query("SELECT count(*)::int AS n FROM token_orders WHERE applied_promotion_id = $1", [ended])).rows[0].n, 2);
   const reopen = await f.owner.query("UPDATE promotions SET ends_at = now() + interval '1 day' WHERE id = $1", [ended]).then(() => "reopened", (error) => error.code);
   assert.equal(reopen, "23514", "a campaign cannot reopen after its markers were cleared");
+});
+
+test("redemption needs the phone key, one buyer limit holds across keys, and wrong codes are limited", { timeout: 240000 }, async (t) => {
+  const f = await gameplayFixture(t, { hosts: 2, tokens: 1 });
+  const saved = process.env.SHOP_PROMO_PHONE_KEY;
+  delete process.env.SHOP_PROMO_PHONE_KEY;
+  t.after(() => {
+    if (saved === undefined) delete process.env.SHOP_PROMO_PHONE_KEY;
+    else process.env.SHOP_PROMO_PHONE_KEY = saved;
+  });
+  const promo = async (code, perBuyer) => f.owner.query(`INSERT INTO promotions
+    (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at, per_buyer_limit)
+    VALUES ($1, $2, 10000, 1, now() - interval '1 day', now() + interval '1 day', $3)`, [randomUUID(), code, perBuyer]);
+  const order = (code, options) => f.call("POST", "/shop/orders", { quantity: 1, promoCode: code }, options);
+  const orders = async () => (await f.owner.query("SELECT count(*)::int AS n FROM token_orders")).rows[0].n;
+  await promo("ONCE", 1);
+
+  const key = randomBytes(32).toString("base64");
+  assert.equal(promoPhoneKey({}), undefined);
+  assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: "   " }), undefined);
+  assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: key.slice(0, 20) }), undefined);
+  assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: randomBytes(16).toString("base64") }), undefined);
+  assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: ` ${key}\n` })?.toString("base64"), key, "stray whitespace is trimmed");
+
+  const missing = await order("ONCE");
+  assert.equal(missing.status, 503, JSON.stringify(missing.body));
+  assert.equal(missing.body.code, "SHOP_PROMO_UNAVAILABLE");
+  const quoted = await f.call("POST", "/shop/quote", { quantity: 1, promoCode: "ONCE" });
+  assert.equal(quoted.body.code, "SHOP_PROMO_UNAVAILABLE");
+  assert.equal(await orders(), 0, "a refused order writes nothing");
+
+  process.env.SHOP_PROMO_PHONE_KEY = ` ${key} `;
+  const racing = await Promise.all([order("ONCE"), order("ONCE")]);
+  assert.deepEqual(racing.map((r) => r.status).sort(), [201, 409], JSON.stringify(racing.map((r) => r.body)));
+  assert.equal(racing.find((r) => r.status === 409).body.code, "PROMO_BUYER_LIMIT_REACHED");
+  assert.equal(await orders(), 1);
+  assert.equal((await f.owner.query("SELECT count(*)::int AS n FROM token_ledger_entries WHERE source_order_id IS NOT NULL")).rows[0].n, 1);
+
+  const guess = (code, options) => fetch(f.base + "/shop/quote", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer a${options?.account ?? 0}`, "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({ quantity: 1, ...(code ? { promoCode: code } : {}) }),
+  });
+  for (let i = 0; i < 10; i++) {
+    const miss = await guess(`GUESS${i}`);
+    assert.equal(miss.status, 404);
+    await miss.arrayBuffer();
+  }
+  const limited = await guess("GUESS11");
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get("retry-after")) >= 1);
+  assert.equal((await limited.json()).code, "PROMO_CODE_ATTEMPTS_LIMITED");
+  assert.equal((await guess("ONCE")).status, 429, "a correct code is refused too until the window passes");
+  const plain = await guess(undefined);
+  assert.equal(plain.status, 200, "requests without a code are not limited");
+  await plain.arrayBuffer();
+  const other = await guess("GUESS0", { account: 1 });
+  assert.equal(other.status, 404, "another account has its own allowance");
+  await other.arrayBuffer();
 });

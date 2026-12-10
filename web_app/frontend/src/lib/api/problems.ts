@@ -78,6 +78,7 @@ const byCode: Record<string, string> = {
   PROMO_BUYER_LIMIT_REACHED: "استخدمت الكود ده كل المرات المتاحة ليك.",
   PROMO_GLOBAL_LIMIT_REACHED: "كل الاستخدامات المتاحة لكود الخصم ده خلصت.",
   SHOP_VERIFIED_PHONE_REQUIRED: "لازم يكون رقم موبايلك متأكد عشان تستخدم الكود ده.",
+  PROMO_CODE_ATTEMPTS_LIMITED: "جرّبت أكواد غلط كتير. استنى دقيقة وجرّب تاني.",
   SHOP_PROMO_UNAVAILABLE: "استخدام أكواد الخصم مش متاح دلوقتي.",
   SHOP_ZERO_COST_UNAVAILABLE: "العرض المجاني للعدد ده مش متاح دلوقتي.",
   SHOP_ORDER_STORAGE_UNAVAILABLE: "مش قادرين نحفظ طلبك في المتصفح. جرّب تاني لما التخزين يبقى متاح.",

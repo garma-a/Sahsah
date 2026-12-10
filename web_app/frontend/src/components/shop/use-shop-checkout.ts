@@ -160,8 +160,10 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
         router.replace(returnToShop(intent.quantity, intent.promoCode));
         return;
       }
-      // A server refusal settles this intent. Network or service failures may have lost a committed response.
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) {
+      // A server refusal settles this intent, as does an unavailable promo service, which refuses before any write.
+      // Other service failures, timeouts and network errors may have lost a committed response, so they keep the key.
+      const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status);
+      if (error instanceof ApiError && (refused || (error.status === 503 && error.code === "SHOP_PROMO_UNAVAILABLE"))) {
         clearIntent();
         setApplied(null);
       }

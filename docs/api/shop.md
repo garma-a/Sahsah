@@ -35,7 +35,7 @@ Send the same body and a UUID `Idempotency-Key` saved before sending. The server
 
 `201 ShopOrderReceipt` includes `orderId`, `operationId`, `acceptedAt`, `paymentState: "not_required"`, and the accepted `quote`. A matching replay returns the same receipt with `Idempotency-Replayed: true`. The website reads the current balance separately through `GET /api/v1/me`. Accepted orders are visible in AdminJS (Shop → Orders).
 
-For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API with a stable base64-encoded 32-byte key (`openssl rand -base64 32`). Zero-cost allowance counts each held or consumed use once if either the buyer account or that promotion's keyed phone fingerprint matches. Keep version 1's key stable across restarts and until all campaigns using it can no longer accept redemptions.
+For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API with a stable base64-encoded 32-byte key (`openssl rand -base64 32`). Zero-cost allowance counts each held or consumed use once if either the buyer account or that promotion's keyed phone fingerprint matches. Surrounding whitespace is ignored. Keep version 1's key stable across restarts and until all campaigns using it can no longer accept redemptions. When it is unset or invalid the API logs `SHOP_PROMO_DISABLED` at boot and refuses free-code redemptions with `SHOP_PROMO_UNAVAILABLE`; nothing else stops working.
 
 | Status | Problem code | When it applies |
 | --- | --- | --- |
@@ -44,6 +44,7 @@ For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API wit
 | 401 | `UNAUTHENTICATED` | A valid signed-in buyer is required |
 | 403 | `SHOP_VERIFIED_PHONE_REQUIRED`, `ACCOUNT_BANNED` | The buyer needs a verified phone for a zero-cost redemption, or the account is banned |
 | 404 | `PROMO_CODE_NOT_FOUND` | No code matches |
+| 429 | `PROMO_CODE_ATTEMPTS_LIMITED` | The account made 10 lookups of unknown codes in a minute. Requests with a code are refused until `Retry-After` seconds pass; requests without a code and successful lookups do not count |
 | 409 | `PROMO_CODE_INACTIVE`, `PROMO_CODE_NOT_STARTED` | The code is switched off or its start time is in the future |
 | 409 | `PROMO_CODE_WRONG_QUANTITY` | Quantity differs from the code's exact bundle. The problem includes `eligibleQuantity` |
 | 409 | `PROMO_BUYER_LIMIT_REACHED`, `PROMO_GLOBAL_LIMIT_REACHED` | The buyer or promotion has reached its allowance |
@@ -51,4 +52,4 @@ For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API wit
 | 409 | `OPERATION_CONFLICT` | An accepted buyer/key pair has a different normalized request |
 | 409 | `PAYMENT_NOT_AVAILABLE` | The order's recalculated total is positive |
 | 410 | `PROMO_CODE_EXPIRED` | The code has reached its end time |
-| 503 | `SHOP_PROMO_UNAVAILABLE` | Preview mode or the required phone fingerprint key is unavailable |
+| 503 | `SHOP_PROMO_UNAVAILABLE` | Preview mode or the required phone fingerprint key is unavailable. It is raised before anything is written, so the client may treat the order as not placed |
