@@ -41,7 +41,14 @@ class _ContactPageState extends State<ContactPage> {
   int _rating = 0;
   final _name = TextEditingController();
   final _email = TextEditingController();
-  final _phone = TextEditingController();
+  // Signed in: the number they signed in with, which they can change or
+  // clear. First read in build, where the session can be looked up.
+  late final _phone = TextEditingController(
+    text: switch (context.game.session.phone) {
+      final p? => '0${normalizeEgyptianMobile(p)}',
+      null => '',
+    },
+  );
   final _handle = TextEditingController();
   final _message = TextEditingController();
   String? _error;
@@ -72,6 +79,7 @@ class _ContactPageState extends State<ContactPage> {
     final email = _email.text.trim();
     final message = _message.text.trim();
     final handle = _handle.text.trim();
+    final phone = _phone.text.trim();
     final badPhone = lang.t(
       'رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠',
       'Raqam mobile masry mesh sa7. Masalan: 0120 000 0000',
@@ -90,7 +98,7 @@ class _ContactPageState extends State<ContactPage> {
           'الإيميل ده مش صح. صلّحه أو سيبه فاضي.',
           'El email da mesh sa7. Sala7o aw seebo fady.',
         );
-      } else if (!isEgyptianMobile(_phone.text)) {
+      } else if (phone.isNotEmpty && !isEgyptianMobile(phone)) {
         errorAt = _Row.phone;
         error = badPhone;
       }
@@ -100,7 +108,7 @@ class _ContactPageState extends State<ContactPage> {
         'اكتب إيميل صحيح عشان نرد عليك.',
         'Ekteb email sa7 3ashan nerod 3aleek.',
       );
-    } else if (!isEgyptianMobile(_phone.text)) {
+    } else if (phone.isNotEmpty && !isEgyptianMobile(phone)) {
       errorAt = _Row.phone;
       error = badPhone;
     } else if (message.length < 5) {
@@ -113,12 +121,12 @@ class _ContactPageState extends State<ContactPage> {
     if (error != null) return;
 
     // The API's `ContactRequest`: empty optional fields are left out. The
-    // phone is required on every kind, in E.164.
+    // phone, when given, goes in E.164.
     final body = <String, Object?>{
       'kind': _tab.name,
       if (name.isNotEmpty) 'name': name,
       if (email.isNotEmpty) 'email': email,
-      'phone': '+20${normalizeEgyptianMobile(_phone.text)}',
+      if (phone.isNotEmpty) 'phone': '+20${normalizeEgyptianMobile(phone)}',
       ...switch (_tab) {
         ContactTab.support => {'reason': _reason, 'message': message},
         ContactTab.business => {
@@ -305,6 +313,7 @@ class _ContactPageState extends State<ContactPage> {
     final phone = SahsahField(
       fieldKey: const ValueKey('contact-phone'),
       label: lang.t('رقم الموبايل', 'Raqam el mobile'),
+      optional: true,
       hint: '010 000 0000',
       controller: _phone,
       ltr: true,
@@ -372,8 +381,8 @@ class _ContactPageState extends State<ContactPage> {
                               children: [
                                 Expanded(child: name),
                                 const SizedBox(width: 8),
-                                // Wide enough for the whole "010 000 0000".
-                                Expanded(flex: 2, child: phone),
+                                // Wide enough for a whole 11-digit number.
+                                Expanded(flex: 3, child: phone),
                               ],
                             ),
                             phoneError,
