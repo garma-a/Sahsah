@@ -825,7 +825,9 @@ class GameController extends ChangeNotifier {
     final auth = _auth;
     if (roomId == null || auth == null) return;
     try {
-      final snapshot = await _api.getRoom(roomId, auth, _language);
+      final snapshot = await _retryOnce(
+        () => _api.getRoom(roomId, auth, _language),
+      );
       if (_roomId != roomId) return;
       _accept(snapshot);
       _ensureChannel();
@@ -834,6 +836,23 @@ class GameController extends ChangeNotifier {
     } on ApiError catch (e) {
       if (_roomId != roomId) return;
       _onError(e, fetching: true);
+    }
+  }
+
+  /// Fetches the room when it isn't in yet (its fetch at start failed),
+  /// so commands aren't dropped silently; says why when it still can't be.
+  Future<void> ensureLoaded() async {
+    if (_snapshot != null || _busy || _room == null) return;
+    if (_hostAuth == null && await _renewedHostAuth() == null) return;
+    final before = _problemCount;
+    _setBusy(true);
+    try {
+      await refresh();
+    } finally {
+      _setBusy(false);
+    }
+    if (_snapshot == null && _room != null && _problemCount == before) {
+      _report(const ApiError(0, 'NETWORK'));
     }
   }
 
@@ -883,15 +902,18 @@ class GameController extends ChangeNotifier {
   /// Opens question [id] on the server (or reopens it with its time, stage
   /// and reveal kept).
   Future<void> open(String id) async {
-    if (viewOf(id) != null) return;
-    final (board, question) = _pointer(id) ?? (0, 0);
-    if (board == 0) return;
     final before = _problemCount;
-    final opened = await _send({
-      'name': 'open_question',
-      'boardPosition': board,
-      'questionPosition': question,
-    });
+    await ensureLoaded();
+    var opened = viewOf(id) != null;
+    if (!opened && _snapshot != null) {
+      final (board, question) = _pointer(id) ?? (0, 0);
+      if (board == 0) return;
+      opened = await _send({
+        'name': 'open_question',
+        'boardPosition': board,
+        'questionPosition': question,
+      });
+    }
     _openProblem = opened || _problemCount == before ? null : _problem;
     _notify();
   }
@@ -1067,6 +1089,7 @@ class GameController extends ChangeNotifier {
   /// time; the same command against the same state keeps its key, so a
   /// retry after a lost answer is the same operation.
   Future<bool> _send(Map<String, Object?> command) async {
+    await ensureLoaded();
     final gameId = _snapshot?.gameId;
     final version = _snapshot?.gameVersion;
     if (_busy || gameId == null || version == null) return false;

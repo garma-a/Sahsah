@@ -36,10 +36,13 @@ class _BoardScreenState extends State<BoardScreen> {
     super.initState();
     // The host's phone shouldn't sleep in the middle of a round.
     WakelockPlus.enable().ignore();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Restored mid-question (app was closed): reopen it.
-      final active = context.game.game?.activeId;
-      if (active != null) _openQuestion(active);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Restored mid-question (app was closed): reopen it, once the room is
+      // in (its fetch at start may have failed).
+      final game = context.game;
+      await game.ensureLoaded();
+      final active = game.game?.activeId;
+      if (mounted && active != null) _openQuestion(active);
     });
   }
 
