@@ -130,7 +130,7 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
   const dayStart = "2025-07-08T21:00:00.000000Z"; // Midnight Cairo during daylight saving.
   await owner.query("UPDATE accounts SET display_name=$2, created_at=$3 WHERE id=$1", [host, displayName, dayStart]);
   await owner.query("UPDATE accounts SET display_name=$2, created_at='2025-07-09 20:59:59.999999+00' WHERE id=$1",
-    [banned, "حسن member@example.test +20 (123) 456 7890 +٢٠\u00a0١٢٣\u2009٤٥٦\u202f٧٨٩٠"]);
+    [banned, "حسن member@example.test +20 (123) 456 7890 +٢٠\u00a0١٢٣\u2009٤٥٦\u202f٧٨٩٠ x +20\u2011100\u200e555\u200f1234 x 010/123/45678 x 010_123_45678 x ٠١٠٫١٢٣٬٤٥٦٧٨"]);
   await owner.query("UPDATE accounts SET state='deletion_pending', created_at=$2 WHERE id=$1", [pending, dayStart]);
   const deletedAccount = randomUUID();
   await owner.query("INSERT INTO accounts(id,state,created_at,deleted_at) VALUES($1,'deleted',$2,now())", [deletedAccount, dayStart]);
@@ -159,7 +159,7 @@ test("Admin CSV exports enforce roles and report existing data, filters and audi
     last_game_at_utc: hosted.last_game_at_utc,
   });
   assert.deepEqual(users.filter((row) => row.account_id === banned).map(({ state, display_name, games_hosted, first_game_at_utc }) =>
-    [state, display_name, games_hosted, first_game_at_utc]), [["banned", "حسن [redacted] [redacted] [redacted]", "0", "not captured"]]);
+    [state, display_name, games_hosted, first_game_at_utc]), [["banned", "حسن [redacted] [redacted] [redacted] x [redacted] x [redacted] x [redacted] x [redacted]", "0", "not captured"]]);
   assert.equal(users.find((row) => row.account_id === deletedAccount).display_name, "not captured");
   assert.equal(users.find((row) => row.account_id === deletedAccount).state, "deleted");
   assert.equal(users.find((row) => row.account_id === pending).state, "deletion_pending");
@@ -258,7 +258,7 @@ test("CSV caps at 50,000 data rows and pages through tied timestamps without dup
   assert.deepEqual(audit, [{ details: { rowCount: rowLimit, capped: true, filters: { from: "2025-07-09", to: "2025-07-09", timezone: "Africa/Cairo" } } }]);
 });
 
-test("An active export leaves the admin dashboard available and refuses a concurrent export", { timeout: 240_000 }, async (t) => {
+test("An active export leaves the admin dashboard available, refuses a concurrent export and a failed export frees the slot", { timeout: 240_000 }, async (t) => {
   const f = await gameplayFixture(t, { hosts: 1, tokens: 1 });
   const { request, exportRequest, download, database } = await startAdmin(t, f);
   const entered = Promise.withResolvers();
@@ -284,6 +284,11 @@ test("An active export leaves the admin dashboard available and refuses a concur
   assert.deepEqual((await f.owner.query("SELECT action_code FROM staff_audit_events WHERE target_kind='export'")).rows,
     [{ action_code: "export.users" }]);
   await download("payments", "", "super_admin");
+
+  // A failed export must release the slot. Sign-in limits are per process, so this shares the app above.
+  t.mock.method(database, "transaction", () => Promise.reject(new Error("Injected export failure")), { times: 1 });
+  assert.equal((await exportRequest("users", "super_admin")).status, 500);
+  await download("users", "", "super_admin");
 });
 
 test("CSV export skips work if the client disconnected before the close listener", async () => {

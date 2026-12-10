@@ -14,11 +14,12 @@ import { datasets, exportFilters } from "./queries.js";
 
 export const EXPORT_ROW_LIMIT = 50_000;
 const PAGE_SIZE = 500;
+const SEND_TIMEOUT_MS = 120_000;
 let exportInProgress = false;
 const FORMULA_PREFIX = /^(?:[\t\r\n]|[\s\p{White_Space}]*[=+@-])/u;
 const FREE_TEXT_COLUMNS = new Set(["display_name", "category_name_ar"]);
 const EMAIL = /[\p{L}\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
-const PHONE = /(?<!\p{Nd})\+?\p{Nd}(?:[\p{Zs}().-]*\p{Nd}){7,}(?!\p{Nd})/gu;
+const PHONE = /(?<!\p{Nd})\+?\p{Nd}(?:[\p{Zs}\p{Pd}\p{Cf}().\/_\u066B\u066C]*\p{Nd}){7,}(?!\p{Nd})/gu;
 
 const redactContact = (value: string) => value.replace(EMAIL, "[redacted]").replace(PHONE, "[redacted]");
 
@@ -93,7 +94,14 @@ export async function downloadExport(database: DatabaseConnection, actorId: stri
       "X-Export-Capped": String(capped),
       "X-Export-Row-Count": String(rowCount),
     });
-    await pipeline(createReadStream(filename), res);
+    // A client that stops reading must not hold the export slot or the temporary file.
+    const sendSignal = AbortSignal.any([signal, AbortSignal.timeout(SEND_TIMEOUT_MS)]);
+    try {
+      await pipeline(createReadStream(filename), res, { signal: sendSignal });
+    } catch (error) {
+      if (!sendSignal.aborted) throw error;
+      res.destroy();
+    }
   } catch (error) {
     if (!signal.aborted) throw error;
   } finally {
