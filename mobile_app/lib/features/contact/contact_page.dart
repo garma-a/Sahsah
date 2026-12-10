@@ -20,6 +20,9 @@ import '../../core/ui/motion.dart';
 /// The three ways to reach the team (prototype `ContactPage`).
 enum ContactTab { support, experience, business }
 
+/// The form rows an error can sit under.
+enum _Row { email, phone }
+
 /// Contact: a problem, feedback, or business/influencers, sent to the
 /// team's inbox (`POST /v1/contact`), which staff read in the dashboard.
 class ContactPage extends StatefulWidget {
@@ -38,6 +41,7 @@ class _ContactPageState extends State<ContactPage> {
   int _rating = 0;
   final _name = TextEditingController();
   final _email = TextEditingController();
+  final _phone = TextEditingController();
   final _handle = TextEditingController();
   final _message = TextEditingController();
   String? _error;
@@ -45,13 +49,13 @@ class _ContactPageState extends State<ContactPage> {
   /// A message is on its way: the button waits rather than sending twice.
   bool _sending = false;
 
-  /// The error is about the email: it shows under that row instead of
+  /// The row the error is about: it shows under that row; null puts it
   /// at the form's foot, under the message.
-  bool _emailError = false;
+  _Row? _errorAt;
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _handle, _message]) {
+    for (final c in [_name, _email, _phone, _handle, _message]) {
       c.dispose();
     }
     super.dispose();
@@ -68,8 +72,12 @@ class _ContactPageState extends State<ContactPage> {
     final email = _email.text.trim();
     final message = _message.text.trim();
     final handle = _handle.text.trim();
+    final badPhone = lang.t(
+      'رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠',
+      'Raqam mobile masry mesh sa7. Masalan: 0120 000 0000',
+    );
     String? error;
-    var emailError = false;
+    _Row? errorAt;
     if (_tab == ContactTab.experience) {
       if (_rating == 0 && message.isEmpty) {
         error = lang.t(
@@ -77,32 +85,40 @@ class _ContactPageState extends State<ContactPage> {
           'Qayyem el tagroba aw ekteb ra2yak.',
         );
       } else if (email.isNotEmpty && !isEmail(email)) {
-        emailError = true;
+        errorAt = _Row.email;
         error = lang.t(
           'الإيميل ده مش صح. صلّحه أو سيبه فاضي.',
           'El email da mesh sa7. Sala7o aw seebo fady.',
         );
+      } else if (!isEgyptianMobile(_phone.text)) {
+        errorAt = _Row.phone;
+        error = badPhone;
       }
     } else if (!isEmail(email)) {
-      emailError = true;
+      errorAt = _Row.email;
       error = lang.t(
         'اكتب إيميل صحيح عشان نرد عليك.',
         'Ekteb email sa7 3ashan nerod 3aleek.',
       );
+    } else if (!isEgyptianMobile(_phone.text)) {
+      errorAt = _Row.phone;
+      error = badPhone;
     } else if (message.length < 5) {
       error = lang.t('اكتب رسالتك.', 'Ekteb resaltak.');
     }
     setState(() {
       _error = error;
-      _emailError = emailError;
+      _errorAt = errorAt;
     });
     if (error != null) return;
 
-    // The API's `ContactRequest`: empty optional fields are left out.
+    // The API's `ContactRequest`: empty optional fields are left out. The
+    // phone is required on every kind, in E.164.
     final body = <String, Object?>{
       'kind': _tab.name,
       if (name.isNotEmpty) 'name': name,
       if (email.isNotEmpty) 'email': email,
+      'phone': '+20${normalizeEgyptianMobile(_phone.text)}',
       ...switch (_tab) {
         ContactTab.support => {'reason': _reason, 'message': message},
         ContactTab.business => {
@@ -124,8 +140,8 @@ class _ContactPageState extends State<ContactPage> {
       if (mounted) {
         setState(() {
           _sending = false;
-          _error = e.message(lang);
-          _emailError = false;
+          _error = e.code == 'INVALID_PHONE' ? badPhone : e.message(lang);
+          _errorAt = e.code == 'INVALID_PHONE' ? _Row.phone : null;
         });
       }
       return;
@@ -189,7 +205,7 @@ class _ContactPageState extends State<ContactPage> {
             onTap: () => setState(() {
               _tab = tab;
               _error = null;
-              _emailError = false;
+              _errorAt = null;
             }),
           ),
         ],
@@ -283,9 +299,24 @@ class _ContactPageState extends State<ContactPage> {
           autofillHints: const [AutofillHints.email],
           onChanged: (_) => _clearError(),
         ),
-        if (_emailError) FormError(_error),
+        if (_errorAt == _Row.email) FormError(_error),
       ],
     );
+    final phone = SahsahField(
+      fieldKey: const ValueKey('contact-phone'),
+      label: lang.t('رقم الموبايل', 'Raqam el mobile'),
+      hint: '010 000 0000',
+      controller: _phone,
+      ltr: true,
+      keyboardType: TextInputType.phone,
+      maxLength: 16,
+      autofillHints: const [AutofillHints.telephoneNumber],
+      onChanged: (_) => _clearError(),
+    );
+    // Under the phone's row, at that row's full width.
+    final phoneError = _errorAt == _Row.phone
+        ? FormError(_error)
+        : const SizedBox.shrink();
     final handle = _tab == ContactTab.business
         ? SahsahField(
             label: _kind == 'influencer'
@@ -309,7 +340,7 @@ class _ContactPageState extends State<ContactPage> {
           maxLength: 1000,
           onChanged: (_) => _clearError(),
         ),
-        if (!_emailError) FormError(_error),
+        if (_errorAt == null) FormError(_error),
       ],
     );
 
@@ -334,7 +365,18 @@ class _ContactPageState extends State<ContactPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            name,
+                            // Name and phone share a row, so the column
+                            // keeps its height and the form fits.
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: name),
+                                const SizedBox(width: 8),
+                                // Wide enough for the whole "010 000 0000".
+                                Expanded(flex: 2, child: phone),
+                              ],
+                            ),
+                            phoneError,
                             const SizedBox(height: 8),
                             email,
                             if (handle != null) ...[
@@ -364,6 +406,9 @@ class _ContactPageState extends State<ContactPage> {
                 name,
                 const SizedBox(height: 8),
                 email,
+                const SizedBox(height: 8),
+                phone,
+                phoneError,
                 if (handle != null) ...[const SizedBox(height: 8), handle],
                 const SizedBox(height: 8),
                 message,
