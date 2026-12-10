@@ -81,7 +81,7 @@ class _ContactPageState extends State<ContactPage> {
     final handle = _handle.text.trim();
     final phone = _phone.text.trim();
     final badPhone = lang.t(
-      'رقم موبايل مصري مش صح. مثال: ٠١٢٠ ٠٠٠ ٠٠٠٠',
+      'رقم موبايل مصري مش صح. مثال: \u20660120 000 0000\u2069',
       'Raqam mobile masry mesh sa7. Masalan: 0120 000 0000',
     );
     String? error;
