@@ -281,7 +281,7 @@ void main() {
     await press(tester, RegExp('^سؤال ٥،'));
     expect(find.bySemanticsLabel('كبّر الصورة'), findsOneWidget);
 
-    await press(tester, 'وضّح الصورة');
+    await press(tester, 'وضّح بـ ٤٠٠ نقطة');
     expect(game.availablePoints('cat-emoji-4'), 400);
     // The picture stays; the clue card joins it.
     expect(find.bySemanticsLabel('كبّر الصورة'), findsNWidgets(2));
