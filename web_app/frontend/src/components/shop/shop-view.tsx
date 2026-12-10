@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import Button from "@/components/ui/button";
+import ErrorBanner from "@/components/ui/error-banner";
+import Input from "@/components/ui/input";
+import { problemMessage } from "@/lib/api/problems";
 import type { ShopPricing } from "@/lib/api/types";
 import { formatDigits, formatPrice, formatScore } from "@/lib/format";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { cn } from "@/lib/utils";
 import { useIdentity } from "@/providers/game-store-provider";
+import { useShopCheckout } from "./use-shop-checkout";
 
 /** "لعبة", "لعبتين", "ألعاب" or "لعبة" again from eleven, as Egyptian Arabic counts games. */
 function gamesWord(quantity: number) {
@@ -19,13 +22,17 @@ function gamesPhrase(quantity: number) {
   return `${formatDigits(quantity)} ${gamesWord(quantity)}`;
 }
 
+function tokensPhrase(count: number) {
+  return count === 1 ? "توكن واحد" : `${formatScore(count)} ${count === 0 || count > 10 ? "توكن" : "توكنز"}`;
+}
+
 /** The design's "رصيدك دلوقتي" chip: only for a signed-in player whose balance the API reported. */
 function BalanceChip() {
   const mode = useSiteSettings()?.identityMode;
   const accountReady = useIdentity((state) => state.accountReady);
   const balance = useIdentity((state) => state.account?.tokenBalance);
   if (mode !== "phone" || !accountReady || typeof balance !== "number") return null;
-  const tokens = balance === 1 ? "توكن واحد" : `${formatScore(balance)} ${balance === 0 || balance > 10 ? "توكن" : "توكنز"}`;
+  const tokens = tokensPhrase(balance);
   return (
     <span className="inline-flex items-center gap-2 self-start rounded-pill border-[3px] border-navy bg-yellow px-4 py-0.5 text-lg font-extrabold text-navy">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
@@ -44,12 +51,15 @@ const COINS = [
 ];
 
 /** The Buy screen (design SS-12): pick a bundle or any count, and see the server's price for it. */
-export default function ShopView({ pricing }: { pricing: ShopPricing }) {
+export default function ShopView({ pricing, initialCode, initialQuantity }: { pricing: ShopPricing; initialCode: string; initialQuantity?: number }) {
   const { bundleQuantities, quotes, minQuantity, maxQuantity } = pricing;
-  const [quantity, setQuantity] = useState<number>(bundleQuantities.includes(2) ? 2 : (bundleQuantities[0] ?? minQuantity));
+  const checkout = useShopCheckout(pricing, initialCode, initialQuantity);
+  const { quantity, quote, pending, confirmation, ordering, quoting } = checkout;
   const quoteFor = (q: number) => quotes.find((item) => item.quantity === q);
-  const selected = quoteFor(quantity);
-  const step = (by: number) => setQuantity((q) => Math.min(maxQuantity, Math.max(minQuantity, q + by)));
+  const selected = quote ?? (pending ? undefined : quoteFor(quantity));
+  const free = quote?.totalMinor === 0;
+  const locked = Boolean(ordering || pending);
+  const paymentComing = !confirmation && !pending && !quoting && (selected?.totalMinor ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-10">
@@ -98,7 +108,8 @@ export default function ShopView({ pricing }: { pricing: ShopPricing }) {
                   key={q}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setQuantity(q)}
+                  onClick={() => checkout.selectQuantity(q)}
+                  disabled={locked}
                   className={cn(
                     "flex h-[130px] items-stretch rounded-2xl text-navy transition-[translate,filter] duration-150 focus-visible:ring-[6px] focus-visible:ring-yellow focus-visible:outline-none",
                     active ? "-translate-y-1.5 drop-shadow-[0_8px_0_var(--color-navy)]" : "drop-shadow-[0_6px_0_var(--color-navy)] hover:-translate-y-0.5",
@@ -135,8 +146,14 @@ export default function ShopView({ pricing }: { pricing: ShopPricing }) {
               </div>
               {selected.tierReductionMinor > 0 && (
                 <div className="flex justify-between gap-4 text-[color-mix(in_srgb,var(--color-green)_55%,var(--color-navy))]">
-                  <dt>خصم الكمية ({formatDigits(Math.round(selected.tierDiscountBps / 100))}٪)</dt>
+                  <dt>خصم الكمية ({formatDigits(selected.tierDiscountBps / 100)}٪)</dt>
                   <dd>− {formatPrice(selected.tierReductionMinor)}</dd>
+                </div>
+              )}
+              {quote && quote.promoReductionMinor > 0 && (
+                <div className="flex justify-between gap-4 text-[color-mix(in_srgb,var(--color-green)_55%,var(--color-navy))]">
+                  <dt>خصم الكود ({formatDigits(quote.promoDiscountBps / 100)}٪)</dt>
+                  <dd>− {formatPrice(quote.promoReductionMinor)}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-4 border-t-[3px] border-dashed border-navy pt-3 text-[1.75rem]">
@@ -145,14 +162,50 @@ export default function ShopView({ pricing }: { pricing: ShopPricing }) {
               </div>
             </dl>
           )}
-          <div className="flex flex-col gap-2">
-            {/* Truthful: checkout is not built yet, so the button says so instead of pretending. */}
-            <Button type="button" size="xl" disabled aria-describedby="pay-note" className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
-              ادفع {selected ? formatPrice(selected.totalMinor) : ""} ←
-            </Button>
-            <p id="pay-note" className="text-center text-base font-bold">
-              الدفع أونلاين لسه مش متاح. قريب هتقدر تدفع من هنا.
+          {checkout.mode === "phone" && (
+            <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); checkout.apply(); }}>
+              <label className="font-extrabold" htmlFor="shop-promo">كود الخصم</label>
+              <div className="flex items-center gap-3">
+                <Input
+                  id="shop-promo"
+                  dir="ltr"
+                  maxLength={64}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={checkout.code}
+                  disabled={locked}
+                  onChange={(event) => checkout.editCode(event.target.value)}
+                />
+                <Button type="submit" variant="dark" size="sm" disabled={!checkout.code.trim() || !checkout.accountReady || quoting || locked}>
+                  طبّق
+                </Button>
+              </div>
+            </form>
+          )}
+          {quoting && <p role="status" className="font-bold">بنتأكد من كود الخصم…</p>}
+          {checkout.issue && <ErrorBanner>{checkout.issue}</ErrorBanner>}
+          {pending && !ordering && !confirmation && <p className="font-bold">في طلب لسه محتاج تتأكد منه لعدد {gamesPhrase(pending.quantity)}.</p>}
+          {!checkout.issue && !quote && !quoting && !pending && selected?.totalMinor === 0 && (
+            <p className="font-bold">{problemMessage("SHOP_ZERO_COST_UNAVAILABLE", 409)}</p>
+          )}
+          {confirmation && (
+            <p role="status" className="rounded-panel border-[3px] border-navy bg-green px-4 py-3 font-extrabold">
+              اتضاف لحسابك {tokensPhrase(confirmation.quote.quantity)}.
+              {typeof confirmation.balance === "number" && (
+                <span className="block">رصيدك دلوقتي: {tokensPhrase(confirmation.balance)}.</span>
+              )}
             </p>
+          )}
+          <div className="flex flex-col gap-2">
+            {!confirmation && (
+              <Button type="button" size="xl" disabled={ordering || (!free && !pending)} onClick={checkout.order}
+                aria-describedby={paymentComing ? "pay-note" : undefined} className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
+                {ordering ? "ثانية…" : pending ? "اتأكد من طلب التوكنز" : free ? "خد التوكنز ببلاش" : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
+              </Button>
+            )}
+            {paymentComing && (
+              <p id="pay-note" className="text-center text-base font-bold">{problemMessage("PAYMENT_NOT_AVAILABLE", 409)}</p>
+            )}
           </div>
         </section>
 
@@ -166,13 +219,13 @@ export default function ShopView({ pricing }: { pricing: ShopPricing }) {
             </p>
           </div>
           <div className="flex items-center justify-center gap-4">
-            <Button type="button" variant="outline" size="icon" aria-label="زوّد لعبة" onClick={() => step(1)} disabled={quantity >= maxQuantity}>
+            <Button type="button" variant="outline" size="icon" aria-label="زوّد لعبة" onClick={() => checkout.selectQuantity(quantity + 1)} disabled={locked || quantity >= maxQuantity}>
               +
             </Button>
             <output aria-live="polite" aria-label="عدد الألعاب" className="flex h-14 min-w-24 items-center justify-center rounded-[14px] border-4 border-navy bg-yellow px-4 text-3xl font-extrabold">
               {formatDigits(quantity)}
             </output>
-            <Button type="button" variant="outline" size="icon" aria-label="قلّل لعبة" onClick={() => step(-1)} disabled={quantity <= minQuantity}>
+            <Button type="button" variant="outline" size="icon" aria-label="قلّل لعبة" onClick={() => checkout.selectQuantity(quantity - 1)} disabled={locked || quantity <= minQuantity}>
               −
             </Button>
           </div>

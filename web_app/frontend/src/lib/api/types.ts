@@ -385,6 +385,22 @@ export type ShopPricing = {
   bundleQuantities: (1 | 2 | 5)[];
   quotes: ShopQuote[];
 };
+export type ShopCheckoutRequest = { quantity: number; promoCode?: string };
+export type ShopCheckoutQuote = ShopQuote & {
+  currency: "EGP";
+  pricingVersion: string;
+  unitPriceMinor: number;
+  offerSubtotalMinor: number;
+  promoDiscountBps: number;
+  promoReductionMinor: number;
+};
+export type ShopOrderReceipt = {
+  orderId: Id;
+  operationId: Id;
+  acceptedAt: string;
+  paymentState: "not_required";
+  quote: ShopCheckoutQuote;
+};
 export type ContactRequest = { phone?: string } & (
   | { kind: "support"; reason: "technical" | "purchase" | "account"; email: string; message: string; name?: string; website?: string }
   | { kind: "business"; businessKind: "business" | "influencer"; email: string; message: string; handle?: string; name?: string; website?: string }
@@ -401,6 +417,7 @@ export type ProblemBody = {
   detail?: string;
   retryAt?: string;
   attemptsRemaining?: number;
+  eligibleQuantity?: number;
   existingRoomId?: Id;
   unreadyMembershipIds?: Id[];
   currentRoomVersion?: Revision;

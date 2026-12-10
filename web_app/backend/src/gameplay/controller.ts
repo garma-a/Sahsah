@@ -15,6 +15,7 @@ import { RoomLifecycle } from "./rooms/lifecycle.js";
 import { MediaService } from "./media/media.js";
 import { SiteService } from "./site/site.js";
 import { ShopService } from "./shop/shop.js";
+import { ShopOrders } from "./shop/orders.js";
 import { GameplayHttpInterceptor, REPEAT_CONSENT_HEADER } from "./platform/http.js";
 
 @Controller("v1")
@@ -34,6 +35,7 @@ export class GameplayController {
     private media: MediaService,
     private site: SiteService,
     private shop: ShopService,
+    private shopOrders: ShopOrders,
   ) {}
   @Get("categories")
   @SerializeOptions({ schema: schemas.CategoryPage })
@@ -81,6 +83,30 @@ export class GameplayController {
   @SerializeOptions({ schema: schemas.ShopPricing })
   async shopPricing() {
     return this.shop.pricing();
+  }
+  @Post("shop/quote")
+  @HttpCode(200)
+  @SerializeOptions({ schema: schemas.ShopCheckoutQuote })
+  async shopQuote(
+    @Req() req: Request,
+    @Body({ schema: schemas.ShopCheckoutRequest }) body: Contract<"ShopCheckoutRequest">,
+  ) {
+    requireState(!this.runtime.options.preview, "SHOP_PROMO_UNAVAILABLE", 503);
+    return this.shopOrders.quote(await this.identity.actor(req), body);
+  }
+  @Post("shop/orders")
+  @SerializeOptions({ schema: schemas.ShopOrderReceipt })
+  async shopOrder(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body({ schema: schemas.ShopCheckoutRequest }) body: Contract<"ShopCheckoutRequest">,
+  ) {
+    requireState(!this.runtime.options.preview, "SHOP_PROMO_UNAVAILABLE", 503);
+    const { receipt, replayed } = await this.shopOrders.place(
+      await this.identity.actor(req), this.receipts.operation(req), body,
+    );
+    if (replayed) res.setHeader("Idempotency-Replayed", "true");
+    return receipt;
   }
   @Post("contact")
   @SerializeOptions({ schema: schemas.ContactReceipt })

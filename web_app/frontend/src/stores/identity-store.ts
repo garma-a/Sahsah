@@ -12,6 +12,8 @@ export type HostIdentity = Omit<PreviewSession, "avatarKey"> & Partial<Pick<Prev
 export type HostRoom = { controlSecret: string; generation: string; accountId?: Id };
 /** A takeover saved before sending: key, new secret and the generation it replaces, so a retry is identical. */
 export type PendingTakeover = { roomId: Id; operationId: string; controlSecret: string; expectedGeneration: string };
+/** Saved before submitting so a reload can recover the same order. One per buyer, so another account cannot overwrite it. */
+export type PendingShopOrder = { accountId: Id; operationId: Id; quantity: number; promoCode: string };
 /** A guest's private seat proof, with the invitation code it was joined by. It lives only in this browser. */
 export type GuestSeat = { code: string; membershipId: Id; displayName: string }
   & ({ accountId?: undefined; secret: string } | { accountId: Id; secret?: undefined });
@@ -33,6 +35,7 @@ type IdentityState = {
   guestName: string;
   pendingJoin: PendingJoin | null;
   pendingTakeover: PendingTakeover | null;
+  pendingShopOrders: Record<Id, PendingShopOrder>;
 };
 type IdentityActions = {
   setPendingTakeover: (pending: PendingTakeover | null) => void;
@@ -43,8 +46,12 @@ type IdentityActions = {
   setGuestSeat: (roomId: Id, seat: GuestSeat) => void;
   setGuestName: (name: string) => void;
   setPendingJoin: (pending: PendingJoin | null) => void;
+  setPendingShopOrder: (accountId: Id, pending: PendingShopOrder | null) => void;
 };
 export type IdentityStore = IdentityState & IdentityActions;
+
+/** Unsettled orders kept per browser; the oldest is dropped past this. */
+const MAX_PENDING_SHOP_ORDERS = 5;
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -65,6 +72,7 @@ export const createIdentityStore = () =>
         guestName: "",
         pendingJoin: null,
         pendingTakeover: null,
+        pendingShopOrders: {},
         setPendingTakeover: (pendingTakeover) => set({ pendingTakeover }),
         setHost: (host) => set({ host }),
         renewHost: (held, session) => set((s) => {
@@ -83,18 +91,25 @@ export const createIdentityStore = () =>
           set((s) => ({ guestSeats: { ...s.guestSeats, [roomId]: seat }, guestName: seat.accountId ? s.guestName : seat.displayName })),
         setGuestName: (guestName) => set({ guestName }),
         setPendingJoin: (pendingJoin) => set({ pendingJoin }),
+        setPendingShopOrder: (accountId, pending) => set((s) => {
+          const rest = without(s.pendingShopOrders, accountId);
+          if (!pending) return { pendingShopOrders: rest };
+          const kept = Object.entries(rest).slice(1 - MAX_PENDING_SHOP_ORDERS);
+          return { pendingShopOrders: { ...Object.fromEntries(kept), [accountId]: pending } };
+        }),
       }),
       {
         name: IDENTITY_STORAGE_KEY,
         skipHydration: true,
         storage: createJSONStorage(() => localStorage),
-        partialize: ({ host, hostRooms, guestSeats, guestName, pendingJoin, pendingTakeover }) => ({
+        partialize: ({ host, hostRooms, guestSeats, guestName, pendingJoin, pendingTakeover, pendingShopOrders }) => ({
           host,
           hostRooms,
           guestSeats,
           guestName,
           pendingJoin,
           pendingTakeover,
+          pendingShopOrders,
         }),
       },
     ),

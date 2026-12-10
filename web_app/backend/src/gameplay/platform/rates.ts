@@ -22,12 +22,21 @@ export class GameplayRates {
   }
   /** A rolling cap on infrequent actions whose burst and hourly maximum are the same. */
   takeWindow(key: string, limit: number, durationMs: number) {
+    this.refuseWindow(key, limit, durationMs);
+    this.recordWindow(key, durationMs);
+  }
+  /** Throws once `limit` events were recorded in the window, without recording one. */
+  refuseWindow(key: string, limit: number, durationMs: number, code = "RATE_LIMITED") {
     const now = Date.now();
     const history = (this.windows.get(key) ?? []).filter((at) => at > now - durationMs);
     if (history.length >= limit) {
       const retryAfter = Math.max(1, Math.ceil((history[0]! + durationMs - now) / 1000));
-      throw new GameplayProblem(429, "RATE_LIMITED", {}, retryAfter);
+      throw new GameplayProblem(429, code, {}, retryAfter);
     }
+  }
+  recordWindow(key: string, durationMs: number) {
+    const now = Date.now();
+    const history = (this.windows.get(key) ?? []).filter((at) => at > now - durationMs);
     if (this.windows.has(key)) this.windows.delete(key);
     else if (this.windows.size >= 8192) this.windows.delete(this.windows.keys().next().value!);
     history.push(now);

@@ -4,8 +4,10 @@ import { DatabaseService } from "../../database/database.module.js";
 import * as s from "../../database/schema/index.js";
 import type { QuantityTier, ShopBundle } from "../../database/schema/types.js";
 import type { Contract } from "../contract.js";
+import { invariant } from "../platform/invariant.js";
 import { scoped } from "../platform/logging.js";
-import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote } from "./pricing.js";
+import type { Tx } from "../platform/types.js";
+import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote, type Quote } from "./pricing.js";
 
 const PRICING_TTL_MS = 30_000;
 const whole = (value: unknown, min: number, max: number) => (typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined);
@@ -30,6 +32,45 @@ function bundlesOf(value: unknown): ShopBundle[] {
   });
 }
 
+export async function readPricing(db: Tx, forOrder = false) {
+  const t = s.shopSettings;
+  const selection = () => db
+    .select({ version: t.pricingVersion, unit: t.baseUnitPriceMinor, tiers: t.quantityTiers, bundles: t.bundles })
+    .from(t)
+    .where(eq(t.id, 1));
+  let [row] = forOrder ? await selection().for("share") : await selection();
+  if (forOrder && !row) {
+    // The default quote has no persisted version yet. Only a committed order saves it.
+    await db.insert(t).values({
+      id: 1,
+      baseUnitPriceMinor: BigInt(DEFAULT_UNIT_PRICE_MINOR),
+      giftDiscountBps: DEFAULT_GIFT_DISCOUNT_BPS,
+      bundles: DEFAULT_BUNDLES,
+    }).onConflictDoNothing({ target: t.id });
+    [row] = await selection().for("share");
+    invariant(row, "SHOP_PRICING_MISSING");
+  }
+  const unit = row?.unit ?? BigInt(DEFAULT_UNIT_PRICE_MINOR);
+  invariant(unit > 0n && unit * BigInt(MAX_TOKEN_QUANTITY) <= BigInt(Number.MAX_SAFE_INTEGER), "SHOP_PRICE_OUT_OF_RANGE");
+  return {
+    unit,
+    version: row?.version ?? 0n,
+    tiers: row ? tiersOf(row.tiers) : [],
+    bundles: row ? bundlesOf(row.bundles) : DEFAULT_BUNDLES,
+  };
+}
+
+export function publicQuote(q: Quote): Contract<"ShopQuote"> {
+  return {
+    quantity: q.quantity,
+    subtotalMinor: Number(q.subtotalMinor),
+    ...(q.tierMinimumQuantity === null ? {} : { tierMinimumQuantity: q.tierMinimumQuantity }),
+    tierDiscountBps: q.tierDiscountBps,
+    tierReductionMinor: Number(q.tierReductionMinor),
+    totalMinor: Number(q.totalMinor),
+  };
+}
+
 /** Website token prices as staff set them in AdminJS; one row, kept in process briefly. */
 @Injectable()
 export class ShopService {
@@ -39,30 +80,12 @@ export class ShopService {
   @scoped("shop.pricing")
   async pricing(): Promise<Contract<"ShopPricing">> {
     if (this.cache && this.cache.until > Date.now()) return this.cache.value;
-    const t = s.shopSettings;
-    const [row] = await this.database.db
-      .select({ version: t.pricingVersion, unit: t.baseUnitPriceMinor, tiers: t.quantityTiers, bundles: t.bundles })
-      .from(t)
-      .where(eq(t.id, 1))
-      .limit(1);
-    // Before staff first save, the accepted defaults apply (the same ones AdminJS shows).
-    const unit = row && row.unit > 0n ? row.unit : BigInt(DEFAULT_UNIT_PRICE_MINOR);
-    const tiers = row ? tiersOf(row.tiers) : [];
-    const bundles = row ? bundlesOf(row.bundles) : DEFAULT_BUNDLES;
-    const quotes = Array.from({ length: MAX_TOKEN_QUANTITY - MIN_TOKEN_QUANTITY + 1 }, (_, i) => {
-      const q = quote(unit, tiers, MIN_TOKEN_QUANTITY + i);
-      return {
-        quantity: q.quantity,
-        subtotalMinor: Number(q.subtotalMinor),
-        ...(q.tierMinimumQuantity === null ? {} : { tierMinimumQuantity: q.tierMinimumQuantity }),
-        tierDiscountBps: q.tierDiscountBps,
-        tierReductionMinor: Number(q.tierReductionMinor),
-        totalMinor: Number(q.totalMinor),
-      };
-    });
+    const { unit, version, tiers, bundles } = await readPricing(this.database.db);
+    const quotes = Array.from({ length: MAX_TOKEN_QUANTITY - MIN_TOKEN_QUANTITY + 1 }, (_, i) =>
+      publicQuote(quote(unit, tiers, MIN_TOKEN_QUANTITY + i)));
     const value: Contract<"ShopPricing"> = {
       currency: "EGP",
-      pricingVersion: row ? String(row.version) : "0",
+      pricingVersion: String(version),
       unitPriceMinor: Number(unit),
       minQuantity: MIN_TOKEN_QUANTITY,
       maxQuantity: MAX_TOKEN_QUANTITY,

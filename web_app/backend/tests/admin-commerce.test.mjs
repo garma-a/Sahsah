@@ -55,6 +55,23 @@ test("shop: pricing, promotions, orders, payment reviews and store products", { 
   assert.equal(pricing.version, "0");
   assert.equal(pricing.maxBaseUnitPriceMinor, 10_000_000);
   const save = (over = {}, key) => admin.post({ op: "pricing.save", expectedVersion: pricing.version, baseUnitPriceMinor: 10000, giftDiscountBps: 1000, tiers: [{ minimum_quantity: 2, discount_bps: 500, is_active: true }, { minimum_quantity: 5, discount_bps: 1500, is_active: true }], bundles: bundles(), ...over }, key);
+  // A checkout commits the default settings row after the staff save read none: the save is stale, not a crash.
+  const checkout = await f.pg.connect("sahsah_owner", "sahsah_gameplay_races");
+  try {
+    await checkout.query("BEGIN");
+    await checkout.query("INSERT INTO shop_settings(id, base_unit_price_minor, gift_discount_bps) VALUES (1, 10000, 1000)");
+    const racing = save();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await checkout.query("COMMIT");
+    const lost = await racing;
+    assert.equal(lost.status, 409, JSON.stringify(lost.body));
+    assert.equal(lost.body.error, "stale_pricing");
+  } finally {
+    await checkout.query("ROLLBACK").catch(() => {});
+    await checkout.end();
+  }
+  await o.query("DELETE FROM shop_settings WHERE id = 1");
+  assert.equal((await audit("pricing.update")).length, 0, "the lost save leaves no audit event");
   let saved = await save();
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
   assert.equal(saved.body.version, "1");

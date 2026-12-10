@@ -33,7 +33,10 @@ export async function refreshAccount(identity: ReturnType<typeof createIdentityS
   if (!current) return;
   try {
     const me = await getMe(firebaseAccountAuth(current.accountId));
-    if (identity.getState().account?.accountId === me.accountId) identity.setState({ account: accountSummary(me) });
+    if (identity.getState().account?.accountId === me.accountId) {
+      identity.setState({ account: accountSummary(me) });
+      return me.tokenBalance;
+    }
   } catch {
     // The balance stays as last read; the next sign-in check or page load reads it again.
   }

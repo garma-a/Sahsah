@@ -26,6 +26,7 @@ export class GameplayMaintenance implements OnModuleInit, OnModuleDestroy {
   private stopped = false;
   private lastHousekeeping = 0;
   private lastDispatch = 0;
+  private nextPromoPhoneClear = 0;
   private current?: Promise<void>;
   constructor(
     readonly runtime: GameplayRuntime,
@@ -94,6 +95,7 @@ export class GameplayMaintenance implements OnModuleInit, OnModuleDestroy {
             await queries.deleteOldReceipts(db);
             await queries.cleanSignIn(db);
           });
+          await this.clearPromoPhones();
           await this.runtime.reconcileOccupancy();
         });
       }
@@ -108,6 +110,22 @@ export class GameplayMaintenance implements OnModuleInit, OnModuleDestroy {
     } finally {
       log.debug("maintenance.pass", { games, rooms: roomsCount, invitations });
       this.busy = false;
+    }
+  }
+  /** Its own failure handling: a broken cleanup must not starve the rest of the pass or retry every second. */
+  private async clearPromoPhones() {
+    if (Date.now() < this.nextPromoPhoneClear) return;
+    // A full batch means more remain; otherwise, and after any failure, look again in a minute.
+    this.nextPromoPhoneClear = Date.now() + 60_000;
+    try {
+      const cleared = await this.database.transaction(queries.clearEndedPromoPhones);
+      if (cleared >= queries.PROMO_PHONE_CLEAR_BATCH) this.nextPromoPhoneClear = 0;
+      if (cleared) log.info("shop.promo_phones_cleared", { count: cleared });
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error
+        ? String(error.code)
+        : (databaseCode(error) ?? "PROMO_PHONE_CLEAR_FAILURE");
+      if (code !== "WORK_BUDGET_EXHAUSTED") log.error("shop.promo_phones_cleared", { code, stack: errorStack(error) });
     }
   }
   private async dispatch() {

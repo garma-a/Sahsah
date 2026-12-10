@@ -215,5 +215,8 @@ export function makeSchemas(factory: <T>(name: string) => ZodType<T>) {
     SignUpRequest: factory<WireTypes["SignUpRequest"]>("SignUpRequest"),
     ShopQuote: factory<WireTypes["ShopQuote"]>("ShopQuote"),
     ShopPricing: factory<WireTypes["ShopPricing"]>("ShopPricing"),
+    ShopCheckoutRequest: factory<WireTypes["ShopCheckoutRequest"]>("ShopCheckoutRequest"),
+    ShopCheckoutQuote: factory<WireTypes["ShopCheckoutQuote"]>("ShopCheckoutQuote"),
+    ShopOrderReceipt: factory<WireTypes["ShopOrderReceipt"]>("ShopOrderReceipt"),
   };
 }
