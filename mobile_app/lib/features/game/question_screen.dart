@@ -1131,8 +1131,9 @@ class _ImageAspectState extends State<_ImageAspect> {
   ImageStream? _stream;
   double? _aspect;
   late final _listener = ImageStreamListener((info, _) {
-    // Very tall or wide pictures would squeeze the controls.
-    final aspect = (info.image.width / info.image.height).clamp(0.5, 2.0);
+    // Frames take the picture's own shape, so it shows without dark bars;
+    // only extreme panoramas or strips are capped.
+    final aspect = (info.image.width / info.image.height).clamp(0.4, 3.0);
     info.dispose();
     if (mounted && aspect != _aspect) setState(() => _aspect = aspect);
   }, onError: (_, _) {});
@@ -1911,45 +1912,57 @@ class _Photo extends StatelessWidget {
         label: lang.t('كبّر الصورة', 'Kabbar el soora'),
         child: GestureDetector(
           onTap: () => showPhotoViewer(context, (_) => picture(full: true)),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              picture(full: false),
-              PositionedDirectional(
-                bottom: 8,
-                end: 8,
-                child: ExcludeSemantics(
-                  child: Container(
-                    height: 30,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: AppColors.ink,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.maximize2,
-                          size: 14,
-                          color: Colors.white,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // On a small picture the label would cover too much of it.
+              final compact = box.maxWidth < 160;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  picture(full: false),
+                  PositionedDirectional(
+                    bottom: compact ? 6 : 8,
+                    end: compact ? 6 : 8,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        height: compact ? 26 : 30,
+                        width: compact ? 26 : null,
+                        padding: compact
+                            ? null
+                            : const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.ink,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          lang.t('كبّر', 'Kabbar'),
-                          style: AppText.sans(
-                            13,
-                            weight: FontWeight.w800,
-                            color: Colors.white,
-                            height: 1.1,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              LucideIcons.maximize2,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            if (!compact) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                lang.t('كبّر', 'Kabbar'),
+                                style: AppText.sans(
+                                  13,
+                                  weight: FontWeight.w800,
+                                  color: Colors.white,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
         ),
       ),
