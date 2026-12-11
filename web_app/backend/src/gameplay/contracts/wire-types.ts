@@ -213,8 +213,8 @@ export interface WireTypes {
   SignUpRequest: ({ "signUpTicket": (string); "displayName": (string); "preferredLocale"?: ("ar" | "franco") });
   ShopQuote: ({ "quantity": (number); "subtotalMinor": (number); "tierMinimumQuantity"?: (number); "tierDiscountBps": (number); "tierReductionMinor": (number); "totalMinor": (number) });
   ShopPricing: ({ "currency": ("EGP"); "pricingVersion": (string); "unitPriceMinor": (number); "minQuantity": (1); "maxQuantity": (20); "bundleQuantities": (((1 | 2 | 5))[]); "quotes": (((WireTypes["ShopQuote"]))[]) });
-  ShopCheckoutRequest: ({ "quantity": (number); "promoCode"?: (string); "gift"?: ({ "phone": (string) }) });
+  ShopCheckoutRequest: ({ "quantity": (number); "promoCode"?: (string); "gift"?: ({ "phone": (string) }); "replacesPendingOrderId"?: (string) });
   ShopCheckoutQuote: ({ "quantity": (number); "subtotalMinor": (number); "tierMinimumQuantity"?: (number); "tierDiscountBps": (number); "tierReductionMinor": (number); "totalMinor": (number); "currency": ("EGP"); "pricingVersion": (string); "unitPriceMinor": (number); "offerSubtotalMinor": (number); "promoDiscountBps": (number); "promoReductionMinor": (number); "giftDiscountBps"?: (number); "giftReductionMinor"?: (number) });
   ShopOrderReceipt: ({ "orderId": (WireTypes["Id"]); "operationId": (WireTypes["Id"]); "acceptedAt": (string); "paymentState": ("not_required" | "pending" | "paid" | "cancelled"); "quote": (WireTypes["ShopCheckoutQuote"]); "checkoutUrl"?: (string) });
-  ShopOrderStatus: ({ "orderId": (WireTypes["Id"]); "status": ("pending" | "declined" | "paid" | "failed" | "needs_review"); "tokensCredited"?: (number); "balance"?: (number); "isGift": (boolean); "checkoutUrl"?: (string); "giftCredited"?: (boolean); "recipientPhone"?: (string) });
+  ShopOrderStatus: ({ "orderId": (WireTypes["Id"]); "status": ("pending" | "declined" | "paid" | "failed" | "needs_review"); "tokensCredited"?: (number); "balance"?: (number); "isGift": (boolean); "checkoutUrl"?: (string); "giftCredited"?: (boolean); "giftDeliveryBlocked"?: (boolean); "recipientPhone"?: (string) });
 }

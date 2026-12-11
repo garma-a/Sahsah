@@ -125,11 +125,12 @@ export class GameplayHttpInterceptor implements NestInterceptor {
         anonymousJoin ||
         invitation);
     const callback = req.method === "POST" && /^\/api\/v1\/payments\/paymob\/callback\/?$/.test(path);
+    const read = req.method === "GET" || req.method === "HEAD";
     const paymob = callback ||
-      (req.method === "GET" && /^\/api\/v1\/payments\/paymob\/return\/[^/]+\/?$/.test(path));
+      (read && /^\/api\/v1\/payments\/paymob\/return\/[^/]+\/?$/.test(path));
     const checkout = callback ||
       (req.method === "POST" && /^\/api\/v1\/shop\/orders\/?$/.test(path)) ||
-      (req.method === "GET" && /^\/api\/v1\/shop\/orders\/[^/]+\/?$/.test(path));
+      (read && /^\/api\/v1\/shop\/orders\/[^/]+\/?$/.test(path));
     if (paymob)
       this.rates.take(`paymob:${sourceKey(clientAddress(req))}`, this.policy.subjectRate, this.policy.subjectBurst);
     const publicRead =

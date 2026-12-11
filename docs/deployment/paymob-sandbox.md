@@ -8,7 +8,7 @@ Configure these variables on the website API. Use the Paymob dashboard's **Test*
 | `PAYMOB_HMAC_SECRET` | The dashboard HMAC secret for signing callbacks. |
 | `PAYMOB_CARD_INTEGRATION_ID` | Test online card integration ID. |
 | `PAYMOB_WALLET_INTEGRATION_ID` | Test mobile wallet integration ID. Leave empty for card only. |
-| `PAYMOB_API_KEY` | Dashboard API Key used to obtain an inquiry auth token. Required for the local polling flow and optional when a public webhook handles settlement. |
+| `PAYMOB_API_KEY` | Required. Dashboard API Key used to obtain an inquiry auth token: every settlement uses authenticated transaction data, so without it paid checkout stays unavailable. |
 | `PAYMOB_API_BASE` | Optional API origin. Defaults to `https://accept.paymob.com`. Checkout opens on `https://eg.checkout.paymob.com/`. |
 | `PAYMOB_CALLBACK_BASE` | API origin. Use `http://localhost:3001` for local inquiry only, or a browser- and Paymob-reachable HTTPS API origin for callbacks. |
 | `PAYMOB_RETURN_BASE` | Website origin, e.g. `http://localhost:3000`. |

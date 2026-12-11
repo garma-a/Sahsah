@@ -12574,6 +12574,11 @@
             "required": [
               "phone"
             ]
+          },
+          "replacesPendingOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Orders only. The pending order the buyer chose to leave open while starting a new one. It must equal the orderId that SHOP_ORDER_ALREADY_PENDING returned; otherwise that 409 is returned again. The replaced order stays payable."
           }
         },
         "required": [
@@ -12748,6 +12753,10 @@
           "giftCredited": {
             "type": "boolean",
             "description": "Whether the gift has been credited, without recipient account details."
+          },
+          "giftDeliveryBlocked": {
+            "type": "boolean",
+            "description": "Whether gift delivery is blocked by confirmed or unresolved reversal evidence, without recipient account details."
           },
           "recipientPhone": {
             "type": "string",

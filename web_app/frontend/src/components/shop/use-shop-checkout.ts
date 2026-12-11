@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
-import { getShopOrder, getShopQuote, placeShopOrder } from "@/lib/api/endpoints";
+import { getShopOrder, getShopQuote, placeShopOrder, shopOrderRequest } from "@/lib/api/endpoints";
 import { messageOf } from "@/lib/api/errors";
 import { isIdentityRejected, problemMessage } from "@/lib/api/problems";
 import type { ShopCheckoutQuote, ShopPricing } from "@/lib/api/types";
@@ -13,17 +13,12 @@ import { accountAuth, refreshAccount } from "@/lib/player-identity";
 import { signInHref } from "@/lib/safe-link";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
-import type { PendingShopOrder } from "@/stores/identity-store";
+import { dropRejectedAccount, type PendingShopOrder } from "@/stores/identity-store";
 
 type AppliedCode = { code: string; fromLink: boolean };
 type QuoteResult = { accountId: string; applied: AppliedCode | null; quantity: number; giftPhone: string | null } &
   ({ quote: ShopCheckoutQuote; issue?: never } | { issue: string; quote?: never });
 type AcceptedOrder = { accountId: string; quote: ShopCheckoutQuote; balance?: number };
-
-/** Drops the account the API rejected, so sign-in shows its form instead of sending the buyer straight back. */
-function dropRejectedAccount(identity: ReturnType<typeof useIdentityApi>, accountId: string) {
-  identity.setState((state) => (state.account?.accountId === accountId ? { account: null } : state));
-}
 
 function returnToShop(quantity: number, code: string) {
   return signInHref(`/tokens?${new URLSearchParams({ code, quantity: String(quantity) })}`);
@@ -40,6 +35,8 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
   const [phone, setPhone] = useState("");
   const [issue, setIssue] = useState<string>();
   const [ordering, setOrdering] = useState(false);
+  // The open order the buyer chose to leave payable; the next new order names it.
+  const [replacing, setReplacing] = useState<{ accountId: string; orderId: string }>();
   const submitting = useRef(false);
   const identity = useIdentityApi();
   const accountId = useIdentity((state) => state.account?.accountId);
@@ -133,8 +130,10 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
 
   function startNewOrder() {
     if (submitting.current || !accountId) return;
+    const replaced = identity.getState().pendingShopOrders[accountId]?.orderId;
     try {
       identity.getState().setPendingShopOrder(accountId, null);
+      if (replaced) setReplacing({ accountId, orderId: replaced });
     } catch {
       setIssue(problemMessage("SHOP_ORDER_STORAGE_UNAVAILABLE", 0));
     }
@@ -152,6 +151,7 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
     const intent: PendingShopOrder = previous ?? {
       accountId: account.accountId, quantity, promoCode: activeCode?.code ?? "", operationId: newOperationId(),
       ...(giftPhone ? { gift: { phone: giftPhone } } : {}),
+      ...(replacing?.accountId === account.accountId ? { replacesPendingOrderId: replacing.orderId } : {}),
     };
     const clearIntent = () => {
       if (identity.getState().pendingShopOrders[intent.accountId]?.operationId !== intent.operationId) return;
@@ -179,10 +179,8 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
       } catch {
         throw new ApiError(0, "SHOP_ORDER_STORAGE_UNAVAILABLE");
       }
-      const receipt = await placeShopOrder(accountAuth(account), intent.operationId, {
-        quantity: intent.quantity, ...(intent.promoCode ? { promoCode: intent.promoCode } : {}),
-        ...(intent.gift ? { gift: { phone: intent.gift.phone } } : {}),
-      });
+      const receipt = await placeShopOrder(accountAuth(account), intent.operationId, shopOrderRequest(intent));
+      setReplacing(undefined);
       if (receipt.paymentState === "pending" || receipt.paymentState === "cancelled") {
         // Keep the open order so returning to the shop resumes it.
         identity.getState().setPendingShopOrder(intent.accountId, { ...intent, orderId: receipt.orderId });

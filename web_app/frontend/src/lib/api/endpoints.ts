@@ -147,6 +147,17 @@ export function getShopQuote(auth: Auth, body: ShopCheckoutRequest, signal?: Abo
   return request("/shop/quote", { method: "POST", auth, body, signal });
 }
 
+/** The order body for a saved intent; a retry resends exactly what the key first carried. */
+export function shopOrderRequest(intent: {
+  quantity: number; promoCode: string; gift?: { phone: string }; replacesPendingOrderId?: Id;
+}): ShopCheckoutRequest {
+  return {
+    quantity: intent.quantity, ...(intent.promoCode ? { promoCode: intent.promoCode } : {}),
+    ...(intent.gift ? { gift: { phone: intent.gift.phone } } : {}),
+    ...(intent.replacesPendingOrderId ? { replacesPendingOrderId: intent.replacesPendingOrderId } : {}),
+  };
+}
+
 export function placeShopOrder(auth: Auth, operationId: string, body: ShopCheckoutRequest): Promise<ShopOrderReceipt> {
   return request("/shop/orders", { method: "POST", auth, operationId, body });
 }

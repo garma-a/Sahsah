@@ -385,7 +385,7 @@ export type ShopPricing = {
   bundleQuantities: (1 | 2 | 5)[];
   quotes: ShopQuote[];
 };
-export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string } };
+export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string }; replacesPendingOrderId?: Id };
 export type ShopCheckoutQuote = ShopQuote & {
   currency: "EGP";
   pricingVersion: string;
@@ -409,6 +409,7 @@ export type ShopOrderStatus = {
   status: "pending" | "declined" | "paid" | "failed" | "needs_review";
   checkoutUrl?: string;
   giftCredited?: boolean;
+  giftDeliveryBlocked?: boolean;
   tokensCredited?: number;
   balance?: number;
   isGift: boolean;

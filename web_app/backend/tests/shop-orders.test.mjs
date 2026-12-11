@@ -142,8 +142,28 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
   assert.equal(await applied(await order(2, undefined, { account: 1 })), newer);
   assert.equal(await applied(await order(2, undefined, { account: 2 })), automatic);
   await f.owner.query("UPDATE promotions SET is_active=false WHERE id=ANY($1::uuid[])", [[automatic, newer]]);
-  expectProblem(await quote(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
-  expectProblem(await order(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
+  const fallbackQuote = await quote(2);
+  assert.equal(fallbackQuote.status, 200);
+  // Unit price is 25000 since pricing version 8; the ineligible 100% tier is omitted, so the buyer pays list price.
+  assert.equal(fallbackQuote.body.totalMinor, 50000, "ineligible 100% tier is omitted so ordinary paid pricing stays available");
+  assert.equal(fallbackQuote.body.tierDiscountBps, 0);
+  assert.equal(fallbackQuote.body.tierReductionMinor, 0);
+  expectProblem(await order(2), 409, "PAYMENT_NOT_AVAILABLE");
+
+  // 100% gift discount falls back to paid pricing once the automatic campaign is exhausted.
+  const giftAuto = await promo(null, { perBuyer: 1 });
+  await f.owner.query("UPDATE shop_settings SET gift_discount_bps = 10000, quantity_tiers = '[]'::jsonb WHERE id = 1");
+  const giftRecipientPhone = "+201099900099";
+  assert.equal((await f.call("POST", "/shop/quote", { quantity: 2, gift: { phone: giftRecipientPhone } })).body.totalMinor, 0);
+  assert.equal((await f.call("POST", "/shop/orders", { quantity: 2, gift: { phone: giftRecipientPhone } })).status, 201);
+  const nextGiftQuote = await f.call("POST", "/shop/quote", { quantity: 2, gift: { phone: giftRecipientPhone } });
+  assert.equal(nextGiftQuote.status, 200);
+  assert.equal(nextGiftQuote.body.totalMinor, 50000, "the exhausted 100% gift discount is omitted, not the purchase");
+  assert.equal(nextGiftQuote.body.giftReductionMinor, undefined);
+  expectProblem(await f.call("POST", "/shop/orders", { quantity: 2, gift: { phone: giftRecipientPhone } }), 409, "PAYMENT_NOT_AVAILABLE");
+  await f.owner.query("UPDATE promotions SET is_active=false WHERE id=$1", [giftAuto]);
+  await f.owner.query(`UPDATE shop_settings SET gift_discount_bps = 1000, quantity_tiers =
+    '[{"minimum_quantity":2,"discount_bps":10000,"is_active":true}]' WHERE id = 1`);
 
   const expiring = await promo(null, { ends: "3 seconds" });
   const locker = await f.pg.connect("sahsah_owner", "sahsah_gameplay_races");
@@ -166,8 +186,12 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
     await locker.query("ROLLBACK");
     await locker.end();
   }
-  expectProblem(await duringWindow, 409, "SHOP_ZERO_COST_UNAVAILABLE");
-  assert.deepEqual(await counts(), { orders: 6, uses: 6, credits: 6, attempts: 0 });
+  expectProblem(await duringWindow, 409, "PAYMENT_NOT_AVAILABLE");
+  // The free gift to an unregistered phone waits unbound for its recipient's first verified sign-in.
+  assert.deepEqual(await counts(), { orders: 7, uses: 7, credits: 6, attempts: 0 });
+  assert.equal((await f.owner.query(`SELECT count(*)::int AS n FROM token_orders o WHERE o.recipient_phone_e164=$1
+    AND o.beneficiary_account_id IS NULL AND NOT EXISTS (SELECT 1 FROM token_ledger_entries l WHERE l.source_order_id=o.id)`,
+  [giftRecipientPhone])).rows[0].n, 1);
 });
 
 test("first zero-cost order snapshots persisted default pricing", { timeout: 240000 }, async (t) => {
@@ -243,6 +267,8 @@ test("redemption needs the phone key, one buyer limit holds across keys, and wro
   const order = (code, options) => f.call("POST", "/shop/orders", { quantity: 1, promoCode: code }, options);
   const orders = async () => (await f.owner.query("SELECT count(*)::int AS n FROM token_orders")).rows[0].n;
   await promo("ONCE", 1);
+  await f.owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at)
+    VALUES ($1, 'HALF', 5000, 1, now() - interval '1 day', now() + interval '1 day')`, [randomUUID()]);
 
   const key = randomBytes(32).toString("base64");
   assert.equal(promoPhoneKey({}), undefined);
@@ -250,6 +276,10 @@ test("redemption needs the phone key, one buyer limit holds across keys, and wro
   assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: key.slice(0, 20) }), undefined);
   assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: randomBytes(16).toString("base64") }), undefined);
   assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: ` ${key}\n` })?.toString("base64"), key, "stray whitespace is trimmed");
+
+  const partialMissingPaymob = await order("HALF");
+  assert.equal(partialMissingPaymob.status, 409, JSON.stringify(partialMissingPaymob.body));
+  assert.equal(partialMissingPaymob.body.code, "PAYMENT_NOT_AVAILABLE");
 
   const missing = await order("ONCE");
   assert.equal(missing.status, 503, JSON.stringify(missing.body));

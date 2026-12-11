@@ -42,7 +42,7 @@ export function readPaymobConfig(env: NodeJS.ProcessEnv) {
       !apiBase || !callbackBase || !returnBase || !card || card === wallet ||
       (env.PAYMOB_WALLET_INTEGRATION_ID && !wallet))
     return { reason: "PAYMOB_CONFIG_INVALID" } as const;
-  if (callbackBase.startsWith("http:") && !apiKey) return { reason: "PAYMOB_INQUIRY_KEY_REQUIRED_LOCALLY" } as const;
+  if (!apiKey) return { reason: "PAYMOB_INQUIRY_KEY_REQUIRED" } as const;
   return { config: {
     secret, publicKey, hmac, apiKey, apiBase, callbackBase, returnBase,
     integrations: wallet ? [card, wallet] : [card],
@@ -60,14 +60,15 @@ const intentionResponse = z.object({
 });
 const tokenResponse = z.object({ token: z.string().min(1).max(8192) });
 
-const orderRef = z.object({ id: positiveId, merchant_order_id: z.string().nullish() });
+const orderRef = z.object({ id: positiveId, merchant_order_id: z.string().max(160).nullish() });
+const minorAmount = z.union([z.number().int().nonnegative(), z.string().regex(/^(?:0|[1-9]\d{0,17})$/)]);
 
 // These are Paymob's signed financial fields. Inquiry may also attest reversal details.
 const transaction = z.object({
   id: positiveId,
   order: z.union([orderRef, positiveId.transform((id) => ({ id, merchant_order_id: undefined }))]),
   integration_id: positiveId,
-  amount_cents: z.union([z.number().int().nonnegative(), z.string().regex(/^\d{1,18}$/)]).transform((n) => BigInt(n).toString()),
+  amount_cents: minorAmount.transform(String),
   currency: z.string().regex(/^[A-Z]{3}$/),
   pending: z.boolean(),
   success: z.boolean(),
@@ -78,12 +79,25 @@ const transaction = z.object({
   is_voided: z.boolean(),
   is_refunded: z.boolean(),
   has_parent_transaction: z.boolean(),
-  parent_transaction: positiveId.nullish(),
-  is_refund: z.boolean().optional(),
-  is_void: z.boolean().optional(),
-  refunded_amount_cents: z.number().int().nonnegative().optional(),
+  parent_transaction: z.union([positiveId, z.object({ id: positiveId }).transform(({ id }) => id)]).nullish(),
+  is_refund: z.boolean().nullish(),
+  is_void: z.boolean().nullish(),
+  refunded_amount_cents: minorAmount.transform(String).nullish(),
 });
 export type PaymobTransaction = z.output<typeof transaction>;
+
+const callbackTransaction = transaction.omit({ parent_transaction: true, is_refund: true, is_void: true, refunded_amount_cents: true })
+  .extend({
+    order: orderRef.pick({ id: true }),
+    created_at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/).pipe(z.iso.datetime({ local: true, offset: true })),
+    owner: positiveId,
+    is_3d_secure: z.boolean(),
+    source_data: z.object({
+      pan: z.string().max(128).nullable(),
+      sub_type: z.string().max(128).nullable(),
+      type: z.string().max(128).nullable(),
+    }),
+  });
 
 const signedFields = [
   "amount_cents", "created_at", "currency", "error_occured", "has_parent_transaction",
@@ -126,11 +140,11 @@ export class Paymob {
     if (parsed.reason) log.warn("shop.paymob.config", { code: parsed.reason });
   }
 
-  private async post(path: string, body: object, authorization?: string) {
+  private async request(path: string, body?: object, authorization?: string) {
     const res = await fetch(this.config!.apiBase + path, {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
+      method: body ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(5000),
       headers: { "Content-Type": "application/json", ...(authorization ? { Authorization: authorization } : {}) },
-      body: JSON.stringify(body),
+      body: body && JSON.stringify(body),
     });
     if (!res.ok || !res.body) {
       await res.body?.cancel();
@@ -149,7 +163,7 @@ export class Paymob {
   async create(order: { id: string; amount: number }, attempt: string, buyer: { phone: string; name: string }) {
     const c = this.config!;
     const [first, ...rest] = buyer.name.trim().split(/\s+/);
-    return intentionResponse.parse(await this.post("/v1/intention/", {
+    return intentionResponse.parse(await this.request("/v1/intention/", {
       amount: order.amount, currency: "EGP", payment_methods: c.integrations,
       special_reference: attempt,
       ...(URL.parse(c.callbackBase)?.protocol === "https:" ? { notification_url: c.callbackBase + PAYMOB_CALLBACK } : {}),
@@ -162,19 +176,37 @@ export class Paymob {
   }
 
   async inquire(reference: string, providerOrder?: string) {
-    const auth = tokenResponse.parse(await this.post("/api/auth/tokens", { api_key: this.config!.apiKey }));
-    return transaction.parse(await this.post("/api/ecommerce/orders/transaction_inquiry", {
+    const auth = await this.authToken();
+    return transaction.parse(await this.request("/api/ecommerce/orders/transaction_inquiry", {
       auth_token: auth.token, ...(providerOrder ? { order_id: providerOrder } : { merchant_order_id: reference }),
     }, `Bearer ${auth.token}`));
+  }
+
+  async inquireTransaction(id: string) {
+    const canonicalId = positiveId.parse(id);
+    const auth = await this.authToken();
+    return transaction.parse(await this.request(`/api/acceptance/transactions/${canonicalId}`, undefined, `Bearer ${auth.token}`));
+  }
+
+  private async authToken() {
+    return tokenResponse.parse(await this.request("/api/auth/tokens", { api_key: this.config!.apiKey }));
   }
 
   callback(body: unknown, hmac: unknown) {
     if (!this.config || field(body, "type") !== "TRANSACTION") return;
     const raw = field(body, "obj");
-    const values = signedValues(raw, false);
-    if (!verify(this.config.hmac, hmac, values)) return;
-    const parsed = transaction.omit({ parent_transaction: true, is_refund: true, is_void: true, refunded_amount_cents: true }).safeParse(raw);
-    if (parsed.success) return { transaction: parsed.data, fingerprint: sha256(String(hmac).toLowerCase()) };
+    const parsed = callbackTransaction.safeParse(raw);
+    if (parsed.success && verify(this.config.hmac, hmac, signedValues(raw, false))) {
+      const d = parsed.data;
+      // Include parsed canonical fields so boundary-shifted duplicates cannot shadow the genuine delivery.
+      const fingerprint = sha256(JSON.stringify([
+        String(hmac).toLowerCase(), d.id, d.order.id, d.integration_id, d.amount_cents, d.currency, d.created_at,
+        d.owner, d.pending, d.success, d.error_occured, d.is_auth, d.is_capture, d.is_refunded, d.is_voided,
+        d.is_standalone_payment, d.has_parent_transaction, d.is_3d_secure,
+        d.source_data.pan, d.source_data.sub_type, d.source_data.type,
+      ]));
+      return { transaction: d, fingerprint };
+    }
   }
 
   signedReturn(query: Record<string, unknown>) {
