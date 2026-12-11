@@ -59,6 +59,9 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
   const selected = quote ?? (pending || checkout.giftEnabled ? undefined : quoteFor(quantity));
   const free = quote?.totalMinor === 0;
   const locked = Boolean(ordering || pending);
+  // A positive total cannot be paid when this server has no Paymob configuration.
+  const paymentComing = !pricing.paymentAvailable && checkout.mode === "phone" && !confirmation && !pending && !quoting &&
+    (selected?.totalMinor ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-10">
@@ -227,12 +230,15 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
           )}
           <div className="flex flex-col gap-2">
             {!confirmation && (
-              <Button type="button" size="xl" disabled={ordering || !checkout.canOrder} onClick={checkout.order}
-                className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
+              <Button type="button" size="xl" disabled={ordering || !checkout.canOrder || paymentComing} onClick={checkout.order}
+                aria-describedby={paymentComing ? "pay-note" : undefined} className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
                 {ordering ? "ثانية…" : pending?.orderId ? "كمّل الدفع" : pending ? "اتأكد من طلب التوكنز" : !checkout.signedIn && checkout.mode === "phone" ? "سجّل دخولك عشان تكمل" : free ? (checkout.giftEnabled ? "ابعت الهدية" : "خد التوكنز ببلاش") : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
               </Button>
             )}
             {checkout.mode === "preview" && <p className="text-center font-bold">{problemMessage("PAYMENT_NOT_AVAILABLE", 409)}</p>}
+            {paymentComing && (
+              <p id="pay-note" className="text-center text-base font-bold">{problemMessage("PAYMENT_NOT_AVAILABLE", 409)}</p>
+            )}
           </div>
         </section>
 

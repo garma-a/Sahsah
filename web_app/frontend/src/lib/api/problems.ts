@@ -84,7 +84,6 @@ const byCode: Record<string, string> = {
   SHOP_ZERO_COST_UNAVAILABLE: "العرض المجاني للعدد ده مش متاح دلوقتي.",
   SHOP_GIFT_PHONE_INVALID: "اكتب رقم موبايل مصري صحيح للهدية.",
   SHOP_SELF_GIFT: "اختار رقم صاحبك. مينفعش تبعت الهدية لرقمك.",
-  SHOP_GIFT_RECIPIENT_UNAVAILABLE: "مش ممكن نبعت هدية للرقم ده دلوقتي.",
   SHOP_ORDER_STORAGE_UNAVAILABLE: "مش قادرين نحفظ طلبك في المتصفح. جرّب تاني لما التخزين يبقى متاح.",
   PAYMENT_NOT_AVAILABLE: "الدفع أونلاين مش متاح دلوقتي.",
   // game

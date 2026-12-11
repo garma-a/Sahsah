@@ -25,6 +25,8 @@ Network timeout after creation is an unknown outcome. A worker must reload attem
 
 `provider_expires_at` is not sufficient evidence to release a promo hold. Final-unpaid closure requires supported authenticated evidence. The closure FK binds the proof to the same attempt; the processing transaction additionally checks `confirms_closed_unpaid`, proof method/facts, and all other payment paths before release. If the integration cannot establish that state, retain the hold and open reconciliation.
 
+Known limitation (website sandbox): abandoned Paymob checkouts are not closed automatically, because no supported affirmative closed-unpaid evidence exists for them. Their orders stay pending and their promo holds stay counted (automatic closure is deferred); an abandoned ready checkout opens no case. To bound this, each buyer may hold at most 3 open paid orders. Recovery still inquires aged ready checkouts for 24 hours so a lost callback cannot strand a payment.
+
 ## Verified intake and fulfillment
 
 1. Verify the documented HMAC for the actual notification type. Reject invalid authentication; card-token events do not grant game tokens.

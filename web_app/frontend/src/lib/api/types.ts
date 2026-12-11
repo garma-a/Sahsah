@@ -384,6 +384,8 @@ export type ShopPricing = {
   maxQuantity: number;
   bundleQuantities: (1 | 2 | 5)[];
   quotes: ShopQuote[];
+  /** False when this server cannot take paid checkouts; zero-cost orders still work. */
+  paymentAvailable: boolean;
 };
 export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string }; replacesPendingOrderId?: Id };
 export type ShopCheckoutQuote = ShopQuote & {

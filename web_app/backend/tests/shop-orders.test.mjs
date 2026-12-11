@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../dist/database/schema/index.js";
 import * as queries from "../dist/gameplay/maintenance/queries.js";
 import { promoPhoneKey } from "../dist/gameplay/shop/orders.js";
+import { ShopPayments } from "../dist/gameplay/shop/payments.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
@@ -41,6 +42,11 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
     (SELECT count(*)::int FROM payment_attempts) AS attempts`)).rows[0];
   const noOrders = { orders: 0, uses: 0, credits: 0, attempts: 0 };
 
+  // Booted with no PAYMOB_* variables: no recovery timer, pricing says so, and positive totals are refused.
+  assert.equal(f.app.get(ShopPayments).timer, undefined);
+  const publicPricing = await f.call("GET", "/shop/pricing", undefined, { authorization: "" });
+  assert.equal(publicPricing.status, 200);
+  assert.equal(publicPricing.body.paymentAvailable, false);
   const automatic = await promo(null);
   const plain = await quote(2);
   assert.equal(plain.status, 200);

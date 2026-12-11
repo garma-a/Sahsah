@@ -75,6 +75,9 @@ function receipt(row: typeof tokenOrders.$inferSelect, checkoutUrl?: string): Co
   };
 }
 
+/** Open, still-payable Paymob orders one buyer may hold at once. */
+export const MAX_OPEN_PAID_ORDERS = 3;
+
 /** A wrong guess at a promo code is cheap to repeat, so each account gets a few per minute. */
 const PROMO_MISS_LIMIT = 10;
 const PROMO_MISS_WINDOW_MS = 60_000;
@@ -288,13 +291,18 @@ export class ShopOrders implements OnModuleInit {
       const total = base.totalMinor - reduction;
       const free = total === 0n;
       if (!free) {
-        // The buyer lock serializes this guard across devices. Time passing does
+        // Without Paymob no open order can be paid, so never point the buyer at one.
+        requireState(c, "PAYMENT_NOT_AVAILABLE");
+        requireState(buyer.phoneE164 && buyer.phoneVerifiedAt, "SHOP_VERIFIED_PHONE_REQUIRED", 403);
+        // The buyer lock serializes these guards across devices. Time passing does
         // not confirm that an existing checkout has stopped accepting payment.
-        const [pending] = await tx.select({ id: tokenOrders.id }).from(tokenOrders).where(and(
-          eq(tokenOrders.buyerAccountId, buyerId), eq(tokenOrders.purchaseChannel, "paymob"),
-          eq(tokenOrders.paymentState, "pending"), eq(tokenOrders.tokenQuantity, input.quantity),
+        const open = and(
+          eq(tokenOrders.buyerAccountId, buyerId), eq(tokenOrders.purchaseChannel, "paymob"), eq(tokenOrders.paymentState, "pending"),
           sql`NOT EXISTS (SELECT 1 FROM ${paymentTransactions} p WHERE p.order_id = ${tokenOrders.id} AND p.outcome IN ('succeeded', 'voided'))`,
           sql`NOT EXISTS (SELECT 1 FROM ${paymentReconciliationCases} c WHERE c.order_id = ${tokenOrders.id})`,
+        );
+        const [pending] = await tx.select({ id: tokenOrders.id }).from(tokenOrders).where(and(
+          open, eq(tokenOrders.tokenQuantity, input.quantity),
           input.gift
             ? and(eq(tokenOrders.orderKind, "gift"), eq(tokenOrders.recipientPhoneE164, input.gift.phone))
             : and(eq(tokenOrders.orderKind, "personal"), isNull(tokenOrders.recipientPhoneE164)),
@@ -303,8 +311,12 @@ export class ShopOrders implements OnModuleInit {
         // another. Any other ID gets the same 409, naming the real blocker.
         requireState(!pending || pending.id === input.replacesPendingOrderId,
           "SHOP_ORDER_ALREADY_PENDING", 409, pending ? { orderId: pending.id } : {});
-        requireState(c, "PAYMENT_NOT_AVAILABLE");
-        requireState(buyer.phoneE164 && buyer.phoneVerifiedAt, "SHOP_VERIFIED_PHONE_REQUIRED", 403);
+        // Abandoned checkouts are never closed automatically, so bound how many
+        // payable orders (and promo holds) one buyer can keep open.
+        const openOrders = await tx.select({ id: tokenOrders.id }).from(tokenOrders).where(open)
+          .orderBy(desc(tokenOrders.createdAt), desc(tokenOrders.id)).limit(MAX_OPEN_PAID_ORDERS);
+        requireState(openOrders.length < MAX_OPEN_PAID_ORDERS, "SHOP_ORDER_ALREADY_PENDING", 409,
+          openOrders[0] ? { orderId: openOrders[0].id } : {});
       }
 
       const orderId = randomUUID();

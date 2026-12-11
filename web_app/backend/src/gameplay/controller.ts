@@ -123,7 +123,7 @@ export class GameplayController {
   @Get("payments/paymob/return/:orderId")
   @HttpCode(303)
   async paymobReturn(@Param("orderId") orderId: string, @Query() query: Record<string, unknown>, @Res() res: Response) {
-    res.redirect(303, await this.payments.redirect(id(orderId), query));
+    res.redirect(303, this.payments.redirect(orderId, query));
   }
   @Post("contact")
   @SerializeOptions({ schema: schemas.ContactReceipt })

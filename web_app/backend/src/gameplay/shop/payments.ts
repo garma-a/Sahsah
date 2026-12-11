@@ -6,7 +6,7 @@ import {
   accounts, paymentAttempts, paymentEvents, paymentProviderReferences, paymentReconciliationCases,
   paymentTransactions, promotions, promoUsages, tokenLedgerEntries, tokenOrders,
 } from "../../database/schema/index.js";
-import type { Contract } from "../contract.js";
+import { uuid, type Contract } from "../contract.js";
 import { log } from "../platform/logging.js";
 import { requireState } from "../platform/problem.js";
 import type { Actor, Tx } from "../platform/types.js";
@@ -70,7 +70,8 @@ export class ShopPayments implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private recovery?: Promise<void>;
   private eventCursor?: Cursor;
-  private attemptCursor?: Cursor;
+  private lostCursor?: Cursor;
+  private readyCursor?: Cursor;
 
   onModuleInit() {
     if (!this.paymob.config) return;
@@ -188,11 +189,26 @@ export class ShopPayments implements OnModuleInit, OnModuleDestroy {
     }
     // A response for another ID cannot resolve the requested transaction.
     if (transaction.id !== receipt.providerTransactionId) return false;
+    if (await this.process(transaction, undefined, receipt)) return true;
+    // A refund or void can arrive before its parent sale is recorded: look the
+    // parent up exactly once, record it, then retry the child.
+    const parentId = transaction.parent_transaction;
+    if (!parentId || parentId === transaction.id ||
+        !(transaction.has_parent_transaction || transaction.is_refund || transaction.is_void || transaction.is_capture)) return false;
+    const [known] = await this.database.db.select({ id: p.id }).from(p)
+      .where(and(this.inNamespace(p), eq(p.providerTransactionId, parentId))).limit(1);
+    if (known) return false;
+    const parent = await this.paymob.inquireTransaction(parentId).catch(() => {
+      log.info("shop.paymob.inquiry", { code: "PAYMOB_EXACT_INQUIRY_UNAVAILABLE" });
+    });
+    if (!parent || parent.id !== parentId || parent.order.id !== transaction.order.id) return false;
+    await this.process(parent);
     return this.process(transaction, undefined, receipt);
   }
 
-  // One exact lookup and one lost-intention lookup per pass. Keyset traversal
-  // gives newer work a turn even when older evidence remains unresolved.
+  // Per pass: one exact lookup, one lost-intention inquiry and one inquiry for a
+  // ready checkout whose callback may have been lost. Separate keyset cursors
+  // give each list, and newer work within it, a turn.
   async recover() {
     if (!this.paymob.config) return;
     const db = this.database.db;
@@ -219,32 +235,44 @@ export class ShopPayments implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    this.lostCursor = await this.recoverOrders(["initializing", "unknown"], "30 seconds", this.lostCursor);
+    this.readyCursor = await this.recoverOrders(["ready"], "1 minute", this.readyCursor);
+  }
+
+  private async recoverOrders(states: Attempt["state"][], age: string, cursor?: Cursor) {
     const order = tokenOrders;
-    const attempts = this.attemptCursor;
-    const [candidate] = await db.select({ id: order.id, createdAt: order.createdAt }).from(order).where(and(
+    const [candidate] = await this.database.db.select({ id: order.id, createdAt: order.createdAt }).from(order).where(and(
       eq(order.purchaseChannel, "paymob"), eq(order.paymentState, "pending"),
-      lte(order.createdAt, sql`clock_timestamp() - interval '30 seconds'`),
+      lte(order.createdAt, sql`clock_timestamp() - ${age}::interval`),
       sql`${order.createdAt} >= clock_timestamp() - interval '24 hours'`,
-      attempts && sql`(${order.createdAt}, ${order.id}) > (${attempts.createdAt}, ${attempts.id})`,
+      cursor && sql`(${order.createdAt}, ${order.id}) > (${cursor.createdAt}, ${cursor.id})`,
       sql`EXISTS (SELECT 1 FROM ${a} WHERE ${a.orderId} = ${order.id}
-        AND ${this.inNamespace(a)} AND ${a.state} IN ('initializing', 'unknown'))`,
+        AND ${this.inNamespace(a)} AND ${inArray(a.state, states)})`,
     )).orderBy(order.createdAt, order.id).limit(1);
-    this.attemptCursor = candidate;
-    if (candidate) await this.inquire(candidate.id, true);
+    if (candidate) await this.inquire(candidate.id, states);
+    return candidate;
   }
 
-  async redirect(orderId: string, query: Record<string, unknown>) {
-    requireState(this.paymob.signedReturn(query), "PAYMOB_INVALID_SIGNATURE", 401);
-    // The path's local order ID is a presentation hint. Forward no provider-supplied values.
-    return `${this.paymob.config!.returnBase}/tokens/checkout?order=${orderId}`;
+  // The browser return is presentation only: it records nothing and its HMAC is
+  // advisory. The buyer always lands on the status page, which asks the server.
+  redirect(orderId: string, query: Record<string, unknown>) {
+    const config = this.paymob.config;
+    requireState(config, "NOT_FOUND", 404);
+    const parsed = uuid.safeParse(orderId);
+    if (!parsed.success) return `${config.returnBase}/tokens`;
+    if (!this.paymob.signedReturn(query)) log.info("shop.paymob.return", { code: "PAYMOB_RETURN_UNSIGNED" });
+    // Forward no provider-supplied values.
+    return `${config.returnBase}/tokens/checkout?order=${parsed.data.toLowerCase()}`;
   }
 
-  private async inquire(orderId: string, recoverLost = false) {
+  private async inquire(orderId: string, recovering?: Attempt["state"][]) {
+    // Only a lost intention is exceptional; an abandoned ready checkout is normal.
+    const recoverLost = recovering?.includes("unknown") ?? false;
     const config = this.paymob.config;
     if (!config) return;
     const [attempt] = await this.database.db.update(a).set({ lastInquiredAt: now }).where(and(
       eq(a.orderId, orderId), this.inNamespace(a),
-      inArray(a.state, recoverLost ? ["initializing", "unknown"] : ["initializing", "ready", "unknown"]),
+      inArray(a.state, recovering ?? ["initializing", "ready", "unknown"]),
       or(isNull(a.lastInquiredAt), lte(a.lastInquiredAt, sql`clock_timestamp() - interval '15 seconds'`)),
     )).returning();
     if (!attempt) return;
@@ -474,9 +502,11 @@ export class ShopPayments implements OnModuleInit, OnModuleDestroy {
         await tx.update(e).set({ transactionId: payment.id, state, processedAt: now }).where(eq(e.id, eventId));
         if (queued?.id !== eventId) await finishSource();
       };
-      const delivery = observed === "succeeded" && lockedOrder.orderKind === "gift" && !lockedOrder.settlementKind
+      // A confirmed reversal of the funding blocks any first credit; unresolved
+      // reversal evidence additionally holds a gift, which cannot be clawed back.
+      const delivery = observed === "succeeded" && !lockedOrder.settlementKind
         ? await giftHold(tx, lockedOrder.id, payment.id) : undefined;
-      if (delivery?.pending && !delivery.reversed) return false;
+      if (lockedOrder.orderKind === "gift" && delivery?.pending && !delivery.reversed) return false;
       const refundOfOriginal = observed === "voided" && (kind === "payment" || kind === "capture")
         && (t.is_refunded || BigInt(t.refunded_amount_cents ?? 0) > 0n);
       const captured = observed === "succeeded" || refundOfOriginal ? amount : payment.capturedMinor;

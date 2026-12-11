@@ -7,6 +7,7 @@ import type { Contract } from "../contract.js";
 import { invariant } from "../platform/invariant.js";
 import { scoped } from "../platform/logging.js";
 import type { Tx } from "../platform/types.js";
+import { Paymob } from "./paymob.js";
 import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote, type Quote } from "./pricing.js";
 
 const PRICING_TTL_MS = 30_000;
@@ -76,7 +77,7 @@ export function publicQuote(q: Quote): Contract<"ShopQuote"> {
 @Injectable()
 export class ShopService {
   private cache?: { until: number; value: Contract<"ShopPricing"> };
-  constructor(readonly database: DatabaseService) {}
+  constructor(readonly database: DatabaseService, private readonly paymob: Paymob) {}
 
   @scoped("shop.pricing")
   async pricing(): Promise<Contract<"ShopPricing">> {
@@ -92,6 +93,7 @@ export class ShopService {
       maxQuantity: MAX_TOKEN_QUANTITY,
       bundleQuantities: [...new Set(bundles.filter((b) => b.is_active).sort((a, b) => a.display_order - b.display_order).map((b) => b.quantity))],
       quotes,
+      paymentAvailable: !!this.paymob.config,
     };
     this.cache = { until: Date.now() + PRICING_TTL_MS, value };
     return value;

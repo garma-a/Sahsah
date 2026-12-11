@@ -12533,6 +12533,10 @@
             "minItems": 20,
             "maxItems": 20,
             "description": "One quote for every quantity from minQuantity to maxQuantity, in order."
+          },
+          "paymentAvailable": {
+            "type": "boolean",
+            "description": "Whether paid checkout is configured on this server. When false, positive totals cannot be ordered; zero-cost orders still work."
           }
         },
         "required": [
@@ -12542,7 +12546,8 @@
           "minQuantity",
           "maxQuantity",
           "bundleQuantities",
-          "quotes"
+          "quotes",
+          "paymentAvailable"
         ],
         "description": "Website token prices as staff set them in AdminJS."
       },

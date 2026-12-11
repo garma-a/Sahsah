@@ -104,6 +104,7 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
 
   const f = await gameplayFixture(t, { hosts: 3, tokens: 1 });
   const order = (body = { quantity: 1 }, options) => f.call("POST", "/shop/orders", body, options);
+  assert.ok(f.app.get(ShopPayments).timer, "a configured server schedules recovery");
   const status = (id, options) => f.call("GET", `/shop/orders/${id}`, undefined, options);
   const callback = (obj, hmac = signature(obj)) => fetch(`${f.base}/payments/paymob/callback?hmac=${hmac}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "TRANSACTION", obj }),
@@ -157,7 +158,13 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   const redirected = await fetch(redirectUrl, { redirect: "manual" });
   assert.equal(redirected.status, 303);
   assert.equal(redirected.headers.get("location"), `http://localhost:3000/tokens/checkout?order=${first.body.orderId}`);
-  assert.equal((await fetch(redirectUrl.replace("success=true", "success=false"), { redirect: "manual" })).status, 401);
+  // The return is presentation only: a tampered signature still lands on the status page and writes nothing.
+  const tampered = await fetch(redirectUrl.replace("success=true", "success=false"), { redirect: "manual" });
+  assert.deepEqual([tampered.status, tampered.headers.get("location")], [303, `http://localhost:3000/tokens/checkout?order=${first.body.orderId}`]);
+  const malformed = await fetch(`${f.base}/payments/paymob/return/not-a-uuid?${query}`, { redirect: "manual" });
+  assert.deepEqual([malformed.status, malformed.headers.get("location")], [303, "http://localhost:3000/tokens"]);
+  const pricing = await f.call("GET", "/shop/pricing", undefined, { authorization: "" });
+  assert.equal(pricing.body.paymentAvailable, true);
   assert.equal(await count("payment_events"), 0, "the browser redirect records no financial evidence");
   assert.equal(await credits(), 0);
 
@@ -242,6 +249,8 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   const deletionGift = await order({ quantity: 1, gift: { phone: deletionPhone } });
   assert.equal(deletionGift.status, 201, "deletion_pending recipient is treated identically to an unbound gift");
   assert.equal((await f.owner.query("SELECT beneficiary_account_id FROM token_orders WHERE id=$1", [deletionGift.body.orderId])).rows[0].beneficiary_account_id, null);
+  // Settle it so account 0 stays under the open-order cap below.
+  assert.equal((await deliver(transaction(intentions.at(-1).id, { amount_cents: 9000 }))).status, 204);
 
   await f.owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at)
     VALUES ($1, 'SMALL', 500, 1, now() - interval '1 day', now() + interval '1 day'),
@@ -324,7 +333,11 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   ];
   try {
     await budgetFull.promise;
-    assert.equal(f.app.get(GameplayRuntime).scheduler.stats().running, 0);
+    // The third poll may briefly resolve its actor on a gameplay slot; the two blocked inquiries must hold none.
+    const scheduler = f.app.get(GameplayRuntime).scheduler;
+    for (const deadline = performance.now() + 2000; scheduler.stats().running > 0 && performance.now() < deadline;)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(scheduler.stats().running, 0);
     assert.equal((await f.call("GET", "/site")).status, 200);
     assert.equal(started, 2);
   } finally {
@@ -348,38 +361,94 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   assert.equal(freeDuringPending.body.paymentState, "not_required");
   assert.equal((await order({ quantity: 4 })).body.orderId, pending[1].body.orderId);
 
-  // An explicit replacement names the exact blocker; any other ID gets the same 409.
-  const blocker = pending[0].body.orderId;
+  // Account 1 has no open paid orders. An explicit replacement names the exact blocker; any other ID gets the same 409.
+  const as1 = (options = {}) => ({ account: 1, ...options });
+  const blockerOrder = await order({ quantity: 3 }, as1());
+  assert.equal(blockerOrder.status, 201, JSON.stringify(blockerOrder.body));
+  const blocker = blockerOrder.body.orderId;
+  const blockerIntention = intentions.at(-1).id;
+  assert.equal((await order({ quantity: 3 }, as1())).body.orderId, blocker);
   const intentionsBefore = intentions.length;
   for (const wrong of [randomUUID(), pending[1].body.orderId, first.body.orderId]) {
-    const refused = await order({ quantity: 3, replacesPendingOrderId: wrong });
+    const refused = await order({ quantity: 3, replacesPendingOrderId: wrong }, as1());
     assert.equal(refused.status, 409);
     assert.deepEqual([refused.body.code, refused.body.orderId], ["SHOP_ORDER_ALREADY_PENDING", blocker]);
   }
-  assert.equal((await order({ quantity: 3, replacesPendingOrderId: "not-a-uuid" })).body.code, "INVALID_INPUT");
+  assert.equal((await order({ quantity: 3, replacesPendingOrderId: "not-a-uuid" }, as1())).body.code, "INVALID_INPUT");
   const replaceKey = randomUUID();
-  const replacement = await order({ quantity: 3, replacesPendingOrderId: blocker.toUpperCase() }, { operationId: replaceKey });
+  const replacement = await order({ quantity: 3, replacesPendingOrderId: blocker.toUpperCase() }, as1({ operationId: replaceKey }));
   assert.equal(replacement.status, 201, JSON.stringify(replacement.body));
   assert.notEqual(replacement.body.orderId, blocker);
-  assert.deepEqual((await order({ quantity: 3, replacesPendingOrderId: blocker }, { operationId: replaceKey })).body, replacement.body);
-  assert.equal((await order({ quantity: 3 }, { operationId: replaceKey })).body.code, "OPERATION_CONFLICT");
+  assert.deepEqual((await order({ quantity: 3, replacesPendingOrderId: blocker }, as1({ operationId: replaceKey }))).body, replacement.body);
+  assert.equal((await order({ quantity: 3 }, as1({ operationId: replaceKey }))).body.code, "OPERATION_CONFLICT");
   assert.equal(intentions.length, intentionsBefore + 1);
   assert.equal((await f.owner.query("SELECT payment_state FROM token_orders WHERE id=$1", [blocker])).rows[0].payment_state, "pending",
     "the replaced order stays open and payable");
   // The newest open order now blocks, and replacing it works the same way.
-  const again = await order({ quantity: 3, replacesPendingOrderId: blocker });
+  const again = await order({ quantity: 3, replacesPendingOrderId: blocker }, as1());
   assert.deepEqual([again.status, again.body.orderId], [409, replacement.body.orderId]);
-  const second = await order({ quantity: 3, replacesPendingOrderId: replacement.body.orderId });
+  const second = await order({ quantity: 3, replacesPendingOrderId: replacement.body.orderId }, as1());
   assert.equal(second.status, 201);
   assert.equal(intentions.length, intentionsBefore + 2);
 
-  // A payment on the replaced order is still processed and credited exactly once.
-  const replacedIntention = Number((await f.owner.query(`SELECT r.provider_reference FROM payment_provider_references r
-    JOIN payment_attempts a ON a.id=r.attempt_id WHERE a.order_id=$1 AND r.reference_kind='order'`, [blocker])).rows[0].provider_reference);
+  // Three open paid orders is the cap: a fourth is refused with the newest, even as an explicit replacement.
+  for (const body of [{ quantity: 4 }, { quantity: 3, replacesPendingOrderId: second.body.orderId }]) {
+    const capped = await order(body, as1());
+    assert.deepEqual([capped.status, capped.body.code, capped.body.orderId], [409, "SHOP_ORDER_ALREADY_PENDING", second.body.orderId]);
+  }
+  assert.equal(intentions.length, intentionsBefore + 2);
+
+  // A payment on the replaced order is still processed and credited exactly once, which frees a slot.
   const creditsBefore = await credits();
-  assert.equal((await deliver(transaction(replacedIntention, { amount_cents: 30000 }))).status, 204);
+  assert.equal((await deliver(transaction(blockerIntention, { amount_cents: 30000 }))).status, 204);
   assert.equal(await credits(), creditsBefore + 1);
   assert.equal((await f.owner.query("SELECT payment_state FROM token_orders WHERE id=$1", [blocker])).rows[0].payment_state, "paid");
+
+  // A paid ready checkout with no callback and no status poll is settled by recovery, exactly once,
+  // while an unpaid abandoned ready checkout opens no case.
+  const silent = await order({ quantity: 4 }, as1());
+  assert.equal(silent.status, 201);
+  const silentIntention = intentions.at(-1).id;
+  inquiryReplies.set(String(silentIntention), transaction(silentIntention, { amount_cents: 40000 }));
+  await f.owner.query("ALTER TABLE token_orders DISABLE TRIGGER USER");
+  try {
+    await f.owner.query("UPDATE token_orders SET created_at = created_at - interval '2 hours' WHERE id=$1", [silent.body.orderId]);
+  } finally {
+    await f.owner.query("ALTER TABLE token_orders ENABLE TRIGGER USER");
+  }
+  await f.owner.query("UPDATE payment_attempts SET last_inquired_at=NULL WHERE order_id = ANY($1::uuid[])",
+    [[silent.body.orderId, pending[0].body.orderId]]);
+  const inquiriesBefore = inquiries.length;
+  const silentCredits = await credits();
+  await f.app.get(ShopPayments).recover();
+  assert.equal(inquiries.at(inquiriesBefore), String(silentIntention), "recovery inquired the silent checkout first");
+  assert.equal((await f.owner.query("SELECT payment_state FROM token_orders WHERE id=$1", [silent.body.orderId])).rows[0].payment_state, "paid");
+  assert.equal(await credits(), silentCredits + 1);
+  await f.app.get(ShopPayments).recover();
+  await f.owner.query("UPDATE payment_attempts SET last_inquired_at=NULL WHERE order_id=$1", [silent.body.orderId]);
+  assert.equal((await status(silent.body.orderId, { account: 1 })).body.status, "paid");
+  assert.equal((await deliver(transaction(silentIntention, { amount_cents: 40000 }))).status, 204);
+  assert.equal(await credits(), silentCredits + 1, "later evidence never credits the order again");
+  assert.equal(inquiries.at(inquiriesBefore + 1), String((await f.owner.query(`SELECT r.provider_reference FROM payment_provider_references r
+    JOIN payment_attempts a ON a.id=r.attempt_id WHERE a.order_id=$1 AND r.reference_kind='order'`, [pending[0].body.orderId])).rows[0].provider_reference),
+  "the next pass gives the next aged ready checkout its turn");
+  assert.equal((await f.owner.query("SELECT count(*)::int AS n FROM payment_reconciliation_cases WHERE order_id=$1", [pending[0].body.orderId])).rows[0].n, 0);
+
+  // A personal order whose funding was already refunded is reviewed, never credited.
+  const refundedFirst = await order({ quantity: 5 }, as1());
+  assert.equal(refundedFirst.status, 201, JSON.stringify(refundedFirst.body));
+  const refundedIntention = intentions.at(-1).id;
+  const refundedSale = transaction(refundedIntention, { amount_cents: 50000 });
+  const refundedCredits = await credits();
+  assert.equal((await deliver({ ...refundedSale, pending: true })).status, 204);
+  assert.equal((await deliver(transaction(refundedIntention, {
+    id: 2600, amount_cents: 50000, has_parent_transaction: true, is_standalone_payment: false,
+    is_refund: true, parent_transaction: refundedSale.id,
+  }))).status, 204);
+  assert.equal((await deliver(refundedSale)).status, 204);
+  assert.equal(await credits(), refundedCredits);
+  assert.equal((await f.owner.query(`SELECT count(*)::int AS n FROM payment_reconciliation_cases
+    WHERE order_id=$1 AND case_type='payment_reversed_before_delivery'`, [refundedFirst.body.orderId])).rows[0].n, 1);
 
   // A repeated authenticated observation is not appended again (a state may recur after another one).
   assert.deepEqual((await f.owner.query(`SELECT provider_transaction_id FROM (SELECT provider_transaction_id, facts_hash,
@@ -633,6 +702,23 @@ test("polling a paid gift claims only its own Paymob attempt and delivers once o
     orderId: unknownChild.body.orderId, isGift: true, status: "needs_review", recipientPhone: phone, giftCredited: false, giftDeliveryBlocked: true,
   });
 
+  // A refund child whose parent sale is unrecorded triggers one exact lookup of that parent.
+  const parentLookup = await f.call("POST", "/shop/orders", { quantity: 10, gift: { phone } });
+  assert.equal(parentLookup.status, 201);
+  const parentIntention = intentions.at(-1).id;
+  const lookedUpSale = transaction(parentIntention, { amount_cents: 90000 });
+  transactionReplies.set(String(lookedUpSale.id), lookedUpSale);
+  assert.equal((await deliver(transaction(parentIntention, {
+    id: 2514, amount_cents: 500, has_parent_transaction: true, is_standalone_payment: false,
+    is_refund: true, parent_transaction: lookedUpSale.id,
+  }))).status, 204);
+  assert.deepEqual((await f.owner.query(`SELECT provider_transaction_id, transaction_kind, outcome FROM payment_transactions
+    WHERE order_id=$1 ORDER BY provider_transaction_id`, [parentLookup.body.orderId])).rows, [
+    { provider_transaction_id: String(lookedUpSale.id), transaction_kind: "payment", outcome: "pending" },
+    { provider_transaction_id: "2514", transaction_kind: "refund", outcome: "voided" },
+  ]);
+  assert.equal((await poll(parentLookup.body.orderId)).body.giftDeliveryBlocked, true);
+
   const requestSignIn = (path, body) => f.call("POST", `/sign-in/${path}`, body, { authorization: "" });
   const sent = await requestSignIn("codes", { phone });
   assert.equal(sent.status, 200, JSON.stringify(sent.body));
@@ -657,7 +743,7 @@ test("polling a paid gift claims only its own Paymob attempt and delivers once o
   assert.deepEqual(repeated.body.account, firstSignIn.body.account);
   assert.deepEqual(await credits(), [{ account_id: accountId, amount: 1 }]);
   assert.equal((await f.owner.query("SELECT count(*)::int AS n FROM token_ledger_entries WHERE source_order_id = ANY($1::uuid[])",
-    [[reversed, preReversed, staleHold, early, childFirst, unknownChild].map((o) => o.body.orderId)])).rows[0].n, 0);
+    [[reversed, preReversed, staleHold, early, childFirst, unknownChild, parentLookup].map((o) => o.body.orderId)])).rows[0].n, 0);
   assert.deepEqual((await f.owner.query("SELECT account_id, amount FROM token_ledger_entries WHERE source_order_id=$1", [delayed.body.orderId])).rows,
     [{ account_id: accountId, amount: 7 }]);
   assert.deepEqual((await f.owner.query("SELECT account_id, amount FROM token_ledger_entries WHERE source_order_id=$1", [refundable.body.orderId])).rows,
