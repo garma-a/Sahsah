@@ -339,6 +339,12 @@ void main() {
     expect(find.text('تابعونا'), findsOneWidget);
     expect(find.bySemanticsLabel('افتح'), findsOneWidget);
 
+    // Big enough to read: it fills the stage's height, whole 4:5.
+    final stage = tester.getSize(find.byType(PromoCarousel));
+    final picture = tester.getSize(find.bySemanticsLabel('كبّر الصورة'));
+    expect(picture.height, closeTo(stage.height - 24, 1));
+    expect((picture.width - 8) / (picture.height - 8), closeTo(4 / 5, 0.01));
+
     // Its picture opens full screen.
     await tester.tap(find.bySemanticsLabel('كبّر الصورة'));
     await settle(tester);
