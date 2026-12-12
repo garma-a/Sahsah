@@ -8,6 +8,7 @@ import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/ui/play_button.dart';
 import 'package:sahsah_mobile/features/game/game_controller.dart';
+import 'package:sahsah_mobile/features/game/lobby_screen.dart';
 import 'package:sahsah_mobile/features/shell/ticker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -305,6 +306,15 @@ void main() {
       findsOneWidget,
     );
     expect(server.openSockets, 1);
+    // The host plays too, on the first team, and can't be removed from it.
+    expect(server.room!.hostTeam, 1);
+    final rosters = tester.widgetList<TeamRoster>(find.byType(TeamRoster));
+    expect(rosters.first.members.single.host, isTrue);
+    expect(rosters.last.members, isEmpty);
+    expect(
+      find.byKey(ValueKey('remove-host-${server.room!.id}')),
+      findsNothing,
+    );
 
     // A player joins from another phone: they show up at once, and the
     // start waits for them.
@@ -511,6 +521,23 @@ void main() {
     );
     expect(game.problem, isNull);
     semantics.dispose();
+  });
+
+  testWidgets('a small phone shows who joined the host\'s team', (
+    tester,
+  ) async {
+    final (server, _) = await pump(tester);
+    tester.view.physicalSize = const Size(740 * 3, 360 * 3);
+    await toTeams(tester);
+    await press(tester, 'افتح الغرفة');
+    server.addPlayer('سارة');
+    await settle(tester);
+
+    // The card has room for one name: the player's, not the host's.
+    final card = tester.getRect(find.byType(TeamRoster).first);
+    final name = tester.getRect(find.text('سارة'));
+    expect(card.contains(name.topLeft), isTrue);
+    expect(card.contains(name.bottomRight), isTrue);
   });
 
   testWidgets('a landscape lobby keeps a player\'s name whole', (tester) async {

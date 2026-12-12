@@ -370,8 +370,11 @@ class LobbyView extends RoomView {
       if (!m.host) m,
   ];
 
+  /// Who plays on team [number] (1 or 2). The host comes last: a small
+  /// phone's card shows one name before scrolling, and it should be the
+  /// player who just joined.
   List<Member> membersOnTeam(int number) => [
-    for (final m in members)
+    for (final m in [...players, ...members.where((m) => m.host)])
       if (m.teamNumber == number) m,
   ];
 
