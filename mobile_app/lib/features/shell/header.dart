@@ -148,7 +148,7 @@ class TokenWallet extends StatelessWidget {
     final session = context.game.session;
     // A passcode (preview) server lets every game start free; a phone one
     // spends a token each, so it shows the account's balance, once known.
-    final free = !session.phoneMode;
+    final free = session.freePlay;
     final tokens = session.tokens;
     final count = tokens == null ? null : lang.count(tokens);
     return Pressable(

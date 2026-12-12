@@ -305,7 +305,7 @@ class _TokenLine extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            context.game.session.phoneMode
+            !context.game.session.freePlay
                 ? lang.t(
                     'كل لعبة بتحتاج توكن واحد',
                     'Kol le3ba bete7tag token wa7ed',

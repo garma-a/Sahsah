@@ -23,16 +23,21 @@ void main() {
     final lang = LangController(Lang.ar);
     final catalog = CatalogController(fakeApi());
     ids({bool returning = false}) => [
-      for (final p in homePromos(lang, catalog, returning: returning)) p.id,
+      for (final p in homePromos(
+        lang,
+        catalog,
+        free: true,
+        returning: returning,
+      ))
+        p.id,
     ];
     expect(ids(), contains('how-to'));
     expect(ids(returning: true), isNot(contains('how-to')));
-    // A paid server with nothing new to show: how-to stays rather than an
+    // Not known to be free, and nothing new to show: how-to stays rather than an
     // empty slideshow.
-    expect(
-      homePromos(lang, catalog, paid: true, returning: true).map((p) => p.id),
-      ['how-to'],
-    );
+    expect(homePromos(lang, catalog, returning: true).map((p) => p.id), [
+      'how-to',
+    ]);
   });
 
   test('groups the server catalogue by section, unsectioned last', () async {

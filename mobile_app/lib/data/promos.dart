@@ -80,15 +80,16 @@ class Promo {
   final bool popup;
 }
 
-/// The lobby's banners, in order. The first marked [Promo.popup] opens the
-/// app. The catalogue's banner shows once the server's categories are in.
-/// [paid]: the server spends a token a game, so nothing says play is free.
+/// The lobby's banners, in order: what staff publish on the server, as on
+/// the website. The app's own show only when the server has none (or can't
+/// be reached).
+/// [free]: the server said games are free; unknown says nothing about it.
 /// [returning]: this host has played, so the first-timer's how-to is gone
 /// (the "?" still opens it), unless it would be the only banner.
 List<Promo> homePromos(
   LangController lang,
   CatalogController catalog, {
-  bool paid = false,
+  bool free = false,
   bool returning = false,
 }) {
   final shelf = catalog.shelves.firstOrNull;
@@ -97,7 +98,7 @@ List<Promo> homePromos(
       if (c.playable) c,
   ];
   final now = DateTime.now();
-  final rest = [
+  final staff = [
     for (final p in catalog.promoPosters)
       if (p.endsAt?.isAfter(now) ?? true)
         Promo(
@@ -120,6 +121,9 @@ List<Promo> homePromos(
         url: a.linkUrl,
         announcement: true,
       ),
+  ];
+  if (staff.isNotEmpty) return staff;
+  final rest = [
     if (shelf != null && playable.length >= 2)
       Promo(
         id: 'new-pack',
@@ -135,7 +139,7 @@ List<Promo> homePromos(
         posters: playable.take(3).toList(),
         popup: true,
       ),
-    if (!paid)
+    if (free)
       Promo(
         id: 'free-play',
         title: lang.t('العبوا ببلاش', 'El3abo bebalash'),

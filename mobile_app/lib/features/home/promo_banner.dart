@@ -10,9 +10,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/category_cover.dart';
 import '../../core/ui/cover_image.dart';
 import '../../core/ui/game_button.dart';
+import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../../data/catalog.dart';
 import '../../data/promos.dart';
+import '../game/ui/photo_viewer.dart';
 
 /// One slide of the home's ads slideshow, as the final design draws it: on
 /// the red stage inside the light-bulb frame, a picture tilted in a yellow
@@ -151,9 +153,24 @@ class PromoBanner extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                ExcludeSemantics(
-                  child: _Art(promo: promo, width: artW, height: artH),
-                ),
+                // A staff poster is full of small words: tap for the whole
+                // of it, full screen.
+                if (promo.poster case final url?)
+                  Pressable(
+                    semanticLabel: lang.t('كبّر الصورة', 'Kabbar el soora'),
+                    onTap: () => showPhotoViewer(
+                      context,
+                      (_) => Image(
+                        image: CatalogImages.provider(url),
+                        errorBuilder: (_, _, _) => const _Megaphone(),
+                      ),
+                    ),
+                    child: _Art(promo: promo, width: artW, height: artH),
+                  )
+                else
+                  ExcludeSemantics(
+                    child: _Art(promo: promo, width: artW, height: artH),
+                  ),
                 const SizedBox(width: 16),
                 Expanded(
                   // With big system text the words may not fit the stage:

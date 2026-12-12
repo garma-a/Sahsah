@@ -51,10 +51,10 @@ class _ShopPageState extends State<ShopPage> {
       icon: LucideIcons600.coins,
       title: lang.t('الشراء جاي قريب', 'El shera2 gay 2orayeb'),
       message: lang.t(
-        context.game.session.phoneMode
+        !context.game.session.freePlay
             ? 'الشراء من جوه التطبيق عن طريق $store جاي في المرحلة الجاية.'
             : 'الشراء من جوه التطبيق عن طريق $store جاي في المرحلة الجاية. لحد ما المتجر يفتح، اللعب مجاني.',
-        context.game.session.phoneMode
+        !context.game.session.freePlay
             ? 'El shera2 men gowa el app 3an tari2 $store gay fel mar7ala el gaya.'
             : 'El shera2 men gowa el app 3an tari2 $store gay fel mar7ala el gaya. Le7ad ma el matgar yefta7, el le3b magany.',
       ),
@@ -205,7 +205,7 @@ class _ShopPageState extends State<ShopPage> {
     );
 
     // A phone server spends a token a game: show the balance, not "free".
-    final paid = session.phoneMode;
+    final paid = !session.freePlay;
     final balance = session.tokens;
     final free = DesignPanel(
       padding: const EdgeInsets.all(12),
