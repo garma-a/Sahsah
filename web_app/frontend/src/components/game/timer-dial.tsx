@@ -41,12 +41,12 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
   }, [low, over, run, seconds, soundQuestionKey]);
 
   return (
-    <div className="flex max-w-24 flex-col items-center gap-2 sm:max-w-32 short:max-w-24 short:gap-1">
+    <div className="flex w-[clamp(5rem,7.5vw,7rem)] flex-col items-center gap-2 short:w-[4.125rem] short:gap-1">
       <div
         role="timer"
         className={cn(
-          "relative grid size-[4.5rem] shrink-0 place-items-center rounded-full border-4 border-navy shadow-chip sm:size-[5.625rem] xl:size-28 short:size-[clamp(4rem,18dvh,5.625rem)]",
-          over ? "animate-[beat_0.9s_ease-in-out_3] bg-red text-cream" : "bg-white text-navy",
+          "relative grid aspect-square w-full shrink-0 place-items-center rounded-full border-4 border-navy shadow-chip short:border-[3px]",
+          over ? "motion-safe:animate-[beat_0.9s_ease-in-out_3] bg-red text-cream" : "bg-white text-navy",
         )}
       >
         <span className="sr-only" aria-live="off">
@@ -64,7 +64,7 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
               strokeLinecap="round"
               strokeDasharray={CIRCUMFERENCE}
               strokeDashoffset={CIRCUMFERENCE * (1 - share)}
-              className={cn("transition-[stroke-dashoffset] duration-200 ease-linear", low ? "stroke-red-dark" : "stroke-red")}
+              className={cn("motion-safe:transition-[stroke-dashoffset] duration-200 ease-linear", low ? "stroke-red-dark" : "stroke-red")}
             />
           </svg>
         )}
@@ -72,18 +72,18 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
           <AlarmClockOff aria-hidden className="relative size-10 lg:size-12 short:size-8" strokeWidth={2.5} />
         ) : (
           <div aria-hidden className={cn("relative flex flex-col items-center gap-1 font-sans font-extrabold leading-none short:gap-0.5", low && "text-red-dark")}>
-            <span className="tabular text-4xl leading-none short:text-3xl">
+            <span className="tabular text-[clamp(1.875rem,3vw,3rem)] leading-none short:text-2xl">
               {formatDigits(seconds)}
             </span>
-            <span className="text-xs leading-none short:text-[0.625rem]">ثانية</span>
+            <span className="text-[0.8125rem] leading-none">ثانية</span>
           </div>
         )}
       </div>
       <div className="grid place-items-center text-center empty:hidden">
         {over ? (
-          <p className="animate-pop rounded-pill border-[3px] border-navy bg-red px-2 py-0.5 font-heading text-sm leading-tight text-cream sm:text-lg">الوقت خلص</p>
+          <p className="rounded-pill border-[3px] border-navy bg-red px-2 py-0.5 font-heading text-sm leading-tight text-cream">الوقت خلص</p>
         ) : paused ? (
-          <p className="rounded-pill border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight text-navy sm:text-lg">الوقت واقف</p>
+          <p className="rounded-pill border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight text-navy">الوقت واقف</p>
         ) : note && state === "ready" ? (
           <p className="rounded-panel border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight">{note}</p>
         ) : null}

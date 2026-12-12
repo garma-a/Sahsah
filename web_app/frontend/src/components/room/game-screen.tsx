@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { toneAt } from "@/components/brand/tones";
 import HostTools from "@/components/game/host-tools";
 import type { QuestionAction } from "@/components/game/host-bar";
 import QuestionScreen from "@/components/game/question-screen";
@@ -182,24 +181,6 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
     return <ResultScreen view={view} catalog={categories} roster={roster} isHost={hostView} busy={pending !== null} error={problem} onPlayAgain={playAgain} />;
   }
 
-  const scoreboard = (teams: BoardView["teams"]) => (
-    <Scoreboard
-      rail
-      teams={teams}
-      members={roster}
-      connected={channel.connected}
-      tools={
-        hostView && (
-          <HostTools
-            teams={teams}
-            busy={pending !== null}
-            onEnd={() => run("end_game", { name: "end_game", expectedGameVersion: gameVersion })}
-          />
-        )
-      }
-    />
-  );
-
   if (view.phase === "board") {
     const tiles = view.board.flatMap((category) => category.tiles);
     const finished = tiles.filter((tile) => tile.state === "resolved").length;
@@ -243,15 +224,15 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
 
   const question = view as QuestionView;
   const pointer = { expectedGameVersion: gameVersion, boardPosition: question.boardPosition, questionPosition: question.questionPosition };
-  const column = lastBoard?.board.find((c) => c.boardPosition === question.boardPosition);
-  const toneIndex = (column && categories.get(column.categoryId)?.index) ?? question.boardPosition;
+  const column = lastBoard?.gameId === gameId
+    ? lastBoard.board.find((c) => c.boardPosition === question.boardPosition)
+    : undefined;
 
   return (
     <div className="flex flex-1 flex-col">
       <QuestionScreen
         view={question}
         categoryName={column?.name}
-        tone={toneAt(toneIndex)}
         isHost={isHost}
         mediaSource={{ gameId, links: channel.media }}
         clockOffsetMs={channel.clockOffsetMs}
@@ -261,7 +242,13 @@ export default function GameScreen({ channel, roomId, auth, isHost, categories }
         pending={pending}
         problem={problem}
         onAct={(name: QuestionAction) => run(name, { name, ...pointer })}
-        side={scoreboard(question.teams)}
+        tools={hostView && (
+          <HostTools
+            teams={question.teams}
+            busy={pending !== null}
+            onEnd={() => run("end_game", { name: "end_game", expectedGameVersion: gameVersion })}
+          />
+        )}
         onResolve={(winner: TeamNumber | null, points) =>
           run("resolve_question", { name: "resolve_question", ...pointer, winningTeamNumber: winner, ...(points === undefined ? {} : { awardedPoints: points }) })
         }
