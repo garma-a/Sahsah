@@ -200,7 +200,7 @@ export default function TeamSetup() {
               key={index}
               className={`rounded-card border-4 border-navy px-5 py-3 shadow-chip short:rounded-panel short:px-3 short:py-1 ${index === 0 ? "bg-cyan" : "bg-yellow"}`}
             >
-              <label htmlFor={index === 0 ? ids.one : ids.two} className="mb-2 block font-heading text-3xl leading-tight short:mb-1 short:text-lg">
+              <label htmlFor={index === 0 ? ids.one : ids.two} className="mb-2 block font-poster text-3xl leading-normal short:mb-1 short:text-lg">
                 {index === 0 ? "الفريق الأول" : "الفريق التاني"}
               </label>
               <Input
@@ -217,7 +217,7 @@ export default function TeamSetup() {
 
         <section aria-labelledby="picked" className="rounded-card border-4 border-cyan bg-navy px-6 pt-3 pb-4 text-cream ring-4 ring-navy short:grid short:grid-cols-[auto_minmax(0,1fr)] short:items-center short:gap-3 short:rounded-panel short:px-3 short:py-1">
           <div className="mb-3 flex items-center justify-between gap-4 short:mb-0 short:flex-col short:gap-1">
-            <h2 id="picked" className="font-heading text-3xl short:text-xl">
+            <h2 id="picked" className="font-poster text-3xl leading-normal short:text-xl">
               فئات اللعبة
             </h2>
             <Button asChild variant="yellow" size="sm" className="short:h-12">

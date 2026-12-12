@@ -292,7 +292,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       <div className="flex min-w-0 flex-col gap-4 short:gap-2.5">
         {/* The six categories chosen for this game. */}
         <section aria-label="فئات اللعبة" className="rounded-card border-4 border-cyan bg-navy p-4 text-cream ring-4 ring-navy short:rounded-panel short:p-2">
-          <h2 className="mb-2 font-heading text-3xl leading-tight short:mb-1 short:text-xl">فئات اللعبة</h2>
+          <h2 className="mb-2 font-poster text-3xl leading-normal short:mb-1 short:text-xl">فئات اللعبة</h2>
           <ol className="grid grid-cols-3 justify-items-center gap-3 short:grid-cols-6 short:gap-1.5">
             {selectionsByPosition.map((selection, i) => {
               const entry = categories.get(selection.categoryId);
@@ -343,7 +343,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
               const members = players.filter((m) => m.teamNumber === team.number);
               return (
                 <article key={team.number} className={cn("min-w-0 rounded-panel border-[3px] border-navy p-3 shadow-chip short:p-1.5", teamTone(team.number).fill)}>
-                  <h3 className="truncate px-1 font-heading text-3xl leading-tight short:text-lg">{team.name}</h3>
+                  <h3 className="truncate px-1 pt-[0.65em] font-poster text-3xl leading-normal short:text-lg">{team.name}</h3>
                   <ul aria-label={`لاعبين ${team.name}`} className="mt-2 grid gap-1.5 lg:grid-cols-2 short:mt-1 short:grid-cols-2 short:gap-1">
                     {members.length === 0 && (
                       <li className="col-span-full rounded-pill border-2 border-dashed border-navy/55 px-3 py-1 text-sm font-bold short:px-1.5 short:text-xs">

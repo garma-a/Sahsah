@@ -43,12 +43,12 @@ int toneFor(String id) {
 
 /// A category cover as a film still from a lavish 1960s Technicolor
 /// picture, after the website: the photograph fills the frame, darkened at
-/// the foot, where the name is lettered in Lalezar, with a vignette,
+/// the foot, where the name is lettered in Rakkas, with a vignette,
 /// grain and a warm cast. (The website's "صحصح تقدّم" billing line is left
 /// out.)
 ///
 /// Below [compactWidth] the name moves to a solid slab at the top, in
-/// Lalezar, so it stays readable (yellow on ink). The website switches at
+/// Rakkas, so it stays readable (yellow on ink). The website switches at
 /// 160px; a phone's posters are narrower, so the app switches at 110.
 /// Sizes follow the frame, like the website's container units.
 class CategoryCover extends StatelessWidget {

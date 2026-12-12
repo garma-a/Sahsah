@@ -14,7 +14,7 @@
 
   --font-sans: var(--font-cairo), "Cairo", system-ui, sans-serif;
   --font-heading: var(--font-sans);
-  --font-poster: var(--font-lalezar), "Lalezar", var(--font-sans);
+  --font-poster: var(--font-rakkas), "Rakkas", var(--font-sans);
   --font-score: var(--font-poster);
 
   --radius-card: 28px;

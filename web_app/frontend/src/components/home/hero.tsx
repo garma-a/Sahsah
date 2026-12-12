@@ -2,49 +2,17 @@
 
 import Link from "next/link";
 import Icon from "@/components/brand/icon";
-import Cover from "@/components/brand/cover";
 import Logo from "@/components/brand/logo";
 import PromoPosterPopup from "@/components/home/promo-poster-popup";
 import Ticker from "@/components/home/ticker";
 import AccountPill from "@/components/site/account-pill";
 import Button from "@/components/ui/button";
-import type { Category } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
 import { BOARD_SIZE } from "@/stores/draft-store";
 
-const fanBorders = ["border-red", "border-green", "border-yellow", "border-cyan", "border-cream"];
+type HeroProps = { onPlay: () => void; playDisabled: boolean };
 
-function Fan({ categories }: { categories: Category[] }) {
-  const shown = categories.filter((category) => category.coverUrl).slice(0, fanBorders.length);
-
-  return (
-    <div aria-hidden className="relative mx-auto aspect-[4/3] w-full max-w-100">
-      {shown.map((category, index) => {
-        const offset = index - (shown.length - 1) / 2;
-        return (
-          <div
-            key={category.id}
-            className="absolute top-[9%] w-[31%]"
-            style={{ left: `${34.5 + offset * 13}%`, transform: `translateY(${Math.abs(offset) * 5}%) rotate(${offset * 8}deg)` }}
-          >
-            <Cover
-              src={category.coverUrl}
-              name={category.name}
-              tone={index}
-              eager={index === Math.floor(shown.length / 2)}
-              sizes="(min-width: 1024px) 120px, 55px"
-              className={`shadow-chip [&>div:last-child]:sr-only ${fanBorders[index]}`}
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-type HeroProps = { categories: Category[]; onPlay: () => void; playDisabled: boolean };
-
-export default function Hero({ categories, onPlay, playDisabled }: HeroProps) {
+export default function Hero({ onPlay, playDisabled }: HeroProps) {
   return (
     <header className="relative bg-navy text-cream">
       <Ticker className="text-navy" />
@@ -82,14 +50,13 @@ export default function Hero({ categories, onPlay, playDisabled }: HeroProps) {
           </p>
         </div>
 
-        <div className="relative isolate row-start-1 grid min-h-36 place-items-center lg:min-h-80">
+        <div className="relative isolate col-span-2 row-start-1 grid min-h-36 lg:col-span-1 place-items-center lg:min-h-80">
           <div aria-hidden className="pointer-events-none absolute -inset-x-1/2 -inset-y-1/4 -z-10 bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--color-cream)_30%,transparent),transparent_68%)]" />
           <Logo eager className="w-28 sm:w-40 lg:w-[min(100%,270px)]" />
         </div>
 
-        <div className="row-start-1">
-          <Fan categories={categories} />
-        </div>
+        {/* Keeps the logo centred on wide screens. */}
+        <div aria-hidden className="hidden lg:block" />
       </div>
 
       <div className="relative z-10 mx-auto mt-7 flex max-w-[1280px] justify-center px-4 pb-3 lg:mt-2">

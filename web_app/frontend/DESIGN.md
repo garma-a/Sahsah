@@ -21,7 +21,7 @@ The screens show the intended look. They are not pixel-final. Section 12 lists w
 | Name | Hex | Used for |
 |---|---|---|
 | Navy | `#02011E` | Main text, all borders, hard shadows, dark pages (game, winners, hero) |
-| Red | `#FF3131` | Main action buttons, top ticker, team 2 accents, "سؤال اليوم" style tags |
+| Red | `#FF3131` | Main action buttons, top ticker, Home category headings, team 2 accents, "سؤال اليوم" style tags |
 | Dark red | `#A31212` | The shadow under red buttons; bulb strip background |
 | Cyan | `#2CC4D9` | Border around red buttons, team 1 colour, info pills |
 | Yellow | `#FFD43B` | Selected state, chips, token badge, bulbs, highlights |
@@ -42,10 +42,10 @@ Rules:
 
 | Font | Where | Weight |
 |---|---|---|
-| Cairo | All readable web UI, including titles, questions, answers, instructions, buttons, dialogs, banners, team names and question points | 600 body, 800 headings and buttons |
-| Lalezar | Decorative poster titles and large team score digits | 400 |
+| Cairo | Readable web UI, including questions, answers, instructions, buttons, dialogs, banners, team name inputs, Home poster captions and question points | 600 body, 800 headings, buttons and Home poster captions |
+| Rakkas | Gameplay poster titles, promo and cinema-wall lettering, team display names, the “فئات اللعبة” heading and large team scores | 400 |
 
-Reserve Lalezar for category, promo and cinema-wall poster lettering and the large team scores, as in the app. Score labels and question point values use Cairo.
+Home poster captions use Cairo in navy. Score labels and question point values use Cairo.
 
 - Website numbers use Eastern Arabic digits (٠١٢٣٤٥٦٧٨٩): scores, prices, room code, counters.
 - The app uses Western digits (0123456789).
@@ -72,7 +72,7 @@ Smaller version: 4px border, `0 6px 0 #A31212` shadow. One main button per scree
 
 **Poster tile**: the category poster, 2:3 ratio, 3px navy border. States: available, picked (red "اختار" badge, yellow frame), used up (greyed with a "خلصت!" stamp), locked/coming soon (dashed dark red border, cream fill, lock icon, "قريباً"). Category help opens with focus on the heading and the description scrolled to the top.
 
-**Team score card**: rounded card in the team colour, team name in Cairo 800, members underneath, score in large Lalezar digits, lifeline buttons below. The active team gets a "دوركم!" tag and a glowing frame.
+**Team score card**: rounded card in the team colour, team name in Rakkas, members underneath, score in large Rakkas digits, lifeline buttons below. The active team gets a "دوركم!" tag and a glowing frame.
 
 **Question card**: white card that fills most of the screen. Category and points on top, question text large, image if any, timer ring, and under it: like/dislike, "ارجع للسؤال", help. Fullscreen is in the room header, clear of the card and team scores. Leaving the room exits fullscreen, with a site-wide exit control available if fullscreen is still active.
 

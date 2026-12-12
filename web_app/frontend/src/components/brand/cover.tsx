@@ -13,12 +13,13 @@ type CoverProps = {
   tone?: number;
   /** Optional billing line. */
   credit?: string;
+  homeCaption?: boolean;
   className?: string;
   sizes?: string;
   eager?: boolean;
 };
 
-export default function Cover({ src, name, tone = 4, credit, className, sizes, eager }: CoverProps) {
+export default function Cover({ src, name, tone = 4, credit, homeCaption, className, sizes, eager }: CoverProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const fallbackTone = fallbackTones[((tone % fallbackTones.length) + fallbackTones.length) % fallbackTones.length];
 
@@ -40,9 +41,17 @@ export default function Cover({ src, name, tone = 4, credit, className, sizes, e
           />
         )}
       </div>
-      <div className="border-t-[3px] border-navy px-[4%] py-[3%] text-center text-navy @max-[160px]:order-first @max-[160px]:border-t-0 @max-[160px]:border-b-[3px]">
+      <div className={cn(
+        "border-t-[3px] border-navy px-[4%] py-[3%] text-center text-navy",
+        !homeCaption && "@max-[160px]:order-first @max-[160px]:border-t-0 @max-[160px]:border-b-[3px]",
+      )}>
         {credit && <p aria-hidden className="text-xs font-semibold @max-[160px]:hidden">{credit}</p>}
-        <p className="font-poster text-[clamp(0.8125rem,12cqw,1.75rem)] leading-tight text-balance">{name}</p>
+        <p className={cn(
+          "text-balance",
+          homeCaption
+            ? "font-sans text-[clamp(0.875rem,10cqw,1.375rem)] leading-snug font-extrabold"
+            : "font-poster text-[clamp(0.8125rem,12cqw,1.75rem)] leading-tight",
+        )}>{name}</p>
       </div>
     </div>
   );
