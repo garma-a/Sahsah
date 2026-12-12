@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
+import { CLUE_CARD_GUIDANCE, QUESTION_IMAGE_GUIDANCE } from "../content/image-guidance.js";
 import { FORMAT_LABELS, MESSAGES, Field, Notice, PackBadge, button, card, colors, get, input, useSend } from "./content-ui";
 
 const PAGE = "/admin/pages/content";
@@ -209,8 +210,9 @@ const SlotEditor = ({ data, slot, published, isPublic, onDone, setNotice }) => {
       )}
       {composed && <Notice notice={{ kind: "ok", text: `${composed.nameEn}: ${composed.stageKinds.length + 1} stage${composed.stageKinds.length ? "s" : ""}. Upload every file below as a finished file; the game shows them in order. Staff-defined formats play on the website; the mobile app cannot draw them yet.` }} />}
       <Text fontWeight="bold" mb="sm">Files</Text>
-      <Text fontSize="sm" color="grey60" mb="md">Upload finished files prepared elsewhere: Sahsah does not edit pictures or audio. Pictures: PNG, JPEG or WebP up to 10 MB. Audio: MP3 up to 25 MB and 10 minutes.</Text>
-      {specs.some((spec) => spec.kind === "image") && <Text fontSize="sm" color="grey60" mb="md"><bdi dir="rtl">المقاس المقترح: ٤:٣ — ١٦٠٠×١٢٠٠ بكسل</bdi> · Recommended 4:3, 1600×1200 px</Text>}
+      <Text fontSize="sm" color="grey60" mb="md">Upload finished files prepared elsewhere. Audio: MP3 up to 25 MB and 10 minutes.</Text>
+      {specs.some((spec) => spec.kind === "image") && <Text fontSize="sm" color="grey60" mb="md">{QUESTION_IMAGE_GUIDANCE}</Text>}
+      {form.format === "IMAGE_CLUES" && <Text fontSize="sm" color="grey60" mb="md">{CLUE_CARD_GUIDANCE} Add cards in order, without gaps. Each clue lowers the suggested points below {slot.points}.</Text>}
       {!data.mediaEnabled && <Notice notice={{ kind: "danger", text: "File storage is not configured, so files cannot be uploaded." }} />}
       {specs.map((spec) => {
         const m = form.media[`${spec.role}:${spec.variant}`];
@@ -239,7 +241,6 @@ const SlotEditor = ({ data, slot, published, isPublic, onDone, setNotice }) => {
       })}
       {["IMAGE_BLUR", "IMAGE_ZOOM"].includes(form.format) && <Text fontSize="sm" color="grey60" mt="sm">Points must start at {slot.points} and keep falling (default {stageDefaults?.join(" → ")}). Uploading a new original means uploading the hint stages again.</Text>}
       {composed && composed.stageKinds.length > 0 && <Text fontSize="sm" color="grey60" mt="sm">Hint stage points must be below {slot.points} and keep falling from one stage to the next.</Text>}
-      {form.format === "IMAGE_CLUES" && <Text fontSize="sm" color="grey60" mt="sm">Each clue card replaces the main picture or previous card. Include any visual context players still need on each card. Add cards in order, without gaps. Each clue lowers the suggested points below {slot.points}.</Text>}
       {published && <label style={{ display: "block", margin: "12px 0" }}><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} /> {isPublic ? "I understand this change goes live immediately." : "I confirm this edit to a published pack."}</label>}
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
         <button style={button("primary", busy)} disabled={busy}>{mode === "replace" ? "Replace question" : mode === "edit" ? "Save correction" : "Add question"}</button>

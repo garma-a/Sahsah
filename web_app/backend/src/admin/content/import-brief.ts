@@ -3,8 +3,9 @@ import { defaultPointStages, slotPoints } from "../../gameplay/games/rules/point
 import { firstHintUsesTilePoints, MAX_QUESTION_TEXT } from "../../gameplay/games/rules/question-content.js";
 import { csvLine } from "./csv.js";
 import { BUILT_IN_DESCRIPTIONS, BUILT_IN_FORMATS } from "./formats.js";
+import { CLUE_CARD_GUIDANCE, QUESTION_IMAGE_GUIDANCE } from "./image-guidance.js";
 import { configColumns, fileColumn, IMPORT_COLUMNS, IMPORT_LIMITS, IMPORT_SLOTS, pointsColumn, REQUIRED_COLUMNS, uploadSlots, type FormatChoice } from "./import.js";
-import { AUDIO_TYPE, IMAGE_TYPES, LIMITS } from "./inspect.js";
+import { AUDIO_TYPE, LIMITS } from "./inspect.js";
 import { ZIP_JUNK, ZIP_LIMITS } from "./zip.js";
 
 const code = (value: string) => `\`${value}\``;
@@ -35,7 +36,7 @@ function formatSection(format: FormatChoice["format"], title: string, descriptio
     const start = firstHintUsesTilePoints(format) ? "at the tile value" : "below the tile value";
     lines.push("", `Fill hints in the order shown. Start hint points ${start} and decrease them strictly at each successive hint.`);
   }
-  if (format === "IMAGE_CLUES") lines.push("", `Use ${hints.filter((slot) => slot.required).length} to ${hints.length} clue cards with no gaps. Each revealed card replaces the main picture or previous card. Include any visual context and earlier clues players still need on each card.`);
+  if (format === "IMAGE_CLUES") lines.push("", `Use ${hints.filter((slot) => slot.required).length} to ${hints.length} clue cards with no gaps. ${CLUE_CARD_GUIDANCE}`);
   if (format === "AUDIO_REVERSE") lines.push("", "The forward answer clip has no upload column. When enabled, the game reuses `source_file` on reveal.");
   return lines.join("\n").trimEnd();
 }
@@ -118,7 +119,7 @@ ${formats.join("\n\n")}
 
 ## Media and ZIP limits
 
-- Images use ${Object.keys(IMAGE_TYPES).join(", ")}. Each image can be up to ${LIMITS.imageBytes} bytes. Width and height must each be ${LIMITS.minSide}–${LIMITS.maxSide} pixels.
+- Question images and clue cards. ${QUESTION_IMAGE_GUIDANCE} The limit is ${LIMITS.imageBytes} bytes per image. Width and height must each be ${LIMITS.minSide}–${LIMITS.maxSide} pixels.
 - Audio uses ${AUDIO_TYPE}, at least ${LIMITS.minAudioFrames} frames, up to ${LIMITS.audioMs / 1000} seconds and ${LIMITS.audioBytes} bytes per clip. The importer reads the file's bytes to determine its type.
 - ZIP limits are ${ZIP_LIMITS.zipBytes} bytes compressed, ${ZIP_LIMITS.entries} entries, ${ZIP_LIMITS.entryBytes} bytes per uncompressed entry and ${ZIP_LIMITS.totalBytes} bytes total uncompressed. Keep \`pack.csv\` within ${ZIP_LIMITS.csvBytes} bytes.
 - Use at most ${IMPORT_LIMITS.rows} question rows (${Math.floor(IMPORT_LIMITS.rows / IMPORT_SLOTS.length)} packs) per ZIP.${mediaEnabled ? "" : " This Import page currently has no file storage. Use text-only questions and omit all media until storage is available."}

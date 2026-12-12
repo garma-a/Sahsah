@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
+import { CLUE_CARD_GUIDANCE, QUESTION_IMAGE_GUIDANCE } from "../content/image-guidance.js";
 import { FORMAT_LABELS, Field, PackBadge, button, card, colors, get, input, useSend } from "./content-ui";
 
 const PAGE = "/admin/pages/content";
@@ -142,6 +143,7 @@ const ImportView = ({ id, navigate, setNotice }) => {
       <div style={{ ...card, marginBottom: 20 }}>
         <H3>2. Check your ZIP</H3>
         <Text mb="md">Put <code>pack.csv</code> and every media file in the ZIP, in one folder at most. Rows name files by file name only. Up to {options.limits.zipMegabytes} MB and {options.limits.rows} questions ({options.limits.packs} packs) per ZIP.</Text>
+        <Text mb="md">Question images and clue cards. {QUESTION_IMAGE_GUIDANCE} {CLUE_CARD_GUIDANCE}</Text>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <input ref={fileInput} aria-label="ZIP file" type="file" accept=".zip,application/zip" disabled={busy} onChange={(e) => { setZip(e.target.files?.[0] ?? null); setReport(null); setResult(null); }} />
           <button type="button" style={button("primary", busy || !zip)} disabled={busy || !zip} onClick={check}>{busy && !report ? "Checking…" : "Check ZIP"}</button>

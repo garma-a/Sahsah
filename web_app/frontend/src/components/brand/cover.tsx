@@ -27,8 +27,8 @@ export default function Cover({ src, name, tone = 4, credit, homeCaption, colorF
   const frameTone = colorFrame ? frameTones[((tone % frameTones.length) + frameTones.length) % frameTones.length] : "border-navy";
 
   return (
-    <div className={cn("@container flex aspect-[2/3] w-full flex-col overflow-hidden border-[3px] bg-cream", frameTone, className)}>
-      <div className={cn("relative min-h-0 flex-1", fallbackTone)}>
+    <div className={cn("@container w-full overflow-hidden border-[3px] bg-cream", frameTone, className)}>
+      <div className={cn("relative aspect-[4/5]", fallbackTone)}>
         {src && src !== failedSrc && (
           <Image
             src={src}
@@ -40,18 +40,14 @@ export default function Cover({ src, name, tone = 4, credit, homeCaption, colorF
             loading={eager ? "eager" : "lazy"}
             fetchPriority={eager ? "high" : undefined}
             onError={() => setFailedSrc(src)}
-            className="object-cover"
+            className="object-contain"
           />
         )}
       </div>
-      <div className={cn(
-        "border-t-[3px] px-[4%] py-[3%] text-center text-navy",
-        frameTone,
-        !homeCaption && "@max-[160px]:order-first @max-[160px]:border-t-0 @max-[160px]:border-b-[3px]",
-      )}>
+      <div className={cn("border-t-[3px] px-[4%] py-[3%] text-center text-navy", frameTone)}>
         {credit && <p aria-hidden className="text-xs font-semibold @max-[160px]:hidden">{credit}</p>}
         <p className={cn(
-          "text-balance",
+          "text-balance [overflow-wrap:anywhere]",
           homeCaption
             ? "font-sans text-[clamp(0.875rem,10cqw,1.375rem)] leading-snug font-extrabold"
             : "font-poster text-[clamp(0.8125rem,12cqw,1.75rem)] leading-tight",
