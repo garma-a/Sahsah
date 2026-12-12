@@ -21,25 +21,35 @@ type MediaImageProps = {
  */
 export default function MediaImage({ url: latest, alt, failed, onRetry, className, questionFrame }: MediaImageProps) {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [aspect, setAspect] = useState(16 / 9);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  // A hint stage swaps the picture: keep showing the previous one until the next link arrives.
+  // Keep the current link during renewals. The question screen keys this component by media reference.
   const [url, setUrl] = useState(latest);
   if (latest && latest !== url) setUrl(latest);
   const broken = failed || (url !== undefined && brokenUrl === url);
   const picture = (
-    <figure className={cn(
-      "relative rounded-panel border-[3px] border-navy shadow-chip",
-      questionFrame ? "aspect-[4/3] w-full overflow-hidden bg-navy" : "bg-white p-1.5",
-      !questionFrame && className,
-    )}>
+    <figure
+      className={cn(
+        "relative rounded-panel border-[3px] border-navy shadow-chip",
+        questionFrame ? "max-h-full min-w-[min(100%,8rem)] bg-navy" : "bg-white p-1.5",
+        !questionFrame && className,
+      )}
+      // The media slot supplies the available size. The image supplies its intrinsic ratio.
+      style={questionFrame ? { aspectRatio: aspect, width: `min(100%, ${aspect * 100}cqh)` } : undefined}
+    >
       {broken ? (
-        <div className={cn("grid w-full content-center justify-items-center gap-2 p-2 text-center", questionFrame ? "absolute inset-0 overflow-auto bg-cream" : "aspect-[4/3] rounded-lg bg-navy/10")}>
+        <div className={cn("grid w-full content-center justify-items-center gap-2 p-2 text-center", questionFrame ? "absolute inset-0 overflow-auto rounded-[inherit] bg-cream" : "aspect-[4/3] rounded-lg bg-navy/10")}>
           <ImageOff aria-hidden className="size-8 text-navy/60" />
           <p className="text-sm font-semibold">الصورة مش راضية تظهر</p>
           {onRetry && (
-            <button type="button" onClick={onRetry} className="inline-flex min-h-11 items-center rounded-pill border-[3px] border-navy bg-cream px-4 font-extrabold shadow-chip hover:bg-yellow">
+            <button type="button" onClick={() => {
+              setBrokenUrl(null);
+              setAttempt((value) => value + 1);
+              onRetry();
+            }} className="inline-flex min-h-11 items-center rounded-pill border-[3px] border-navy bg-cream px-4 font-extrabold shadow-chip hover:bg-yellow">
               جرّب تاني
             </button>
           )}
@@ -47,23 +57,26 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
       ) : url ? (
         // A short-lived signed URL of unknown size: next/image has nothing to optimise or cache here.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={alt} draggable={false} onError={() => setBrokenUrl(url)} className={cn("object-contain", questionFrame ? "absolute inset-0 size-full" : "mx-auto max-h-[46vh] w-auto max-w-full rounded-lg compact:max-h-[40vh] short:max-h-[50vh]")} />
+        <img
+          key={attempt}
+          src={url}
+          alt={alt}
+          draggable={false}
+          onLoad={questionFrame ? ({ currentTarget }) => {
+            if (currentTarget.naturalHeight) setAspect(currentTarget.naturalWidth / currentTarget.naturalHeight);
+          } : undefined}
+          onError={() => setBrokenUrl(url)}
+          className={cn("object-contain", questionFrame ? "absolute inset-0 size-full rounded-[inherit]" : "mx-auto max-h-[46vh] w-auto max-w-full rounded-lg compact:max-h-[40vh] short:max-h-[50vh]")}
+        />
       ) : (
-        <div role="status" aria-label="بنحمّل الصورة" className={cn("animate-pulse", questionFrame ? "absolute inset-0 bg-cream/15" : "aspect-[4/3] w-[min(24rem,60vw)] max-w-full rounded-lg bg-navy/10")} />
+        <div role="status" aria-label="بنحمّل الصورة" className={cn("motion-safe:animate-pulse", questionFrame ? "absolute inset-0 rounded-[inherit] bg-cream/15" : "aspect-[4/3] w-[min(24rem,60vw)] max-w-full rounded-lg bg-navy/10")} />
       )}
-    </figure>
-  );
-
-  if (!questionFrame) return picture;
-  return (
-    <div className={cn("grid justify-items-start gap-2", className)}>
-      {picture}
-      {url && !broken && (
+      {questionFrame && url && !broken && (
         <button
           ref={trigger}
           type="button"
           aria-haspopup="dialog"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border-2 border-cream bg-navy px-3 text-sm font-extrabold text-cream focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-yellow"
+          className="absolute end-2 bottom-2 inline-flex min-h-10 items-center gap-1.5 rounded-pill border-2 border-cream bg-navy px-3 text-sm font-extrabold text-cream short:min-h-8 short:px-2"
           onClick={() => {
             dialog.current?.showModal();
             setExpanded(true);
@@ -73,6 +86,13 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
           كبّر الصورة
         </button>
       )}
+    </figure>
+  );
+
+  if (!questionFrame) return picture;
+  return (
+    <div className={cn("mx-auto grid min-w-0 place-items-center [container-type:size]", className)}>
+      {picture}
       <dialog
         ref={dialog}
         aria-label={alt}

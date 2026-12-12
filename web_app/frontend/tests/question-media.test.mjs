@@ -25,3 +25,11 @@ test("an image-clues question shows its clue card as the one signed picture", ()
   assert.deepEqual(questionMedia(clues, false).refs, [clue]);
   assert.deepEqual(questionMedia({ ...clues, question: { ...clues.question, clue: undefined } }, false).refs, [image]);
 });
+
+test("ignores answer media until the question is revealed", () => {
+  const image = { ...position, kind: "image", role: "answer_image" };
+  const premature = { ...view, audience: "viewer", answer: { image, forwardAudio } };
+  assert.deepEqual(questionMedia(premature, false).refs, []);
+  assert.deepEqual(questionMedia({ ...premature, phase: "answer" }, false).refs, [image]);
+  assert.deepEqual(questionMedia({ ...premature, audience: "host" }, true).refs, [audio]);
+});

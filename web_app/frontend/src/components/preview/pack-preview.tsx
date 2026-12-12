@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Backdrop from "@/components/brand/backdrop";
-import { toneAt } from "@/components/brand/tones";
 import type { QuestionAction } from "@/components/game/host-bar";
 import QuestionScreen from "@/components/game/question-screen";
 import Board from "@/components/room/board";
@@ -279,7 +278,7 @@ export function PackPreviewFrame() {
               suggestedPoints: step.suggestedPoints, question: step.question, answer: step.answer,
               teams: TEAMS, timer: { state: "ready", remainingMs: 60000 }, controls,
             }}
-            categoryName={preview.category.name} tone={toneAt(0)} isHost
+            categoryName={preview.category.name} isHost
             mediaSource={{ links: { urls, failed: false, retry: () => window.parent.postMessage({ type: "pack-preview:retry" }, window.location.origin) } }}
             clockOffsetMs={0} live playback={null} onPlayback={NOOP} pending={null}
             problem={"incomplete" in selected.question ? "السؤال ده لسه ناقص. اتأكد من الملفات والإعدادات في لوحة الإدارة." : null}
@@ -287,7 +286,7 @@ export function PackPreviewFrame() {
               if (action === "return_to_board") goToBoard();
               else select(slot, action === "reveal_answer" ? steps.length - 1 : index + 1);
             }}
-            onResolve={goToBoard} side={SCOREBOARD}
+            onResolve={goToBoard}
           />
         )}
       </RoomShell>

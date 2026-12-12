@@ -11,7 +11,7 @@ type SoundSettings = Settings & {
   setVolume: (volume: number) => void;
 };
 
-const defaults = { enabled: true, volume: 80 };
+const defaults = { enabled: false, volume: 80 };
 const settings = create<SoundSettings>()(
   persist(
     (set) => ({

@@ -1,72 +1,72 @@
 "use client";
 
 import { Eye, EyeOff, Lightbulb, MonitorUp, Pause, Play, RotateCcw, Undo2 } from "lucide-react";
-import type { ComponentType } from "react";
 import Button from "@/components/ui/button";
 import type { CommandName } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-/** Commands that act on the open question and need nothing but its position. */
-export type QuestionAction =
-  | "return_to_board"
-  | "advance_hint"
-  | "show_memory"
-  | "hide_memory"
-  | "pause_timer"
-  | "resume_timer"
-  | "reset_timer"
-  | "reveal_answer";
+const actions = {
+  pause_timer: { label: "وقّف الوقت", icon: Pause },
+  resume_timer: { label: "كمّل الوقت", icon: Play },
+  reset_timer: { label: "الوقت من الأول", icon: RotateCcw },
+  advance_hint: { label: "تلميح تاني", icon: Lightbulb },
+  show_memory: { label: "اعرض الصورة", icon: Eye },
+  hide_memory: { label: "اخفي الصورة", icon: EyeOff },
+  reveal_answer: { label: "اكشف الإجابة", icon: MonitorUp },
+  return_to_board: { label: "ارجع للوحة", icon: Undo2 },
+};
 
-const actions: { name: QuestionAction; label: string; busy: string; icon: ComponentType<{ className?: string }> }[] = [
-  { name: "reveal_answer", label: "اكشف الإجابة", busy: "بنكشف…", icon: MonitorUp },
-  { name: "advance_hint", label: "تلميح تاني", busy: "ثانية…", icon: Lightbulb },
-  { name: "show_memory", label: "اعرض الصورة", busy: "ثانية…", icon: Eye },
-  { name: "hide_memory", label: "اخفي الصورة", busy: "ثانية…", icon: EyeOff },
-  { name: "pause_timer", label: "وقّف الوقت", busy: "ثانية…", icon: Pause },
-  { name: "resume_timer", label: "كمّل الوقت", busy: "ثانية…", icon: Play },
-  { name: "reset_timer", label: "الوقت من الأول", busy: "ثانية…", icon: RotateCcw },
-  { name: "return_to_board", label: "ارجع للوحة", busy: "ثانية…", icon: Undo2 },
-];
+/** Commands that act on the open question and need nothing but its position. */
+export type QuestionAction = keyof typeof actions;
+
+const placements = {
+  timer: ["pause_timer", "resume_timer", "reset_timer"],
+  progress: ["advance_hint", "show_memory", "hide_memory"],
+  reveal: ["reveal_answer"],
+  return: ["return_to_board"],
+} satisfies Record<string, QuestionAction[]>;
 
 type HostBarProps = {
+  placement: keyof typeof placements;
   controls: CommandName[];
-  /** The command in flight, if any. */
   pending: string | null;
   onAct: (name: QuestionAction) => void;
 };
 
-/**
- * The host's controls, together in one dark bar apart from what the audience reads. Only the commands the
- * server lists in `controls` for this exact moment are shown, so a button never offers an illegal step.
- */
-export default function HostBar({ controls, pending, onAct }: HostBarProps) {
-  const available = actions.filter((action) => controls.includes(action.name));
+/** Only the commands listed by the current projection are available. */
+export default function HostBar({ placement, controls, pending, onAct }: HostBarProps) {
+  const available = placements[placement].filter((name) => controls.includes(name));
+  if (!available.length) return null;
+  const iconOnly = placement === "timer";
+  const primary = placement === "reveal";
+
   return (
     <div
-      role="group"
-      aria-label="تحكم المضيف"
-      className="grid shrink-0 grid-cols-2 gap-2 rounded-panel border-[3px] border-navy bg-navy p-2.5 text-cream ring-2 ring-cyan/75 shadow-chip short:grid-cols-3 short:gap-1 short:p-1"
+      role={iconOnly ? "group" : undefined}
+      aria-label={iconOnly ? "تحكم في الوقت" : undefined}
+      className={cn("flex flex-wrap gap-2", iconOnly && "flex-col short:gap-1")}
     >
-      <p className="col-span-2 flex items-center gap-2 font-heading text-base leading-none text-cream short:sr-only">
-        <MonitorUp aria-hidden className="size-5" strokeWidth={2.5} />
-        تحكم المضيف
-      </p>
-      {available.map((action) => {
-        const Icon = action.icon;
-        const primary = action.name === "reveal_answer";
-        const quiet = action.name === "return_to_board";
+      {available.map((name) => {
+        const { label, icon: Icon } = actions[name];
         return (
           <Button
-            key={action.name}
-            size={primary ? "lg" : "default"}
-            variant={primary ? "default" : quiet ? "ghost" : "outline"}
+            key={name}
+            size={iconOnly ? "icon" : "sm"}
+            variant={primary ? "default" : placement === "return" ? "yellow" : "outline"}
+            aria-label={iconOnly ? label : undefined}
+            title={iconOnly ? label : undefined}
             disabled={pending !== null}
-            aria-busy={pending === action.name || undefined}
-            onClick={() => onAct(action.name)}
-            className={cn("h-auto min-h-11 w-full whitespace-normal px-2 py-1.5 text-base leading-tight short:gap-1 short:px-1 short:py-0.5 short:text-sm", primary && "col-span-2 min-h-12 text-xl short:min-h-11 short:border-4 short:text-base short:shadow-cta-sm", quiet && "bg-yellow text-navy hover:bg-cream")}
+            aria-busy={pending === name || undefined}
+            onClick={() => onAct(name)}
+            className={cn(
+              "shrink-0 motion-reduce:transition-none motion-reduce:active:translate-y-0",
+              iconOnly ? "shadow-none short:size-8" : "h-auto min-h-11 whitespace-normal px-4 py-1.5 leading-tight short:min-h-9 short:px-2.5 short:text-sm",
+              primary && "w-full rounded-xl text-lg short:text-base",
+              placement === "return" && "rounded-xl text-lg short:text-sm",
+            )}
           >
-            <Icon aria-hidden className={cn("size-5", primary ? "short:shrink-0 short:size-4" : "short:hidden")} />
-            {pending === action.name ? action.busy : action.label}
+            <Icon aria-hidden className="size-4 shrink-0" strokeWidth={2.5} />
+            {!iconOnly && (pending === name ? (primary ? "بنكشف…" : "ثانية…") : label)}
           </Button>
         );
       })}
