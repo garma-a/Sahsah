@@ -136,7 +136,7 @@ class CatalogController extends ChangeNotifier {
     int attempt,
   ) async {
     try {
-      final fresh = await _api.announcements(language);
+      final fresh = await retryOnce(() => _api.announcements(language));
       if (_disposed || attempt != _attempt) return;
       _announcements = List.unmodifiable(fresh);
       _notify();
@@ -147,7 +147,7 @@ class CatalogController extends ChangeNotifier {
 
   Future<void> _fetchPromoPosters(int attempt) async {
     try {
-      final fresh = await _api.promoPosters();
+      final fresh = await retryOnce(_api.promoPosters);
       if (_disposed || attempt != _attempt) return;
       _promoPosters = List.unmodifiable(fresh.where((p) => !p.sellsTokens));
       _notify();

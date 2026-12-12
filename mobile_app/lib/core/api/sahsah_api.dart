@@ -108,6 +108,18 @@ class ApiError implements Exception {
   String toString() => 'ApiError($status, $code)';
 }
 
+/// Runs [call] a second time when the first got no answer (a dropped
+/// line or a timeout). Only for reads, and for writes that resend their
+/// saved operation key, so a repeat never does the work twice.
+Future<T> retryOnce<T>(Future<T> Function() call) async {
+  try {
+    return await call();
+  } on ApiError catch (e) {
+    if (e.status != 0) rethrow;
+    return call();
+  }
+}
+
 /// A fresh `Idempotency-Key`: a random UUID v4. The caller keeps one per
 /// intent, so a retry after a lost response is the same operation.
 String newOperationId([Random? random]) {
