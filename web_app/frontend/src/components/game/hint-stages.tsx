@@ -16,12 +16,12 @@ export default function HintStages({ stageIndex, suggestions }: { stageIndex: nu
             key={index}
             aria-current={current ? "step" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-pill border-[3px] border-navy px-3 py-1 text-lg leading-tight font-extrabold short:gap-1 short:px-2 short:py-0.5 short:text-sm",
-              current ? "bg-cyan shadow-chip" : passed ? "border-dashed bg-transparent text-navy/55 line-through decoration-2" : "bg-white",
+              "flex items-center gap-1.5 rounded-pill border-[3px] border-navy px-2.5 py-1 text-sm leading-tight font-extrabold short:gap-1 short:px-1.5 short:py-0.5",
+              current ? "bg-cyan shadow-chip" : passed ? "border-dashed line-through decoration-2" : "border-dashed bg-white",
             )}
           >
-            <span className="grid size-6 place-items-center rounded-full bg-navy text-sm font-extrabold text-cream short:size-5 short:text-xs">{formatDigits(index + 1)}</span>
-            <span className="tabular">{formatNumber(points)}</span>
+            <span>تلميح {formatDigits(index + 1)}</span>
+            <span className="tabular border-s border-navy/40 ps-1.5 short:sr-only">{formatNumber(points)}<span className="sr-only"> نقطة</span></span>
             <span className="sr-only">{current ? "المرحلة الحالية" : passed ? "عدّت" : "لسه"}</span>
           </li>
         );
