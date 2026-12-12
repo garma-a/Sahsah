@@ -67,6 +67,9 @@ const byCode: Record<string, string> = {
   STALE_READY_GENERATION: "حد غيّر في الغرفة. أكد جاهزيتك تاني.",
   STALE_GAME_VERSION: "اللوحة اتحدثت. جرّب تاني.",
   OPERATION_CONFLICT: "الطلب ده اتبعت قبل كده بتفاصيل مختلفة. جرّب تاني.",
+  SHOP_ORDER_ALREADY_PENDING: "في طلب مفتوح للتوكنز دي. كمّل الدفع من نفس الطلب.",
+  // SHOP_ORDER_ALREADY_PENDING with reason "open_order_limit" (3 open paid orders from the last day).
+  SHOP_OPEN_ORDER_LIMIT: "عندك ٣ طلبات مفتوحة. كمّل واحد منهم أو استنى يوم.",
   STATE_CONFLICT: "الحالة اتغيرت. جرّب تاني.",
   // token shop
   PROMO_CODE_INVALID: "اكتب كود خصم صحيح من ٣ لـ٣٢ حرف أو رقم.",
@@ -77,12 +80,14 @@ const byCode: Record<string, string> = {
   PROMO_CODE_WRONG_QUANTITY: "كود الخصم ده متاح لعدد توكنز مختلف.",
   PROMO_BUYER_LIMIT_REACHED: "استخدمت الكود ده كل المرات المتاحة ليك.",
   PROMO_GLOBAL_LIMIT_REACHED: "كل الاستخدامات المتاحة لكود الخصم ده خلصت.",
-  SHOP_VERIFIED_PHONE_REQUIRED: "لازم يكون رقم موبايلك متأكد عشان تستخدم الكود ده.",
+  SHOP_VERIFIED_PHONE_REQUIRED: "لازم يكون رقم موبايلك متأكد عشان تكمل الطلب.",
   PROMO_CODE_ATTEMPTS_LIMITED: "جرّبت أكواد غلط كتير. استنى دقيقة وجرّب تاني.",
   SHOP_PROMO_UNAVAILABLE: "استخدام أكواد الخصم مش متاح دلوقتي.",
   SHOP_ZERO_COST_UNAVAILABLE: "العرض المجاني للعدد ده مش متاح دلوقتي.",
+  SHOP_GIFT_PHONE_INVALID: "اكتب رقم موبايل مصري صحيح للهدية.",
+  SHOP_SELF_GIFT: "اختار رقم صاحبك. مينفعش تبعت الهدية لرقمك.",
   SHOP_ORDER_STORAGE_UNAVAILABLE: "مش قادرين نحفظ طلبك في المتصفح. جرّب تاني لما التخزين يبقى متاح.",
-  PAYMENT_NOT_AVAILABLE: "الدفع أونلاين لسه مش متاح. قريب هتقدر تدفع من هنا.",
+  PAYMENT_NOT_AVAILABLE: "الدفع أونلاين مش متاح دلوقتي.",
   // game
   INVALID_TRANSITION: "مش ممكن تعمل ده دلوقتي.",
   INVALID_POSITION: "السؤال ده مش موجود.",

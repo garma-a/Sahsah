@@ -384,8 +384,10 @@ export type ShopPricing = {
   maxQuantity: number;
   bundleQuantities: (1 | 2 | 5)[];
   quotes: ShopQuote[];
+  /** False when this server cannot take paid checkouts; zero-cost orders still work. */
+  paymentAvailable: boolean;
 };
-export type ShopCheckoutRequest = { quantity: number; promoCode?: string };
+export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string }; replacesPendingOrderId?: Id };
 export type ShopCheckoutQuote = ShopQuote & {
   currency: "EGP";
   pricingVersion: string;
@@ -393,13 +395,27 @@ export type ShopCheckoutQuote = ShopQuote & {
   offerSubtotalMinor: number;
   promoDiscountBps: number;
   promoReductionMinor: number;
+  giftDiscountBps?: number;
+  giftReductionMinor?: number;
 };
 export type ShopOrderReceipt = {
   orderId: Id;
   operationId: Id;
   acceptedAt: string;
-  paymentState: "not_required";
+  paymentState: "not_required" | "pending" | "paid" | "cancelled";
+  checkoutUrl?: string;
   quote: ShopCheckoutQuote;
+};
+export type ShopOrderStatus = {
+  orderId: Id;
+  status: "pending" | "declined" | "paid" | "failed" | "needs_review";
+  checkoutUrl?: string;
+  giftCredited?: boolean;
+  giftDeliveryBlocked?: boolean;
+  tokensCredited?: number;
+  balance?: number;
+  isGift: boolean;
+  recipientPhone?: string;
 };
 export type ContactRequest = { phone?: string } & (
   | { kind: "support"; reason: "technical" | "purchase" | "account"; email: string; message: string; name?: string; website?: string }
@@ -418,6 +434,9 @@ export type ProblemBody = {
   retryAt?: string;
   attemptsRemaining?: number;
   eligibleQuantity?: number;
+  orderId?: Id;
+  /** For SHOP_ORDER_ALREADY_PENDING: the same purchase is open, or the open paid-order limit is reached. */
+  reason?: "same_purchase" | "open_order_limit";
   existingRoomId?: Id;
   unreadyMembershipIds?: Id[];
   currentRoomVersion?: Revision;

@@ -21,6 +21,7 @@ import {
   SIGN_IN_PURPOSE, SignInProofs, TICKET_MS,
 } from "./proofs.js";
 import { problem, SignInReceipt, throwProblem, type SignInResult } from "./receipts.js";
+import { claimGifts, lockGiftPhone } from "../shop/gifts.js";
 import { WhatsAppSender } from "./whatsapp.js";
 
 const time = (ms: number) => new Date(ms).toISOString();
@@ -169,12 +170,16 @@ export class SignInService {
         const attemptsRemaining = row.maxAttempts - attempts;
         return attemptsRemaining ? problem("CODE_INCORRECT", { attemptsRemaining }) : problem("CODE_ATTEMPTS_EXHAUSTED");
       }
+      await lockGiftPhone(db, row.phoneE164);
       const owner = await queries.account(db, "phoneE164", row.phoneE164);
       await queries.updateChallenge(db, row.id, {
         accountId: owner?.accountId, verifiedAt: time(now), consumedAt: time(now),
       });
       if (owner?.banned) return problem("ACCOUNT_BANNED");
-      if (owner) return { kind: "account", accountId: owner.accountId };
+      if (owner) {
+        await claimGifts(db, owner.accountId, row.phoneE164);
+        return { kind: "account", accountId: owner.accountId };
+      }
       return { kind: "profile", challengeId: row.id, expiresAt: time(now + TICKET_MS), version: this.config.keyVersion };
     });
     if (outcome.kind === "profile") {
@@ -201,6 +206,7 @@ export class SignInService {
     requireState(ticket, "SIGN_UP_EXPIRED", 410);
     const outcome = await this.run(operation, "accounts", body, async (db, now) => {
       if (ticket.expiresAt <= now) return problem("SIGN_UP_EXPIRED");
+      await lockGiftPhone(db, ticket.phone);
       const id = randomUUID();
       const [created] = await db.insert(accounts).values({
         id, phoneE164: ticket.phone, phoneVerifiedAt: time(now), displayName: body.displayName,
@@ -220,11 +226,13 @@ export class SignInService {
             welcomeGrantAccountId: grant.accountId, idempotencyKey: `welcome-grant:${grant.accountId}`,
           });
         }
+        await claimGifts(db, created.id, ticket.phone);
         return { kind: "account", accountId: created.id };
       }
       const owner = await queries.account(db, "phoneE164", ticket.phone);
       requireState(owner, "SERVICE_UNAVAILABLE", 503);
       if (owner.banned) return problem("ACCOUNT_BANNED");
+      await claimGifts(db, owner.accountId, ticket.phone);
       return { kind: "account", accountId: owner.accountId };
     });
     requireState(outcome.kind === "account", "SERVICE_UNAVAILABLE", 503);

@@ -7,6 +7,7 @@ import type { Contract } from "../contract.js";
 import { invariant } from "../platform/invariant.js";
 import { scoped } from "../platform/logging.js";
 import type { Tx } from "../platform/types.js";
+import { Paymob } from "./paymob.js";
 import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote, type Quote } from "./pricing.js";
 
 const PRICING_TTL_MS = 30_000;
@@ -35,7 +36,7 @@ function bundlesOf(value: unknown): ShopBundle[] {
 export async function readPricing(db: Tx, forOrder = false) {
   const t = s.shopSettings;
   const selection = () => db
-    .select({ version: t.pricingVersion, unit: t.baseUnitPriceMinor, tiers: t.quantityTiers, bundles: t.bundles })
+    .select({ version: t.pricingVersion, unit: t.baseUnitPriceMinor, giftBps: t.giftDiscountBps, tiers: t.quantityTiers, bundles: t.bundles })
     .from(t)
     .where(eq(t.id, 1));
   let [row] = forOrder ? await selection().for("share") : await selection();
@@ -54,6 +55,7 @@ export async function readPricing(db: Tx, forOrder = false) {
   invariant(unit > 0n && unit * BigInt(MAX_TOKEN_QUANTITY) <= BigInt(Number.MAX_SAFE_INTEGER), "SHOP_PRICE_OUT_OF_RANGE");
   return {
     unit,
+    giftBps: row?.giftBps ?? DEFAULT_GIFT_DISCOUNT_BPS,
     version: row?.version ?? 0n,
     tiers: row ? tiersOf(row.tiers) : [],
     bundles: row ? bundlesOf(row.bundles) : DEFAULT_BUNDLES,
@@ -75,7 +77,7 @@ export function publicQuote(q: Quote): Contract<"ShopQuote"> {
 @Injectable()
 export class ShopService {
   private cache?: { until: number; value: Contract<"ShopPricing"> };
-  constructor(readonly database: DatabaseService) {}
+  constructor(readonly database: DatabaseService, private readonly paymob: Paymob) {}
 
   @scoped("shop.pricing")
   async pricing(): Promise<Contract<"ShopPricing">> {
@@ -91,6 +93,7 @@ export class ShopService {
       maxQuantity: MAX_TOKEN_QUANTITY,
       bundleQuantities: [...new Set(bundles.filter((b) => b.is_active).sort((a, b) => a.display_order - b.display_order).map((b) => b.quantity))],
       quotes,
+      paymentAvailable: !!this.paymob.config,
     };
     this.cache = { until: Date.now() + PRICING_TTL_MS, value };
     return value;

@@ -5,7 +5,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../dist/database/schema/index.js";
 import * as queries from "../dist/gameplay/maintenance/queries.js";
 import { promoPhoneKey } from "../dist/gameplay/shop/orders.js";
+import { ShopPayments } from "../dist/gameplay/shop/payments.js";
+import { setTimeout as delay } from "node:timers/promises";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
+
+// These tests expect paid checkout to be unavailable; never reach a real Paymob account from a developer's env.
+for (const key of Object.keys(process.env)) if (key.startsWith("PAYMOB_")) delete process.env[key];
 
 test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240000 }, async (t) => {
   const f = await gameplayFixture(t, { hosts: 3, tokens: 1 });
@@ -37,7 +42,12 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
     (SELECT count(*)::int FROM payment_attempts) AS attempts`)).rows[0];
   const noOrders = { orders: 0, uses: 0, credits: 0, attempts: 0 };
 
-  await promo(null);
+  // Booted with no PAYMOB_* variables: no recovery timer, pricing says so, and positive totals are refused.
+  assert.equal(f.app.get(ShopPayments).timer, undefined);
+  const publicPricing = await f.call("GET", "/shop/pricing", undefined, { authorization: "" });
+  assert.equal(publicPricing.status, 200);
+  assert.equal(publicPricing.body.paymentAvailable, false);
+  const automatic = await promo(null);
   const plain = await quote(2);
   assert.equal(plain.status, 200);
   assert.equal(plain.body.totalMinor, 20000, "automatic campaigns do not affect quotes");
@@ -126,9 +136,68 @@ test("personal shop quotes and once-only promo orders over HTTP", { timeout: 240
 
   await f.owner.query(`UPDATE shop_settings SET quantity_tiers =
     '[{"minimum_quantity":2,"discount_bps":10000,"is_active":true}]' WHERE id = 1`);
-  expectProblem(await quote(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
-  expectProblem(await order(2), 409, "SHOP_ZERO_COST_UNAVAILABLE");
-  assert.deepEqual(await counts(), { orders: 2, uses: 2, credits: 2, attempts: 0 });
+  assert.equal((await quote(2)).body.totalMinor, 0, "the active automatic campaign authorizes configured zero pricing");
+  const newer = await promo(null, { starts: "-1 hour", max: 2 });
+  const applied = async ({ body, status }) => {
+    assert.equal(status, 201, JSON.stringify(body));
+    return (await f.owner.query("SELECT applied_promotion_id FROM token_orders WHERE id=$1", [body.orderId])).rows[0].applied_promotion_id;
+  };
+  assert.equal(await applied(await order(2)), newer);
+  assert.equal((await quote(2)).status, 200, "quote can fall back after the buyer exhausts the newer campaign");
+  assert.equal(await applied(await order(2)), automatic);
+  assert.equal(await applied(await order(2, undefined, { account: 1 })), newer);
+  assert.equal(await applied(await order(2, undefined, { account: 2 })), automatic);
+  await f.owner.query("UPDATE promotions SET is_active=false WHERE id=ANY($1::uuid[])", [[automatic, newer]]);
+  const fallbackQuote = await quote(2);
+  assert.equal(fallbackQuote.status, 200);
+  // Unit price is 25000 since pricing version 8; the ineligible 100% tier is omitted, so the buyer pays list price.
+  assert.equal(fallbackQuote.body.totalMinor, 50000, "ineligible 100% tier is omitted so ordinary paid pricing stays available");
+  assert.equal(fallbackQuote.body.tierDiscountBps, 0);
+  assert.equal(fallbackQuote.body.tierReductionMinor, 0);
+  expectProblem(await order(2), 409, "PAYMENT_NOT_AVAILABLE");
+
+  // 100% gift discount falls back to paid pricing once the automatic campaign is exhausted.
+  const giftAuto = await promo(null, { perBuyer: 1 });
+  await f.owner.query("UPDATE shop_settings SET gift_discount_bps = 10000, quantity_tiers = '[]'::jsonb WHERE id = 1");
+  const giftRecipientPhone = "+201099900099";
+  assert.equal((await f.call("POST", "/shop/quote", { quantity: 2, gift: { phone: giftRecipientPhone } })).body.totalMinor, 0);
+  assert.equal((await f.call("POST", "/shop/orders", { quantity: 2, gift: { phone: giftRecipientPhone } })).status, 201);
+  const nextGiftQuote = await f.call("POST", "/shop/quote", { quantity: 2, gift: { phone: giftRecipientPhone } });
+  assert.equal(nextGiftQuote.status, 200);
+  assert.equal(nextGiftQuote.body.totalMinor, 50000, "the exhausted 100% gift discount is omitted, not the purchase");
+  assert.equal(nextGiftQuote.body.giftReductionMinor, undefined);
+  expectProblem(await f.call("POST", "/shop/orders", { quantity: 2, gift: { phone: giftRecipientPhone } }), 409, "PAYMENT_NOT_AVAILABLE");
+  await f.owner.query("UPDATE promotions SET is_active=false WHERE id=$1", [giftAuto]);
+  await f.owner.query(`UPDATE shop_settings SET gift_discount_bps = 1000, quantity_tiers =
+    '[{"minimum_quantity":2,"discount_bps":10000,"is_active":true}]' WHERE id = 1`);
+
+  const expiring = await promo(null, { ends: "3 seconds" });
+  const locker = await f.pg.connect("sahsah_owner", "sahsah_gameplay_races");
+  await locker.query("BEGIN");
+  await locker.query("SELECT id FROM promotions WHERE id=$1 FOR NO KEY UPDATE", [expiring]);
+  const duringWindow = order(2);
+  try {
+    const deadline = performance.now() + 2000;
+    let blocked = false;
+    while (!blocked && performance.now() < deadline) {
+      const result = await f.owner.query(`SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+        WHERE $1 = ANY(pg_blocking_pids(pid))) AS blocked`, [locker.processID]);
+      blocked = result.rows[0].blocked;
+      if (!blocked) await delay(20);
+    }
+    assert.ok(blocked, "checkout reached the campaign lock before expiry");
+    await locker.query(`SELECT pg_sleep(GREATEST(0, EXTRACT(epoch FROM ends_at - clock_timestamp())))
+      FROM promotions WHERE id=$1`, [expiring]);
+  } finally {
+    await locker.query("ROLLBACK");
+    await locker.end();
+  }
+  expectProblem(await duringWindow, 409, "PAYMENT_NOT_AVAILABLE");
+  // The free gift to an unregistered phone waits unbound for its recipient's first verified sign-in.
+  assert.deepEqual(await counts(), { orders: 7, uses: 7, credits: 6, attempts: 0 });
+  assert.equal((await f.owner.query(`SELECT count(*)::int AS n FROM token_orders o WHERE o.recipient_phone_e164=$1
+    AND o.beneficiary_account_id IS NULL AND NOT EXISTS (SELECT 1 FROM token_ledger_entries l WHERE l.source_order_id=o.id)`,
+  [giftRecipientPhone])).rows[0].n, 1);
 });
 
 test("first zero-cost order snapshots persisted default pricing", { timeout: 240000 }, async (t) => {
@@ -204,6 +273,8 @@ test("redemption needs the phone key, one buyer limit holds across keys, and wro
   const order = (code, options) => f.call("POST", "/shop/orders", { quantity: 1, promoCode: code }, options);
   const orders = async () => (await f.owner.query("SELECT count(*)::int AS n FROM token_orders")).rows[0].n;
   await promo("ONCE", 1);
+  await f.owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at)
+    VALUES ($1, 'HALF', 5000, 1, now() - interval '1 day', now() + interval '1 day')`, [randomUUID()]);
 
   const key = randomBytes(32).toString("base64");
   assert.equal(promoPhoneKey({}), undefined);
@@ -211,6 +282,10 @@ test("redemption needs the phone key, one buyer limit holds across keys, and wro
   assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: key.slice(0, 20) }), undefined);
   assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: randomBytes(16).toString("base64") }), undefined);
   assert.equal(promoPhoneKey({ SHOP_PROMO_PHONE_KEY: ` ${key}\n` })?.toString("base64"), key, "stray whitespace is trimmed");
+
+  const partialMissingPaymob = await order("HALF");
+  assert.equal(partialMissingPaymob.status, 409, JSON.stringify(partialMissingPaymob.body));
+  assert.equal(partialMissingPaymob.body.code, "PAYMENT_NOT_AVAILABLE");
 
   const missing = await order("ONCE");
   assert.equal(missing.status, 503, JSON.stringify(missing.body));

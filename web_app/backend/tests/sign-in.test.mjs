@@ -308,7 +308,17 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     metaCode = undefined;
   });
 
-  await t.test("new-number sign-up credits one welcome token across a race and receipt replay", async () => {
+  await t.test("new-number sign-up credits one welcome token and a gift across a race and receipt replay", async () => {
+    process.env.SHOP_PROMO_PHONE_KEY = randomBytes(32).toString("base64");
+    await owner.query(`INSERT INTO promotions (id, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at)
+      VALUES ($1, 'FREEGIFT', 10000, 2, now() - interval '1 day', now() + interval '1 day')`, [randomUUID()]);
+    const gift = await request("/shop/orders", {
+      quantity: 2, promoCode: "FREEGIFT", gift: { phone: phone(8) },
+    }, { token: await idToken(accountId) });
+    assert.equal(gift.status, 201, JSON.stringify(gift.body));
+    assert.equal(gift.body.paymentState, "not_required");
+    assert.equal((await owner.query("SELECT count(*) FROM payment_attempts")).rows[0].count, "0");
+    assert.equal((await owner.query("SELECT count(*) FROM token_ledger_entries WHERE source_order_id=$1", [gift.body.orderId])).rows[0].count, "0");
     const issued = await sendCode(8);
     const key = randomUUID();
     const profile = await verify(issued, undefined, { key });
@@ -330,18 +340,20 @@ test("phone sign-in HTTP and PostgreSQL lifecycle", { timeout: 120000 }, async (
     assert.deepEqual(created.body.account, raced.body.account);
     assert.ok(["New", "Other"].includes(created.body.account.displayName));
     assert.equal(created.body.account.preferredLocale, "franco");
-    assert.equal(created.body.account.tokenBalance, 1);
+    assert.equal(created.body.account.tokenBalance, 3);
     const [db] = (await owner.query("SELECT id, firebase_project_id, firebase_uid, phone_verified_at, token_balance FROM accounts WHERE phone_e164=$1", [issued.phone])).rows;
     assert.equal(db.id, created.body.account.accountId);
+    assert.deepEqual((await owner.query("SELECT account_id, amount FROM token_ledger_entries WHERE source_order_id=$1", [gift.body.orderId])).rows,
+      [{ account_id: db.id, amount: 2 }]);
     assert.equal(db.firebase_uid, db.id);
     assert.equal(db.firebase_project_id, project);
     assert.ok(db.phone_verified_at);
-    assert.equal(db.token_balance, 1);
+    assert.equal(db.token_balance, 3);
     const replay = await request("/sign-in/accounts", body, { key: signupKey });
     assert.equal(replay.status, 200);
     assert.deepEqual(replay.body.account, created.body.account);
     assert.notEqual(replay.body.customToken, created.body.customToken);
-    assert.deepEqual(await ledger(db.id), [{ entry_kind: "credit", amount: 1, welcome_grant_account_id: db.id }]);
+    assert.deepEqual((await ledger(db.id)).filter((row) => row.welcome_grant_account_id), [{ entry_kind: "credit", amount: 1, welcome_grant_account_id: db.id }]);
     const receipts = await owner.query("SELECT result FROM sign_in_receipts WHERE operation_id IN ($1,$2)", [key, signupKey]);
     assert.equal(receipts.rows.length, 2);
     const json = JSON.stringify(receipts.rows);

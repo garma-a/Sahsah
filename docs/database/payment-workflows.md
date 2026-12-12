@@ -25,6 +25,8 @@ Network timeout after creation is an unknown outcome. A worker must reload attem
 
 `provider_expires_at` is not sufficient evidence to release a promo hold. Final-unpaid closure requires supported authenticated evidence. The closure FK binds the proof to the same attempt; the processing transaction additionally checks `confirms_closed_unpaid`, proof method/facts, and all other payment paths before release. If the integration cannot establish that state, retain the hold and open reconciliation.
 
+Known limitation (website sandbox): abandoned Paymob checkouts are not closed automatically, because no supported affirmative closed-unpaid evidence exists for them. Their orders stay pending and their promo holds stay counted (automatic closure is deferred); an abandoned ready checkout opens no case. To bound this, each buyer may hold at most 3 open paid orders created in the last 24 hours. Recovery still inquires aged ready checkouts for 24 hours so a lost callback cannot strand a payment.
+
 ## Verified intake and fulfillment
 
 1. Verify the documented HMAC for the actual notification type. Reject invalid authentication; card-token events do not grant game tokens.
@@ -36,6 +38,8 @@ Network timeout after creation is an unknown outcome. A worker must reload attem
 7. Commit before notifying clients. A duplicate returns the original accepted effects. If another transaction also paid, retain it and create an overpayment case instead of granting again.
 
 Actual provider reversals update confirmed financial evidence and open reconciliation. They do not erase an earlier grant/settlement, automatically debit a spent bank, restrict an account or create a customer cash-out flow. Preserve any separately supplied reversal identity and original-parent relationship; never treat its successful status as another sale.
+
+A reversal requires successful, completed evidence without a provider error. Later authenticated refund amounts may increase the recorded total while the reversal outcome and refunded amount remain monotonic.
 
 ## Late payment and quota exceptions
 
@@ -54,6 +58,8 @@ Serialize admission on the promotion row and count held plus consumed use for gl
 ## Gifts and corrections
 
 Unclaimed paid/free gifts do not expire. Binding uses the account matched at checkout, or the first authorized verified claim if initially unbound. Later phone changes/payment retries never reroute that identity. Buyer self-gifting remains blocked.
+
+A confirmed reversal on the gift's funding transaction or a child refund or void blocks first delivery even after staff resolve its review. The buyer's receipt reports delivery from the sourced ledger credit.
 
 Only Admin may apply the audited gift-phone correction action, after verifying the original buyer's request and locking an unbound/unclaimed order. Record old/new phone, reason, request and staff audit. Validate the new recipient against self-gifting and current verified ownership; bind a matching account once at correction or continue unbound claim behavior. Already-bound gifts cannot be edited through this action.
 

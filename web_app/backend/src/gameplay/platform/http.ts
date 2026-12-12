@@ -7,6 +7,7 @@ import type { IncomingMessage } from "node:http";
 import { context as loggingContext, log } from "./logging.js";
 import { GameplayRates, sourceKey } from "./rates.js";
 import { requireState, sendProblem } from "./problem.js";
+import { GameplayScheduler } from "./scheduler.js";
 
 export const REPEAT_CONSENT_HEADER = "X-Sahsah-Repeat-Consent";
 export const PREVIEW_TOKEN_HEADER = "X-Preview-Token";
@@ -79,6 +80,9 @@ export function edgeProtection(env: NodeJS.ProcessEnv): RequestHandler {
 
 @Injectable()
 export class GameplayHttpInterceptor implements NestInterceptor {
+  // The public lane of this independent scheduler allows two Paymob requests
+  // in flight and a short bounded queue, even when the provider is slow.
+  private readonly payments = new GameplayScheduler(5);
   private rates = new GameplayRates();
   private sources = new Map<string, number>();
   private policy = httpRatePolicy(process.env);
@@ -120,8 +124,17 @@ export class GameplayHttpInterceptor implements NestInterceptor {
         /\/rooms\/[^/]+\/games$/.test(path) ||
         anonymousJoin ||
         invitation);
+    const callback = req.method === "POST" && /^\/api\/v1\/payments\/paymob\/callback\/?$/.test(path);
+    const read = req.method === "GET" || req.method === "HEAD";
+    const paymob = callback ||
+      (read && /^\/api\/v1\/payments\/paymob\/return\/[^/]+\/?$/.test(path));
+    const checkout = callback ||
+      (req.method === "POST" && /^\/api\/v1\/shop\/orders\/?$/.test(path)) ||
+      (read && /^\/api\/v1\/shop\/orders\/[^/]+\/?$/.test(path));
+    if (paymob)
+      this.rates.take(`paymob:${sourceKey(clientAddress(req))}`, this.policy.subjectRate, this.policy.subjectBurst);
     const publicRead =
-      signIn ||
+      signIn || paymob ||
       path.endsWith("/categories") ||
       path.includes("/packs") ||
       // Public site content and the contact form: no account is needed; the contact service limits each client.
@@ -144,7 +157,7 @@ export class GameplayHttpInterceptor implements NestInterceptor {
       (req.headers.authorization && path.includes("/packs"))
     ) {
       const actor = await this.runtime.scheduler.run(
-        this.identity.knownCredential(req.headers.authorization)
+        !checkout && this.identity.knownCredential(req.headers.authorization)
           ? "protected"
           : "public",
         () => this.identity.actor(req),
@@ -170,7 +183,8 @@ export class GameplayHttpInterceptor implements NestInterceptor {
     const lane =
       publicRead || (allocation && !recovery) ? "public" : "protected";
     try {
-      const result = await this.runtime.scheduler.run(lane, () =>
+      const scheduler = checkout ? this.payments : this.runtime.scheduler;
+      const result = await scheduler.run(checkout ? "public" : lane, () =>
         lastValueFrom(next.handle()),
       );
       // The category list is identical for every caller, so browsers and the

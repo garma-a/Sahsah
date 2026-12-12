@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { quote, reductionOf, tierFor } from "../dist/gameplay/shop/pricing.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
+// Never reach a real Paymob account from a developer's env; paid checkout is reported unavailable here.
+for (const key of Object.keys(process.env)) if (key.startsWith("PAYMOB_")) delete process.env[key];
+
 const TIERS = [
   { minimum_quantity: 2, discount_bps: 500, is_active: true },
   { minimum_quantity: 5, discount_bps: 1500, is_active: true },
@@ -42,7 +45,7 @@ test("GET /shop/pricing: staff pricing, malformed rows dropped, public cache", {
   assert.equal(pricing.status, 200);
   assert.match(pricing.headers.get("cache-control"), /public, max-age=30/);
   const { quotes, ...rest } = pricing.body;
-  assert.deepEqual(rest, { currency: "EGP", pricingVersion: "7", unitPriceMinor: 12000, minQuantity: 1, maxQuantity: 20, bundleQuantities: [5, 1] });
+  assert.deepEqual(rest, { currency: "EGP", pricingVersion: "7", unitPriceMinor: 12000, minQuantity: 1, maxQuantity: 20, bundleQuantities: [5, 1], paymentAvailable: false });
   assert.deepEqual(quotes.map((q) => q.quantity), Array.from({ length: 20 }, (_, i) => i + 1));
   assert.deepEqual(quotes[2], { quantity: 3, subtotalMinor: 36000, tierMinimumQuantity: 2, tierDiscountBps: 500, tierReductionMinor: 1800, totalMinor: 34200 }, "the malformed 3+ tier is ignored");
   assert.equal(quotes[0].tierMinimumQuantity, undefined);

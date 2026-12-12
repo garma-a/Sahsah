@@ -13,7 +13,9 @@ export type HostRoom = { controlSecret: string; generation: string; accountId?: 
 /** A takeover saved before sending: key, new secret and the generation it replaces, so a retry is identical. */
 export type PendingTakeover = { roomId: Id; operationId: string; controlSecret: string; expectedGeneration: string };
 /** Saved before submitting so a reload can recover the same order. One per buyer, so another account cannot overwrite it. */
-export type PendingShopOrder = { accountId: Id; operationId: Id; quantity: number; promoCode: string };
+export type PendingShopOrder = {
+  accountId: Id; operationId: Id; quantity: number; promoCode: string; gift?: { phone: string }; replacesPendingOrderId?: Id; orderId?: Id;
+};
 /** A guest's private seat proof, with the invitation code it was joined by. It lives only in this browser. */
 export type GuestSeat = { code: string; membershipId: Id; displayName: string }
   & ({ accountId?: undefined; secret: string } | { accountId: Id; secret?: undefined });
@@ -114,3 +116,8 @@ export const createIdentityStore = () =>
       },
     ),
   );
+
+/** Drops the account the API rejected, so sign-in shows its form instead of sending the buyer straight back. */
+export function dropRejectedAccount(identity: ReturnType<typeof createIdentityStore>, accountId: Id) {
+  identity.setState((state) => (state.account?.accountId === accountId ? { account: null } : state));
+}

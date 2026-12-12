@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { DatabaseConnection, SahsahDatabase } from "../../database/connection.js";
-import { accounts, paymentAttempts, paymentEvents, paymentReconciliationCases, promotions, shopSettings, staffAccounts, staffAuditEvents, storeProducts, storePurchases, tokenOrders } from "../../database/schema/index.js";
+import { accounts, paymentAttempts, paymentEvents, paymentReconciliationCases, paymentTransactions, promotions, shopSettings, staffAccounts, staffAuditEvents, storeProducts, storePurchases, tokenOrders } from "../../database/schema/index.js";
 import type { JsonObject, QuantityTier, ShopBundle } from "../../database/schema/types.js";
 import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, normalizeCode, PROMO_CODE_PATTERN } from "../../gameplay/shop/pricing.js";
 import { applyOnce, recordAudit } from "../audit.js";
@@ -430,6 +430,14 @@ export class CommerceService {
           .orderBy(desc(paymentEvents.receivedAt), desc(paymentEvents.id))
           .limit(50)
       : [];
+    const payments = await this.db.select({
+      id: paymentTransactions.id, reference: paymentTransactions.providerTransactionId,
+      kind: paymentTransactions.transactionKind, outcome: paymentTransactions.outcome,
+      amount: paymentTransactions.amountMinor, currency: paymentTransactions.currency,
+      captured: paymentTransactions.capturedMinor, refunded: paymentTransactions.refundedMinor,
+      createdAt: paymentTransactions.createdAt,
+    }).from(paymentTransactions).where(eq(paymentTransactions.orderId, orderKey))
+      .orderBy(desc(paymentTransactions.createdAt), desc(paymentTransactions.id)).limit(50);
     const cases = await this.db
       .select({ id: paymentReconciliationCases.id, caseType: paymentReconciliationCases.caseType, state: paymentReconciliationCases.state, openedAt: paymentReconciliationCases.openedAt })
       .from(paymentReconciliationCases)
@@ -469,6 +477,7 @@ export class CommerceService {
       promotion: promo ?? null,
       attempts,
       events,
+      payments: payments.map((row) => ({ ...row, amount: money(row.amount), captured: money(row.captured), refunded: money(row.refunded) })),
       cases,
     };
   }
