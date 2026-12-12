@@ -84,7 +84,7 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
     <div className="mx-auto grid w-full max-w-5xl flex-1 content-center items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] sm:grid-rows-[auto_auto] short:max-w-none short:gap-2 short:sm:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
       <section className="card-sa7 p-5 sm:col-start-2 sm:row-start-1 short:rounded-panel short:p-3">
         <h1 className="truncate font-heading text-4xl leading-tight short:text-2xl">أهلًا يا {me.displayName}</h1>
-        {view.members.filter((member) => member.host).map((member) => (
+        {view.members.filter((member) => member.host && member.teamNumber === null).map((member) => (
           <p key={member.id} className="flex min-w-0 items-center gap-2 font-bold">
             <ProfileAvatar avatarKey={member.avatarKey} className="size-7" />
             <span className="truncate">{member.displayName}</span>
@@ -100,7 +100,7 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
           { number: 2 as const, name: view.teamTwoName },
         ].map((team) => {
           const mine = me.teamNumber === team.number;
-          const members = players.filter((m) => m.teamNumber === team.number);
+          const members = view.members.filter((m) => m.teamNumber === team.number);
           return (
             <div key={team.number} className={cn("min-w-0 rounded-card border-[3px] border-navy p-3 shadow-chip short:rounded-panel short:p-2", teamTone(team.number).fill)}>
               <button
@@ -129,10 +129,12 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
               <ul aria-label={`لاعبين ${team.name}`} className="mt-3 space-y-1.5 short:mt-2 short:space-y-1">
                 {members.map((member) => (
                   <li key={member.id} className="flex items-center gap-2 rounded-xl border-2 border-navy/80 bg-white px-3 py-1.5 text-base font-bold short:rounded-lg short:py-0.5 short:text-sm">
-                    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", member.ready ? "bg-green" : connected.has(member.id) ? "bg-yellow" : "bg-navy/30")} />
+                    <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", !member.host && member.ready ? "bg-green" : connected.has(member.id) ? "bg-yellow" : "bg-navy/30")} />
                     <ProfileAvatar avatarKey={member.avatarKey} className="size-6" />
                     <span className="min-w-0 truncate">{member.displayName}</span>
-                    {member.ready && <span className="ms-auto shrink-0 text-sm font-bold">جاهز</span>}
+                    {(member.host || member.ready) && (
+                      <span className="ms-auto shrink-0 text-sm font-bold">{member.host ? "المضيف" : "جاهز"}</span>
+                    )}
                   </li>
                 ))}
               </ul>

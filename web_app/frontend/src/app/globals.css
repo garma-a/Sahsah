@@ -262,6 +262,61 @@
   animation: glow 1.6s ease-in-out infinite alternate;
 }
 
+.marquee-header {
+  --bulb-track: 18px;
+  --bulb-size: 5px;
+  --bulb-spacing: 23px;
+  padding: var(--bulb-track);
+}
+
+.marquee-bulbs {
+  --bulb: radial-gradient(
+    circle,
+    var(--color-cream) 0 calc(var(--bulb-size) * .55),
+    var(--color-yellow) calc(var(--bulb-size) * .8) var(--bulb-size),
+    color-mix(in srgb, var(--color-yellow) 45%, transparent) calc(var(--bulb-size) * 1.25),
+    transparent calc(var(--bulb-size) * 1.65)
+  );
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--bulb) left top no-repeat, var(--bulb) right top no-repeat,
+    var(--bulb) left bottom no-repeat, var(--bulb) right bottom no-repeat;
+  background-size: var(--bulb-track) var(--bulb-track);
+  animation: marquee-glow 1.6s ease-in-out infinite alternate;
+}
+
+.marquee-bulbs-horizontal {
+  position: absolute;
+  inset-inline: var(--bulb-track);
+  height: var(--bulb-track);
+  background: var(--bulb) center / var(--bulb-spacing) var(--bulb-track) space no-repeat;
+}
+
+.marquee-bulbs-vertical {
+  position: absolute;
+  inset-block: var(--bulb-track);
+  width: var(--bulb-track);
+  background: var(--bulb) center / var(--bulb-track) var(--bulb-spacing) no-repeat space;
+}
+
+@keyframes marquee-glow {
+  from { opacity: .82; }
+  to { opacity: 1; }
+}
+
+@media (max-height: 560px), (max-width: 639px) {
+  .marquee-header {
+    --bulb-track: 12px;
+    --bulb-size: 3.5px;
+    --bulb-spacing: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-bulbs { animation: none; }
+}
+
 @utility lamp {
   display: inline-block;
   width: 24px;

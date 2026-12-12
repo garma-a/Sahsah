@@ -1151,6 +1151,7 @@ class GameController extends ChangeNotifier {
         'signature': signature,
         'operationId': newOperationId(),
         'controlSecret': newSecret(),
+        'hostTeamNumber': 1,
       };
       _prefs?.setString(_pendingKey, jsonEncode(pending));
     }
@@ -1162,6 +1163,8 @@ class GameController extends ChangeNotifier {
         teamNames: teams,
         selections: selections,
         controlSecret: pending['controlSecret'] as String,
+        // Intents saved before host assignment sent null. Retry the original request.
+        hostTeamNumber: pending['hostTeamNumber'] as int?,
       );
     } on ApiError catch (e) {
       final existing = e.body?['existingRoomId'] as String?;

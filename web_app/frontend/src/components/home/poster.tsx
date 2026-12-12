@@ -15,10 +15,11 @@ type PosterProps = {
   eager?: boolean;
   disabled?: boolean;
   homeCaption?: boolean;
+  colorFrame?: boolean;
   onToggle: (category: Category) => void;
 };
 
-export default function Poster({ category, toneIndex, selected, full, eager, disabled, homeCaption, onToggle }: PosterProps) {
+export default function Poster({ category, toneIndex, selected, full, eager, disabled, homeCaption, colorFrame, onToggle }: PosterProps) {
   const unavailable = category.publishedPackCount < 1;
   const details = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,7 +48,7 @@ export default function Poster({ category, toneIndex, selected, full, eager, dis
             <span className="text-sm font-extrabold sm:text-base">{category.name}</span>
           </span>
         ) : (
-          <Cover src={category.coverUrl} name={category.name} tone={toneIndex} homeCaption={homeCaption} eager={eager} className="shadow-chip" />
+          <Cover src={category.coverUrl} name={category.name} tone={toneIndex} homeCaption={homeCaption} colorFrame={colorFrame} eager={eager} className="shadow-chip" />
         )}
 
         {selected && (

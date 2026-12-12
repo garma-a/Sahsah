@@ -6,7 +6,7 @@ import { GameplayRuntime } from "../platform/runtime.js";
 import { CatalogService } from "../catalog/catalog.js";
 import { resolveSelections } from "./selections.js";
 import { scoped, enrichContext, log } from "../platform/logging.js";
-import type { Contract } from "../contract.js";
+import { input, type Contract } from "../contract.js";
 import { single } from "../platform/invariant.js";
 import { Injectable } from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
@@ -80,6 +80,8 @@ export class RoomCreation {
         effect: "changed",
       };
     }
+    // Use the CreateRoom contract for new allocations, including calls outside the HTTP controller.
+    input("CreateRoom", body);
     return this.runtime.admission.allocate(
       `create:${actor.account.accountId}:${operationId}`,
       hash,

@@ -157,10 +157,7 @@ class PlayerLobby extends StatelessWidget {
                       child: TeamRoster(
                         name: lobby.teamNames[t],
                         color: teamColors[t],
-                        members: [
-                          for (final m in players)
-                            if (m.teamNumber == t + 1) m,
-                        ],
+                        members: lobby.membersOnTeam(t + 1),
                         connected: game.connected,
                         mine: me?.teamNumber == t + 1,
                         meId: me?.id,
