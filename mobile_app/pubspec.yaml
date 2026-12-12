@@ -48,6 +48,6 @@ flutter:
           weight: 800
         - asset: assets/fonts/Cairo-Black.ttf
           weight: 900
-    - family: Lalezar
+    - family: Rakkas
       fonts:
-        - asset: assets/fonts/Lalezar-Regular.ttf
+        - asset: assets/fonts/Rakkas-Regular.ttf

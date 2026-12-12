@@ -162,15 +162,15 @@ abstract final class AppColors {
   }
 }
 
-/// Cairo for text and titles, Lalezar for posters and scores (Dec 5 notes).
+/// Cairo for text and titles, Rakkas for posters and scores.
 abstract final class AppFonts {
-  /// Lalezar: the logo lettering, posters, promo titles and scores.
-  static const display = 'Lalezar';
+  /// Rakkas: the logo lettering, posters, promo titles and scores.
+  static const display = 'Rakkas';
   static const sans = 'Cairo';
-  static const num = 'Lalezar';
-  static const poster = 'Lalezar';
+  static const num = 'Rakkas';
+  static const poster = 'Rakkas';
 
-  /// Lalezar has Arabic and Latin; Cairo covers anything it lacks.
+  /// Rakkas has Arabic and Latin; Cairo covers anything it lacks.
   static const displayFallback = [sans];
 }
 
@@ -218,7 +218,7 @@ abstract final class AppText {
         leadingDistribution: TextLeadingDistribution.even,
       );
 
-  /// Scores and points in Lalezar. It has one weight, so [weight] only
+  /// Scores and points in Rakkas. It has one weight, so [weight] only
   /// matters to the fallback font.
   static TextStyle num(
     double size, {
@@ -236,7 +236,7 @@ abstract final class AppText {
     fontFeatures: const [FontFeature.tabularFigures()],
   );
 
-  /// Poster and promo titles in Lalezar.
+  /// Poster and promo titles in Rakkas.
   static TextStyle poster(double size, {Color? color, double? height}) =>
       TextStyle(
         fontFamily: AppFonts.poster,

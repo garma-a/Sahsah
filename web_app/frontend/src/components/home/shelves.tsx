@@ -47,7 +47,7 @@ export default function Shelves({ state, selected, onToggle, onRetry }: ShelvesP
       {shelves.map((shelf, shelfIndex) => (
         <section key={shelf.id} aria-labelledby={`shelf-${shelf.id}`}>
           <div className="mb-4 flex items-center gap-4">
-            <h3 id={`shelf-${shelf.id}`} tabIndex={-1} className="font-heading text-2xl leading-tight text-red-dark sm:text-3xl">
+            <h3 id={`shelf-${shelf.id}`} tabIndex={-1} className="font-heading text-2xl leading-tight text-red sm:text-3xl">
               {shelf.name}
             </h3>
             <div aria-hidden className="h-[3px] flex-1 bg-red" />
@@ -61,6 +61,7 @@ export default function Shelves({ state, selected, onToggle, onRetry }: ShelvesP
                   selected={selected.includes(category.id)}
                   full={selected.length >= BOARD_SIZE}
                   eager={shelfIndex === 0 && index < 4}
+                  homeCaption
                   onToggle={onToggle}
                 />
               </li>
