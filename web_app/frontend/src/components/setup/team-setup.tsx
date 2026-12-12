@@ -6,9 +6,7 @@ import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import ProfileAvatar from "@/components/brand/profile-avatar";
 import Cover from "@/components/brand/cover";
 import Backdrop from "@/components/brand/backdrop";
-import Bulbs from "@/components/brand/bulbs";
-import Logo from "@/components/brand/logo";
-import { toneAt } from "@/components/brand/tones";
+import MarqueeHeader from "@/components/brand/marquee-header";
 import SessionForm from "@/components/setup/session-form";
 import Button from "@/components/ui/button";
 import FitBox from "@/components/ui/fit-box";
@@ -20,7 +18,7 @@ import { ApiError } from "@/lib/api/client";
 import { createRoom, firstPack } from "@/lib/api/endpoints";
 import { messageOf, requireField } from "@/lib/api/errors";
 import { isIdentityRejected } from "@/lib/api/problems";
-import type { Pack, Selection } from "@/lib/api/types";
+import { NEW_TEAM_NAME_LIMIT, type Pack, type Selection } from "@/lib/api/types";
 import { accountAuth, playerIdentity, usePlayerIdentity } from "@/lib/player-identity";
 import { currentPath, signInHref } from "@/lib/safe-link";
 import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
@@ -35,6 +33,22 @@ type Problem =
   | { kind: "message"; text: string }
   | { kind: "open-room"; roomId: string }
   | { kind: "no-pack"; repeats: Pack[]; empty: string[] };
+
+function fitTeamName(value: string) {
+  const codePoints = Array.from(value);
+  if (codePoints.length <= NEW_TEAM_NAME_LIMIT) return value;
+  if (typeof Intl.Segmenter !== "function") return codePoints.slice(0, NEW_TEAM_NAME_LIMIT).join("");
+
+  // Match the API's code-point limit without cutting an Arabic or emoji grapheme in half.
+  let remaining = NEW_TEAM_NAME_LIMIT;
+  let result = "";
+  for (const { segment } of new Intl.Segmenter("ar").segment(value)) {
+    remaining -= Array.from(segment).length;
+    if (remaining < 0) break;
+    result += segment;
+  }
+  return result;
+}
 
 export default function TeamSetup() {
   const router = useRouter();
@@ -72,6 +86,10 @@ export default function TeamSetup() {
       setProblem({ kind: "message", text: "اكتب اسم لكل فريق." });
       return;
     }
+    if (names.some((name) => Array.from(name).length > NEW_TEAM_NAME_LIMIT)) {
+      setProblem({ kind: "message", text: `اسم الفريق لازم يكون ${formatDigits(NEW_TEAM_NAME_LIMIT)} حرف أو أقل.` });
+      return;
+    }
     if (names[0] === names[1]) {
       setProblem({ kind: "message", text: "الفريقين لازم يكون ليهم اسمين مختلفين." });
       return;
@@ -102,13 +120,13 @@ export default function TeamSetup() {
           observedRevision: pack!.contentRevision,
           ...(pack!.repeatRequired ? { repeatConsentBasis: requireField(pack!.eligibilityBasis) } : {}),
         }));
-        pending = { operationId: intents.key(signature), controlSecret: newSecret(), signature, selections };
+        pending = { operationId: intents.key(signature), controlSecret: newSecret(), signature, selections, hostTeamNumber: 1 };
         draft.getState().setPendingCreate(pending);
       }
       const receipt = await createRoom(auth, pending.operationId, {
         teamOneName: names[0],
         teamTwoName: names[1],
-        hostTeamNumber: null,
+        hostTeamNumber: pending.hostTeamNumber ?? null,
         selections: requireField(pending.selections),
         proposedControlSecret: pending.controlSecret,
       });
@@ -195,24 +213,35 @@ export default function TeamSetup() {
               />
             ))}
           </div>
-          {([0, 1] as const).map((index) => (
-            <div
-              key={index}
-              className={`rounded-card border-4 border-navy px-5 py-3 shadow-chip short:rounded-panel short:px-3 short:py-1 ${index === 0 ? "bg-cyan" : "bg-yellow"}`}
-            >
-              <label htmlFor={index === 0 ? ids.one : ids.two} className="mb-2 block font-poster text-3xl leading-normal short:mb-1 short:text-lg">
-                {index === 0 ? "الفريق الأول" : "الفريق التاني"}
-              </label>
-              <Input
-                id={index === 0 ? ids.one : ids.two}
-                value={teamNames[index]}
-                maxLength={60}
-                onChange={(event) => draft.getState().setTeamName(index, event.target.value)}
-                autoComplete="off"
-                className="short:h-12"
-              />
-            </div>
-          ))}
+          {([0, 1] as const).map((index) => {
+            const id = index === 0 ? ids.one : ids.two;
+            const count = Array.from(teamNames[index].trim()).length;
+            return (
+              <div
+                key={index}
+                className={`rounded-card border-4 border-navy px-5 py-3 shadow-chip short:rounded-panel short:px-3 short:py-1 ${index === 0 ? "bg-cyan" : "bg-yellow"}`}
+              >
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 short:mb-1">
+                  <label htmlFor={id} className="font-poster text-3xl leading-normal short:text-lg">
+                    {index === 0 ? "الفريق الأول" : "الفريق التاني"}
+                  </label>
+                  <span id={`${id}-count`} className="text-sm font-bold">
+                    <bdi dir="ltr">{formatDigits(count)} / {formatDigits(NEW_TEAM_NAME_LIMIT)}</bdi> حرف
+                  </span>
+                </div>
+                <Input
+                  id={id}
+                  aria-describedby={`${id}-count`}
+                  aria-invalid={count > NEW_TEAM_NAME_LIMIT || undefined}
+                  value={teamNames[index]}
+                  maxLength={NEW_TEAM_NAME_LIMIT * 2}
+                  onChange={(event) => draft.getState().setTeamName(index, fitTeamName(event.target.value))}
+                  autoComplete="off"
+                  className="short:h-12"
+                />
+              </div>
+            );
+          })}
         </div>
 
         <section aria-labelledby="picked" className="rounded-card border-4 border-cyan bg-navy px-6 pt-3 pb-4 text-cream ring-4 ring-navy short:grid short:grid-cols-[auto_minmax(0,1fr)] short:items-center short:gap-3 short:rounded-panel short:px-3 short:py-1">
@@ -227,12 +256,9 @@ export default function TeamSetup() {
           <ol className="grid grid-cols-6 justify-items-center gap-3 short:gap-2">
             {selected.map((id, i) => {
               const entry = byId.get(id);
-              const tone = toneAt(entry?.index ?? i);
               return (
                 <li key={id} className="w-full min-w-0 max-w-[8.5rem] short:max-w-[min(4rem,13.5dvh)]">
-                  <div className={`border-[3px] bg-cream ${tone.border.replace("border-logo-blue", "border-navy")}`}>
-                    <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 64px, 136px" eager />
-                  </div>
+                  <Cover colorFrame src={entry?.category.coverUrl} name={entry?.category.name ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 64px, 136px" eager />
                 </li>
               );
             })}
@@ -309,16 +335,11 @@ function Shell({ children }: { children: React.ReactNode }) {
       <RotateNotice />
       <Backdrop page="setup" />
       <div className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col px-5 py-3 short:max-w-none short:px-4 short:py-1.5">
-        <div className="relative mb-4 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 overflow-hidden rounded-panel border-[3px] border-navy bg-red px-5 py-3 shadow-chip short:mb-1.5 short:py-0">
-          <Bulbs className="absolute inset-x-0 top-0 h-2.5 [background-position:center] short:hidden" />
-          <Button asChild variant="dark" size="sm" className="w-fit border-cream short:border-0">
+        <MarqueeHeader actions={
+          <Button asChild variant="dark" size="sm" className="border-cream px-2 sm:px-4">
             <Link href="/">رجوع للفئات</Link>
           </Button>
-          <Link href="/" aria-label="صحصح، الصفحة الرئيسية" className="rounded-panel short:grid short:size-11 short:place-items-center">
-            <Logo variant="retro" className="w-14 short:w-10" />
-          </Link>
-          <Bulbs className="absolute inset-x-0 bottom-0 h-2.5 [background-position:center] short:hidden" />
-        </div>
+        } />
         <FitBox innerClassName="px-2">
           <main className="my-auto py-2 short:py-0.5">{children}</main>
         </FitBox>

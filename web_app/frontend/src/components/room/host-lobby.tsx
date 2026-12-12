@@ -1,17 +1,18 @@
 "use client";
 
 import { Check, Clock } from "lucide-react";
+import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import ProfileAvatar from "@/components/brand/profile-avatar";
 import Poster from "@/components/home/poster";
 import Icon from "@/components/brand/icon";
 import Cover from "@/components/brand/cover";
-import { teamTone, toneAt } from "@/components/brand/tones";
+import { teamTone } from "@/components/brand/tones";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import { ApiError, type Auth } from "@/lib/api/client";
-import { firstPack, getInvitation, removeMember, resolveRoomSetup, saveRoomSetup, startGame } from "@/lib/api/endpoints";
+import { firstPack, removeMember, resolveRoomSetup, saveRoomSetup, startGame } from "@/lib/api/endpoints";
 import { isConflict, messageOf } from "@/lib/api/errors";
 import type { Category, Invitation, LobbySelection, LobbyView, Selection } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
@@ -27,16 +28,18 @@ type HostLobbyProps = {
   auth: Auth;
   categories: ReadonlyMap<string, { category: Category; index: number }>;
   catalog: { status: "loading" | "error" | "ready"; retry: () => void };
+  invitation: Invitation | null;
+  invitationError: string | null;
   connected: ReadonlySet<string>;
   onRefresh: () => void;
 };
 
-export default function HostLobby({ roomId, view, roomVersion, auth, categories, catalog, connected, onRefresh }: HostLobbyProps) {
-  const [invitation, setInvitation] = useState<Invitation | null>(null);
-  const [invitationError, setInvitationError] = useState<string | null>(null);
+export default function HostLobby({ roomId, view, roomVersion, auth, categories, catalog, connected, onRefresh, invitation, invitationError }: HostLobbyProps) {
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | ApiError | null>(null);
+  const needsTokens = problem instanceof ApiError && problem.code === "INSUFFICIENT_TOKENS";
+  const problemText = problem instanceof ApiError ? messageOf(problem) : problem;
   const [editing, setEditing] = useState<LobbySelection | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedVersion, setSavedVersion] = useState<string | null>(null);
@@ -46,24 +49,6 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
   const pickerTitle = useRef<HTMLHeadingElement>(null);
   const intents = useIntentKeys();
   const identity = useIdentityApi();
-
-  const credential = "credential" in auth ? auth.credential : null;
-  const getToken = "getToken" in auth ? auth.getToken : null;
-  const controlSecret = auth.kind === "host" ? auth.controlSecret : null;
-  const generation = auth.kind === "host" ? auth.generation : null;
-  useEffect(() => {
-    if ((!credential && !getToken) || !controlSecret || !generation) return;
-    const proof = getToken ? { getToken } : { credential: credential! };
-    const controller = new AbortController();
-    getInvitation(roomId, { kind: "host", ...proof, controlSecret, generation })
-      .then((next) => {
-        if (!controller.signal.aborted) setInvitation(next);
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setInvitationError(messageOf(cause, "تعذّر تحميل الكود."));
-      });
-    return () => controller.abort();
-  }, [roomId, credential, getToken, controlSecret, generation, view.readyGeneration]);
 
   const players = view.members.filter((m) => !m.host);
   const waiting = players.filter((m) => !m.ready);
@@ -146,8 +131,10 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       onRefresh();
       void refreshAccount(identity);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.code === "INSUFFICIENT_TOKENS") void refreshAccount(identity);
-      if (cause instanceof ApiError && ["SELECTION_CHANGED", "REPEAT_CONSENT_REQUIRED"].includes(cause.code)) {
+      if (cause instanceof ApiError && cause.code === "INSUFFICIENT_TOKENS") {
+        setProblem(cause);
+        void refreshAccount(identity);
+      } else if (cause instanceof ApiError && ["SELECTION_CHANGED", "REPEAT_CONSENT_REQUIRED"].includes(cause.code)) {
         intents.done(signature);
         try {
           await resolve();
@@ -257,7 +244,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
             </Button>
           </>
         ) : (
-          <div role={invitationError ? "alert" : "status"} className="my-3 flex size-52 items-center justify-center rounded-panel border-[3px] border-dashed border-navy/50 bg-cream p-3 text-base font-bold short:col-span-2 short:size-28 short:text-sm">
+          <div role="status" className="my-3 flex size-52 items-center justify-center rounded-panel border-[3px] border-dashed border-navy/50 bg-cream p-3 text-base font-bold short:col-span-2 short:size-28 short:text-sm">
             {invitationError ?? "بنجهّز الكود…"}
           </div>
         )}
@@ -283,9 +270,12 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
           {(needsRefresh || refreshing || decisions.length > 0) && (
             <Button variant="outline" size="sm" disabled={starting || saving} onClick={refreshSelections}>حدّث الفئات</Button>
           )}
-          {problem && (
-            <ErrorBanner className="w-full">{problem}</ErrorBanner>
-          )}
+          {needsTokens ? (
+            <div className="flex w-full flex-wrap items-center justify-center gap-2 rounded-panel border-[3px] border-navy bg-yellow p-2 text-navy shadow-chip">
+              <p role="alert" className="text-lg font-extrabold short:text-base">{problemText}</p>
+              <Button asChild variant="dark" size="sm"><Link href="/tokens">هات توكنز</Link></Button>
+            </div>
+          ) : problemText && <ErrorBanner className="w-full">{problemText}</ErrorBanner>}
         </div>
       </section>
 
@@ -298,9 +288,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
               const entry = categories.get(selection.categoryId);
               return (
                 <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:max-w-[5.25rem]">
-                  <div className={cn("border-[3px] bg-cream", toneAt(entry?.index ?? i).border.replace("border-logo-blue", "border-navy"))}>
-                    <Cover src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
-                  </div>
+                  <Cover colorFrame src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
                   {selection.substitution && (
                     <p className="mt-1 text-xs font-bold leading-snug">{selection.substitution === "fresh"
                       ? "اتغيرت الباقة لواحدة محدش شاف أسئلتها."
@@ -325,7 +313,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
           ))}
         </section>
 
-        {view.members.filter((member) => member.host).map((member) => (
+        {view.members.filter((member) => member.host && member.teamNumber === null).map((member) => (
           <div key={member.id} className="flex w-fit max-w-full items-center gap-2 rounded-pill border-[3px] border-navy bg-cream px-2 py-0.5 font-bold shadow-chip">
             <ProfileAvatar avatarKey={member.avatarKey} className="size-8 short:size-6" />
             <span className="truncate">{member.displayName}</span>
@@ -340,11 +328,11 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
               { number: 1, name: view.teamOneName },
               { number: 2, name: view.teamTwoName },
             ].map((team) => {
-              const members = players.filter((m) => m.teamNumber === team.number);
+              const members = view.members.filter((m) => m.teamNumber === team.number);
               return (
                 <article key={team.number} className={cn("min-w-0 rounded-panel border-[3px] border-navy p-3 shadow-chip short:p-1.5", teamTone(team.number).fill)}>
                   <h3 className="truncate px-1 pt-[0.65em] font-poster text-3xl leading-normal short:text-lg">{team.name}</h3>
-                  <ul aria-label={`لاعبين ${team.name}`} className="mt-2 grid gap-1.5 lg:grid-cols-2 short:mt-1 short:grid-cols-2 short:gap-1">
+                  <ul aria-label={`لاعبين ${team.name}`} className="mt-2 grid gap-1.5 lg:grid-cols-2 short:mt-1 short:grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] short:gap-1">
                     {members.length === 0 && (
                       <li className="col-span-full rounded-pill border-2 border-dashed border-navy/55 px-3 py-1 text-sm font-bold short:px-1.5 short:text-xs">
                         مستنيين أول لاعب
@@ -358,18 +346,20 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                           <span className="truncate text-sm font-bold short:text-xs">{member.displayName}</span>
                         </span>
                         {/* Status and action sit below the name, so a narrow card never squeezes the name away. */}
-                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
-                          <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
-                            {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
-                            {member.ready ? "جاهز" : "مستنيينه"}
-                          </span>
-                          <button type="button" disabled={busy || removing?.step === "busy"} onClick={() => remove(member.id)}
-                            aria-label={removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : `شيل ${member.displayName} من الغرفة`}
-                            className={cn("flex min-h-7 min-w-0 cursor-pointer items-center justify-center rounded-pill border-2 px-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50",
-                              removing?.id === member.id ? "w-full border-navy bg-yellow text-navy" : "border-navy/30 text-navy/70")}>
-                            <span className="truncate">{removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : "شيل"}</span>
-                          </button>
-                        </div>
+                        {member.host ? <span className="text-xs font-bold">المضيف</span> : (
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                            <span className={cn("flex shrink-0 items-center gap-0.5 rounded-pill px-1.5 py-0.5 text-xs font-bold short:px-0.5", member.ready ? "bg-green text-navy" : "bg-navy/10 text-navy")}>
+                              {member.ready ? <Check className="size-3" aria-hidden strokeWidth={3} /> : <Clock className="size-3" aria-hidden />}
+                              {member.ready ? "جاهز" : "مستنيينه"}
+                            </span>
+                            <button type="button" disabled={busy || removing?.step === "busy"} onClick={() => remove(member.id)}
+                              aria-label={removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : `شيل ${member.displayName} من الغرفة`}
+                              className={cn("flex min-h-7 min-w-0 cursor-pointer items-center justify-center rounded-pill border-2 px-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50",
+                                removing?.id === member.id ? "w-full border-navy bg-yellow text-navy" : "border-navy/30 text-navy/70")}>
+                              <span className="truncate">{removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : "شيل"}</span>
+                            </button>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -396,12 +386,12 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
           )
         ) : editing ? (
           <>
-            {problem && <ErrorBanner className="mb-4">{problem}</ErrorBanner>}
+            {problemText && <ErrorBanner className="mb-4">{problemText}</ErrorBanner>}
             {busy && <p role="status" className="mb-4 font-bold">بنراجع الفئات…</p>}
             <div className="grid grid-cols-3 gap-4 px-2 pb-3 sm:grid-cols-5">
               {Array.from(categories.values(), ({ category, index }) => {
                 const onBoard = view.selections.some((selection) => selection.categoryId === category.id);
-                return <Poster key={category.id} category={category} toneIndex={index}
+                return <Poster key={category.id} category={category} toneIndex={index} colorFrame
                   selected={onBoard} full={false} disabled={busy || onBoard}
                   onToggle={(next) => changeSelection(editing, next)} />;
               })}

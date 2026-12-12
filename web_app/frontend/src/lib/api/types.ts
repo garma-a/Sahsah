@@ -276,6 +276,16 @@ export type Receipt = {
   accessState?: "live" | "revoked" | "closed";
 };
 
+/** CreateRoom team names allow up to 20 Unicode code points after trimming. */
+export const NEW_TEAM_NAME_LIMIT = 20;
+export type CreateRoom = {
+  teamOneName: string;
+  teamTwoName: string;
+  hostTeamNumber: TeamNumber | null;
+  selections: Selection[];
+  proposedControlSecret: string;
+};
+
 export type Invitation = { code: string; joinUrl: string; issuedAt: string; expiresAt: string };
 export type InvitationPreview = {
   joinable: boolean;

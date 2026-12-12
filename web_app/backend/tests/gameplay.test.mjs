@@ -196,7 +196,7 @@ test(
     const createBody = {
       teamOneName: "One",
       teamTwoName: "Two",
-      hostTeamNumber: null,
+      hostTeamNumber: 1,
       selections,
       proposedControlSecret: control,
     };
@@ -294,6 +294,7 @@ test(
     });
     assert.equal(room.status, 200, JSON.stringify(room.body));
     assert.equal(room.body.view.members.length, 2);
+    assert.equal(room.body.view.members.find((member) => member.host)?.teamNumber, 1);
     assert.equal(JSON.stringify(room.body).includes("Answer 1/1"), false);
     const readyId = randomUUID();
     const readyBody = {
@@ -497,7 +498,7 @@ test(
       expectedRoomVersion: replay.body.roomVersion,
       teamOneName: "One",
       teamTwoName: "Two",
-      hostTeamNumber: null,
+      hostTeamNumber: 1,
       selections: consent,
     });
     assert.equal(setup.status, 200, JSON.stringify(setup.body));
@@ -687,8 +688,10 @@ test(
     );
     assert.equal(takeover.status, 200, JSON.stringify(takeover.body));
     assert.equal((await call("GET", `/rooms/${roomId}`)).status, 403);
+    assert.equal((await call("GET", `/rooms/${roomId}/invitation`)).status, 403);
     control = proposed;
     generation = takeover.body.controllerGeneration;
+    assert.match((await call("GET", `/rooms/${roomId}/invitation`)).body.code, /^\d{6}$/);
     assert.equal(
       (
         await call("POST", `/rooms/${roomId}/control`, takeoverBody, {
@@ -719,6 +722,7 @@ test(
       expectedRoomVersion: takeover.body.roomVersion,
     });
     assert.equal(closed.status, 200, JSON.stringify(closed.body));
+    assert.equal((await call("GET", `/rooms/${roomId}/invitation`)).status, 410);
     assert.equal(
       (
         await call("GET", `/games/${gameId}/result`, undefined, {

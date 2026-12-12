@@ -7,7 +7,25 @@ import { AccountProfileController } from "../dist/gameplay/accounts/profile.js";
 import { ContentPreviewController } from "../dist/gameplay/content-preview/content-preview.js";
 import { GameplayController } from "../dist/gameplay/controller.js";
 import { SignInController } from "../dist/gameplay/sign-in/controller.js";
-import { openapi } from "../dist/gameplay/contract.js";
+import { openapi, schemas } from "../dist/gameplay/contract.js";
+
+test("CreateRoom limits trimmed names to 20 code points and SaveSetup keeps accepting old names", () => {
+  const selections = Array.from({ length: 6 }, (_, index) => ({
+    boardPosition: index + 1,
+    categoryId: "cfc245e3-6e61-4a1d-a4f6-387f351e6e9a",
+    packId: "589236d8-4445-4476-ac9b-6c80e0a76115",
+    observedRevision: "1",
+  }));
+  const teamOneName = "س".repeat(19) + "🎬";
+  const setup = { teamOneName, teamTwoName: "الفريق التاني", hostTeamNumber: 1, selections };
+  const create = { ...setup, proposedControlSecret: "A".repeat(43) };
+  assert.equal(schemas.CreateRoom.parse({ ...create, teamOneName: ` ${teamOneName} ` }).teamOneName, teamOneName);
+  for (const name of ["teamOneName", "teamTwoName"]) {
+    const legacy = teamOneName + "م";
+    assert.equal(schemas.CreateRoom.safeParse({ ...create, [name]: legacy }).success, false);
+    assert.equal(schemas.SaveSetup.safeParse({ ...setup, expectedRoomVersion: "0", [name]: legacy }).success, true);
+  }
+});
 
 test("Nest route, status, request and response contracts match the reviewed OpenAPI", async () => {
   assert.deepEqual(

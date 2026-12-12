@@ -6,7 +6,14 @@ export const BOARD_SIZE = 6;
 export const DEFAULT_TEAM_NAMES: [string, string] = ["الفريق الأول", "الفريق التاني"];
 
 /** A room creation saved before sending: a refresh retries the same intent and the same control secret. */
-export type PendingCreate = { operationId: string; controlSecret: string; signature: string; selections?: Selection[] };
+export type PendingCreate = {
+  operationId: string;
+  controlSecret: string;
+  signature: string;
+  selections?: Selection[];
+  /** Older saved intents sent a null team. Replay their original payload. */
+  hostTeamNumber?: 1;
+};
 
 type DraftState = {
   hydrated: boolean;
