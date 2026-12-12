@@ -99,7 +99,7 @@ class CoverAsset extends StatelessWidget {
   );
 }
 
-/// A picture shown with [BoxFit.cover], decoded at the size it's drawn
+/// A picture that defaults to [BoxFit.cover], decoded for its display box
 /// rather than the file's full size (a 1800px cover in a 40px thumbnail
 /// otherwise takes 7MB of memory). Sizes round up to 64px steps, so
 /// nearby boxes share one decoded copy.
@@ -107,6 +107,7 @@ class CoverPicture extends StatelessWidget {
   const CoverPicture(
     this.image, {
     super.key,
+    this.fit = BoxFit.cover,
     this.alignment = Alignment.center,
     this.width,
     this.height,
@@ -114,6 +115,7 @@ class CoverPicture extends StatelessWidget {
   });
 
   final ImageProvider<Object> image;
+  final BoxFit fit;
   final AlignmentGeometry alignment;
   final double? width;
   final double? height;
@@ -137,7 +139,7 @@ class CoverPicture extends StatelessWidget {
               width: _step(w * ratio),
               height: _step(h * ratio),
             ),
-            fit: BoxFit.cover,
+            fit: fit,
             alignment: alignment,
             width: double.infinity,
             height: double.infinity,

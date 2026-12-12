@@ -22,7 +22,6 @@ type MediaImageProps = {
 export default function MediaImage({ url: latest, alt, failed, onRetry, className, questionFrame }: MediaImageProps) {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [aspect, setAspect] = useState(16 / 9);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -33,12 +32,10 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
   const picture = (
     <figure
       className={cn(
-        "relative rounded-panel border-[3px] border-navy shadow-chip",
-        questionFrame ? "max-h-full min-w-[min(100%,8rem)] bg-navy" : "bg-white p-1.5",
+        "relative shadow-chip",
+        questionFrame ? "aspect-[4/3] w-[min(100%,calc(100cqh*4/3))] rounded-panel bg-navy ring-[3px] ring-navy" : "rounded-panel border-[3px] border-navy bg-white p-1.5",
         !questionFrame && className,
       )}
-      // The media slot supplies the available size. The image supplies its intrinsic ratio.
-      style={questionFrame ? { aspectRatio: aspect, width: `min(100%, ${aspect * 100}cqh)` } : undefined}
     >
       {broken ? (
         <div className={cn("grid w-full content-center justify-items-center gap-2 p-2 text-center", questionFrame ? "absolute inset-0 overflow-auto rounded-[inherit] bg-cream" : "aspect-[4/3] rounded-lg bg-navy/10")}>
@@ -62,9 +59,6 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
           src={url}
           alt={alt}
           draggable={false}
-          onLoad={questionFrame ? ({ currentTarget }) => {
-            if (currentTarget.naturalHeight) setAspect(currentTarget.naturalWidth / currentTarget.naturalHeight);
-          } : undefined}
           onError={() => setBrokenUrl(url)}
           className={cn("object-contain", questionFrame ? "absolute inset-0 size-full rounded-[inherit]" : "mx-auto max-h-[46vh] w-auto max-w-full rounded-lg compact:max-h-[40vh] short:max-h-[50vh]")}
         />

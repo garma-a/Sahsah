@@ -70,7 +70,7 @@ Smaller version: 4px border, `0 6px 0 #A31212` shadow. One main button per scree
 
 **Marquee bulbs**: yellow bulbs on a dark red strip, slow glow animation (1.6s) and alternate blinking. Used on the hero curve, around the game board and on the winners page. Keep animations subtle and stop them if the user has "reduce motion" on.
 
-**Poster tile**: the category poster, 2:3 ratio, 3px navy border. States: available, picked (red "اختار" badge, yellow frame), used up (greyed with a "خلصت!" stamp), locked/coming soon (dashed dark red border, cream fill, lock icon, "قريباً"). Category help opens with focus on the heading and the description scrolled to the top.
+**Poster tile** has a 4:5 artwork area, a caption below it and a 3px navy border. Show the full image and leave space around artwork of other proportions. States include available, picked (red "اختار" badge, yellow frame), used up (greyed with a "خلصت!" stamp), and locked/coming soon (dashed dark red border, cream fill, lock icon, "قريباً"). Category help opens with focus on the heading and the description scrolled to the top.
 
 **Team score card**: rounded card in the team colour, team name in Rakkas, members underneath, score in large Rakkas digits, lifeline buttons below. The active team gets a "دوركم!" tag and a glowing frame.
 
@@ -101,9 +101,17 @@ Current defaults:
 
 The backdrop files are 1536×864 and AI-generated. Treat them as placeholders: an illustrator will redraw them at higher resolution before or soon after launch. Use `object-fit: cover` and keep the important part of each image in the middle.
 
-## 7. Posters
+## 7. Artwork
 
-- `04_posters/` has the 6 category posters that exist today (480×720). They are placeholders for the layout: low resolution, AI-made, and the title text is baked into the image.
+| Asset | Shape | Recommended size | Formats | Upload limit |
+| --- | --- | --- | --- | --- |
+| Home slideshow promo poster | 4:5 portrait | 1080×1350 px | PNG/JPEG/WebP | 10 MB |
+| Category cover | 4:5 portrait | 1080×1350 px (400–2400 px wide) | PNG/JPEG/WebP | 5 MB |
+| Question image and clue card | 4:3 landscape | 1600×1200 px | PNG/JPEG/WebP | 10 MB |
+
+Keep important text and faces away from the edges. The Home slideshow, category covers and web question frames show the full artwork, with empty space around images of other proportions. Question images and clue cards use the same panel-sized frame and can be enlarged fullscreen. Each clue card replaces the main picture, so include any context players still need on it.
+
+- The six legacy category posters in `04_posters/` are 480×720 px placeholders with baked-in titles.
 - Final posters will come from an illustrator, with text-free artwork plus the title as a separate layer if possible. Build the poster component so the image and the category name are separate data, even if the current images include the title.
 - Style for all future posters: 1960s hand-painted Egyptian cinema poster, invented faces, big two-word Arabic title, a small "٦ أسئلة" badge.
 

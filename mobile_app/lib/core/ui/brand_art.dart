@@ -162,7 +162,7 @@ class Poster extends StatelessWidget {
   final bool soon;
 
   /// Cover proportions (the website's 4:5).
-  static const aspect = 4 / 5;
+  static const aspect = CategoryCover.aspect;
 
   /// Room the corner sticker takes beyond the frame.
   static const badgeRoom = 10.0;

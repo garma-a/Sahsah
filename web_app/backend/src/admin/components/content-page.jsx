@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
 import { useLocation, useNavigate } from "react-router";
+import { COVER_IMAGE_GUIDANCE } from "../content/image-guidance.js";
 import { Field, Notice, PackBadge, button, card, colors, get, input, useSend } from "./content-ui";
 import PackView from "./content-pack";
 import FormatsView from "./content-formats";
@@ -141,7 +142,7 @@ const HomeView = ({ navigate, setNotice }) => {
           <tbody>
             {data.categories.map((c, index) => (
               <tr key={c.id} style={{ borderTop: `1px solid ${colors.line}` }}>
-                <td style={{ padding: 6 }}>{c.coverUrl ? <img src={c.coverUrl} alt="" width={40} height={50} style={{ objectFit: "cover", borderRadius: 4 }} /> : <span style={{ color: colors.muted }}>none</span>}</td>
+                <td style={{ padding: 6 }}>{c.coverUrl ? <img src={c.coverUrl} alt="" width={40} height={50} style={{ objectFit: "contain" }} /> : <span style={{ color: colors.muted }}>none</span>}</td>
                 <td style={{ overflowWrap: "anywhere", paddingRight: 12 }}><a href={`${PAGE}?view=category&id=${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`${PAGE}?view=category&id=${c.id}`); }}><strong dir="rtl">{c.nameAr}</strong></a>{c.nameFranco ? <span style={{ color: colors.muted }}> · {c.nameFranco}</span> : null}</td>
                 <td style={{ overflowWrap: "anywhere", paddingRight: 12 }}><span dir="rtl">{c.sectionName ?? "—"}</span></td>
                 <td style={{ whiteSpace: "nowrap" }}>{c.packs.published} / {c.packs.drafts}{c.packs.archived ? ` (+${c.packs.archived} archived)` : ""}</td>
@@ -206,9 +207,9 @@ const CategoryView = ({ id, navigate, setNotice }) => {
           </div>
           <div style={{ width: 200 }}>
             <Text fontWeight="bold" mb="sm">Public cover</Text>
-            {category.coverUrl ? <img src={category.coverUrl} alt="Current cover" style={{ width: 160, height: 200, objectFit: "cover", borderRadius: 6, border: `1px solid ${colors.line}` }} /> : <Text>No cover yet.</Text>}
+            {category.coverUrl ? <img src={category.coverUrl} alt="Current cover" style={{ width: 160, height: 200, objectFit: "contain", outline: `1px solid ${colors.line}` }} /> : <Text>No cover yet.</Text>}
             <input aria-label="Upload cover" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || !data.mediaEnabled} onChange={upload} style={{ marginTop: 8, maxWidth: 190 }} />
-            <Text fontSize="xs" color="grey60">Portrait 4:5, 400–2400 px wide, PNG, JPEG or WebP, up to 5 MB. It is public artwork.</Text>
+            <Text fontSize="xs" color="grey60">{COVER_IMAGE_GUIDANCE} It is public artwork.</Text>
           </div>
         </div>
       </div>

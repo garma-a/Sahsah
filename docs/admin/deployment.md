@@ -35,7 +35,9 @@ Staff upload category covers and question files through the dashboard, which val
 
 A read-only R2 key causes uploads to return `storage_unavailable` and produces an `AccessDenied` 403 entry in the admin logs.
 
-Rules the dashboard enforces on upload: the file type is read from its bytes (PNG, JPEG or WebP pictures; MP3 audio), pictures are 32 to 8192 pixels per side and at most 10 MB, audio is at most 25 MB and 10 minutes, and a category cover is a portrait 4:5 picture 400 to 2400 pixels wide and at most 5 MB. Sahsah does not resize, recode or otherwise process files: staff upload the finished file. Every upload gets a new random object key (`content/<id>.<ext>` private, `covers/<id>.<ext>` public) and never replaces an existing object. Only the key and the measured metadata go in `media_assets`. A file whose save fails or is abandoned stays in the bucket unreferenced; cleaning up unreferenced objects is a later maintenance task.
+The dashboard reads file types from the file bytes. Images use PNG/JPEG/WebP and must be 32 to 8192 pixels per side. Use 4:5 portrait category covers at 1080×1350 px. The dashboard accepts covers 400–2400 px wide with a width-to-height ratio of 0.75–0.85, up to 5 MB. Use 4:3 landscape question images and clue cards at 1600×1200 px, up to 10 MB. Keep important text and faces away from the edges. Each clue card replaces the main picture, so include any context players still need on it. Audio uses MP3 and is limited to 25 MB and 10 minutes.
+
+Sahsah stores the finished files as uploaded. Every upload gets a new random object key (`content/<id>.<ext>` private, `covers/<id>.<ext>` public). Only the key and the measured metadata go in `media_assets`. A file whose save fails or is abandoned stays in the bucket unreferenced. Cleaning up unreferenced objects is a later maintenance task.
 
 ## Support replies (email)
 
@@ -61,7 +63,7 @@ If a send fails the reply is kept as failed with a plain reason (key or domain r
 
 Public site has four tabs. Announcements are dated messages the website shows to everyone (not push notifications): title and message in Arabic (Franco optional), an optional link (an https address or a path such as `/faq`), a start, an optional end and an on/off switch. An announcement that was ever shown cannot be deleted, only deactivated. Pages edits About, Privacy, Terms and FAQ (question and answer items); a page is hidden from the website until it is published, and text pages are plain text (blank line = paragraph, `## ` heading, `- ` list item), never HTML. Site settings holds the logo (public bucket, PNG/JPEG/WebP up to 2 MB) and the support phone, WhatsApp, email and social addresses shown in the footer.
 
-Editors and above can create, edit, activate, deactivate and delete slides in **Promo posters**. Lower position numbers appear first on Home. New posters start inactive. Activating a poster makes it eligible to appear during its optional start and end window. Upload a PNG, JPEG or WebP of up to 10 MB to the public bucket. The recommended size is 1080×1350 px (4:5), and Home shows the full image at any ratio. Staff edits can take up to 30 seconds to reach new Home visits.
+Editors and above can create, edit, activate, deactivate and delete slides in **Promo posters**. Lower position numbers appear first on Home. New posters start inactive. Activating a poster makes it eligible to appear during its optional start and end window. Upload a 4:5 portrait PNG/JPEG/WebP at 1080×1350 px, up to 10 MB, to the public bucket. Keep important text and faces away from the edges. Home shows the full image at any ratio. Staff edits can take up to 30 seconds to reach new Home visits.
 
 | Variable | Service | Purpose |
 | --- | --- | --- |

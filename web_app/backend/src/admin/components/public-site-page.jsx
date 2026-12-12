@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Box, H3, Text } from "@adminjs/design-system";
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router";
+import { PROMO_IMAGE_GUIDANCE } from "../content/image-guidance.js";
 import { Field, Notice, button, card, colors, get, input, useSend } from "./content-ui";
 
 const PAGE = "/admin/pages/public-site";
@@ -279,7 +280,7 @@ const PosterForm = ({ row, uploadsEnabled, busy, onSave, onCancel }) => {
       event.preventDefault();
       onSave({ ...toPayload(form), ...unchangedSchedule(row, form), file });
     }}>
-      <Field label={row ? "Replace image (optional)" : "Image"} required={!row} hint="PNG, JPEG or WebP, up to 10 MB. Recommended 4:5, 1080×1350 px. Other ratios are accepted. Images are public.">
+      <Field label={row ? "Replace image (optional)" : "Image"} required={!row} hint={`${PROMO_IMAGE_GUIDANCE} Other ratios are accepted and shown in full. Images are public.`}>
         {row?.imageUrl && <img src={row.imageUrl} alt="" style={{ maxWidth: 160, maxHeight: 140, display: "block", marginBottom: 8 }} />}
         <input aria-label="Poster image" type="file" accept="image/png,image/jpeg,image/webp" required={!row} disabled={!uploadsEnabled || busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
       </Field>
