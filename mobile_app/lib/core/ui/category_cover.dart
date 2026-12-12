@@ -42,8 +42,8 @@ int toneFor(String id) {
 }
 
 /// A category cover as a film still from a lavish 1960s Technicolor
-/// picture, after the website: the photograph fills the frame, darkened at
-/// the foot, where the name is lettered in Rakkas, with a vignette,
+/// picture, after the website: the whole photograph is shown in a 4:5
+/// frame, darkened at the foot, where the name is lettered in Rakkas, with a vignette,
 /// grain and a warm cast. (The website's "صحصح تقدّم" billing line is left
 /// out.)
 ///
@@ -76,6 +76,7 @@ class CategoryCover extends StatelessWidget {
 
   /// Narrower than this, the name sits on a slab at the top.
   static const compactWidth = 110.0;
+  static const aspect = 4 / 5;
 
   @override
   Widget build(BuildContext context) {
@@ -100,10 +101,15 @@ class CategoryCover extends StatelessWidget {
             children: [
               const ColoredBox(color: AppColors.card),
               if (image case final image?)
-                CoverPicture(
-                  image,
-                  alignment: const Alignment(0, -0.3),
-                  errorBuilder: (_, _, _) => const _NoCover(),
+                Center(
+                  child: AspectRatio(
+                    aspectRatio: aspect,
+                    child: CoverPicture(
+                      image,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const _NoCover(),
+                    ),
+                  ),
                 )
               else
                 const _NoCover(),

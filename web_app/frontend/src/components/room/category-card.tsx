@@ -64,8 +64,28 @@ export default function CategoryCard({ column, entry, toneIndex, selected, onSel
         if (event.key === "Escape" && selected) select(false);
       }}
     >
-      {selected ? (
-        <div className={cn("board-category-face board-category-points", frame)}>
+      <div className="relative">
+        <button
+          ref={selected ? null : toggle}
+          type="button"
+          aria-expanded={false}
+          aria-label={`${column.name}، ${finished ? "خلصت!" : count}. اعرض النقط`}
+          onClick={() => select(true)}
+          className={cn("board-category-face relative block cursor-pointer overflow-hidden bg-cream text-start focus-visible:outline-offset-[-6px]", frame, selected && "invisible")}
+        >
+          <Cover
+            src={entry?.category.coverUrl}
+            name={column.name}
+            tone={toneIndex}
+            className={cn("border-0", finished && "opacity-60 grayscale")}
+            sizes="(min-width: 1280px) 185px, 16vw"
+            eager
+          />
+          <span className="board-category-count" aria-hidden>{count}</span>
+          {finished && <span className="board-category-stamp" aria-hidden>خلصت!</span>}
+        </button>
+        {/* The poster keeps its natural height when the points replace it. */}
+        {selected && <div className={cn("board-category-face board-category-points", frame)}>
           <button
             ref={toggle}
             type="button"
@@ -96,28 +116,8 @@ export default function CategoryCard({ column, entry, toneIndex, selected, onSel
               </li>
             ))}
           </ul>
-        </div>
-      ) : (
-        <button
-          ref={toggle}
-          type="button"
-          aria-expanded={false}
-          aria-label={`${column.name}، ${finished ? "خلصت!" : count}. اعرض النقط`}
-          onClick={() => select(true)}
-          className={cn("board-category-face relative block cursor-pointer overflow-hidden bg-cream text-start focus-visible:outline-offset-[-6px]", frame)}
-        >
-          <Cover
-            src={entry?.category.coverUrl}
-            name={column.name}
-            tone={toneIndex}
-            className={cn("absolute inset-0 aspect-auto h-full border-0 [&>div:last-child]:order-last [&>div:last-child]:border-t-[3px] [&>div:last-child]:border-b-0", finished && "opacity-60 grayscale")}
-            sizes="(min-width: 1280px) 185px, 16vw"
-            eager
-          />
-          <span className="board-category-count" aria-hidden>{count}</span>
-          {finished && <span className="board-category-stamp" aria-hidden>خلصت!</span>}
-        </button>
-      )}
+        </div>}
+      </div>
       <ul aria-label={`حالة أسئلة ${column.name}`} className="board-markers">
         {tiles.map((tile) => <li key={tile.questionPosition}><QuestionMarker tile={tile} /></li>)}
       </ul>

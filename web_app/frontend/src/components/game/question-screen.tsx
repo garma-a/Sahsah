@@ -183,7 +183,7 @@ export default function QuestionScreen({
                 onRetry={media.retry}
                 alt={answerImage ? "صورة الإجابة" : question.format === "IMAGE_CLUES" && question.stageIndex > 0 ? "كارت التلميحات" : "صورة السؤال"}
                 questionFrame
-                className="min-h-[clamp(10rem,24dvh,17rem)] w-full max-w-[54rem] flex-1 self-stretch short:min-h-28"
+                className="min-h-[clamp(10rem,24dvh,17rem)] w-full max-w-[54rem] flex-1 self-stretch p-[3px] short:min-h-28"
               />
             )}
             {cardUrl && (
