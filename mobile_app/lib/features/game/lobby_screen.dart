@@ -307,10 +307,7 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
             child: TeamRoster(
               name: lobby.teamNames[t],
               color: teamColors[t],
-              members: [
-                for (final m in players)
-                  if (m.teamNumber == t + 1) m,
-              ],
+              members: lobby.membersOnTeam(t + 1),
               connected: game.connected,
               onRemove: game.busy ? null : (m) => _remove(m),
             ),
@@ -626,7 +623,7 @@ class TeamRoster extends StatelessWidget {
                           color: color,
                           online: connected.contains(m.id),
                           me: m.id == meId,
-                          onRemove: onRemove == null
+                          onRemove: m.host || onRemove == null
                               ? null
                               : () => onRemove!(m),
                         ),
@@ -759,26 +756,36 @@ class _MemberRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Semantics(
-                    label: status,
-                    excludeSemantics: true,
-                    child: Container(
-                      key: ValueKey('status-${member.id}'),
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: member.ready
-                            ? AppColors.green
-                            : AppColors.ink.withValues(alpha: 0.08),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        member.ready ? LucideIcons600.check : LucideIcons.clock,
-                        size: 13,
+                  if (member.host)
+                    Text(
+                      lang.t('المضيف', 'El host'),
+                      style: AppText.sans(
+                        12,
+                        weight: FontWeight.w800,
                         color: AppColors.ink,
                       ),
+                    )
+                  else
+                    Semantics(
+                      label: status,
+                      excludeSemantics: true,
+                      child: Container(
+                        key: ValueKey('status-${member.id}'),
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: member.ready
+                              ? AppColors.green
+                              : AppColors.ink.withValues(alpha: 0.08),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          member.ready ? LucideIcons600.check : LucideIcons.clock,
+                          size: 13,
+                          color: AppColors.ink,
+                        ),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { House } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Backdrop from "@/components/brand/backdrop";
+import CloseRoomDialog from "@/components/room/close-room-dialog";
 import GameScreen from "@/components/room/game-screen";
 import HostLobby from "@/components/room/host-lobby";
 import PlayerLobby from "@/components/room/player-lobby";
@@ -15,8 +17,9 @@ import { type Auth } from "@/lib/api/client";
 import { closeRoom, getControlStatus, previewSession, takeControl } from "@/lib/api/endpoints";
 import { isConflict, messageOf, requireField } from "@/lib/api/errors";
 import type { Category, LobbyView } from "@/lib/api/types";
+import { formatDigits } from "@/lib/format";
 import { exitPageFullscreen } from "@/lib/fullscreen";
-import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
+import { accountAuth, refreshAccount, usePlayerIdentity } from "@/lib/player-identity";
 import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { newOperationId, newSecret } from "@/lib/ids";
 import { saveRoster } from "@/lib/roster";
@@ -25,6 +28,7 @@ import { hostRoomGone, reconnectableSeat, selectRoomRole } from "@/lib/room-role
 import { useCategories, type CategoriesState } from "@/lib/use-categories";
 import { useIntentKeys } from "@/lib/use-intent-keys";
 import { useOwnedRoom } from "@/lib/use-owned-room";
+import { useRoomInvitation } from "@/lib/use-room-invitation";
 import { useIdentity, useIdentityApi } from "@/providers/game-store-provider";
 import type { GuestSeat } from "@/stores/identity-store";
 
@@ -216,46 +220,49 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
     if (lobby) saveRoster(roomId, lobby.members);
   }, [lobby, roomId]);
 
-  const [closing, setClosing] = useState<"idle" | "confirm" | "busy">("idle");
-  const [closeError, setCloseError] = useState<string | null>(null);
-  useEffect(() => {
-    if (closing !== "confirm") return;
-    const timer = setTimeout(() => setClosing("idle"), 5000);
-    return () => clearTimeout(timer);
-  }, [closing]);
+  const showingRoom = !gone && !!snapshot && (status === "live" || status === "reconnecting" || status === "connecting");
+  const controlsRoom = showingRoom && isHost && snapshot.view.audience === "host";
+  const { invitation, error: invitationError } = useRoomInvitation(
+    roomId,
+    controlsRoom && status !== "reconnecting" ? auth : null,
+    snapshot?.source.roomVersion,
+    channel.clockOffsetMs,
+  );
 
   async function closeThisRoom() {
-    if (!snapshot) return;
-    if (closing === "idle") {
-      setClosing("confirm");
-      return;
-    }
-    setClosing("busy");
-    setCloseError(null);
+    if (!controlsRoom) return;
     const signature = `close:${snapshot.source.roomVersion}`;
     try {
       await closeRoom(roomId, auth, intents.key(signature), snapshot.source.roomVersion);
       intents.done(signature);
       setClosedHere(true); // the proofs are dropped when this view unmounts, so no takeover card flashes
+      void refreshAccount(identity);
       router.replace("/");
     } catch (cause) {
-      setCloseError(messageOf(cause));
-      setClosing("idle");
+      if (isConflict(cause)) channel.refresh();
+      throw cause;
     }
   }
 
-  const actions = isHost && snapshot ? (
-    <Button variant="dark" size="sm" onClick={closeThisRoom} disabled={closing === "busy"} className="shrink-0 border-cream short:px-3">
-      {closing === "confirm" ? "متأكد؟ اقفل الغرفة" : "إنهاء الغرفة"}
-    </Button>
-  ) : null;
-
-  const controlsRoom = isHost && snapshot?.view.audience === "host" && (status === "live" || status === "reconnecting" || status === "connecting");
   const shell = (children: React.ReactNode, stage?: boolean, heading?: string) => (
     <div className="relative isolate bg-navy">
       {stage && <Backdrop page={snapshot?.view.phase === "board" ? "board" : snapshot?.view.phase === "result" ? "winners" : "question"} />}
-      <RoomShell status={status} actions={actions} stage={stage} isHost={controlsRoom} heading={heading}>
-        {closeError && <ErrorBanner className="mb-3">{closeError}</ErrorBanner>}
+      <RoomShell status={status} stage={stage} isHost={controlsRoom} showHelp={showingRoom} heading={heading} actions={controlsRoom && (
+        <>
+          {stage && invitation && (
+            <p className="flex items-center gap-1.5 whitespace-nowrap rounded-pill border-[3px] border-navy bg-yellow px-2 py-1 text-[.8125rem] font-extrabold text-navy">
+              كود الغرفة: <bdi dir="ltr" className="tabular text-base">{formatDigits(invitation.code)}</bdi>
+            </p>
+          )}
+          <Button asChild variant="outline" size="sm" className="px-2 max-sm:size-11 sm:px-3">
+            <Link href="/">
+              <House aria-hidden className="size-5 sm:hidden" />
+              <span className="max-sm:sr-only">الرئيسية</span>
+            </Link>
+          </Button>
+          <CloseRoomDialog onConfirm={closeThisRoom} compact={stage} />
+        </>
+      )}>
         {children}
       </RoomShell>
     </div>
@@ -273,7 +280,7 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
         <Button onClick={() => identity.getState().forgetRoom(roomId)}>خد التحكم تاني</Button>
       </StatusCard>,
     );
-  if (status === "closed" || hostRoomEnded)
+  if (closedHere || status === "closed" || hostRoomEnded)
     return shell(
       <StatusCard title="الغرفة اتقفلت" text="الغرفة دي مبقتش شغالة.">
         <Button asChild>
@@ -311,7 +318,8 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
   if (view.phase === "lobby") {
     return shell(
       isHost ? (
-        <HostLobby roomId={roomId} view={view as LobbyView} roomVersion={source.roomVersion} auth={auth} categories={categories} catalog={catalog} connected={channel.connected} onRefresh={channel.refresh} />
+        <HostLobby roomId={roomId} view={view as LobbyView} roomVersion={source.roomVersion} auth={auth} categories={categories} catalog={catalog}
+          invitation={invitation} invitationError={status === "reconnecting" ? "بنعيد الاتصال…" : invitationError} connected={channel.connected} onRefresh={channel.refresh} />
       ) : membershipId ? (
         <PlayerLobby roomId={roomId} view={view as LobbyView} auth={auth} membershipId={membershipId} connected={channel.connected} onRefresh={channel.refresh} />
       ) : null,

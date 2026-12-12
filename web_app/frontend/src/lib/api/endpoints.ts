@@ -7,6 +7,7 @@ import type {
   ContactRequest,
   CharadesCard,
   ControlStatus,
+  CreateRoom,
   CurrentRoom,
   GameCommand,
   Id,
@@ -90,13 +91,7 @@ function repeatConsentHeaders(): HeadersInit | undefined {
 export function createRoom(
   auth: Auth,
   operationId: string,
-  body: {
-    teamOneName: string;
-    teamTwoName: string;
-    hostTeamNumber: TeamNumber | null;
-    selections: Selection[];
-    proposedControlSecret: string;
-  },
+  body: CreateRoom,
 ): Promise<Receipt> {
   return request("/rooms", { method: "POST", auth, operationId, body, headers: repeatConsentHeaders() });
 }
@@ -105,8 +100,8 @@ export function getRoom(roomId: Id, auth: Auth, signal?: AbortSignal): Promise<S
   return request(`/rooms/${roomId}`, { auth, query: { language: LANGUAGE }, signal });
 }
 
-export function getInvitation(roomId: Id, auth: Auth): Promise<Invitation> {
-  return request(`/rooms/${roomId}/invitation`, { auth });
+export function getInvitation(roomId: Id, auth: Auth, signal?: AbortSignal): Promise<Invitation> {
+  return request(`/rooms/${roomId}/invitation`, { auth, signal });
 }
 
 export function previewInvitation(code: string, signal?: AbortSignal): Promise<InvitationPreview> {

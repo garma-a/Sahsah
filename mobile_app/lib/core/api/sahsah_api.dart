@@ -405,6 +405,7 @@ class SahsahApi {
     required List<String> teamNames,
     required List<Map<String, Object>> selections,
     required String controlSecret,
+    int? hostTeamNumber = 1,
   }) async => _read(
     await _request(
       'POST',
@@ -414,7 +415,7 @@ class SahsahApi {
       body: {
         'teamOneName': teamNames[0],
         'teamTwoName': teamNames[1],
-        'hostTeamNumber': null,
+        'hostTeamNumber': hostTeamNumber,
         'selections': selections,
         'proposedControlSecret': controlSecret,
       },

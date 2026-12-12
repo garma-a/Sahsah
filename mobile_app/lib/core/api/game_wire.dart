@@ -364,9 +364,15 @@ class LobbyView extends RoomView {
   /// The six categories, in board order.
   final List<String> categoryIds;
 
+  /// Those eligible for Ready and removal.
   List<Member> get players => [
     for (final m in members)
       if (!m.host) m,
+  ];
+
+  List<Member> membersOnTeam(int number) => [
+    for (final m in members)
+      if (m.teamNumber == number) m,
   ];
 
   /// Every player who joined has said they're ready (none joined counts).

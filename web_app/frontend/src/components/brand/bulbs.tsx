@@ -8,3 +8,15 @@ export default function Bulbs({ className, orientation = "horizontal" }: { class
     />
   );
 }
+
+/** The four corners are fixed lamps. Each straight run spaces its remaining lamps evenly. */
+export function BulbFrame() {
+  return (
+    <div aria-hidden className="marquee-bulbs">
+      <span className="marquee-bulbs-horizontal top-0" />
+      <span className="marquee-bulbs-horizontal bottom-0" />
+      <span className="marquee-bulbs-vertical left-0" />
+      <span className="marquee-bulbs-vertical right-0" />
+    </div>
+  );
+}
