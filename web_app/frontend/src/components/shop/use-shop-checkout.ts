@@ -36,6 +36,12 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
   const [issue, setIssue] = useState<string>();
   const [ordering, setOrdering] = useState(false);
   // The open order the buyer chose to leave payable; the next new order names it.
+  // The newest open order when the open paid-order limit refused a new one.
+  const [limitOrder, setLimitOrder] = useState<{ accountId: string; orderId: string }>();
+  const clearIssue = () => {
+    setIssue(undefined);
+    setLimitOrder(undefined);
+  };
   const [replacing, setReplacing] = useState<{ accountId: string; orderId: string }>();
   const submitting = useRef(false);
   const identity = useIdentityApi();
@@ -107,14 +113,14 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
       router.push(returnToShop(quantity, normalizedCode));
       return;
     }
-    setIssue(undefined);
+    clearIssue();
     setAccepted(undefined);
     setApplied({ code: normalizedCode, fromLink: false });
   }
 
   function editCode(value: string) {
     setCode(value);
-    setIssue(undefined);
+    clearIssue();
     setAccepted(undefined);
     setApplied(null);
   }
@@ -123,7 +129,7 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
     const next = Math.min(maxQuantity, Math.max(minQuantity, value));
     if (next === quantity || submitting.current) return;
     setQuantity(next);
-    setIssue(undefined);
+    clearIssue();
     setAccepted(undefined);
     if (activeCode?.fromLink) setApplied({ code: activeCode.code, fromLink: false });
   }
@@ -164,7 +170,7 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
 
     submitting.current = true;
     setOrdering(true);
-    setIssue(undefined);
+    clearIssue();
     try {
       if (intent.orderId) {
         // Resume the open order instead of creating another purchase.
@@ -211,6 +217,14 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
         router.replace(returnToShop(intent.quantity, intent.promoCode));
         return;
       }
+      if (error instanceof ApiError && error.code === "SHOP_ORDER_ALREADY_PENDING" && error.body?.orderId &&
+          error.body.reason === "open_order_limit") {
+        // A different purchase: this intent was refused, and the named order is not it.
+        clearIntent();
+        setIssue(problemMessage("SHOP_OPEN_ORDER_LIMIT", 409));
+        setLimitOrder({ accountId: intent.accountId, orderId: error.body.orderId });
+        return;
+      }
       if (error instanceof ApiError && error.code === "SHOP_ORDER_ALREADY_PENDING" && error.body?.orderId) {
         try {
           identity.getState().setPendingShopOrder(intent.accountId, { ...intent, orderId: error.body.orderId });
@@ -238,11 +252,12 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
     quantity: pending?.quantity ?? quantity, code: pending?.promoCode ?? code,
     pending, quoting, ordering, confirmation, canOrder, signedIn: !!accountId,
     giftEnabled: !!pending?.gift || giftEnabled, phone: pending?.gift?.phone ?? phone,
-    setGiftEnabled: (enabled: boolean) => { setGiftEnabled(enabled); setIssue(undefined); setAccepted(undefined); },
-    setPhone: (value: string) => { setPhone(value); setIssue(undefined); setAccepted(undefined); },
+    setGiftEnabled: (enabled: boolean) => { setGiftEnabled(enabled); clearIssue(); setAccepted(undefined); },
+    setPhone: (value: string) => { setPhone(value); clearIssue(); setAccepted(undefined); },
     issue: issue ?? current?.issue ??
       (giftEnabled && phone && !giftPhone ? problemMessage("SHOP_GIFT_PHONE_INVALID", 400) : undefined),
     startNewOrder,
+    limitOrderId: limitOrder?.accountId === accountId ? limitOrder?.orderId : undefined,
     quote: confirmation?.quote ?? current?.quote, mode, accountReady, apply, editCode, selectQuantity, order,
   };
 }

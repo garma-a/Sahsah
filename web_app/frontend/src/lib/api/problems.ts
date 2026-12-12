@@ -68,6 +68,8 @@ const byCode: Record<string, string> = {
   STALE_GAME_VERSION: "اللوحة اتحدثت. جرّب تاني.",
   OPERATION_CONFLICT: "الطلب ده اتبعت قبل كده بتفاصيل مختلفة. جرّب تاني.",
   SHOP_ORDER_ALREADY_PENDING: "في طلب مفتوح للتوكنز دي. كمّل الدفع من نفس الطلب.",
+  // SHOP_ORDER_ALREADY_PENDING with reason "open_order_limit" (3 open paid orders from the last day).
+  SHOP_OPEN_ORDER_LIMIT: "عندك ٣ طلبات مفتوحة. كمّل واحد منهم أو استنى يوم.",
   STATE_CONFLICT: "الحالة اتغيرت. جرّب تاني.",
   // token shop
   PROMO_CODE_INVALID: "اكتب كود خصم صحيح من ٣ لـ٣٢ حرف أو رقم.",

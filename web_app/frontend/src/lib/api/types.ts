@@ -435,6 +435,8 @@ export type ProblemBody = {
   attemptsRemaining?: number;
   eligibleQuantity?: number;
   orderId?: Id;
+  /** For SHOP_ORDER_ALREADY_PENDING: the same purchase is open, or the open paid-order limit is reached. */
+  reason?: "same_purchase" | "open_order_limit";
   existingRoomId?: Id;
   unreadyMembershipIds?: Id[];
   currentRoomVersion?: Revision;

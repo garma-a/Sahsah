@@ -211,36 +211,52 @@ export class ShopPayments implements OnModuleInit, OnModuleDestroy {
   // give each list, and newer work within it, a turn.
   async recover() {
     if (!this.paymob.config) return;
-    const db = this.database.db;
+    // Each list advances its cursor before working and fails on its own, so one
+    // bad candidate can neither repeat every pass nor starve the other lists.
+    for (const [code, step] of [
+      ["PAYMOB_RECOVERY_RECEIPT_FAILED", () => this.recoverReceipt()],
+      ["PAYMOB_RECOVERY_LOST_FAILED", () => this.recoverOrders(["initializing", "unknown"], "30 seconds", "lostCursor")],
+      ["PAYMOB_RECOVERY_READY_FAILED", () => this.recoverOrders(["ready"], "1 minute", "readyCursor")],
+    ] as const) {
+      try {
+        await step();
+      } catch {
+        log.warn("shop.paymob.recovery", { code });
+      }
+    }
+  }
+
+  private async recoverReceipt() {
     const cursor = this.eventCursor;
     // Escalated evidence keeps getting bounded retries so a later authenticated
-    // lookup can still settle it; staff already have its case.
-    const [receipt] = await db.select().from(e).where(and(this.inNamespace(e),
+    // lookup can still settle it; staff already have its case. Retries back off
+    // with age using received_at alone: every pass for 10 minutes, then in a
+    // 45-second window every 5 minutes up to an hour, every 30 minutes up to a
+    // day, and every 2 hours after that.
+    const age = sql`extract(epoch FROM clock_timestamp() - ${e.receivedAt})`;
+    const [receipt] = await this.database.db.select().from(e).where(and(this.inNamespace(e),
       or(eq(e.state, "queued"), and(eq(e.state, "needs_review"), eq(e.lastErrorCode, UNRESOLVED),
         sql`${e.receivedAt} >= clock_timestamp() - interval '7 days'`)),
       lte(e.receivedAt, sql`clock_timestamp() - interval '15 seconds'`),
+      sql`(${age} < 600 OR (${age} < 3600 AND mod(${age}, 300) < 45)
+        OR (${age} < 86400 AND mod(${age}, 1800) < 45) OR mod(${age}, 7200) < 45)`,
       cursor && sql`(${e.receivedAt}, ${e.id}) > (${cursor.createdAt}, ${cursor.id})`,
     )).orderBy(e.receivedAt, e.id).limit(1);
     this.eventCursor = receipt && { createdAt: receipt.receivedAt, id: receipt.id };
-    if (receipt) {
-      if (!await this.retryReceipt(receipt)) {
-        await this.database.transaction(async (tx) => {
-          const [current] = await tx.select().from(e).where(and(eq(e.id, receipt.id), eq(e.state, "queued"),
-            lte(e.receivedAt, sql`clock_timestamp() - interval '2 minutes'`))).for("no key update");
-          if (!current) return;
-          const [attempt] = current.attemptId ? await tx.select().from(a).where(eq(a.id, current.attemptId)) : [];
-          await tx.update(e).set({ state: "needs_review", lastErrorCode: UNRESOLVED }).where(eq(e.id, current.id));
-          await review(tx, UNRESOLVED, current.id, attempt);
-        });
-      }
-    }
-
-    this.lostCursor = await this.recoverOrders(["initializing", "unknown"], "30 seconds", this.lostCursor);
-    this.readyCursor = await this.recoverOrders(["ready"], "1 minute", this.readyCursor);
+    if (!receipt || await this.retryReceipt(receipt)) return;
+    await this.database.transaction(async (tx) => {
+      const [current] = await tx.select().from(e).where(and(eq(e.id, receipt.id), eq(e.state, "queued"),
+        lte(e.receivedAt, sql`clock_timestamp() - interval '2 minutes'`))).for("no key update");
+      if (!current) return;
+      const [attempt] = current.attemptId ? await tx.select().from(a).where(eq(a.id, current.attemptId)) : [];
+      await tx.update(e).set({ state: "needs_review", lastErrorCode: UNRESOLVED }).where(eq(e.id, current.id));
+      await review(tx, UNRESOLVED, current.id, attempt);
+    });
   }
 
-  private async recoverOrders(states: Attempt["state"][], age: string, cursor?: Cursor) {
+  private async recoverOrders(states: Attempt["state"][], age: string, key: "lostCursor" | "readyCursor") {
     const order = tokenOrders;
+    const cursor = this[key];
     const [candidate] = await this.database.db.select({ id: order.id, createdAt: order.createdAt }).from(order).where(and(
       eq(order.purchaseChannel, "paymob"), eq(order.paymentState, "pending"),
       lte(order.createdAt, sql`clock_timestamp() - ${age}::interval`),
@@ -249,8 +265,8 @@ export class ShopPayments implements OnModuleInit, OnModuleDestroy {
       sql`EXISTS (SELECT 1 FROM ${a} WHERE ${a.orderId} = ${order.id}
         AND ${this.inNamespace(a)} AND ${inArray(a.state, states)})`,
     )).orderBy(order.createdAt, order.id).limit(1);
+    this[key] = candidate;
     if (candidate) await this.inquire(candidate.id, states);
-    return candidate;
   }
 
   // The browser return is presentation only: it records nothing and its HMAC is

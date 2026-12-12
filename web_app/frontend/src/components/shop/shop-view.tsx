@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import Input from "@/components/ui/input";
@@ -60,7 +61,8 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
   const free = quote?.totalMinor === 0;
   const locked = Boolean(ordering || pending);
   // A positive total cannot be paid when this server has no Paymob configuration.
-  const paymentComing = !pricing.paymentAvailable && checkout.mode === "phone" && !confirmation && !pending && !quoting &&
+  // Only an explicit false disables payment, so a server without the field (mixed deploy) keeps checkout.
+  const paymentComing = pricing.paymentAvailable === false && checkout.mode === "phone" && !confirmation && !pending && !quoting &&
     (selected?.totalMinor ?? 0) > 0;
 
   return (
@@ -207,6 +209,11 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
           )}
           {quoting && <p role="status" className="font-bold">بنحسب إجمالي الطلب…</p>}
           {checkout.issue && <ErrorBanner>{checkout.issue}</ErrorBanner>}
+          {checkout.limitOrderId && (
+            <Button asChild variant="dark" size="sm">
+              <Link href={`/tokens/checkout?order=${checkout.limitOrderId}`}>شوف آخر طلب مفتوح</Link>
+            </Button>
+          )}
           {pending && !ordering && !confirmation && (
             <p className="font-bold">
               {pending.orderId
@@ -232,7 +239,7 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
             {!confirmation && (
               <Button type="button" size="xl" disabled={ordering || !checkout.canOrder || paymentComing} onClick={checkout.order}
                 aria-describedby={paymentComing ? "pay-note" : undefined} className="h-[70px] w-full rounded-3xl px-4 text-2xl sm:text-[2rem]">
-                {ordering ? "ثانية…" : pending?.orderId ? "كمّل الدفع" : pending ? "اتأكد من طلب التوكنز" : !checkout.signedIn && checkout.mode === "phone" ? "سجّل دخولك عشان تكمل" : free ? (checkout.giftEnabled ? "ابعت الهدية" : "خد التوكنز ببلاش") : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
+                {ordering ? "ثانية…" : pending?.orderId ? "كمّل الدفع" : pending ? "اتأكد من طلب التوكنز" : !checkout.signedIn && checkout.mode === "phone" && !paymentComing ? "سجّل دخولك عشان تكمل" : free ? (checkout.giftEnabled ? "ابعت الهدية" : "خد التوكنز ببلاش") : `ادفع ${selected ? formatPrice(selected.totalMinor) : ""} ←`}
               </Button>
             )}
             {checkout.mode === "preview" && <p className="text-center font-bold">{problemMessage("PAYMENT_NOT_AVAILABLE", 409)}</p>}

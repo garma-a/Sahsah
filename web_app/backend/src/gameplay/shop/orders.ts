@@ -310,13 +310,15 @@ export class ShopOrders implements OnModuleInit {
         // The buyer may knowingly leave the newest open order payable and start
         // another. Any other ID gets the same 409, naming the real blocker.
         requireState(!pending || pending.id === input.replacesPendingOrderId,
-          "SHOP_ORDER_ALREADY_PENDING", 409, pending ? { orderId: pending.id } : {});
+          "SHOP_ORDER_ALREADY_PENDING", 409, pending ? { orderId: pending.id, reason: "same_purchase" } : {});
         // Abandoned checkouts are never closed automatically, so bound how many
-        // payable orders (and promo holds) one buyer can keep open.
-        const openOrders = await tx.select({ id: tokenOrders.id }).from(tokenOrders).where(open)
+        // payable orders (and promo holds) one buyer can open. Like recovery,
+        // count only the last 24 hours, so old abandoned checkouts stop counting.
+        const openOrders = await tx.select({ id: tokenOrders.id }).from(tokenOrders).where(and(open,
+          sql`${tokenOrders.createdAt} >= statement_timestamp() - interval '24 hours'`))
           .orderBy(desc(tokenOrders.createdAt), desc(tokenOrders.id)).limit(MAX_OPEN_PAID_ORDERS);
         requireState(openOrders.length < MAX_OPEN_PAID_ORDERS, "SHOP_ORDER_ALREADY_PENDING", 409,
-          openOrders[0] ? { orderId: openOrders[0].id } : {});
+          openOrders[0] ? { orderId: openOrders[0].id, reason: "open_order_limit" } : {});
       }
 
       const orderId = randomUUID();

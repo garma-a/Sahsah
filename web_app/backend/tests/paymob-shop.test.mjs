@@ -386,7 +386,7 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
     "the replaced order stays open and payable");
   // The newest open order now blocks, and replacing it works the same way.
   const again = await order({ quantity: 3, replacesPendingOrderId: blocker }, as1());
-  assert.deepEqual([again.status, again.body.orderId], [409, replacement.body.orderId]);
+  assert.deepEqual([again.status, again.body.orderId, again.body.reason], [409, replacement.body.orderId, "same_purchase"]);
   const second = await order({ quantity: 3, replacesPendingOrderId: replacement.body.orderId }, as1());
   assert.equal(second.status, 201);
   assert.equal(intentions.length, intentionsBefore + 2);
@@ -394,7 +394,8 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   // Three open paid orders is the cap: a fourth is refused with the newest, even as an explicit replacement.
   for (const body of [{ quantity: 4 }, { quantity: 3, replacesPendingOrderId: second.body.orderId }]) {
     const capped = await order(body, as1());
-    assert.deepEqual([capped.status, capped.body.code, capped.body.orderId], [409, "SHOP_ORDER_ALREADY_PENDING", second.body.orderId]);
+    assert.deepEqual([capped.status, capped.body.code, capped.body.orderId, capped.body.reason],
+      [409, "SHOP_ORDER_ALREADY_PENDING", second.body.orderId, "open_order_limit"]);
   }
   assert.equal(intentions.length, intentionsBefore + 2);
 
@@ -449,6 +450,50 @@ test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { t
   assert.equal(await credits(), refundedCredits);
   assert.equal((await f.owner.query(`SELECT count(*)::int AS n FROM payment_reconciliation_cases
     WHERE order_id=$1 AND case_type='payment_reversed_before_delivery'`, [refundedFirst.body.orderId])).rows[0].n, 1);
+
+  // Only open orders from the last 24 hours count toward the cap.
+  const ageOrders = async (ids, interval) => {
+    await f.owner.query("ALTER TABLE token_orders DISABLE TRIGGER USER");
+    try {
+      await f.owner.query("UPDATE token_orders SET created_at = created_at - $2::interval WHERE id = ANY($1::uuid[])", [ids, interval]);
+    } finally {
+      await f.owner.query("ALTER TABLE token_orders ENABLE TRIGGER USER");
+    }
+  };
+  const third = await order({ quantity: 6 }, as1());
+  assert.equal(third.status, 201, JSON.stringify(third.body));
+  const thirdIntention = intentions.at(-1).id;
+  const full = await order({ quantity: 7 }, as1());
+  assert.deepEqual([full.status, full.body.orderId, full.body.reason], [409, third.body.orderId, "open_order_limit"]);
+  const samePurchase = await order({ quantity: 6 }, as1());
+  assert.deepEqual([samePurchase.status, samePurchase.body.orderId, samePurchase.body.reason], [409, third.body.orderId, "same_purchase"]);
+  await ageOrders([replacement.body.orderId, second.body.orderId], "25 hours");
+  const afterDay = await order({ quantity: 7 }, as1());
+  assert.equal(afterDay.status, 201, "checkouts older than a day stop counting");
+  const afterDayIntention = intentions.at(-1).id;
+
+  // A candidate whose processing throws does not block the next candidate on the next pass.
+  await ageOrders([third.body.orderId], "3 hours");
+  await ageOrders([afterDay.body.orderId], "2 hours");
+  await f.owner.query("UPDATE payment_attempts SET last_inquired_at=NULL WHERE order_id = ANY($1::uuid[])",
+    [[third.body.orderId, afterDay.body.orderId]]);
+  inquiryReplies.set(String(thirdIntention), transaction(thirdIntention, { amount_cents: 60000 }));
+  inquiryReplies.set(String(afterDayIntention), transaction(afterDayIntention, { amount_cents: 70000 }));
+  const payments = f.app.get(ShopPayments);
+  payments.readyCursor = undefined;
+  const realProcess = payments.process;
+  t.mock.method(payments, "process", async function (transaction, ...rest) {
+    if (transaction.order.id === String(thirdIntention)) throw new Error("mock processing failure");
+    return realProcess.call(this, transaction, ...rest);
+  });
+  const stuckCredits = await credits();
+  const paymentState = async (id) => (await f.owner.query("SELECT payment_state FROM token_orders WHERE id=$1", [id])).rows[0].payment_state;
+  await payments.recover();
+  assert.equal(await paymentState(third.body.orderId), "pending");
+  await payments.recover();
+  assert.equal(await paymentState(afterDay.body.orderId), "paid", "the next pass moved past the failing candidate");
+  assert.equal(await credits(), stuckCredits + 1);
+  payments.process.mock.restore();
 
   // A repeated authenticated observation is not appended again (a state may recur after another one).
   assert.deepEqual((await f.owner.query(`SELECT provider_transaction_id FROM (SELECT provider_transaction_id, facts_hash,
