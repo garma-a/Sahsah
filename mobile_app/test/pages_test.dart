@@ -333,13 +333,38 @@ void main() {
     final slides = tester
         .widget<PromoCarousel>(find.byType(PromoCarousel))
         .promos;
-    expect(slides.where((p) => p.poster != null).map((p) => p.id), [
-      'poster-follow',
-    ]);
-    expect(slides.first.id, 'poster-follow');
+    // The server's own, as on the website: none of the app's slides.
+    expect(slides.map((p) => p.id), ['poster-follow']);
     expect(find.text('نص follow'), findsOneWidget);
     expect(find.text('تابعونا'), findsOneWidget);
     expect(find.bySemanticsLabel('افتح'), findsOneWidget);
+
+    // Its picture opens full screen.
+    await tester.tap(find.bySemanticsLabel('كبّر الصورة'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('photo-close')));
+    await settle(tester);
+    expect(find.text('نص follow'), findsOneWidget);
+  });
+
+  testWidgets('nothing says play is free until the server says so', (
+    tester,
+  ) async {
+    final api = fakeApi(
+      handler: (request) async => request.url.path == '/api/v1/site'
+          ? throw http.ClientException('off')
+          : null,
+    );
+    await pumpApp(tester, size: landscape, api: api);
+    expect(
+      tester
+          .widget<PromoCarousel>(find.byType(PromoCarousel))
+          .promos
+          .map((p) => p.id),
+      isNot(contains('free-play')),
+    );
+    expect(find.textContaining('ببلاش'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('مجاني')), findsNothing);
   });
 
   testWidgets('More opens the published FAQ, and says when a page is not', (

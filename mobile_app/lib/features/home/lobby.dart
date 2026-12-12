@@ -338,16 +338,19 @@ class _Stage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final promos = homePromos(
+      context.lang,
+      context.catalog,
+      free: context.game.session.freePlay,
+      returning: context.game.hasPlayed,
+    );
     return Rise(
       delay: const Duration(milliseconds: 60),
       child: BulbFrame(
         child: PromoCarousel(
-          promos: homePromos(
-            context.lang,
-            context.catalog,
-            paid: context.game.session.phoneMode,
-            returning: context.game.hasPlayed,
-          ),
+          // Other slides (the server's arrived) start from the first.
+          key: ValueKey(promos.map((p) => p.id).join(' ')),
+          promos: promos,
           onAction: (promo) => runPromo(context, promo),
         ),
       ),

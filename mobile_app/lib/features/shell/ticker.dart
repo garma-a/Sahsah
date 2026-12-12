@@ -21,11 +21,11 @@ class NewsTicker extends StatefulWidget {
 }
 
 /// What the strip says, in the current language.
-/// [paid]: the server spends a token a game, so nothing says play is free.
+/// [free]: the server said games are free; unknown says nothing about it.
 List<String> tickerMessages(
   LangController lang,
   CatalogController catalog, {
-  bool paid = false,
+  bool free = false,
 }) {
   final playable = [
     for (final shelf in catalog.shelves)
@@ -35,7 +35,7 @@ List<String> tickerMessages(
   return [
     // Staff's live news leads the strip.
     for (final a in catalog.announcements) a.title,
-    if (!paid)
+    if (free)
       lang.t(
         'العبوا ببلاش لحد ما المتجر يفتح',
         'El3abo bebalash le7ad ma el matgar yeftah',
@@ -87,13 +87,12 @@ class _NewsTickerState extends State<NewsTicker>
     final messages = tickerMessages(
       lang,
       context.catalog,
-      // Outside a game scope (a lone strip), nothing is known to cost.
-      paid:
+      free:
           context
               .dependOnInheritedWidgetOfExactType<GameScope>()
               ?.notifier
               ?.session
-              .phoneMode ??
+              .freePlay ??
           false,
     );
     final still = MediaQuery.disableAnimationsOf(context);

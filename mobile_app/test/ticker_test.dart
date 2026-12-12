@@ -10,7 +10,11 @@ void main() {
   test('the strip only says what is true today', () {
     final catalog = CatalogController(fakeApi());
     for (final lang in [LangController(Lang.ar), LangController(Lang.en)]) {
-      final words = tickerMessages(lang, catalog).join(' ').toLowerCase();
+      final words = tickerMessages(
+        lang,
+        catalog,
+        free: true,
+      ).join(' ').toLowerCase();
       // The shop isn't open: nothing about paying, prices or wallets.
       for (final promise in [
         'fawry',
@@ -24,8 +28,8 @@ void main() {
         expect(words, isNot(contains(promise)), reason: lang.lang.name);
       }
       expect(words, contains(lang.ar ? 'ببلاش' : 'bebalash'));
-      // A server that spends a token a game: no "free".
-      final paid = tickerMessages(lang, catalog, paid: true).join(' ');
+      // Not said to be free (or not known yet): no "free".
+      final paid = tickerMessages(lang, catalog).join(' ');
       expect(paid.toLowerCase(), isNot(contains('bebalash')));
       expect(paid, isNot(contains('ببلاش')));
     }
@@ -49,9 +53,9 @@ void main() {
       ),
     );
     await tester.pump();
-    final first = tester.getTopLeft(find.textContaining('bebalash').first);
+    final first = tester.getTopLeft(find.textContaining('mahraganat').first);
     await tester.pump(const Duration(seconds: 3));
-    expect(tester.getTopLeft(find.textContaining('bebalash').first), first);
+    expect(tester.getTopLeft(find.textContaining('mahraganat').first), first);
     expect(tester.hasRunningAnimations, isFalse);
   });
 }

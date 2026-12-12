@@ -65,6 +65,10 @@ class HostSession extends ChangeNotifier {
   /// The server signs in by phone (WhatsApp code) rather than passcode.
   bool phoneMode = false;
 
+  /// The server has said games are free (its preview mode). False until it
+  /// answers, so nothing promises free play on a guess.
+  bool get freePlay => site != null && !phoneMode;
+
   /// The signed-in account's tokens (phone mode); null until known.
   int? tokens;
 
@@ -103,7 +107,7 @@ class HostSession extends ChangeNotifier {
   /// can't work there, so it's dropped. Offline keeps what we have.
   Future<void> loadMode() async {
     try {
-      site = await _api.site();
+      site = await retryOnce(_api.site);
       phoneMode = site!.identityMode == 'phone';
     } on ApiError {
       return;
