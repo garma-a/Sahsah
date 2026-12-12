@@ -13,9 +13,10 @@ import '../shared/form_widgets.dart';
 
 /// Signs this phone in, the way the server asks (ADR 0026). Preview: the
 /// shared passcode and the host's name, once per phone (the website's
-/// "قبل ما نبدأ"). Phone: a name and a number, then the WhatsApp code; a
-/// [name] and [phone] already typed send the code straight away. Pops true
-/// when signed in. [reason] says why it's asked, before how. If the app
+/// "قبل ما نبدأ"). Phone: log in with a number or sign up with a name and a
+/// number, then the WhatsApp code; a [phone] already typed sends the code
+/// straight away, signing up when there's a [name] too. Pops true when
+/// signed in. [reason] says why it's asked, before how. If the app
 /// couldn't ask the server which sign-in it runs, it asks again first; still
 /// no answer says there's no connection, rather than guess the wrong form.
 Future<bool> showSignInSheet(
@@ -157,8 +158,30 @@ class _SignInSheetState extends State<_SignInSheet> {
   }
 }
 
-/// Phone sign-in: name and number, then the 6-digit WhatsApp code. The
-/// name only names a new account; a known number keeps its own.
+/// The two ways in: log in, or open a new account.
+class SignInTabs extends StatelessWidget {
+  const SignInTabs({super.key, required this.signUp, required this.onSelect});
+
+  final bool signUp;
+  final ValueChanged<bool> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return ChoicePills<bool>(
+      options: [
+        (false, lang.t('سجّل دخولك', 'Sagel dokhoolak'), null),
+        (true, lang.t('حساب جديد', '7esab gedid'), null),
+      ],
+      selected: signUp,
+      onSelect: onSelect,
+    );
+  }
+}
+
+/// Phone sign-in: a number (and a name, signing up), then the 6-digit
+/// WhatsApp code. Logging in with a number that has no account asks for the
+/// name after the code. A known number keeps its own name.
 class _PhoneSheet extends StatefulWidget {
   const _PhoneSheet({
     required this.session,
@@ -182,7 +205,11 @@ class _PhoneSheetState extends State<_PhoneSheet> {
   );
   late final _phone = TextEditingController(text: widget.phone);
   final _code = TextEditingController();
+  late bool _signUp = widget.name != null;
   SignInCode? _challenge;
+
+  /// The checked number has no account yet: only its name is missing.
+  String? _ticket;
   Timer? _tick;
   String? _error;
   bool _busy = false;
@@ -190,7 +217,7 @@ class _PhoneSheetState extends State<_PhoneSheet> {
   @override
   void initState() {
     super.initState();
-    if (widget.name != null && widget.phone != null) {
+    if (widget.phone != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _send();
       });
@@ -233,7 +260,7 @@ class _PhoneSheetState extends State<_PhoneSheet> {
   Future<void> _send() async {
     final lang = context.lang;
     String? error;
-    if (_name.text.trim().length < 2) {
+    if (_signUp && _name.text.trim().length < 2) {
       error = lang.t('اكتب اسمك.', 'Ekteb esmak.');
     } else if (!isEgyptianMobile(_phone.text)) {
       error = lang.t(
@@ -272,31 +299,96 @@ class _PhoneSheetState extends State<_PhoneSheet> {
       );
     }
     await _run(() async {
-      await widget.session.verifyCode(
+      final ticket = await widget.session.verifyCode(
         challenge: challenge,
         code: code,
-        displayName: _name.text,
+        displayName: _signUp ? _name.text : null,
         locale: lang.ar ? 'ar' : 'franco',
       );
+      if (!mounted) return;
+      if (ticket == null) return Navigator.of(context).pop(true);
+      setState(() => _ticket = ticket);
+    });
+  }
+
+  Future<void> _open() async {
+    final lang = context.lang;
+    if (_name.text.trim().length < 2) {
+      return setState(() => _error = lang.t('اكتب اسمك.', 'Ekteb esmak.'));
+    }
+    await _run(() async {
+      try {
+        await widget.session.signUp(
+          ticket: _ticket!,
+          displayName: _name.text,
+          locale: lang.ar ? 'ar' : 'franco',
+        );
+      } on ApiError catch (e) {
+        // The checked number ran out of time: back to the number.
+        if (e.code == 'SIGN_UP_EXPIRED' && mounted) _restart();
+        rethrow;
+      }
       if (mounted) Navigator.of(context).pop(true);
     });
   }
+
+  void _restart() => setState(() {
+    _challenge = null;
+    _ticket = null;
+    _error = null;
+  });
 
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
     final challenge = _challenge;
+    final naming = _ticket != null;
     final wait = _wait;
+    final name = SahsahField(
+      fieldKey: const ValueKey('sign-in-name'),
+      label: lang.t('اسمك', 'Esmak'),
+      controller: _name,
+      maxLength: 80,
+      autofillHints: const [AutofillHints.name],
+      textInputAction: naming ? TextInputAction.done : TextInputAction.next,
+      onSubmitted: naming ? (_) => _open() : null,
+    );
+    final phone = SahsahField(
+      fieldKey: const ValueKey('sign-in-phone'),
+      label: lang.t('رقم الموبايل', 'Raqam el mobile'),
+      hint: '010 000 0000',
+      controller: _phone,
+      ltr: true,
+      keyboardType: TextInputType.phone,
+      maxLength: 16,
+      autofillHints: const [AutofillHints.telephoneNumber],
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _send(),
+    );
     final link = AppText.sans(
       14,
       weight: FontWeight.w700,
       color: AppColors.pressDeep,
     );
     return _SheetFrame(
-      title: challenge == null
-          ? lang.t('سجّل دخولك', 'Sagel dokhoolak')
+      title: naming
+          ? lang.t('اسمك إيه؟', 'Esmak eih?')
+          : challenge == null
+          ? null
           : lang.t('اكتب الكود', 'Ekteb el code'),
-      subtitle: challenge == null
+      tabs: SignInTabs(
+        signUp: _signUp,
+        onSelect: (signUp) => setState(() {
+          _signUp = signUp;
+          _error = null;
+        }),
+      ),
+      subtitle: naming
+          ? lang.t(
+              'الرقم ده ملوش حساب لسه. اكتب اسمك ونفتحلك واحد.',
+              'El raqam da malosh 7esab lessa. Ekteb esmak w neftahlak wa7ed.',
+            )
+          : challenge == null
           ? [
               ?widget.reason,
               lang.t(
@@ -309,30 +401,11 @@ class _PhoneSheetState extends State<_PhoneSheet> {
               'Ba3atna el code 3al WhatsApp le ${_phone.text.trim()}.',
             ),
       children: [
-        if (challenge == null) ...[
-          _FieldPair(
-            first: SahsahField(
-              fieldKey: const ValueKey('sign-in-name'),
-              label: lang.t('اسمك', 'Esmak'),
-              controller: _name,
-              maxLength: 80,
-              autofillHints: const [AutofillHints.name],
-              textInputAction: TextInputAction.next,
-            ),
-            second: SahsahField(
-              fieldKey: const ValueKey('sign-in-phone'),
-              label: lang.t('رقم الموبايل', 'Raqam el mobile'),
-              hint: '010 000 0000',
-              controller: _phone,
-              ltr: true,
-              keyboardType: TextInputType.phone,
-              maxLength: 16,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _send(),
-            ),
-          ),
-        ] else ...[
+        if (naming)
+          name
+        else if (challenge == null)
+          _signUp ? _FieldPair(first: name, second: phone) : phone
+        else ...[
           SahsahField(
             fieldKey: const ValueKey('sign-in-code'),
             label: lang.t('الكود', 'El code'),
@@ -364,12 +437,7 @@ class _PhoneSheetState extends State<_PhoneSheet> {
                 ),
               ),
               TextButton(
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                        _challenge = null;
-                        _error = null;
-                      }),
+                onPressed: _busy ? null : _restart,
                 child: Text(
                   lang.t('غيّر الرقم', 'Ghayar el raqam'),
                   style: link,
@@ -382,11 +450,17 @@ class _PhoneSheetState extends State<_PhoneSheet> {
         const SizedBox(height: 18),
         _SubmitButton(
           key: const ValueKey('sign-in-submit'),
-          label: challenge == null
+          label: naming
+              ? lang.t('افتح الحساب', 'Efta7 el 7esab')
+              : challenge == null
               ? lang.t('ابعت الكود على واتساب', 'Eb3at el code 3al WhatsApp')
               : lang.t('ادخل', 'Odkhol'),
           busy: _busy,
-          onPressed: challenge == null ? _send : _verify,
+          onPressed: naming
+              ? _open
+              : challenge == null
+              ? _send
+              : _verify,
         ),
       ],
     );
@@ -445,15 +519,18 @@ class _FieldPair extends StatelessWidget {
   );
 }
 
-/// The sheets' shared frame: a title, a line under it, then [children].
+/// The sheets' shared frame: a title (or [tabs] in its place), a line
+/// under it, then [children].
 class _SheetFrame extends StatelessWidget {
   const _SheetFrame({
     required this.title,
     required this.subtitle,
     required this.children,
+    this.tabs,
   });
 
-  final String title;
+  final String? title;
+  final Widget? tabs;
   final String subtitle;
   final List<Widget> children;
 
@@ -484,15 +561,18 @@ class _SheetFrame extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    title,
-                    style: AppText.display(
-                      28,
-                      height: 1.2,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
+                  if (title case final title?)
+                    Text(
+                      title,
+                      style: AppText.display(
+                        28,
+                        height: 1.2,
+                        color: AppColors.ink,
+                      ),
+                    )
+                  else
+                    ?tabs,
+                  SizedBox(height: title == null ? 10 : 4),
                   Text(
                     subtitle,
                     style: AppText.sans(

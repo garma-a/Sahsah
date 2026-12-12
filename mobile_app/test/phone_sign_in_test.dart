@@ -505,6 +505,9 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('حساب جديد'));
+    await tester.pumpAndSettle();
+
     // A bad number is caught here, before any code is sent.
     await tester.enterText(find.byKey(const ValueKey('sign-in-name')), 'منى');
     await tester.enterText(find.byKey(const ValueKey('sign-in-phone')), '0101');
@@ -530,6 +533,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(done, isTrue);
     expect(s.signedIn, isTrue);
+    s.dispose();
+  });
+
+  Future<HostSession> logIn(
+    WidgetTester tester,
+    void Function(bool) done,
+  ) async {
+    final s = session();
+    await s.loadMode();
+    await tester.pumpWidget(
+      LangScope(
+        controller: LangController(),
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async => done(await showSignInSheet(context, s)),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sign-in-name')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('sign-in-phone')),
+      '01012345678',
+    );
+    await tester.tap(find.byKey(const ValueKey('sign-in-submit')));
+    await tester.pump();
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('sign-in-code')),
+      '123456',
+    );
+    await tester.tap(find.byKey(const ValueKey('sign-in-submit')));
+    await tester.pumpAndSettle();
+    return s;
+  }
+
+  testWidgets('logging in takes the number alone', (tester) async {
+    server.newNumber = false;
+    bool? done;
+    final s = await logIn(tester, (v) => done = v);
+    expect(done, isTrue);
+    expect(s.displayName, 'منى');
+    expect(
+      server.requests.where((r) => r.url.path.endsWith('/sign-in/accounts')),
+      isEmpty,
+    );
+    s.dispose();
+  });
+
+  testWidgets('logging in with a number that has no account asks its name', (
+    tester,
+  ) async {
+    bool? done;
+    final s = await logIn(tester, (v) => done = v);
+    // Nothing is opened before the name is in.
+    expect(done, isNull);
+    expect(s.signedIn, isFalse);
+    expect(find.text('اسمك إيه؟'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('sign-in-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('اكتب اسمك.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('sign-in-name')), 'سارة');
+    await tester.tap(find.byKey(const ValueKey('sign-in-submit')));
+    await tester.pumpAndSettle();
+    expect(done, isTrue);
+    expect(s.signedIn, isTrue);
+    final sent = jsonDecode(server.last('/sign-in/accounts').body);
+    expect(sent['displayName'], 'سارة');
+    expect(sent['signUpTicket'], 'ticket');
+    // One code was enough.
+    expect(
+      server.requests.where((r) => r.url.path.endsWith('/codes')),
+      hasLength(1),
+    );
     s.dispose();
   });
 }

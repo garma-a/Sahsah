@@ -202,28 +202,45 @@ class HostSession extends ChangeNotifier {
     return sent;
   }
 
-  /// Checks [code]; a new number is opened with [displayName]. Then signs
-  /// in with Firebase and keeps the tokens. Throws [ApiError].
-  Future<void> verifyCode({
+  /// Checks [code] and signs in. A number with no account is opened with
+  /// [displayName]; without one (logging in), nothing is opened yet and the
+  /// ticket for [signUp] comes back. Null: signed in. Throws [ApiError].
+  Future<String?> verifyCode({
     required SignInCode challenge,
     required String code,
-    required String displayName,
     required String locale,
+    String? displayName,
   }) async {
     final id = challenge.challengeId;
-    var outcome = await _api.verifySignInCode(
+    final outcome = await _api.verifySignInCode(
       id,
       code,
       _key('verify:$id:$code'),
     );
     if (outcome.signUpTicket case final ticket?) {
-      outcome = await _api.signUp(
-        ticket,
-        displayName.trim(),
-        locale,
-        _key('sign-up:$id'),
-      );
+      if (displayName == null) return ticket;
+      await signUp(ticket: ticket, displayName: displayName, locale: locale);
+    } else {
+      await _enter(outcome);
     }
+    return null;
+  }
+
+  /// Opens the account for a checked new number, then signs in. Throws
+  /// [ApiError].
+  Future<void> signUp({
+    required String ticket,
+    required String displayName,
+    required String locale,
+  }) async {
+    final name = displayName.trim();
+    await _enter(
+      await _api.signUp(ticket, name, locale, _key('sign-up:$ticket:$name')),
+    );
+  }
+
+  /// Signs in with Firebase and keeps the tokens.
+  Future<void> _enter(SignInOutcome outcome) async {
     final account = outcome.account!;
     final tokens = await _api.firebaseSignIn(
       outcome.customToken!,

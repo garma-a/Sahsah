@@ -32,6 +32,7 @@ class AccountPage extends StatefulWidget {
 class _AccountPageState extends State<AccountPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  bool _signUp = false;
   String? _error;
 
   /// The field [_error] is about; the error shows under it.
@@ -48,7 +49,7 @@ class _AccountPageState extends State<AccountPage> {
     final lang = context.lang;
     String? error;
     _Field? field;
-    if (_name.text.trim().length < 2) {
+    if (_signUp && _name.text.trim().length < 2) {
       error = lang.t('اكتب اسمك.', 'Ekteb esmak.');
       field = _Field.name;
     } else if (!isEgyptianMobile(_phone.text)) {
@@ -65,7 +66,12 @@ class _AccountPageState extends State<AccountPage> {
     if (error != null) return;
     final session = context.game.session;
     if (session.phoneMode) {
-      showSignInSheet(context, session, name: _name.text, phone: _phone.text);
+      showSignInSheet(
+        context,
+        session,
+        name: _signUp ? _name.text : null,
+        phone: _phone.text,
+      );
       return;
     }
     showNoticeSheet(
@@ -149,13 +155,13 @@ class _AccountPageState extends State<AccountPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    lang.t('سجّل دخولك', 'Sagel dokhoolak'),
-                    style: AppText.display(
-                      22,
-                      height: 1.2,
-                      color: AppColors.ink,
-                    ),
+                  SignInTabs(
+                    signUp: _signUp,
+                    onSelect: (signUp) => setState(() {
+                      _signUp = signUp;
+                      _error = null;
+                      _errorAt = null;
+                    }),
                   ),
                   const SizedBox(height: 8),
                   // Why sign in, at a glance: short chips, not a list.
@@ -235,6 +241,7 @@ class _AccountPageState extends State<AccountPage> {
                           if (_errorAt == _Field.phone) FormError(_error),
                         ],
                       );
+                      if (!_signUp) return phone;
                       // Side by side when there's room, so the form and
                       // its button fit without scrolling.
                       if (box.maxWidth >= 300) {
