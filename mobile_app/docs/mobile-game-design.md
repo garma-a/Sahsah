@@ -57,7 +57,7 @@ Already fixed in the previous pass: header hides on scroll, press feedback and h
 
 **More screen** holds what the website footer and lower home sections held: account, language, contact, share your experience, business, mission and vision, team, socials.
 
-**Kept from the web:** colours, fonts (Lalezar, Readex Pro, Reem Kufi), category artwork, glass and paper surfaces, the glossy red play button, Arabic/Franco switching.
+**Kept from the web:** colours, fonts (Rakkas, Readex Pro, Reem Kufi), category artwork, glass and paper surfaces, the glossy red play button, Arabic/Franco switching.
 
 ## 5. Later stages (not in this pass)
 

@@ -99,7 +99,7 @@ export default function HomeView() {
     <div className="relative isolate min-h-dvh">
       <Backdrop page="home" />
       <AnnouncementBanner />
-      <Hero categories={categories} onPlay={() => enter("play")} playDisabled={!gateReady} />
+      <Hero onPlay={() => enter("play")} playDisabled={!gateReady} />
       {site.status === "error" && (
         <div className="relative z-20 mx-auto max-w-lg space-y-3 px-4 py-5 text-center">
           <ErrorBanner>مقدرناش نحمّل إعدادات تسجيل الدخول.</ErrorBanner>
@@ -128,7 +128,7 @@ export default function HomeView() {
 
         <main id="shelves" ref={shelvesRef} tabIndex={-1} aria-labelledby="categories-title" className="relative mx-auto mt-5 w-[calc(100%-1.5rem)] max-w-[1280px] scroll-mt-4 pb-14 sm:w-[calc(100%-4rem)] lg:pb-20">
           <div className="card-sa7 p-4 sm:p-7 lg:p-9 [&_section_:is(h3,button)]:scroll-mt-[calc(11rem+env(safe-area-inset-top))]">
-            <h2 id="categories-title" className="font-heading text-4xl leading-tight text-red-dark sm:text-5xl">
+            <h2 id="categories-title" className="font-heading text-4xl leading-tight text-red sm:text-5xl">
               اختار {formatDigits(BOARD_SIZE)} فئات
             </h2>
             <p className="mb-5 mt-1">دوس على البوستر عشان تختاره.</p>

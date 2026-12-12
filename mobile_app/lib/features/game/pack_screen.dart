@@ -210,7 +210,7 @@ class _PackCover extends StatelessWidget {
     final about = category?.description;
 
     // The website's cover, big: the film still in its tone's frame, the
-    // name lettered in Lalezar, then what the pack is and how many
+    // name lettered in Rakkas, then what the pack is and how many
     // questions are left.
     return Container(
       decoration: BoxDecoration(
