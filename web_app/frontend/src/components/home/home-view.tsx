@@ -99,7 +99,7 @@ export default function HomeView() {
     <div className="relative isolate min-h-dvh">
       <Backdrop page="home" />
       <AnnouncementBanner />
-      <Hero categories={categories} onPlay={() => enter("play")} playDisabled={!gateReady} />
+      <Hero onPlay={() => enter("play")} playDisabled={!gateReady} />
       {site.status === "error" && (
         <div className="relative z-20 mx-auto max-w-lg space-y-3 px-4 py-5 text-center">
           <ErrorBanner>مقدرناش نحمّل إعدادات تسجيل الدخول.</ErrorBanner>
