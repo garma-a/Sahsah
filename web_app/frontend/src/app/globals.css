@@ -28,6 +28,7 @@
   --animate-ticker: ticker 38s linear infinite;
   --animate-rise: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-pop: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  --animate-confetti: confetti 2.6s cubic-bezier(0.25, 0.6, 0.4, 1) both;
 
   @keyframes ticker {
     from {
@@ -41,6 +42,20 @@
     from {
       opacity: 0;
       transform: translateY(22px) rotate(var(--r, 0deg));
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) rotate(var(--r, 0deg));
+    }
+  }
+  /* A confetti piece falls from above the card and settles at its place, turned by --r. */
+  @keyframes confetti {
+    from {
+      opacity: 0;
+      transform: translateY(-60vh) rotate(calc(var(--r, 0deg) - 540deg));
+    }
+    15% {
+      opacity: 1;
     }
     to {
       opacity: 1;
