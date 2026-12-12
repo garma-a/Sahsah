@@ -203,6 +203,53 @@ class Announcement {
   final String? linkUrl;
 }
 
+/// `GET /v1/promo-posters`: a live slide staff made for the home's
+/// slideshow. One text for both languages.
+class PromoPoster {
+  const PromoPoster({
+    required this.id,
+    required this.imageUrl,
+    required this.title,
+    required this.body,
+    this.tag,
+    this.linkLabel,
+    this.linkUrl,
+    this.endsAt,
+    this.sellsTokens = false,
+  });
+
+  factory PromoPoster.fromJson(Json j) {
+    final url = webLink(j['linkUrl']);
+    final label = j['linkLabel'] as String?;
+    final path = Uri.tryParse(j['linkUrl'] as String? ?? '')?.pathSegments;
+    return PromoPoster(
+      id: j['id'] as String,
+      imageUrl: j['imageUrl'] as String,
+      title: j['title'] as String,
+      body: j['body'] as String,
+      tag: j['tag'] as String?,
+      // A button only when it has both words and somewhere to go.
+      linkLabel: url != null ? label : null,
+      linkUrl: label != null ? url : null,
+      endsAt: DateTime.tryParse(j['endsAt'] as String? ?? ''),
+      sellsTokens: path?.firstOrNull?.toLowerCase() == 'tokens',
+    );
+  }
+
+  final String id;
+  final String imageUrl;
+  final String title;
+  final String body;
+  final String? tag;
+  final String? linkLabel;
+  final String? linkUrl;
+  final DateTime? endsAt;
+
+  /// Links to the website's token page. The app sells only through the
+  /// phone's store, so it never shows these.
+  final bool sellsTokens;
+}
+
 /// Which public page: about, privacy, terms or the FAQ.
 enum PageSlug { about, privacy, terms, faq }
 

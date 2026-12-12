@@ -102,11 +102,36 @@ void main() {
     expect(languages, ['ar', 'franco']);
   });
 
+  test('staff posters are asked for again when the first try got no '
+      'answer', () async {
+    var asked = 0;
+    final catalog = CatalogController(
+      fakeApi(
+        handler: (request) async {
+          if (!request.url.path.endsWith('/promo-posters')) return null;
+          if (++asked == 1) throw http.ClientException('dropped');
+          return http.Response(
+            '{"items":[{"id":"p","title":"t","body":"b",'
+            '"imageUrl":"https://pics.test/p.jpg"}]}',
+            200,
+          );
+        },
+      ),
+    );
+    await catalog.load(ContentLanguage.ar);
+    await pumpEventQueue();
+    expect(asked, 2);
+    expect(catalog.promoPosters.single.id, 'p');
+  });
+
   test('a late answer never replaces a newer one', () async {
     final catalog = CatalogController(
       SahsahApi(
         baseUrl: 'http://api.test/api',
         client: MockClient((request) async {
+          if (!request.url.path.endsWith('/categories')) {
+            return http.Response('', 404);
+          }
           final language = request.url.queryParameters['language']!;
           // The Arabic answer arrives after the Franco one.
           if (language == 'ar') {

@@ -7,6 +7,7 @@ import 'package:sahsah_mobile/core/api/problems.dart';
 import 'package:sahsah_mobile/core/api/wire.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/data/shop.dart';
+import 'package:sahsah_mobile/features/home/promo_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test.dart'
@@ -297,6 +298,48 @@ void main() {
     expect(find.bySemanticsLabel('شوف التفاصيل'), findsOneWidget);
     // And the news strip says it first.
     expect(find.textContaining('باقة رمضان نزلت'), findsWidgets);
+  });
+
+  testWidgets('staff posters lead the home slides, but none that sells '
+      'tokens on the website', (tester) async {
+    Map<String, Object?> poster(String id, Map<String, Object?> extra) => {
+      'id': id,
+      'title': 'بوستر $id',
+      'body': 'نص $id',
+      'imageUrl': 'https://pics.test/$id.jpg',
+      ...extra,
+    };
+    final api = fakeApi(
+      handler: (request) async => request.url.path == '/api/v1/promo-posters'
+          ? ok({
+              'items': [
+                for (final (id, link) in [
+                  ('sale', 'https://sa7sa7.cc/tokens'),
+                  ('sale2', '/tokens?code=X'),
+                ])
+                  poster(id, {'linkLabel': 'توكينز', 'linkUrl': link}),
+                poster('old', {'endsAt': '2020-01-01T00:00:00.000Z'}),
+                poster('follow', {
+                  'tag': 'تابعونا',
+                  'linkLabel': 'افتح',
+                  'linkUrl': 'https://instagram.com/sa7sa7',
+                }),
+              ],
+            })
+          : null,
+    );
+    await pumpApp(tester, size: landscape, api: api);
+
+    final slides = tester
+        .widget<PromoCarousel>(find.byType(PromoCarousel))
+        .promos;
+    expect(slides.where((p) => p.poster != null).map((p) => p.id), [
+      'poster-follow',
+    ]);
+    expect(slides.first.id, 'poster-follow');
+    expect(find.text('نص follow'), findsOneWidget);
+    expect(find.text('تابعونا'), findsOneWidget);
+    expect(find.bySemanticsLabel('افتح'), findsOneWidget);
   });
 
   testWidgets('More opens the published FAQ, and says when a page is not', (

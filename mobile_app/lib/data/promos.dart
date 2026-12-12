@@ -17,12 +17,12 @@ enum PromoAction {
   /// Show the three "how to play" steps.
   howTo,
 
-  /// Open [Promo.url]: an announcement's link.
+  /// Open [Promo.url]: an announcement's or a poster's link.
   link,
 }
 
 /// A banner on the lobby's stage, and possibly the one that pops up when
-/// the app opens: staff's announcements first, then the app's own.
+/// the app opens: staff's posters and announcements first, then the app's own.
 class Promo {
   const Promo({
     required this.id,
@@ -32,6 +32,8 @@ class Promo {
     required this.action,
     this.url,
     this.announcement = false,
+    this.tag,
+    this.poster,
     this.image,
     this.imageAlignment = Alignment.center,
     this.textAtStart = true,
@@ -44,7 +46,7 @@ class Promo {
   final String title;
   final String body;
 
-  /// The button's words; none for an announcement without a link.
+  /// The button's words; none for staff's news without a link.
   final String? cta;
   final PromoAction action;
 
@@ -53,6 +55,12 @@ class Promo {
 
   /// Written by staff in the dashboard (`GET /v1/announcements`).
   final bool announcement;
+
+  /// Staff's own words for the small tag above the title.
+  final String? tag;
+
+  /// A 4:5 picture staff uploaded (`GET /v1/promo-posters`): its address.
+  final String? poster;
 
   /// A full-bleed picture behind the words, or none for a poster fan.
   final String? image;
@@ -88,7 +96,20 @@ List<Promo> homePromos(
     for (final c in shelf?.categories ?? const <Category>[])
       if (c.playable) c,
   ];
+  final now = DateTime.now();
   final rest = [
+    for (final p in catalog.promoPosters)
+      if (p.endsAt?.isAfter(now) ?? true)
+        Promo(
+          id: 'poster-${p.id}',
+          title: p.title,
+          body: p.body,
+          cta: p.linkLabel,
+          action: PromoAction.link,
+          url: p.linkUrl,
+          tag: p.tag,
+          poster: p.imageUrl,
+        ),
     for (final a in catalog.announcements)
       Promo(
         id: 'announcement-${a.id}',
