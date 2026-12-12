@@ -152,6 +152,7 @@ class FakeRoom {
     required this.account,
     required this.secret,
     required this.teams,
+    required this.hostTeam,
     required this.selections,
     required this.code,
   });
@@ -161,6 +162,9 @@ class FakeRoom {
   String secret;
   int generation = 1;
   final List<String> teams;
+
+  /// The host's team (1 or 2), as the app asked; null for none.
+  final int? hostTeam;
   final List<Map<String, dynamic>> selections;
   int version = 1;
   bool closed = false;
@@ -550,6 +554,7 @@ class FakeServer {
       account: account,
       secret: body['proposedControlSecret'] as String,
       teams: [body['teamOneName'] as String, body['teamTwoName'] as String],
+      hostTeam: body['hostTeamNumber'] as int?,
       selections: (body['selections'] as List).cast<Map<String, dynamic>>(),
       code: '${100000 + _rooms.length * 7919 % 900000}',
     );
@@ -932,7 +937,7 @@ class FakeServer {
       {
         'id': 'host-${room.id}',
         'displayName': 'المضيف',
-        'teamNumber': null,
+        'teamNumber': room.hostTeam,
         'host': true,
         'memberVersion': '1',
         'ready': false,
