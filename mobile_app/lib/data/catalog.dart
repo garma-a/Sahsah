@@ -16,6 +16,7 @@ export '../core/api/wire.dart'
         CategorySection,
         ContentLanguage,
         PageSlug,
+        PromoPoster,
         PublicPage;
 
 enum CatalogStatus { loading, ready, error }
@@ -52,6 +53,7 @@ class CatalogController extends ChangeNotifier {
   Map<String, Category> _byId = const {};
   List<Shelf> _shelves = const [];
   List<Announcement> _announcements = const [];
+  List<PromoPoster> _promoPosters = const [];
   ApiError? _error;
   int _attempt = 0;
   bool _disposed = false;
@@ -69,6 +71,10 @@ class CatalogController extends ChangeNotifier {
   /// Staff's live announcements, newest first; none until they load, or
   /// offline (they're timely, so no old copy is kept).
   List<Announcement> get announcements => _announcements;
+
+  /// Staff's live home slides the app may show (none that sell tokens on
+  /// the website), in their order; none until they load, or offline.
+  List<PromoPoster> get promoPosters => _promoPosters;
 
   /// Why the last load failed; set only while there's nothing to show.
   ApiError? get error => _error;
@@ -106,6 +112,7 @@ class CatalogController extends ChangeNotifier {
     final language = _language!;
     final attempt = ++_attempt;
     unawaited(_fetchAnnouncements(language, attempt));
+    unawaited(_fetchPromoPosters(attempt));
     try {
       final fresh = await _api.listCategories(language);
       if (_disposed || attempt != _attempt) return;
@@ -135,6 +142,17 @@ class CatalogController extends ChangeNotifier {
       _notify();
     } on ApiError {
       // Optional: the home simply shows its own banners.
+    }
+  }
+
+  Future<void> _fetchPromoPosters(int attempt) async {
+    try {
+      final fresh = await _api.promoPosters();
+      if (_disposed || attempt != _attempt) return;
+      _promoPosters = List.unmodifiable(fresh.where((p) => !p.sellsTokens));
+      _notify();
+    } on ApiError {
+      // Optional, like the announcements.
     }
   }
 

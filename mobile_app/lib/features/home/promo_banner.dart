@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -92,15 +93,18 @@ class PromoBanner extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: Text(
-                      cta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.sans(
-                        14,
-                        weight: FontWeight.w800,
-                        color: AppColors.ink,
-                        height: 1,
+                    // Whole on a narrow stage: smaller, never cut.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        cta,
+                        maxLines: 1,
+                        style: AppText.sans(
+                          14,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
+                          height: 1,
+                        ),
                       ),
                     ),
                   ),
@@ -135,8 +139,14 @@ class PromoBanner extends StatelessWidget {
         builder: (context, box) {
           // The design's 132×198 picture in a 400-wide stage; it shrinks
           // with a shorter stage so the words keep their room.
-          final artH = (box.maxHeight - 24).clamp(80.0, 198.0);
-          final artW = artH * 2 / 3;
+          // Staff's posters keep their own 4:5 shape. On a narrow stage the
+          // picture gives way, so the words are never squeezed out.
+          final aspect = promo.poster == null ? 2 / 3 : 4 / 5;
+          final artW = math.min(
+            (box.maxHeight - 24).clamp(80.0, 198.0) * aspect,
+            (box.maxWidth - 28) * 0.45,
+          );
+          final artH = artW / aspect;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
@@ -169,11 +179,13 @@ class PromoBanner extends StatelessWidget {
 
 /// A slide's small tag above its title: only where it adds something the
 /// title doesn't say (the design's "Fe2a gdeeda" on a new category).
-String? promoTag(LangController lang, Promo promo) => promo.announcement
-    ? lang.t('إعلان', 'E3lan')
-    : promo.action == PromoAction.newPack
-    ? lang.t('فئة جديدة', 'Fe2a gdeeda')
-    : null;
+String? promoTag(LangController lang, Promo promo) =>
+    promo.tag ??
+    (promo.announcement
+        ? lang.t('إعلان', 'E3lan')
+        : promo.action == PromoAction.newPack
+        ? lang.t('فئة جديدة', 'Fe2a gdeeda')
+        : null);
 
 class _Tag extends StatelessWidget {
   const _Tag(this.text);
@@ -242,7 +254,23 @@ class _Art extends StatelessWidget {
     final Widget inside;
     final image = promo.image;
     final stamp = promo.stamp;
-    if (promo.posters.isNotEmpty) {
+    if (promo.poster case final url?) {
+      final ratio = MediaQuery.devicePixelRatioOf(context);
+      // The whole poster: one of another shape must not lose its words.
+      inside = ColoredBox(
+        color: AppColors.ink,
+        child: Image(
+          image: ResizeImage(
+            CatalogImages.provider(url),
+            width: (width * ratio).ceil(),
+            height: (height * ratio).ceil(),
+            policy: ResizeImagePolicy.fit,
+          ),
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => const _Megaphone(),
+        ),
+      );
+    } else if (promo.posters.isNotEmpty) {
       final c = promo.posters.first;
       inside = CategoryCover(image: coverOf(c), name: c.name, tone: 1);
     } else if (image != null) {
@@ -252,13 +280,7 @@ class _Art extends StatelessWidget {
         errorBuilder: (_, _, _) => const ColoredBox(color: AppColors.ink),
       );
     } else if (promo.announcement) {
-      // Staff's news: the brand's megaphone on yellow, not a stock photo.
-      inside = const ColoredBox(
-        color: AppColors.sun,
-        child: Center(
-          child: Icon(LucideIcons600.megaphone, size: 44, color: AppColors.ink),
-        ),
-      );
+      inside = const _Megaphone();
     } else if (stamp != null) {
       inside = ColoredBox(
         color: AppColors.sun,
@@ -290,6 +312,20 @@ class _Art extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Staff's news without a picture: the brand's megaphone on yellow, not a
+/// stock photo.
+class _Megaphone extends StatelessWidget {
+  const _Megaphone();
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+    color: AppColors.sun,
+    child: Center(
+      child: Icon(LucideIcons600.megaphone, size: 44, color: AppColors.ink),
+    ),
+  );
 }
 
 /// The light-bulb frame around the slideshow: a dark red marquee strung

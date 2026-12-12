@@ -218,6 +218,15 @@ class SahsahApi {
         ],
       );
 
+  /// The live home slides staff made, in their order.
+  Future<List<PromoPoster>> promoPosters() async => _read(
+    await _request('GET', '/v1/promo-posters'),
+    (j) => [
+      for (final p in j['items'] as List)
+        PromoPoster.fromJson(p as Map<String, dynamic>),
+    ],
+  );
+
   /// A published public page; 404 `NOT_FOUND` until staff publish it.
   Future<PublicPage> page(PageSlug slug, ContentLanguage language) async =>
       _read(

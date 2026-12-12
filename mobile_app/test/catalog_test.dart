@@ -107,6 +107,9 @@ void main() {
       SahsahApi(
         baseUrl: 'http://api.test/api',
         client: MockClient((request) async {
+          if (!request.url.path.endsWith('/categories')) {
+            return http.Response('', 404);
+          }
           final language = request.url.queryParameters['language']!;
           // The Arabic answer arrives after the Franco one.
           if (language == 'ar') {
