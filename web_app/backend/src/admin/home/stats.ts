@@ -109,11 +109,14 @@ export async function computeHomeSnapshot(db: SahsahDatabase, now: Date = new Da
 /**
  * The Home figures, computed only when asked: the first visit after the dashboard starts, and
  * «Refresh now». Other visits get the last snapshot with its age, so browsing Home costs nothing.
- * Requests that arrive while a computation runs share it, refreshes included.
+ * Requests that arrive while a computation runs share it; a refresh shares it only if no admin
+ * change committed since it started, so a refresh never returns figures older than the click.
  */
 export class HomeStats {
-  private cached?: { snapshot: HomeSnapshot; at: number };
-  private inflight?: Promise<{ snapshot: HomeSnapshot; at: number }>;
+  private version = 0;
+  private started = 0;
+  private cached?: { snapshot: HomeSnapshot; at: number; order: number };
+  private inflight?: { version: number; promise: Promise<{ snapshot: HomeSnapshot; at: number; order: number }> };
 
   constructor(
     private readonly database: () => SahsahDatabase,
@@ -122,22 +125,34 @@ export class HomeStats {
     private readonly compute: (db: SahsahDatabase, now: Date) => Promise<HomeSnapshot> = computeHomeSnapshot,
   ) {}
 
+  /** Called after every committed admin change. The figures stay until someone refreshes. */
+  changed() {
+    this.version += 1;
+  }
+
   async get(options: { refresh?: boolean } = {}): Promise<HomeStatsResponse> {
     let entry = options.refresh ? undefined : this.cached;
     if (!entry) {
-      if (!this.inflight) {
+      let running = this.inflight;
+      if (!running || (options.refresh && running.version !== this.version)) {
         const at = this.clock();
-        const running = this.compute(this.database(), new Date(at)).then((snapshot) => {
-          this.cached = { snapshot, at };
-          return this.cached;
-        });
-        this.inflight = running;
-        const done = () => {
-          if (this.inflight === running) this.inflight = undefined;
+        const order = ++this.started;
+        const next = {
+          version: this.version,
+          promise: this.compute(this.database(), new Date(at)).then((snapshot) => {
+            // A slower, older computation never replaces newer figures.
+            if (!this.cached || this.cached.order < order) this.cached = { snapshot, at, order };
+            return { snapshot, at, order };
+          }),
         };
-        running.then(done, done);
+        running = next;
+        this.inflight = next;
+        const done = () => {
+          if (this.inflight === next) this.inflight = undefined;
+        };
+        next.promise.then(done, done);
       }
-      entry = await this.inflight;
+      entry = await running.promise;
     }
     return { ...entry.snapshot, computedAt: new Date(entry.at).toISOString(), ageSeconds: Math.max(0, Math.floor((this.clock() - entry.at) / 1000)), analyticsUrl: this.analyticsUrl ?? null };
   }

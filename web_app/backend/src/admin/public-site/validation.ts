@@ -19,9 +19,20 @@ export function text(value: unknown, code: string, max: number, required: boolea
 }
 
 /** Only an https address (scheme lowercased) or a same-site path; never a protocol-relative address or a backslash. */
+/** A path that stays on this site once a browser normalizes it ("/.//x" would become "//x", another host). */
+function sameSitePath(value: string): boolean {
+  if (value.startsWith("//")) return false;
+  try {
+    const url = new URL(value, "https://sahsah.invalid");
+    return url.origin === "https://sahsah.invalid" && !url.pathname.startsWith("//");
+  } catch {
+    return false;
+  }
+}
+
 export function cleanLink(value: string): string {
   if (/[\s\\\u0000-\u001f]/.test(value) || value.length > LIMITS.link) return refuse("invalid_link");
-  if (value.startsWith("/")) return value === "/" || !value.startsWith("//") ? value : refuse("invalid_link");
+  if (value.startsWith("/")) return sameSitePath(value) ? value : refuse("invalid_link");
   try {
     const url = new URL(value);
     // The scheme is case-insensitive in a URL; store it lowercase and require the "//" the database check expects.

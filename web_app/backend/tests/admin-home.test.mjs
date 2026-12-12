@@ -356,6 +356,20 @@ test("home cache: computed on the first visit and on refresh only, shared while 
   gates[0](snapshot(100));
   assert.deepEqual((await Promise.all(all)).map((x) => x.kpis.gamesToday), [100, 100, 100]);
 
+  // A refresh after an admin change does not reuse a computation that began before it.
+  const later = new HomeStats(() => ({}), undefined, () => now, () => new Promise((resolve) => gates.push(resolve)));
+  const early = later.get();
+  await new Promise((r) => setImmediate(r));
+  later.changed();
+  const fresh = later.get({ refresh: true });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(gates.length, 3, "the refresh started its own computation");
+  gates[2](snapshot(300));
+  gates[1](snapshot(299));
+  assert.equal((await fresh).kpis.gamesToday, 300);
+  assert.equal((await early).kpis.gamesToday, 299, "the earlier visit still gets its answer");
+  assert.equal((await later.get()).kpis.gamesToday, 300, "but the older figures never replace the newer ones");
+
   // A failed computation is not kept; the next request tries again.
   let fail = true;
   const flaky = new HomeStats(() => ({}), undefined, () => now, async () => {

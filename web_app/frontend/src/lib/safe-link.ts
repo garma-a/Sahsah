@@ -4,7 +4,17 @@
  */
 export function linkKind(url: string | undefined): "internal" | "external" | null {
   if (!url || /[\s\\]/.test(url)) return null;
-  if (url === "/" || (url.startsWith("/") && !url.startsWith("//"))) return "internal";
+  if (url === "/") return "internal";
+  if (url.startsWith("/")) {
+    if (url.startsWith("//")) return null;
+    // Normalization must not turn the path into another host ("/.//x" becomes "//x").
+    try {
+      const resolved = new URL(url, "https://sahsah.invalid");
+      return resolved.origin === "https://sahsah.invalid" && !resolved.pathname.startsWith("//") ? "internal" : null;
+    } catch {
+      return null;
+    }
+  }
   try {
     const parsed = new URL(url);
     return parsed.protocol === "https:" && parsed.hostname ? "external" : null;

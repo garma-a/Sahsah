@@ -69,6 +69,7 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
     const publicSite = new PublicSiteService(database, media, config.cloudflareAnalyticsUrl);
     // Home figures: computed on the first visit and on «Refresh now» only.
     const stats = new HomeStats(() => database.db, config.cloudflareAnalyticsUrl);
+    database.onCommit = () => stats.changed();
     // First boot only: with no staff account the environment creates the first Super Admin.
     if (await staff.bootstrap(config.bootstrapEmail, config.bootstrapPassword)) log.info("admin.bootstrap", { outcome: "super_admin_created" });
 

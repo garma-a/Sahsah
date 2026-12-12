@@ -7,7 +7,8 @@ import { useSiteSettingsState } from "@/lib/use-site-settings";
 import { cn } from "@/lib/utils";
 
 // The moving banner, set in Admin → Public site → Site settings. Two copies of the track scroll by half their
-// width, so the loop is seamless. With reduced motion the track stops and the first copy wraps as a static line.
+// width, so the loop is seamless. With reduced motion, or while a link in it has keyboard focus, the track stops and
+// the first copy wraps as a static line, so the focused link is always in view. Hovering pauses it.
 
 function Line({ item, hidden }: { item: TickerItem; hidden?: boolean }) {
   const kind = linkKind(item.link);
@@ -24,7 +25,7 @@ function Track({ items, hidden }: { items: TickerItem[]; hidden?: boolean }) {
     <ul
       dir="rtl"
       aria-hidden={hidden || undefined}
-      className="flex min-w-[100vw] shrink-0 items-center justify-around whitespace-nowrap motion-reduce:min-w-0 motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:whitespace-normal"
+      className="flex min-w-[100vw] shrink-0 items-center justify-around whitespace-nowrap group-focus-within:min-w-0 group-focus-within:flex-wrap group-focus-within:justify-center group-focus-within:whitespace-normal motion-reduce:min-w-0 motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:whitespace-normal"
     >
       {items.map((item, index) => (
         <li key={index} className="flex items-center">
@@ -47,12 +48,12 @@ export default function Ticker({ className }: { className?: string }) {
     <div
       role="region"
       aria-label="إعلانات صحصح"
-      className={cn("relative z-20 min-h-[2.875rem] overflow-hidden border-b-4 border-cyan bg-red py-2.5 font-sans text-[0.95rem] font-extrabold text-cream", className)}
+      className={cn("group relative z-20 min-h-[2.875rem] overflow-hidden border-b-4 border-cyan bg-red py-2.5 font-sans text-[0.95rem] font-extrabold text-cream", className)}
     >
       {items.length > 0 && (
-        <div dir="ltr" className="flex w-max animate-ticker hover:[animation-play-state:paused] focus-within:[animation-play-state:paused] motion-reduce:w-full motion-reduce:animate-none">
+        <div dir="ltr" className="flex w-max animate-ticker hover:[animation-play-state:paused] group-focus-within:w-full group-focus-within:animate-none motion-reduce:w-full motion-reduce:animate-none">
           <Track items={items} />
-          <span className="contents motion-reduce:hidden">
+          <span className="contents group-focus-within:hidden motion-reduce:hidden">
             <Track items={items} hidden />
           </span>
         </div>

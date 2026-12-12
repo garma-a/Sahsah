@@ -175,7 +175,10 @@ test("public site: announcement lifecycle and delete rule, pages, settings and l
   for (const [bad, code] of [[Array.from({ length: 11 }, (_, i) => ({ text: `سطر ${i}` })), "ticker_too_many"], [[{ text: "x".repeat(121) }], "ticker_text_too_long"], [[{ text: "x", link: "javascript:alert(1)" }], "invalid_link"], [[{ text: "x", link: "//evil.example" }], "invalid_link"], [[{ link: "/tokens" }], "ticker_text_required"], ["{not json", "invalid_ticker"], [{ text: "x" }, "invalid_ticker"]])
     assert.equal((await post({ op: "settings.save", ...settings, ticker: bad })).body.error, code, code);
   assert.equal((await post({ op: "settings.save", ...settings })).status, 200);
+  assert.deepEqual((await read("?view=settings")).settings.ticker, expected, "a form without the banner field keeps it");
+  assert.equal((await post({ op: "settings.save", ...settings, ticker: [] })).status, 200);
   assert.equal((await read("?view=settings")).settings.ticker, undefined, "saving with no lines removes the banner");
+  for (const link of ["/.//evil.example", "/x/..//evil.example"]) assert.equal((await post({ op: "settings.save", ...settings, ticker: [{ text: "x", link }] })).body.error, "invalid_link", link);
 
   assert.equal((await upload({ op: "logo.upload" }, Buffer.from("not an image"))).body.error, "unsupported_image");
   assert.equal((await upload({ op: "logo.upload" }, png(10, 10))).body.error, "image_dimensions");

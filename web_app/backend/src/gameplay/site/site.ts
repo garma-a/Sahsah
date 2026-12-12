@@ -230,6 +230,21 @@ export class SiteService {
   }
 }
 
+/** An https address or a path that stays on this site once normalized. */
+function safeLink(value: string): boolean {
+  if (/[\s\\]/.test(value) || value.startsWith("//")) return false;
+  try {
+    if (value.startsWith("/")) {
+      const url = new URL(value, "https://sahsah.invalid");
+      return url.origin === "https://sahsah.invalid" && !url.pathname.startsWith("//");
+    }
+    const url = new URL(value);
+    return url.protocol === "https:" && !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 /** The Admin validates the banner on save; this keeps only well-formed lines in case a row was edited by hand. */
 function tickerItems(value: unknown): { text: string; link?: string }[] {
   if (!Array.isArray(value)) return [];
@@ -237,7 +252,7 @@ function tickerItems(value: unknown): { text: string; link?: string }[] {
     const row = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
     const line = typeof row.text === "string" ? row.text.trim() : "";
     if (!line || line.length > 120) return [];
-    const link = typeof row.link === "string" && row.link.length <= 500 && /^(https:\/\/|\/(?!\/))/.test(row.link) ? row.link : undefined;
+    const link = typeof row.link === "string" && row.link.length <= 500 && safeLink(row.link) ? row.link : undefined;
     return [link ? { text: line, link } : { text: line }];
   });
 }
