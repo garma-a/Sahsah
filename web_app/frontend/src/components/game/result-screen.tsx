@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import Bulbs from "@/components/brand/bulbs";
 import Cover from "@/components/brand/cover";
 import { teamTone } from "@/components/brand/tones";
+import Confetti from "@/components/game/confetti";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import type { Category, CategoryResult, ResultTeam, ResultView } from "@/lib/api/types";
@@ -47,6 +48,7 @@ export default function ResultScreen({ view, catalog, roster, isHost, busy, erro
   return (
     <section aria-labelledby="result-title" className="flex flex-1 flex-col justify-center pb-2 short:pb-0">
       <div className="relative isolate grid gap-5 overflow-hidden rounded-card border-4 border-navy bg-red px-10 pt-9 pb-10 text-cream shadow-card short:gap-2 short:rounded-panel short:px-4 short:pt-3 short:pb-3 short:shadow-chip">
+        {winner && <Confetti />}
         <Bulbs className="absolute inset-x-0 top-0 h-[22px] [background-position:center] short:h-3" />
         <Bulbs orientation="vertical" className="absolute inset-y-0 start-0 w-[22px] [background-position:center] short:w-3" />
         <Bulbs orientation="vertical" className="absolute inset-y-0 end-0 w-[22px] [background-position:center] short:w-3" />
