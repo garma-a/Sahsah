@@ -179,8 +179,8 @@ export interface WireTypes {
   PublicPage: ({ "slug": ("about" | "privacy" | "terms" | "faq"); "title": (string); "body"?: (string); "items"?: (((WireTypes["FaqItem"]))[]); "updatedAt": (string) });
   SiteSettings: ({ "logoUrl"?: (string); "logoWidth"?: (number); "logoHeight"?: (number); "supportPhone"?: (string); "whatsapp"?: (string); "supportEmail"?: (string); "facebookUrl"?: (string); "instagramUrl"?: (string); "tiktokUrl"?: (string); "identityMode": ("preview" | "phone"); "repeatConsent": (boolean) });
   ContactPhone: (string);
-  ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account"); "phone"?: (WireTypes["ContactPhone"]); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
-  ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer"); "phone"?: (WireTypes["ContactPhone"]); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
+  ContactSupport: ({ "kind": ("support"); "reason": ("technical" | "purchase" | "account" | "refund"); "phone"?: (WireTypes["ContactPhone"]); "email": (string); "message": (string); "name"?: (string); "website"?: (string) });
+  ContactBusiness: ({ "kind": ("business"); "businessKind": ("business" | "influencer" | "question_removal"); "phone"?: (WireTypes["ContactPhone"]); "email": (string); "handle"?: (string); "message": (string); "name"?: (string); "website"?: (string) });
   ContactExperience: ({ "kind": ("experience"); "rating"?: (number); "message"?: (string); "phone"?: (WireTypes["ContactPhone"]); "email"?: (string); "name"?: (string); "website"?: (string) }) & (((({ "rating": unknown })) | (({ "message": unknown }))));
   ContactRequest: ((((WireTypes["ContactSupport"])) | ((WireTypes["ContactBusiness"])) | ((WireTypes["ContactExperience"]))));
   ContactReceipt: ({ "id": (WireTypes["Id"]); "receivedAt": (string) });
