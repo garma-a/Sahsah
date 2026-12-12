@@ -11364,7 +11364,8 @@
             "enum": [
               "technical",
               "purchase",
-              "account"
+              "account",
+              "refund"
             ]
           },
           "phone": {
@@ -11412,7 +11413,8 @@
             "type": "string",
             "enum": [
               "business",
-              "influencer"
+              "influencer",
+              "question_removal"
             ]
           },
           "phone": {

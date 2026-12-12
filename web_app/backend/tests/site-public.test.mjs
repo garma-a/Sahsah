@@ -103,6 +103,24 @@ test("contact form: three shapes, linked account, idempotent, honeypot, unknown 
     ["experience", null, null, null, null, "Loved it"],
   ]);
 
+  for (const [request, reason, businessKind] of [
+    [{ ...SUPPORT, reason: "refund", message: "Please refund my purchase." }, "refund", null],
+    [{ kind: "business", businessKind: "question_removal", email: "b@example.test", message: "Please remove the question that names me." }, null, "question_removal"],
+  ]) {
+    const key = randomUUID();
+    const submitted = await send(request, key);
+    assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+    const replayed = await send(request, key);
+    assert.equal(replayed.status, 201);
+    assert.equal(replayed.headers.get("idempotency-replayed"), "true");
+    assert.deepEqual(replayed.body, submitted.body);
+    const { rows: stored } = await o.query(
+      "SELECT id, kind, support_reason, business_kind FROM contact_submissions WHERE request_key=$1",
+      [key],
+    );
+    assert.deepEqual(stored, [{ id: submitted.body.id, kind: request.kind, support_reason: reason, business_kind: businessKind }]);
+  }
+
   // Older clients can still submit any form without a phone.
   const { phone: _phone, ...legacySupport } = SUPPORT;
   for (const request of [
@@ -142,6 +160,7 @@ test("contact form: three shapes, linked account, idempotent, honeypot, unknown 
     "support short message": { ...SUPPORT, message: "hey" },
     "support blank message": { ...SUPPORT, message: "        " },
     "business without kind": { kind: "business", phone: PHONE, email: "a@example.test", message: "long enough" },
+    "business bad kind": { kind: "business", businessKind: "other", phone: PHONE, email: "a@example.test", message: "long enough" },
     "experience empty": { kind: "experience", phone: PHONE },
     "experience blank": { kind: "experience", phone: PHONE, message: "   " },
     "rating out of range": { kind: "experience", phone: PHONE, rating: 6 },

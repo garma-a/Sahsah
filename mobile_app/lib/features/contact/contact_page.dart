@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../core/api/sahsah_api.dart' show ApiError;
+import '../../core/api/wire.dart' show ContactBusinessKind, ContactSupportReason;
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
@@ -36,8 +37,8 @@ class ContactPage extends StatefulWidget {
 
 class _ContactPageState extends State<ContactPage> {
   late ContactTab _tab = widget.tab;
-  String _reason = 'technical';
-  String _kind = 'business';
+  ContactSupportReason _reason = ContactSupportReason.technical;
+  ContactBusinessKind _kind = ContactBusinessKind.business;
   int _rating = 0;
   final _name = TextEditingController();
   final _email = TextEditingController();
@@ -128,10 +129,11 @@ class _ContactPageState extends State<ContactPage> {
       if (email.isNotEmpty) 'email': email,
       if (phone.isNotEmpty) 'phone': '+20${normalizeEgyptianMobile(phone)}',
       ...switch (_tab) {
-        ContactTab.support => {'reason': _reason, 'message': message},
+        ContactTab.support => {'reason': _reason.name, 'message': message},
         ContactTab.business => {
-          'businessKind': _kind,
-          if (handle.isNotEmpty) 'handle': handle,
+          'businessKind': _kind.wireValue,
+          if (_kind != ContactBusinessKind.questionRemoval && handle.isNotEmpty)
+            'handle': handle,
           'message': message,
         },
         ContactTab.experience => {
@@ -223,11 +225,28 @@ class _ContactPageState extends State<ContactPage> {
     final Widget topic = switch (_tab) {
       ContactTab.support => _Labelled(
         label: lang.t('نوع المشكلة', 'No3 el moshkela'),
-        child: ChoicePills<String>(
+        child: ChoicePills<ContactSupportReason>(
           options: [
-            ('technical', lang.t('مشكلة تقنية', 'Moshkela te2neya'), null),
-            ('purchase', lang.t('في الشراء', 'Fel shera2'), null),
-            ('account', lang.t('في الحساب', 'Fel 7esab'), null),
+            (
+              ContactSupportReason.technical,
+              lang.t('مشكلة تقنية', 'Moshkela te2neya'),
+              null,
+            ),
+            (
+              ContactSupportReason.purchase,
+              lang.t('في الشراء', 'Fel shera2'),
+              null,
+            ),
+            (
+              ContactSupportReason.account,
+              lang.t('في الحساب', 'Fel 7esab'),
+              null,
+            ),
+            (
+              ContactSupportReason.refund,
+              lang.t('استرجاع فلوس', 'Esterga3 floos'),
+              null,
+            ),
           ],
           selected: _reason,
           onSelect: (v) => setState(() => _reason = v),
@@ -244,13 +263,22 @@ class _ContactPageState extends State<ContactPage> {
         ),
       ),
       ContactTab.business => _Labelled(
-        label: lang.t('إنت…', 'Enta…'),
-        child: ChoicePills<String>(
+        label: lang.t('نوع الطلب', 'No3 el talab'),
+        child: ChoicePills<ContactBusinessKind>(
           options: [
-            ('business', lang.t('شركة / مكان', 'Sherka / makan'), null),
             (
-              'influencer',
+              ContactBusinessKind.business,
+              lang.t('شركة / مكان', 'Sherka / makan'),
+              null,
+            ),
+            (
+              ContactBusinessKind.influencer,
               lang.t('مؤثر / صانع محتوى', 'Influencer / content creator'),
+              null,
+            ),
+            (
+              ContactBusinessKind.questionRemoval,
+              lang.t('طلب حذف سؤال', 'Talab 7azf so2al'),
               null,
             ),
           ],
@@ -326,9 +354,10 @@ class _ContactPageState extends State<ContactPage> {
     final phoneError = _errorAt == _Row.phone
         ? FormError(_error)
         : const SizedBox.shrink();
-    final handle = _tab == ContactTab.business
+    final handle = _tab == ContactTab.business &&
+            _kind != ContactBusinessKind.questionRemoval
         ? SahsahField(
-            label: _kind == 'influencer'
+            label: _kind == ContactBusinessKind.influencer
                 ? lang.t('حسابك على السوشيال', 'Account el social')
                 : lang.t('اسم الشركة', 'Esm el sherka'),
             controller: _handle,

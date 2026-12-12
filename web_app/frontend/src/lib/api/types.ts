@@ -428,8 +428,8 @@ export type ShopOrderStatus = {
   recipientPhone?: string;
 };
 export type ContactRequest = { phone?: string } & (
-  | { kind: "support"; reason: "technical" | "purchase" | "account"; email: string; message: string; name?: string; website?: string }
-  | { kind: "business"; businessKind: "business" | "influencer"; email: string; message: string; handle?: string; name?: string; website?: string }
+  | { kind: "support"; reason: "technical" | "purchase" | "account" | "refund"; email: string; message: string; name?: string; website?: string }
+  | { kind: "business"; businessKind: "business" | "influencer" | "question_removal"; email: string; message: string; handle?: string; name?: string; website?: string }
   | { kind: "experience"; rating?: number; message?: string; email?: string; name?: string; website?: string }
 );
 export type ContactReceipt = { id: Id; receivedAt: string };

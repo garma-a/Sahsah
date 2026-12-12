@@ -27,6 +27,16 @@ test("CreateRoom limits trimmed names to 20 code points and SaveSetup keeps acce
   }
 });
 
+test("ContactRequest accepts refund and question removal and rejects unknown topics", () => {
+  const details = { email: "player@example.test", message: "Please help with my request." };
+  const refund = { ...details, kind: "support", reason: "refund" };
+  const removal = { ...details, kind: "business", businessKind: "question_removal" };
+  assert.deepEqual(schemas.ContactRequest.parse(refund), refund);
+  assert.deepEqual(schemas.ContactRequest.parse(removal), removal);
+  assert.equal(schemas.ContactRequest.safeParse({ ...refund, reason: "question_removal" }).success, false);
+  assert.equal(schemas.ContactRequest.safeParse({ ...removal, businessKind: "refund" }).success, false);
+});
+
 test("Nest route, status, request and response contracts match the reviewed OpenAPI", async () => {
   assert.deepEqual(
     openapi,

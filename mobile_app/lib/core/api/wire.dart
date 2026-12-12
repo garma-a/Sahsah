@@ -282,6 +282,20 @@ class PublicPage {
   final DateTime updatedAt;
 }
 
+/// A support request's reason in `POST /v1/contact`.
+enum ContactSupportReason { technical, purchase, account, refund }
+
+/// A business request's type in `POST /v1/contact`.
+enum ContactBusinessKind {
+  business('business'),
+  influencer('influencer'),
+  questionRemoval('question_removal');
+
+  const ContactBusinessKind(this.wireValue);
+
+  final String wireValue;
+}
+
 /// `POST /v1/contact`: the message is stored for the team.
 class ContactReceipt {
   const ContactReceipt({required this.id, required this.receivedAt});

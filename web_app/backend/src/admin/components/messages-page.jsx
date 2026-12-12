@@ -11,8 +11,8 @@ const when = (value) => (value ? new Date(value.replace(" ", "T").replace(/\+00$
 const th = { textAlign: "left", color: colors.muted, padding: "6px 8px" };
 const td = { padding: "6px 8px", borderTop: `1px solid ${colors.line}`, verticalAlign: "top" };
 const KIND = { support: "Support", business: "Business", experience: "Experience" };
-const REASON = { technical: "Technical", purchase: "Purchase", account: "Account" };
-const BUSINESS = { business: "Business", influencer: "Influencer" };
+const REASON = { technical: "Technical", purchase: "Purchase", account: "Account", refund: "Refund" };
+const BUSINESS = { business: "Business", influencer: "Influencer", question_removal: "Question removal" };
 const Badge = ({ kind, children }) => (
   <span style={{ display: "inline-block", padding: "1px 8px", borderRadius: 10, fontSize: 12, fontWeight: 700, marginRight: 4, background: kind === "red" ? "#fbe3e1" : kind === "gold" ? "#fbefcf" : kind === "green" ? "#e3f1e8" : "#e7e3d6", color: kind === "red" ? "#8a1f18" : kind === "gold" ? "#7a5200" : kind === "green" ? "#134b2c" : colors.muted }}>{children}</span>
 );
