@@ -114,6 +114,17 @@ void main() {
     expect(find.text('إنت بتلعب كضيف'), findsOneWidget);
     expect(find.text('مفيش لعبة شغالة. أول لعبة هتظهر هنا.'), findsOneWidget);
 
+    // Logging in asks for the number alone.
+    expect(find.byKey(const ValueKey('account-name')), findsNothing);
+    await tapText(tester, 'ابعت الكود على واتساب');
+    await settle(tester);
+    expect(
+      find.textContaining('رقم موبايل مصري مش صح').hitTestable(),
+      findsOneWidget,
+    );
+
+    await tapText(tester, 'حساب جديد');
+    expect(find.textContaining('رقم موبايل مصري مش صح'), findsNothing);
     await tapText(tester, 'ابعت الكود على واتساب');
     // The error and the field it's about scroll into view, even from
     // under the panel's fold.
