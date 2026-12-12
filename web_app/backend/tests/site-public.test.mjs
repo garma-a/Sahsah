@@ -63,12 +63,13 @@ test("public site: live announcements, published pages, site settings", { timeou
   assert.equal((await call("GET", "/pages/about?x=1&language=zz")).status, 400);
 
   // settings
-  await o.query("INSERT INTO site_settings(id,branding,updated_by_staff_id,updated_at) VALUES(1,$1,$2,now())", [{ supportPhone: "+20 100 000 0000", supportEmail: "help@example.test", facebookUrl: "https://facebook.com/sahsah", whatsapp: " " }, staff]);
+  await o.query("INSERT INTO site_settings(id,branding,updated_by_staff_id,updated_at) VALUES(1,$1,$2,now())", [{ supportPhone: "+20 100 000 0000", supportEmail: "help@example.test", facebookUrl: "https://facebook.com/sahsah", whatsapp: " ", ticker: [{ text: "خصم", link: "/tokens" }, { text: "بره", link: "javascript:alert(1)" }, { text: " " }, { link: "/x" }, "junk"] }, staff]);
   const settings = await call("GET", "/site");
   assert.match(settings.headers.get("cache-control"), /max-age=30/);
   assert.equal(settings.status, 200);
   assert.equal(settings.body.repeatConsent, true);
-  assert.deepEqual(Object.keys(settings.body).sort(), ["facebookUrl", "identityMode", "repeatConsent", "supportEmail", "supportPhone"]);
+  assert.deepEqual(Object.keys(settings.body).sort(), ["facebookUrl", "identityMode", "repeatConsent", "supportEmail", "supportPhone", "ticker"]);
+  assert.deepEqual(settings.body.ticker, [{ text: "خصم", link: "/tokens" }, { text: "بره" }], "malformed banner lines and unsafe links are dropped");
 });
 
 const PHONE = "+201012345678";

@@ -226,6 +226,7 @@ const FIELDS = [
 const Settings = ({ setNotice }) => {
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
+  const [ticker, setTicker] = useState([]);
   const { send, busy } = useSend(setNotice, PAGE_NAME);
   const navigate = useNavigate();
   const reload = useCallback(async () => {
@@ -233,6 +234,7 @@ const Settings = ({ setNotice }) => {
       const next = await get({ view: "settings" }, PAGE_NAME);
       setData(next);
       setForm(Object.fromEntries(FIELDS.map(([key]) => [key, next.settings[key] ?? ""])));
+      setTicker(Array.isArray(next.settings.ticker) ? next.settings.ticker.map((item) => ({ text: item.text ?? "", link: item.link ?? "" })) : []);
     } catch { setNotice({ kind: "danger", text: "The settings could not be loaded." }); }
   }, [setNotice]);
   useEffect(() => { reload(); }, [reload]);
@@ -249,12 +251,22 @@ const Settings = ({ setNotice }) => {
         <Text color="grey60" mt="sm">PNG, JPEG or WebP, at most 2 MB. It is public.</Text>
         {data.logoUrl && <div style={{ marginTop: 8 }}><button style={button("secondary", busy)} disabled={busy} onClick={() => act({ op: "logo.remove" }, "Logo removed.")}>Remove logo</button></div>}
       </div>
-      <form style={card} onSubmit={(e) => { e.preventDefault(); act({ op: "settings.save", ...form }, "Settings saved."); }}>
+      <form style={card} onSubmit={(e) => { e.preventDefault(); act({ op: "settings.save", ...form, ticker }, "Settings saved."); }}>
         <H3>Contact and social</H3>
         <Text mb="md">Shown in the footer of the website. Leave a field empty to hide it.</Text>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
           {FIELDS.map(([key, label]) => <Field key={key} label={label}><input aria-label={label} style={input} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></Field>)}
         </div>
+        <H3 mt="xl">Moving banner on Home</H3>
+        <Text mb="md">Up to 10 lines scroll across the top of Home. A link is optional: an https address or a path on this site such as /tokens. With no lines, the banner is hidden.</Text>
+        {ticker.map((item, index) => (
+          <div key={index} style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1.5fr) auto", gap: 8, alignItems: "end", marginBottom: 8 }}>
+            <Field label={`Line ${index + 1} text`}><input aria-label={`Line ${index + 1} text`} dir="auto" maxLength={120} style={input} value={item.text} onChange={(e) => setTicker(ticker.map((row, i) => (i === index ? { ...row, text: e.target.value } : row)))} /></Field>
+            <Field label="Link (optional)"><input aria-label={`Line ${index + 1} link`} dir="ltr" maxLength={500} style={input} value={item.link} onChange={(e) => setTicker(ticker.map((row, i) => (i === index ? { ...row, link: e.target.value } : row)))} /></Field>
+            <button type="button" style={{ ...button("secondary", busy), marginBottom: 16 }} disabled={busy} onClick={() => setTicker(ticker.filter((_, i) => i !== index))}>Remove</button>
+          </div>
+        ))}
+        {ticker.length < 10 && <button type="button" style={{ ...button("secondary", busy), marginBottom: 16 }} disabled={busy} onClick={() => setTicker([...ticker, { text: "", link: "" }])}>Add a line</button>}
         {data.updatedAt && <Text color="grey60" mb="md">Last saved {when(data.updatedAt)} by {data.updatedBy}.</Text>}
         <button style={button("primary", busy)} disabled={busy}>{busy ? "Saving…" : "Save settings"}</button>
       </form>

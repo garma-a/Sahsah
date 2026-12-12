@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createAdminApplication } from "../dist/admin/app.js";
-import { computeHomeSnapshot, HomeStats, STATS_TTL_MS } from "../dist/admin/home/stats.js";
+import { computeHomeSnapshot, HomeStats } from "../dist/admin/home/stats.js";
 import { hashPassword } from "../dist/admin/passwords.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
@@ -275,7 +275,7 @@ test("home: every figure and queue count, cache invalidation by a real change, c
   assert.equal((await staff.content("?view=drafts&cursor=garbage")).error, "invalid_cursor");
   assert.equal((await staff.content("?view=disliked&cursor=garbage")).error, "invalid_cursor");
 
-  // ---- cache: a hit, "Refresh now", and invalidation by a real admin change --------------------
+  // ---- cache: visits reuse the figures; only "Refresh now" recomputes ------------------------------
   const insertMessage = () => o.query("INSERT INTO contact_submissions(id,request_key,request_digest,kind,support_reason,name,email,message,created_at) VALUES($1,$2,$3,'support','technical','Sender','p@example.test','Help me please',now())", [randomUUID(), randomUUID(), randomBytes(32)]);
   await insertMessage(); await insertMessage();
   assert.equal((await staff.dashboard()).queues.messages, 3, "served from the cache: the direct inserts are not seen yet");
@@ -284,11 +284,12 @@ test("home: every figure and queue count, cache invalidation by a real change, c
   assert.equal(refreshed.ageSeconds, 0);
   assert.equal((await staff.dashboard()).queues.messages, 5);
   assert.equal((await staff.postMessages({ op: "close", id: openMessage })).status, 200);
-  assert.equal((await staff.dashboard()).queues.messages, 4, "a committed admin change drops the cache");
+  assert.equal((await staff.dashboard()).queues.messages, 5, "an admin change does not recompute the figures");
+  assert.equal((await staff.dashboard("?refresh=1")).queues.messages, 4, "Refresh now picks it up");
   assert.equal((await staff.messages("?state=open")).rows.length, 4, "and the list agrees");
   const resolved = await staff.postShop({ op: "review.resolve", id: cases[0], note: "Handled in Paymob" });
   assert.equal(resolved.status, 200);
-  assert.equal((await staff.dashboard()).queues.payments, 2);
+  assert.equal((await staff.dashboard("?refresh=1")).queues.payments, 2);
   assert.equal((await staff.shop("?view=reviews&state=open")).rows.length, 2);
 });
 
@@ -326,7 +327,7 @@ test("home: Cairo day boundaries, summer and winter time, and an empty shop", { 
   assert.deepEqual(summer.trend.slice(-2).map((d) => [d.date, d.games]), [["2026-07-19", 1], ["2026-07-20", 2]]);
 });
 
-test("home cache: hit, expiry, refresh, invalidation and the version guard", async () => {
+test("home cache: computed on the first visit and on refresh only, shared while running", async () => {
   let now = 1_000_000;
   const calls = [];
   const snapshot = (n) => ({ cairoDate: "2026-01-15", kpis: { gamesToday: n }, trend: [], topCategories: [], queues: {} });
@@ -334,39 +335,48 @@ test("home cache: hit, expiry, refresh, invalidation and the version guard", asy
     calls.push(now);
     return snapshot(calls.length);
   });
-  assert.equal((await stats.get()).kpis.gamesToday, 1);
-  now += STATS_TTL_MS - 1;
-  const hit = await stats.get();
-  assert.equal(hit.kpis.gamesToday, 1, "a hit inside the 120 s window");
-  assert.equal(hit.ageSeconds, 119);
+  assert.equal((await stats.get()).kpis.gamesToday, 1, "the first visit computes");
+  now += 3 * 60 * 60 * 1000;
+  const old = await stats.get();
+  assert.equal(old.kpis.gamesToday, 1, "later visits reuse the last figures, however old");
+  assert.equal(old.ageSeconds, 3 * 60 * 60);
+  assert.equal(old.analyticsUrl, "https://example.test/analytics");
   assert.equal(calls.length, 1);
-  assert.equal(hit.analyticsUrl, "https://example.test/analytics");
-  now += 1;
-  assert.equal((await stats.get()).kpis.gamesToday, 2, "expired at 120 s");
-  assert.equal((await stats.get({ refresh: true })).kpis.gamesToday, 3, "Refresh now bypasses the cache");
-  assert.equal((await stats.get()).kpis.gamesToday, 3, "and refills it");
-  stats.invalidate();
-  assert.equal((await stats.get()).kpis.gamesToday, 4, "a change drops the cache");
+  const refreshed = await stats.get({ refresh: true });
+  assert.equal(refreshed.kpis.gamesToday, 2, "Refresh now computes");
+  assert.equal(refreshed.ageSeconds, 0);
+  assert.equal((await stats.get()).kpis.gamesToday, 2, "and is kept");
 
-  // Concurrent requests share one computation.
-  stats.invalidate();
-  const [x, y] = await Promise.all([stats.get(), stats.get()]);
-  assert.equal(x.kpis.gamesToday, y.kpis.gamesToday);
-  assert.equal(calls.length, 5);
-
-  // Version guard: a computation that began before a change must not fill the cache.
+  // Requests and refreshes that arrive while one computation runs share it.
   const gates = [];
-  const slow = new HomeStats(() => ({}), undefined, () => now, () => new Promise((resolve) => gates.push((value) => resolve(value))) );
-  const first = slow.get();
+  const slow = new HomeStats(() => ({}), undefined, () => now, () => new Promise((resolve) => gates.push(resolve)));
+  const all = [slow.get(), slow.get({ refresh: true }), slow.get({ refresh: true })];
   await new Promise((r) => setImmediate(r));
-  slow.invalidate(); // a change commits while the first computation is still running
-  gates[0](snapshot(100)); // the stale result arrives afterwards
-  assert.equal((await first).kpis.gamesToday, 100, "its own caller still gets an answer");
-  const second = slow.get();
+  assert.equal(gates.length, 1);
+  gates[0](snapshot(100));
+  assert.deepEqual((await Promise.all(all)).map((x) => x.kpis.gamesToday), [100, 100, 100]);
+
+  // A refresh after an admin change does not reuse a computation that began before it.
+  const later = new HomeStats(() => ({}), undefined, () => now, () => new Promise((resolve) => gates.push(resolve)));
+  const early = later.get();
   await new Promise((r) => setImmediate(r));
-  assert.equal(gates.length, 2, "the stale result was not cached, so the next request computes again");
-  gates[1](snapshot(200));
-  assert.equal((await second).kpis.gamesToday, 200);
-  assert.equal((await slow.get()).kpis.gamesToday, 200, "a computation that finished in its own version is cached");
-  assert.equal(gates.length, 2);
+  later.changed();
+  const fresh = later.get({ refresh: true });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(gates.length, 3, "the refresh started its own computation");
+  gates[2](snapshot(300));
+  gates[1](snapshot(299));
+  assert.equal((await fresh).kpis.gamesToday, 300);
+  assert.equal((await early).kpis.gamesToday, 299, "the earlier visit still gets its answer");
+  assert.equal((await later.get()).kpis.gamesToday, 300, "but the older figures never replace the newer ones");
+
+  // A failed computation is not kept; the next request tries again.
+  let fail = true;
+  const flaky = new HomeStats(() => ({}), undefined, () => now, async () => {
+    if (fail) throw new Error("boom");
+    return snapshot(7);
+  });
+  await assert.rejects(flaky.get());
+  fail = false;
+  assert.equal((await flaky.get()).kpis.gamesToday, 7);
 });

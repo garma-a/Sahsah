@@ -86,7 +86,7 @@ const Home = () => {
       <Box flex style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div>
           <H3 style={{ marginBottom: 0 }}>Home</H3>
-          <Text color="grey60">Signed in as {email} ({title}).{data ? ` Figures for ${data.cairoDate} (Cairo time).` : ""}</Text>
+          <Text color="grey60">Signed in as {email} ({title}).{data ? ` Figures for ${data.cairoDate} (Cairo time). They change only when you press Refresh now.` : ""}</Text>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {data && <span style={{ color: colors.muted, fontSize: 13, whiteSpace: "nowrap" }} aria-live="off">Updated {ageLabel} ago</span>}

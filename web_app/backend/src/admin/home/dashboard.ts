@@ -3,7 +3,7 @@ import type { StaffService } from "../staff-service.js";
 import { StaffError } from "../staff-service.js";
 import type { HomeStats } from "./stats.js";
 
-/** The Home figures for any signed-in staff member; `?refresh=1` bypasses the two-minute cache. */
+/** The Home figures for any signed-in staff member; `?refresh=1` computes fresh figures. */
 export function dashboardHandler(staff: StaffService, stats: HomeStats): PageHandler {
   return async (request, response, context) => {
     try {

@@ -93,7 +93,7 @@ export function requirePageAccess(staff: StaffService, actorId: string | undefin
   return staff.requireStaff(actorId);
 }
 
-export function buildPages(staff: StaffService, db: () => SahsahDatabase, content: ContentService, imports: ImportService, players: PlayersService, commerce: CommerceService, messages: MessagesService, publicSite: PublicSiteService, components: { PublicSitePage: string; MessagesPage: string; ShopPage: string; AuditLog: string; StaffPage: string; ContentPage: string; PlayersPage: string; ExportsPage: string }, previewPack: (intent: Parameters<typeof createPackPreview>[2]) => ReturnType<typeof createPackPreview>) {
+export function buildPages(staff: StaffService, db: () => SahsahDatabase, content: ContentService, imports: ImportService, players: PlayersService, commerce: CommerceService, messages: MessagesService, publicSite: PublicSiteService, components: { PublicSitePage: string; MessagesPage: string; ShopPage: string; AuditLog: string; StaffPage: string; ContentPage: string; PlayersPage: string; ExportsPage: string }, previewPack: (intent: Parameters<typeof createPackPreview>[2]) => ReturnType<typeof createPackPreview>, websiteBaseUrl: string) {
   const staffPage: PageHandler = async (request, response, context) => {
     const req = request as unknown as PageRequest, actorId = (context as Context).currentAdmin?.id;
     try {
@@ -269,7 +269,8 @@ export function buildPages(staff: StaffService, db: () => SahsahDatabase, conten
         const query = req.query ?? {};
         switch (text(query.view) || "pricing") {
           case "promotions":
-            return await commerce.promotions({ status: text(query.status), cursor: text(query.cursor) });
+            // The website origin lets the page build each code's /tokens?code= link.
+            return { ...(await commerce.promotions({ status: text(query.status), cursor: text(query.cursor) })), websiteBaseUrl };
           case "orders":
             return { ...(await commerce.orders({ status: text(query.status), settlement: text(query.settlement), channel: text(query.channel), promo: text(query.promo), from: text(query.from), to: text(query.to), phone: text(query.phone), cursor: text(query.cursor) })), anyOrder: await commerce.anyOrder() };
           case "order":

@@ -226,7 +226,14 @@ export class PublicSiteService {
 
   async saveSettings(input: Actor & { fields: unknown }) {
     const branding = cleanSettings(input.fields);
+    // A form without the banner field (an Admin tab opened before it existed) keeps the stored banner.
+    const keepTicker = !(input.fields && typeof input.fields === "object" && "ticker" in input.fields);
     return applyOnce(this.database, async (tx) => {
+      if (keepTicker) {
+        const [row] = await tx.select({ branding: siteSettings.branding }).from(siteSettings).where(eq(siteSettings.id, 1)).for("update");
+        const stored = (row?.branding as JsonObject | undefined)?.ticker;
+        if (Array.isArray(stored) && stored.length) branding.ticker = stored;
+      }
       await recordAudit(tx, { staffId: input.actorId, action: "site.settings.save", targetKind: "site_settings", targetKey: "1", requestKey: input.requestKey, details: { fields: Object.keys(branding).sort().join(",") } });
       await tx
         .insert(siteSettings)

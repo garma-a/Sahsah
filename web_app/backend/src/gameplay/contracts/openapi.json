@@ -11325,6 +11325,31 @@
             "minLength": 1,
             "maxLength": 500
           },
+          "ticker": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "Lines of the moving banner on Home, in order. Absent when none are set.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "link": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "description": "An https address or a path on this site."
+                }
+              }
+            }
+          },
           "identityMode": {
             "type": "string",
             "enum": [
