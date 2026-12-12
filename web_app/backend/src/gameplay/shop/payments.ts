@@ -231,15 +231,15 @@ export class ShopPayments implements OnModuleInit, OnModuleDestroy {
     // Escalated evidence keeps getting bounded retries so a later authenticated
     // lookup can still settle it; staff already have its case. Retries back off
     // with age using received_at alone: every pass for 10 minutes, then in a
-    // 45-second window every 5 minutes up to an hour, every 30 minutes up to a
+    // 90-second window every 5 minutes up to an hour, every 30 minutes up to a
     // day, and every 2 hours after that.
     const age = sql`extract(epoch FROM clock_timestamp() - ${e.receivedAt})`;
     const [receipt] = await this.database.db.select().from(e).where(and(this.inNamespace(e),
       or(eq(e.state, "queued"), and(eq(e.state, "needs_review"), eq(e.lastErrorCode, UNRESOLVED),
         sql`${e.receivedAt} >= clock_timestamp() - interval '7 days'`)),
       lte(e.receivedAt, sql`clock_timestamp() - interval '15 seconds'`),
-      sql`(${age} < 600 OR (${age} < 3600 AND mod(${age}, 300) < 45)
-        OR (${age} < 86400 AND mod(${age}, 1800) < 45) OR mod(${age}, 7200) < 45)`,
+      sql`(${age} < 600 OR (${age} < 3600 AND mod(${age}, 300) < 90)
+        OR (${age} < 86400 AND mod(${age}, 1800) < 90) OR mod(${age}, 7200) < 90)`,
       cursor && sql`(${e.receivedAt}, ${e.id}) > (${cursor.createdAt}, ${cursor.id})`,
     )).orderBy(e.receivedAt, e.id).limit(1);
     this.eventCursor = receipt && { createdAt: receipt.receivedAt, id: receipt.id };
