@@ -89,39 +89,57 @@ class PromoBanner extends StatelessWidget {
             color: AppColors.sun,
             semanticLabel: cta,
             onTap: onAction,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    // Whole on a narrow stage: smaller, never cut.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        cta,
-                        maxLines: 1,
-                        style: AppText.sans(
-                          14,
-                          weight: FontWeight.w800,
-                          color: AppColors.ink,
-                          height: 1,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // Beside a poster on a small phone: no icon, and two lines,
+                // so the words stay big enough to read.
+                final narrow = box.maxWidth < 120;
+                final pad = narrow ? 6.0 : 14.0;
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(pad, 0, pad, narrow ? 3 : 0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        // Whole on a narrow stage: smaller, never cut.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: narrow
+                                  ? box.maxWidth - 2 * pad
+                                  : double.infinity,
+                            ),
+                            child: Text(
+                              cta,
+                              maxLines: narrow ? 2 : 1,
+                              textAlign: TextAlign.center,
+                              style: AppText.sans(
+                                narrow ? 11 : 14,
+                                weight: FontWeight.w800,
+                                color: AppColors.ink,
+                                height: 1,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (!narrow) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          promo.action == PromoAction.link
+                              ? LucideIcons.externalLink
+                              : rtl
+                              ? LucideIcons.arrowLeft
+                              : LucideIcons.arrowRight,
+                          size: 16,
+                          color: AppColors.ink,
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    promo.action == PromoAction.link
-                        ? LucideIcons.externalLink
-                        : rtl
-                        ? LucideIcons.arrowLeft
-                        : LucideIcons.arrowRight,
-                    size: 16,
-                    color: AppColors.ink,
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ],
@@ -141,14 +159,20 @@ class PromoBanner extends StatelessWidget {
         builder: (context, box) {
           // The design's 132×198 picture in a 400-wide stage; it shrinks
           // with a shorter stage so the words keep their room.
-          // Staff's posters keep their own 4:5 shape. On a narrow stage the
-          // picture gives way, so the words are never squeezed out.
-          final aspect = promo.poster == null ? 2 / 3 : 4 / 5;
+          // Staff's 4:5 posters are made to be read, so they fill the stage's
+          // height. On a narrow stage the picture gives way, so the words are
+          // never squeezed out.
+          final poster = promo.poster != null;
           final artW = math.min(
-            (box.maxHeight - 24).clamp(80.0, 198.0) * aspect,
-            (box.maxWidth - 28) * 0.45,
+            poster
+                ? (box.maxHeight - 24 - 2 * _Art.border) * 4 / 5 +
+                      2 * _Art.border
+                : (box.maxHeight - 24).clamp(80.0, 198.0) * 2 / 3,
+            (box.maxWidth - 28) * (poster ? 0.55 : 0.45),
           );
-          final artH = artW / aspect;
+          final artH = poster
+              ? (artW - 2 * _Art.border) * 5 / 4 + 2 * _Art.border
+              : artW * 3 / 2;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
@@ -257,14 +281,18 @@ class _Dots extends StatelessWidget {
   );
 }
 
-/// The slide's picture, tilted a little in a yellow frame: the first new
-/// poster, the promo's picture, or a discount's figure.
+/// The slide's picture in a yellow frame: staff's poster, straight so its
+/// words read; or, tilted a little, the first new category, the promo's
+/// picture, or a discount's figure.
 class _Art extends StatelessWidget {
   const _Art({required this.promo, required this.width, required this.height});
 
   final Promo promo;
   final double width;
   final double height;
+
+  /// The yellow frame's width.
+  static const border = 4.0;
 
   @override
   Widget build(BuildContext context) {
@@ -317,12 +345,12 @@ class _Art extends StatelessWidget {
       inside = const ColoredBox(color: AppColors.ink);
     }
     return Transform.rotate(
-      angle: -0.052, // -3°, as the design tilts it.
+      angle: promo.poster == null ? -0.052 : 0, // -3°, as the design tilts it.
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          border: Border.all(color: AppColors.sun, width: 4),
+          border: Border.all(color: AppColors.sun, width: border),
           boxShadow: [inkDrop(8, AppColors.ink.withValues(alpha: 0.35))],
         ),
         child: inside,
