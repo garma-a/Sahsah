@@ -67,9 +67,8 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
     const commerce = new CommerceService(database);
     const messages = new MessagesService(database, createMailer(env));
     const publicSite = new PublicSiteService(database, media, config.cloudflareAnalyticsUrl);
-    // Home figures: cached for two minutes, dropped after every committed admin change.
+    // Home figures: computed on the first visit and on «Refresh now» only.
     const stats = new HomeStats(() => database.db, config.cloudflareAnalyticsUrl);
-    database.onCommit = () => stats.invalidate();
     // First boot only: with no staff account the environment creates the first Super Admin.
     if (await staff.bootstrap(config.bootstrapEmail, config.bootstrapPassword)) log.info("admin.bootstrap", { outcome: "super_admin_created" });
 
@@ -99,7 +98,7 @@ export async function createAdminApplication(env: NodeJS.ProcessEnv = process.en
       resources: [],
       componentLoader,
       dashboard: { component: components.Home, handler: dashboardHandler(staff, stats) },
-      pages: buildPages(staff, () => database.db, content, imports, players, commerce, messages, publicSite, components, (intent) => createPackPreview(database, config, intent)),
+      pages: buildPages(staff, () => database.db, content, imports, players, commerce, messages, publicSite, components, (intent) => createPackPreview(database, config, intent), config.websiteBaseUrl),
       branding: { companyName: "Sahsah Admin", logo: false, withMadeWithLove: false, theme },
       assets: { styles: [`${ROOT_PATH}${STYLES_PATH}`] },
       locale: {

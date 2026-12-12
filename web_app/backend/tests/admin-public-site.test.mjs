@@ -164,6 +164,19 @@ test("public site: announcement lifecycle and delete rule, pages, settings and l
     assert.equal((await post({ op: "settings.save", ...settings, ...over })).body.error, code, code);
   assert.equal((await owner.query("SELECT count(*)::int AS n FROM site_settings")).rows[0].n, 1);
 
+  // The Home banner: text with an optional link, empty rows dropped, sent as an array or as the form's JSON.
+  const ticker = [{ text: " خصم ١٠٪ على الهدايا ", link: "/tokens" }, { text: "تابعونا", link: "HTTPS://instagram.com/sahsah" }, { text: "", link: "" }, { text: "من غير لينك" }];
+  assert.equal((await post({ op: "settings.save", ...settings, ticker })).status, 200);
+  const expected = [{ text: "خصم ١٠٪ على الهدايا", link: "/tokens" }, { text: "تابعونا", link: "https://instagram.com/sahsah" }, { text: "من غير لينك" }];
+  assert.deepEqual((await read("?view=settings")).settings.ticker, expected);
+  assert.equal((await post({ op: "settings.save", ...settings, ticker: JSON.stringify(ticker) })).status, 200);
+  assert.deepEqual((await read("?view=settings")).settings.ticker, expected);
+  assert.equal((await read("?view=settings")).settings.whatsapp, settings.whatsapp, "saving the banner keeps the other settings");
+  for (const [bad, code] of [[Array.from({ length: 11 }, (_, i) => ({ text: `سطر ${i}` })), "ticker_too_many"], [[{ text: "x".repeat(121) }], "ticker_text_too_long"], [[{ text: "x", link: "javascript:alert(1)" }], "invalid_link"], [[{ text: "x", link: "//evil.example" }], "invalid_link"], [[{ link: "/tokens" }], "ticker_text_required"], ["{not json", "invalid_ticker"], [{ text: "x" }, "invalid_ticker"]])
+    assert.equal((await post({ op: "settings.save", ...settings, ticker: bad })).body.error, code, code);
+  assert.equal((await post({ op: "settings.save", ...settings })).status, 200);
+  assert.equal((await read("?view=settings")).settings.ticker, undefined, "saving with no lines removes the banner");
+
   assert.equal((await upload({ op: "logo.upload" }, Buffer.from("not an image"))).body.error, "unsupported_image");
   assert.equal((await upload({ op: "logo.upload" }, png(10, 10))).body.error, "image_dimensions");
   assert.equal((await upload({ op: "logo.upload" }, Buffer.concat([png(200, 100), Buffer.alloc(3 * 1024 * 1024)]))).status, 413);

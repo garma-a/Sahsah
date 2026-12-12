@@ -5,7 +5,7 @@ export const PAGE_SLUGS = ["about", "privacy", "terms", "faq"] as const;
 export type PageSlug = (typeof PAGE_SLUGS)[number];
 
 /** Limits shared by the admin forms and the database checks. */
-export const LIMITS = { title: 120, body: 500, label: 60, link: 500, pageTitle: 120, pageBody: 20000, faqItems: 50, question: 200, answer: 2000 } as const;
+export const LIMITS = { title: 120, body: 500, label: 60, link: 500, pageTitle: 120, pageBody: 20000, faqItems: 50, question: 200, answer: 2000, tickerItems: 10, tickerText: 120 } as const;
 
 const refuse = (code: string): never => {
   throw new StaffError(code);
@@ -105,5 +105,33 @@ export function cleanSettings(input: unknown): JsonObject {
     const value = text(raw[key], key, LIMITS.link, false);
     if (value) out[key] = value.startsWith("https://") ? cleanLink(value) : refuse(`invalid_${key}`);
   }
+  const ticker = cleanTicker(raw.ticker);
+  if (ticker.length) out.ticker = ticker;
   return out;
+}
+
+/** The Home ticker: up to ten lines of text, each with an optional link. The form sends it as JSON. */
+export function cleanTicker(input: unknown): JsonObject[] {
+  let raw = input;
+  if (typeof raw === "string") {
+    if (!raw.trim()) return [];
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return refuse("invalid_ticker");
+    }
+  }
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) return refuse("invalid_ticker");
+  const items = raw.flatMap((item: unknown) => {
+    const row = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    const itemText = text(row.text, "ticker_text", LIMITS.tickerText, false);
+    const link = text(row.link, "ticker_link", LIMITS.link, false);
+    if (!itemText) return link ? refuse("ticker_text_required") : [];
+    const line: JsonObject = { text: itemText };
+    if (link) line.link = cleanLink(link);
+    return [line];
+  });
+  if (items.length > LIMITS.tickerItems) refuse("ticker_too_many");
+  return items;
 }

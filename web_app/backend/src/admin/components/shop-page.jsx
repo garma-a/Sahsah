@@ -215,6 +215,26 @@ const PromoForm = ({ initial, editing, locked, busy, onSubmit, onCancel }) => {
   );
 };
 
+/** Copies the link that opens the Tokens page with this code already applied. */
+const CopyLink = ({ url }) => {
+  const [state, setState] = useState("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setState("copied");
+    } catch {
+      window.prompt("Copy this link:", url);
+      setState("idle");
+    }
+  };
+  useEffect(() => {
+    if (state !== "copied") return undefined;
+    const timer = setTimeout(() => setState("idle"), 2000);
+    return () => clearTimeout(timer);
+  }, [state]);
+  return <button type="button" style={{ ...button("secondary"), whiteSpace: "nowrap" }} title={url} onClick={copy} aria-live="polite">{state === "copied" ? "Link copied" : "Copy link"}</button>;
+};
+
 const PromotionsView = ({ setNotice }) => {
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState(null); // null, "new" or a row
@@ -262,6 +282,7 @@ const PromotionsView = ({ setNotice }) => {
                       <td style={td}>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           <button style={button("secondary")} onClick={() => setEditing(editing?.id === row.id ? null : row)}>Edit</button>
+                          {row.trigger === "code" && data.websiteBaseUrl && <CopyLink url={`${data.websiteBaseUrl}/tokens?code=${encodeURIComponent(row.code)}`} />}
                           <button style={{ ...button("secondary", busy || activationBlocked), whiteSpace: "nowrap" }} disabled={busy || activationBlocked}
                             title={activationBlocked ? expiredMessage : undefined} onClick={() => togglePromotion(row)}>{row.isActive ? "Deactivate" : "Activate"}</button>
                           {deletable ? <button style={button("danger", busy)} disabled={busy} onClick={() => setConfirmDelete(confirmDelete === row.id ? null : row.id)}>Delete</button> : <span style={{ color: colors.muted, fontSize: 12, alignSelf: "center" }}>Used: deactivate instead</span>}

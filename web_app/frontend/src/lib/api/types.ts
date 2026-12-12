@@ -375,7 +375,11 @@ export type SiteSettings = {
   facebookUrl?: string;
   instagramUrl?: string;
   tiktokUrl?: string;
+  /** Lines of the moving banner on Home, set in Admin; absent when there are none. */
+  ticker?: TickerItem[];
 };
+
+export type TickerItem = { text: string; link?: string };
 /** The server's price for one quantity, quantity discount applied. Money is in EGP piastres. */
 export type ShopQuote = {
   quantity: number;

@@ -2,7 +2,6 @@ import { sql, type SQL } from "drizzle-orm";
 import type { SahsahDatabase } from "../../database/connection.js";
 import { dislikedQuestionVotes, incompleteDraftsFrom } from "./queues.js";
 
-export const STATS_TTL_MS = 120_000;
 const CAIRO = "Africa/Cairo";
 export const TOP_CATEGORY_LIMIT = 5;
 
@@ -108,14 +107,13 @@ export async function computeHomeSnapshot(db: SahsahDatabase, now: Date = new Da
 }
 
 /**
- * The Home figures, computed on request and kept in this process for two minutes. Every committed
- * admin change calls `invalidate()`. A computation that started before an invalidation never
- * stores its (possibly stale) result: it is compared against the version it started with.
+ * The Home figures, computed only when asked: the first visit after the dashboard starts, and
+ * «Refresh now». Other visits get the last snapshot with its age, so browsing Home costs nothing.
+ * Requests that arrive while a computation runs share it, refreshes included.
  */
 export class HomeStats {
-  private version = 0;
   private cached?: { snapshot: HomeSnapshot; at: number };
-  private inflight?: { version: number; promise: Promise<HomeSnapshot> };
+  private inflight?: Promise<{ snapshot: HomeSnapshot; at: number }>;
 
   constructor(
     private readonly database: () => SahsahDatabase,
@@ -124,31 +122,22 @@ export class HomeStats {
     private readonly compute: (db: SahsahDatabase, now: Date) => Promise<HomeSnapshot> = computeHomeSnapshot,
   ) {}
 
-  invalidate() {
-    this.version += 1;
-    this.cached = undefined;
-    this.inflight = undefined;
-  }
-
   async get(options: { refresh?: boolean } = {}): Promise<HomeStatsResponse> {
-    const now = this.clock();
     let entry = options.refresh ? undefined : this.cached;
-    if (entry && now - entry.at >= STATS_TTL_MS) entry = undefined;
     if (!entry) {
-      const version = this.version;
-      // Requests that arrive while one computation runs share it, unless they asked to refresh.
-      let running = options.refresh ? undefined : this.inflight;
-      if (!running || running.version !== version) {
-        running = { version, promise: this.compute(this.database(), new Date(now)) };
+      if (!this.inflight) {
+        const at = this.clock();
+        const running = this.compute(this.database(), new Date(at)).then((snapshot) => {
+          this.cached = { snapshot, at };
+          return this.cached;
+        });
         this.inflight = running;
         const done = () => {
           if (this.inflight === running) this.inflight = undefined;
         };
-        running.promise.then(done, done);
+        running.then(done, done);
       }
-      const snapshot = await running.promise;
-      entry = { snapshot, at: now };
-      if (version === this.version) this.cached = entry;
+      entry = await this.inflight;
     }
     return { ...entry.snapshot, computedAt: new Date(entry.at).toISOString(), ageSeconds: Math.max(0, Math.floor((this.clock() - entry.at) / 1000)), analyticsUrl: this.analyticsUrl ?? null };
   }
