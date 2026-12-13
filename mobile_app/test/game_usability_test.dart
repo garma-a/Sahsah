@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/features/game/board_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -54,8 +55,7 @@ void main() {
     }
 
     // Ask, reveal and award: the confirmation sits clear of the board's
-    // question dots, and at the top, clear of the scores and the "+points"
-    // tag at the foot.
+    // question dots and of both scores.
     await press(tester, 'اعرض الصورة');
     await press(tester, RegExp('حفظناها'));
     await press(tester, 'إظهار الإجابة');
@@ -70,7 +70,12 @@ void main() {
           .overlaps(note),
       isFalse,
     );
-    expect(note.bottom, lessThan(80));
+    for (final score in [
+      find.byType(TeamScore).first,
+      find.byType(TeamScore).last,
+    ]) {
+      expect(tester.getRect(score).overlaps(note), isFalse);
+    }
     await tester.pump(const Duration(seconds: 5));
     await settle(tester);
     semantics.dispose();

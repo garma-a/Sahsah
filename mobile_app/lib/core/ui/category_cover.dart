@@ -59,6 +59,7 @@ class CategoryCover extends StatelessWidget {
     this.tone = 0,
     this.showName = true,
     this.footInset = 0,
+    this.nameOnTop = false,
   });
 
   /// The cover picture; null draws the warm fallback (no cover yet).
@@ -74,6 +75,10 @@ class CategoryCover extends StatelessWidget {
   /// Extra room under the title, for a row drawn over the cover's foot.
   final double footInset;
 
+  /// The name on its top slab at any width, for a cover with buttons drawn
+  /// over its foot.
+  final bool nameOnTop;
+
   /// Narrower than this, the name sits on a slab at the top.
   static const compactWidth = 110.0;
   static const aspect = 4 / 5;
@@ -88,7 +93,7 @@ class CategoryCover extends StatelessWidget {
         final unit =
             math.min(width, box.maxHeight.isFinite ? box.maxHeight : width) /
             100;
-        final compact = width < compactWidth;
+        final compact = nameOnTop || width < compactWidth;
         final accent = coverAccents[toneOf(tone)];
         final length = name.characters.length;
         // A little larger than the website's 17/14/11.5: the poster face runs small,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -23,6 +25,11 @@ import '../../core/ui/motion.dart';
 /// The 6 × 6 board the host plays from.
 class BoardScreen extends StatefulWidget {
   const BoardScreen({super.key});
+
+  /// The progress box at the middle of the foot, between the two scores. The
+  /// award message shows over it, so it covers nothing the next team needs.
+  static const progressSize = Size(200, 74);
+  static const footGap = 10.0;
 
   @override
   State<BoardScreen> createState() => _BoardScreenState();
@@ -60,6 +67,8 @@ class _BoardScreenState extends State<BoardScreen> {
   void _showResults() {
     if (_leaving) return;
     _leaving = true;
+    // The award message belongs over the board's foot, not the results.
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
     Navigator.of(
       context,
     ).pushReplacement(MaterialPageRoute(builder: (_) => const ResultsScreen()));
@@ -195,7 +204,6 @@ class _BoardScreenState extends State<BoardScreen> {
         ? _picked
         : null;
     final next = picked == null ? null : _nextIn(game, picked);
-    final pad = MediaQuery.paddingOf(context);
 
     return PopScope(
       canPop: false,
@@ -205,7 +213,7 @@ class _BoardScreenState extends State<BoardScreen> {
       child: GameScaffold(
         backdrop: Backdrop.board,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(12 + pad.left, 8, 12 + pad.right, 10),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, BoardScreen.footGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -232,7 +240,7 @@ class _BoardScreenState extends State<BoardScreen> {
               ),
               const SizedBox(height: 10),
               SizedBox(
-                height: 74,
+                height: BoardScreen.progressSize.height,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -422,11 +430,12 @@ class _Progress extends StatelessWidget {
     );
     // Shrinks a little rather than spill when system text is large.
     return SizedBox(
-      width: 200,
+      key: const ValueKey('progress'),
+      width: BoardScreen.progressSize.width,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: SizedBox(
-          width: 200,
+          width: BoardScreen.progressSize.width,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -648,34 +657,17 @@ class _TeamScoreState extends State<TeamScore>
             // Name at the start, a big score at the end: readable from
             // across the room.
             Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    game.teamNames[team],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.display(
-                      compact ? 16 : 20,
-                      height: 1.2,
-                      color: ink,
-                    ),
-                  ),
-                ),
+              child: _TeamName(
+                name: game.teamNames[team],
+                color: color,
+                size: compact ? 16 : 20,
               ),
             ),
             const SizedBox(width: 8),
             // The unit sits under the score so it takes no width from the
             // name; with big system text the pair shrinks to the pill.
-            Flexible(
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 96),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Column(
@@ -796,7 +788,7 @@ class _TeamScoreState extends State<TeamScore>
     return OverlayPortal(
       controller: _portal,
       // "+400" rises from the top edge of the pill (the foot of the screen
-      // is clipped and the award snack bar covers it), holds, then fades.
+      // is clipped), holds, then fades.
       overlayChildBuilder: (context) => Positioned(
         left: 0,
         top: 0,
@@ -874,6 +866,65 @@ class _TeamScoreState extends State<TeamScore>
                 ]).animate(_pop),
                 child: card,
               ),
+      ),
+    );
+  }
+}
+
+/// A team's name on a ribbon of its colour. A long one goes on two lines,
+/// broken between words, and shrinks if it must; it's never cut.
+class _TeamName extends StatelessWidget {
+  const _TeamName({
+    required this.name,
+    required this.color,
+    required this.size,
+  });
+
+  final String name;
+  final Color color;
+  final double size;
+
+  static const _padding = EdgeInsets.symmetric(horizontal: 9, vertical: 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.display(size, height: 1.2, color: AppColors.ink);
+    // The narrowest the name may wrap: its longest word, or a bit over half
+    // its length, so two lines hold it.
+    final painter = TextPainter(
+      text: TextSpan(
+        text: name,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final narrowest =
+        math.max(painter.minIntrinsicWidth, painter.maxIntrinsicWidth * 0.6) +
+        _padding.horizontal +
+        1;
+    painter.dispose();
+    return LayoutBuilder(
+      builder: (context, box) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: math.max(box.maxWidth, narrowest),
+            ),
+            padding: _padding,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              name,
+              textWidthBasis: TextWidthBasis.longestLine,
+              style: style,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1236,7 +1287,7 @@ class _CategoryColumn extends StatelessWidget {
                 image: coverOf(context.catalog.byId(categoryId)),
                 name: name,
                 tone: slot,
-                footInset: 12,
+                nameOnTop: true,
               ),
             ),
           ),
@@ -1303,19 +1354,23 @@ class _CategoryColumn extends StatelessWidget {
                 child: poster,
               ),
               if (picked && onPick != null)
-                PositionedDirectional(
-                  top: 0,
-                  end: 0,
+                // Just above halfway down the edge, between the name at the
+                // top and "pick this" at the foot.
+                Align(
+                  alignment: const AlignmentDirectional(1, -0.2),
                   child: Pressable(
                     key: const ValueKey('unpick'),
                     semanticLabel: lang.t('رجوع للوحة', 'Rogoo3 lel lo7a'),
                     onTap: () => onPick!(null),
-                    // A 48px target around the 30px mark in the corner.
+                    // A 48px target around the 30px mark.
                     child: Container(
                       width: 48,
                       height: 48,
-                      alignment: AlignmentDirectional.topEnd,
-                      padding: const EdgeInsets.all(2),
+                      alignment: AlignmentDirectional.bottomEnd,
+                      padding: const EdgeInsetsDirectional.only(
+                        end: 8,
+                        bottom: 2,
+                      ),
                       child: Container(
                         width: 30,
                         height: 30,

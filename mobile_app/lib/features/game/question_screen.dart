@@ -17,10 +17,9 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/backdrops.dart';
 import '../../core/ui/scan_code.dart';
 import '../../core/ui/surfaces.dart';
-import 'board_screen.dart' show TeamScore;
+import 'board_screen.dart' show BoardScreen, TeamScore;
 import 'game_controller.dart';
 import 'model/question.dart';
-import 'pack_screen.dart' show PackScreen;
 import 'ui/fit_text.dart';
 import 'ui/game_ui.dart';
 import 'ui/photo_viewer.dart';
@@ -172,36 +171,25 @@ class _QuestionScreenState extends State<QuestionScreen> {
     final ink = team == null
         ? AppColors.ivory
         : AppColors.inkOn(teamColors[team]);
-    // Over the foot of the pack's side panel, clear of the tiles; with no
-    // side panel (the board) centred at the top, over the turn banner, so it
-    // never covers the scores or the "+points" tag at the foot.
+    // Over the board's progress box, between the scores: clear of the turn,
+    // the questions, the scores and their "+points" tag.
     // Measured against the app's own overlay, the space the snack bar is
     // laid out in (on a tablet the app is scaled, so screen pixels differ).
     final root = Overlay.of(context).context.findRenderObject();
-    final panel = PackScreen.coverKey.currentContext?.findRenderObject();
-    final Rect? over = panel is RenderBox && panel.hasSize && root is RenderBox
-        ? panel.localToGlobal(Offset.zero, ancestor: root) & panel.size
-        : null;
-    final screen = root is RenderBox ? root.size : MediaQuery.sizeOf(context);
+    final width = root is RenderBox
+        ? root.size.width
+        : MediaQuery.sizeOf(context).width;
+    const box = BoardScreen.progressSize;
+    // The snack bar keeps clear of the notch by itself.
+    final side =
+        (width - MediaQuery.paddingOf(context).horizontal - box.width) / 2;
     navigator.pop();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          margin: over == null
-              ? EdgeInsets.fromLTRB(
-                  math.max(0, (screen.width - 460) / 2),
-                  0,
-                  math.max(0, (screen.width - 460) / 2),
-                  math.max(0, screen.height - 64),
-                )
-              : EdgeInsets.fromLTRB(
-                  math.max(0, over.left + 8),
-                  0,
-                  math.max(0, screen.width - over.right + 8),
-                  math.max(0, screen.height - over.bottom + 8),
-                ),
+          margin: EdgeInsets.fromLTRB(side, 0, side, BoardScreen.footGap),
           persist: false,
           duration: const Duration(seconds: 2),
           backgroundColor: team == null ? AppColors.ui : teamColors[team],
@@ -209,20 +197,26 @@ class _QuestionScreenState extends State<QuestionScreen> {
             borderRadius: BorderRadius.circular(14),
             side: const BorderSide(color: AppColors.ink, width: 3),
           ),
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 10, 12),
-          content: Row(
-            children: [
-              if (team != null) ...[
-                Icon(LucideIcons.check, size: 18, color: ink),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          // Wraps in the box's width, then shrinks to its height.
+          content: SizedBox(
+            height: box.height - 8,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.width - 20),
                 child: Text(
                   message,
-                  style: AppText.sans(15, weight: FontWeight.w700, color: ink),
+                  textAlign: TextAlign.center,
+                  style: AppText.sans(
+                    15,
+                    weight: FontWeight.w700,
+                    color: ink,
+                    height: 1.3,
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       );
