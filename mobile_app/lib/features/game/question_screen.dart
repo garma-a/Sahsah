@@ -17,6 +17,7 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/backdrops.dart';
 import '../../core/ui/scan_code.dart';
 import '../../core/ui/surfaces.dart';
+import '../../core/ui/whole_name.dart';
 import 'board_screen.dart' show BoardScreen, TeamScore;
 import 'game_controller.dart';
 import 'model/question.dart';
@@ -583,42 +584,48 @@ class _AwardBar extends StatelessWidget {
               Container(
                 height: 60,
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: teamColors[t],
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppColors.ink, width: 3),
                   boxShadow: [inkDrop(selected ? 1 : 4)],
                 ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 200),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: WholeName(
+                        name: game.teamNames[t],
+                        centered: true,
+                        padding: EdgeInsets.zero,
+                        style: AppText.display(
+                          17,
+                          height: 1.15,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                    // With big system text the room goes to the name.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 16),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Text(
-                          game.teamNames[t],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.display(
-                            17,
-                            height: 1.15,
+                          lang.t('معاهم $said', 'Ma3ahom $score'),
+                          style: AppText.sans(
+                            12,
+                            weight: FontWeight.w700,
                             color: AppColors.ink,
+                            height: 1.2,
                           ),
                         ),
                       ),
-                      Text(
-                        lang.t('معاهم $said', 'Ma3ahom $score'),
-                        style: AppText.sans(
-                          12,
-                          weight: FontWeight.w700,
-                          color: AppColors.ink,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
               if (selected)

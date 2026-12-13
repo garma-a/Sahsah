@@ -11,6 +11,7 @@ import '../../core/ui/category_cover.dart';
 import '../../core/ui/game_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
+import '../../core/ui/whole_name.dart';
 import '../../data/catalog.dart';
 import 'game_controller.dart';
 import 'model/question.dart';
@@ -18,7 +19,6 @@ import 'lobby_screen.dart';
 import 'question_screen.dart';
 import 'results_screen.dart';
 import 'ui/game_ui.dart';
-import 'ui/team_name.dart';
 import '../../core/ui/motion.dart';
 
 /// The 6 × 6 board the host plays from.
@@ -657,7 +657,7 @@ class _TeamScoreState extends State<TeamScore>
             // Name at the start, a big score at the end: readable from
             // across the room.
             Expanded(
-              child: TeamName(
+              child: WholeName(
                 name: game.teamNames[team],
                 color: color,
                 style: AppText.display(

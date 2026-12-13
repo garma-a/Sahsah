@@ -2,30 +2,31 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// A team's name on a ribbon of its colour. A long one goes on two lines,
-/// broken between words, and shrinks if it must; it's never cut.
-class TeamName extends StatelessWidget {
-  const TeamName({
+/// A name that is never cut: a long one goes on two lines (or [lines]),
+/// broken between words, and shrinks if it must. With a [color], it's on a ribbon of it.
+class WholeName extends StatelessWidget {
+  const WholeName({
     super.key,
     required this.name,
-    this.color,
     required this.style,
+    this.color,
+    this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
     this.centered = false,
+    this.lines = 2,
   });
 
   final String name;
-  final Color? color;
   final TextStyle style;
+  final Color? color;
+  final EdgeInsets padding;
 
-  /// In the middle of its place, rather than at the start.
+  /// In the middle of its width and only as tall as the name, rather than at
+  /// the start of its place.
   final bool centered;
+  final int lines;
 
-  static const _padding = EdgeInsets.symmetric(horizontal: 9, vertical: 1);
-
-  @override
-  Widget build(BuildContext context) {
-    // The narrowest the name may wrap: its longest word, or a bit over half
-    // its length, so two lines hold it.
+  /// The narrowest the name may wrap: no word broken, on [lines] at most.
+  double _narrowest(BuildContext context) {
     final painter = TextPainter(
       text: TextSpan(
         text: name,
@@ -34,23 +35,35 @@ class TeamName extends StatelessWidget {
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
-    final narrowest =
-        math.max(painter.minIntrinsicWidth, painter.maxIntrinsicWidth * 0.6) +
-        _padding.horizontal +
-        1;
+    final whole = painter.maxIntrinsicWidth;
+    var width = math
+        .max(painter.minIntrinsicWidth, whole / lines)
+        .ceilToDouble();
+    painter.layout(maxWidth: width);
+    while (width < whole && painter.computeLineMetrics().length > lines) {
+      width += 2;
+      painter.layout(maxWidth: width);
+    }
     painter.dispose();
+    return width + padding.horizontal + 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final narrowest = _narrowest(context);
     return LayoutBuilder(
       builder: (context, box) => Align(
         alignment: centered
             ? Alignment.center
             : AlignmentDirectional.centerStart,
+        heightFactor: centered ? 1 : null,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Container(
             constraints: BoxConstraints(
               maxWidth: math.max(box.maxWidth, narrowest),
             ),
-            padding: _padding,
+            padding: padding,
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(10),
