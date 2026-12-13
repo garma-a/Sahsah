@@ -4870,7 +4870,7 @@
               "$ref": "#/components/schemas/TeamPlayer"
             },
             "maxItems": 6,
-            "description": "Players seated on this team, in seat order. Live views list current players; results list everyone who played."
+            "description": "Players in seat order. Live views show current players; results show the last occupant of each seat."
           }
         },
         "required": [
@@ -6864,7 +6864,7 @@
               "$ref": "#/components/schemas/TeamPlayer"
             },
             "maxItems": 6,
-            "description": "Players seated on this team, in seat order. Live views list current players; results list everyone who played."
+            "description": "Players in seat order. Live views show current players; results show the last occupant of each seat."
           }
         },
         "required": [
@@ -7328,6 +7328,18 @@
         "properties": {
           "joinable": {
             "type": "boolean"
+          },
+          "gameInProgress": {
+            "type": "boolean"
+          },
+          "awaitingLobby": {
+            "type": "boolean",
+            "description": "The previous game ended and the host has yet to reopen the lobby."
+          },
+          "suggestedTeamNumber": {
+            "type": "integer",
+            "enum": [1, 2],
+            "description": "The smaller team in the active game, when teams are uneven."
           },
           "teamOneName": {
             "type": "string",

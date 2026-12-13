@@ -11,6 +11,7 @@ import '../../core/ui/backdrops.dart';
 import '../../core/ui/surfaces.dart';
 import '../../core/ui/motion.dart';
 import '../../core/api/game_wire.dart';
+import '../../core/api/problems.dart';
 import '../../core/api/sahsah_api.dart';
 import '../../core/ui/game_button.dart';
 import '../game/game_controller.dart';
@@ -88,7 +89,9 @@ class _JoinSheetState extends State<JoinSheet> {
         if (room.joinable) {
           _room = room;
         } else {
-          _message = room.paused
+          _message = room.awaitingLobby
+              ? joinLobbyProblem(lang)
+              : room.paused
               ? lang.t(
                   'السيرفر مش بيستقبل لاعبين جداد دلوقتي. جرّب تاني كمان شوية.',
                   'El server mesh besta2bel la3eebeen gdad delwa2ty. Garrab tany kaman shewaya.',
@@ -135,7 +138,13 @@ class _JoinSheetState extends State<JoinSheet> {
         MaterialPageRoute(builder: (_) => const GuestRoomScreen()),
       );
     } on ApiError catch (e) {
-      if (mounted) setState(() => _message = e.message(lang));
+      if (mounted) {
+        setState(
+          () => _message = e.code == 'LOBBY_NOT_OPEN'
+              ? joinLobbyProblem(lang)
+              : e.message(lang),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -249,12 +258,17 @@ class _JoinSheetState extends State<JoinSheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  lang.t(
-                    'في ${lang.toAr(room.availableSeats)} أماكن فاضية',
-                    'Fe ${room.availableSeats} amaken fadya',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  room.gameInProgress
+                      ? lang.t(
+                          'اللعبة شغالة، هتدخل على طول',
+                          'El le3ba shaghala, hatodkhol 3ala tool',
+                        )
+                      : lang.t(
+                          'في ${lang.toAr(room.availableSeats)} أماكن فاضية',
+                          'Fe ${room.availableSeats} amaken fadya',
+                        ),
+                  maxLines: room.gameInProgress ? null : 1,
+                  overflow: room.gameInProgress ? null : TextOverflow.ellipsis,
                   style: hint,
                 ),
               ),

@@ -601,7 +601,9 @@ class FakeServer {
   http.Response _preview(String code) {
     final room = _byCode(code);
     return _json({
-      'joinable': room.gameId == null && room.players.length < 5,
+      'joinable': !room.finished && room.players.length < 5,
+      'gameInProgress': room.gameId != null && !room.finished,
+      if (room.finished) 'awaitingLobby': true,
       'teamOneName': room.teams[0],
       'teamTwoName': room.teams[1],
       'availableSeats': 5 - room.players.length,
@@ -612,7 +614,7 @@ class FakeServer {
 
   http.Response _join(String code, Map<String, dynamic> body) {
     final room = _byCode(code);
-    if (room.gameId != null) throw const _Problem(409, 'LOBBY_NOT_OPEN');
+    if (room.finished) throw const _Problem(409, 'LOBBY_NOT_OPEN');
     if (room.players.length >= 5) throw const _Problem(409, 'ROOM_FULL');
     final player = FakePlayer(
       id: 'member-${++_ids}',
@@ -623,6 +625,8 @@ class FakeServer {
     room
       ..players.add(player)
       ..reshuffle();
+    if (room.gameId != null) room.gameVersion++;
+    _push();
     return _json({
       'operationId': 'op-${++_ids}',
       'roomId': room.id,

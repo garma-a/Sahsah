@@ -133,3 +133,5 @@ export function contactProblemMessage(code: string, status: number, mode?: Ident
   if (code === "RATE_LIMITED") return "بعتّ رسائل كتير. جرّب تاني بعد شوية.";
   return problemMessage(code, status, mode);
 }
+
+export const joinAwaitingLobbyMessage = "اللعبة لسه خالصة. استنى المضيف يرجع للوبي وجرّب تاني";

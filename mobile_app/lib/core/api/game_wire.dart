@@ -80,6 +80,8 @@ class InvitationPreview {
     required this.teamNames,
     required this.availableSeats,
     required this.paused,
+    this.gameInProgress = false,
+    this.awaitingLobby = false,
   });
 
   factory InvitationPreview.fromJson(Json j) => InvitationPreview(
@@ -87,9 +89,13 @@ class InvitationPreview {
     teamNames: [j['teamOneName'] as String, j['teamTwoName'] as String],
     availableSeats: _int(j['availableSeats']),
     paused: j['admission'] == 'paused',
+    gameInProgress: j['gameInProgress'] == true,
+    awaitingLobby: j['awaitingLobby'] == true,
   );
 
   final bool joinable;
+  final bool gameInProgress;
+  final bool awaitingLobby;
   final List<String> teamNames;
   final int availableSeats;
 

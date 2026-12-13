@@ -45,6 +45,14 @@ function readCursor(value: unknown): [string, string] | undefined {
   }
 }
 
+// A rejoin creates a new stint. Use its team and join time for the one history entry.
+const latestStint = sql`NOT EXISTS (
+  SELECT 1 FROM game_players later
+  WHERE later.account_id = gp.account_id AND later.game_id = gp.game_id
+    AND (later.joined_at, later.left_at IS NULL, later.room_member_id)
+      > (gp.joined_at, gp.left_at IS NULL, gp.room_member_id)
+)`;
+
 /**
  * A signed-in account's own game history, read from its game_players rows (the host has one too).
  * Counted games: a question was opened and the game ended (finished or expired); platform failures
@@ -69,7 +77,7 @@ export class AccountHistory {
              g.team_one_name, g.team_two_name, g.team_one_score::text, g.team_two_score::text,
              gp.team_number, gp.joined_at::text AS joined_at
       FROM game_players gp JOIN games g ON g.id = gp.game_id
-      WHERE gp.account_id = ${accountId}
+      WHERE gp.account_id = ${accountId} AND ${latestStint}
         -- A running game is listed only while the account still takes part; ended ones stay.
         AND ((g.status = 'active' AND gp.left_at IS NULL)
              OR (g.status <> 'active' AND g.first_question_opened_at IS NOT NULL AND g.status <> 'failed'))
@@ -108,7 +116,7 @@ export class AccountHistory {
              count(*) FILTER (WHERE (gp.team_number = 1 AND g.team_one_score > g.team_two_score)
                                  OR (gp.team_number = 2 AND g.team_two_score > g.team_one_score))::int AS won
       FROM game_players gp JOIN games g ON g.id = gp.game_id
-      WHERE gp.account_id = ${accountId} AND g.status IN ('finished', 'expired') AND g.first_question_opened_at IS NOT NULL`)).rows as { played: number; won: number }[];
+      WHERE gp.account_id = ${accountId} AND ${latestStint} AND g.status IN ('finished', 'expired') AND g.first_question_opened_at IS NOT NULL`)).rows as { played: number; won: number }[];
     const packs = (await db.execute(sql`
       SELECT p.category_id, count(DISTINCT p.pack_id)::int AS packs_played
       FROM account_pack_completions c

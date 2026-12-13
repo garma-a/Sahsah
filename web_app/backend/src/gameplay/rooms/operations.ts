@@ -7,10 +7,10 @@ import { RoomAccess } from "./access.js";
 import { GameplayIdentity } from "../platform/identity.js";
 import { GameplayRuntime } from "../platform/runtime.js";
 import { resolveSelections } from "./selections.js";
-import { scoped } from "../platform/logging.js";
+import { enrichContext, scoped } from "../platform/logging.js";
 import { single, invariant, versionIncrement } from "../platform/invariant.js";
 import { Injectable } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { randomInt, randomUUID } from "node:crypto";
 import * as s from "../../database/schema/index.js";
 import type { Contract } from "../contract.js";
@@ -19,7 +19,8 @@ import { requireState } from "../platform/problem.js";
 import { revision } from "../contract.js";
 import { CatalogService } from "../catalog/catalog.js";
 import { freshTime, iso, plusDay } from "../platform/clock.js";
-import type { Actor, Room, Tx, Member } from "../platform/types.js";
+import { activePlayers, bumpRoster, recordExposure } from "../games/roster.js";
+import type { Actor, Game, Room, Tx, Member } from "../platform/types.js";
 
 @Injectable()
 export class RoomOperations {
@@ -126,45 +127,44 @@ export class RoomOperations {
   async preview(code: string): Promise<Contract<"InvitationPreview">> {
     this.runtime.enabled();
     requireState(/^\d{6}$/.test(code), "INVALID_INVITATION", 400);
-    const room = (
-      await this.database.db
-        .select()
-        .from(s.rooms)
-        .where(eq(s.rooms.invitationCode, code))
-    )[0];
-    requireState(
-      room &&
-        !room.closedAt &&
-        !room.invitationRevokedAt &&
-        Date.now() < new Date(room.invitationExpiresAt!).getTime(),
-      "INVITATION_UNAVAILABLE",
-      404,
-    );
-    const members = await this.access.members(this.database.db, room.id);
-    const game = room.currentGameId
-      ? (
-          await this.database.db
-            .select()
-            .from(s.games)
-            .where(eq(s.games.id, room.currentGameId))
-        )[0]
-      : undefined;
-    return {
-      joinable:
-        members.length < 6 &&
-        game?.status !== "active" &&
-        this.runtime.admission.availability().admission === "open",
-      teamOneName: room.teamOneName,
-      teamTwoName: room.teamTwoName,
-      availableSeats: Math.max(
-        0,
-        5 -
-          members.filter((member) => member.accountId !== room.ownerAccountId)
-            .length,
-      ),
-      expiresAt: iso(room.invitationExpiresAt!),
-      admission: this.runtime.admission.availability().admission,
-    };
+    return this.database.transaction(async (db) => {
+      const room = (
+        await db.select().from(s.rooms).where(eq(s.rooms.invitationCode, code))
+      )[0];
+      const now = await freshTime(db);
+      requireState(
+        room &&
+          !room.closedAt &&
+          !room.invitationRevokedAt &&
+          now.getTime() < new Date(room.invitationExpiresAt!).getTime(),
+        "INVITATION_UNAVAILABLE",
+        404,
+      );
+      const members = await this.access.members(db, room.id);
+      const game = room.currentGameId
+        ? (await db.select().from(s.games).where(eq(s.games.id, room.currentGameId)))[0]
+        : undefined;
+      const runningGame = activeRoomGame(room, game, now);
+      const availableSeats = seatsAvailable(room, members);
+      const { admission } = this.runtime.admission.availability();
+      const players = runningGame ? await activePlayers(db, runningGame.id) : [];
+      const teamOne = players.filter((player) => player.teamNumber === 1).length;
+      const teamTwo = players.filter((player) => player.teamNumber === 2).length;
+      return {
+        joinable:
+          (runningGame || (room.presentationMode === "lobby" && game?.status !== "active")) &&
+          availableSeats > 0 &&
+          admission === "open",
+        gameInProgress: runningGame !== undefined,
+        ...(room.presentationMode !== "lobby" && !runningGame ? { awaitingLobby: true } : {}),
+        ...(teamOne !== teamTwo ? { suggestedTeamNumber: teamOne < teamTwo ? 1 : 2 } : {}),
+        teamOneName: room.teamOneName,
+        teamTwoName: room.teamTwoName,
+        availableSeats,
+        expiresAt: iso(room.invitationExpiresAt!),
+        admission,
+      };
+    }, { consistentRead: true });
   }
   @scoped("rooms.join")
   async join(
@@ -245,25 +245,34 @@ export class RoomOperations {
             .where(eq(s.rooms.invitationCode, code))
             .for("update")
         )[0];
-        if (actor) await this.identity.activeAccount(db, actor);
-        const now = await freshTime(db);
         requireState(
-          room &&
-            !room.closedAt &&
-            !room.invitationRevokedAt &&
-            now.getTime() < new Date(room.invitationExpiresAt!).getTime(),
+          room && !room.closedAt && !room.invitationRevokedAt,
           "INVITATION_UNAVAILABLE",
           404,
         );
-        await this.lobby(db, room, now);
-        requireState(room.presentationMode === "lobby", "LOBBY_NOT_OPEN");
-        const members = await this.access.members(db, room.id);
+        enrichContext({ roomId: room.id });
+        // Lifecycle mutations take the room lock first, then game, then accounts.
+        const game = room.presentationMode === "game" && room.currentGameId
+          ? (
+              await db.select().from(s.games)
+                .where(eq(s.games.id, room.currentGameId)).for("update")
+            )[0]
+          : undefined;
+        if (game) enrichContext({ gameId: game.id });
+        const account = actor ? await this.identity.activeAccount(db, actor) : undefined;
+        const now = await freshTime(db);
         requireState(
-          members.length < MEMBERS_PER_ROOM &&
-            members.filter((item) => item.accountId !== room.ownerAccountId)
-              .length < MEMBERS_PER_ROOM - 1,
-          "ROOM_FULL",
+          now.getTime() < new Date(room.invitationExpiresAt!).getTime(),
+          "INVITATION_UNAVAILABLE",
+          404,
         );
+        const runningGame = activeRoomGame(room, game, now);
+        if (!runningGame) {
+          if (game?.status !== "active") await this.lobby(db, room, now);
+          requireState(room.presentationMode === "lobby", "LOBBY_NOT_OPEN");
+        }
+        const members = await this.access.members(db, room.id);
+        requireState(seatsAvailable(room, members) > 0, "ROOM_FULL");
         if (actor?.account)
           requireState(
             !members.some(
@@ -271,16 +280,40 @@ export class RoomOperations {
             ),
             "ALREADY_JOINED",
           );
+        if (runningGame)
+          requireState(!account?.activeGameId, "ACCOUNT_ALREADY_PLAYING");
         const memberId = randomUUID();
+        const displayName = body.displayName.trim();
+        const teamNumber = body.teamNumber;
+        if (runningGame) {
+          const players = await activePlayers(db, runningGame.id);
+          const seatNumber = Array.from({ length: MEMBERS_PER_ROOM }, (_, i) => i + 1)
+            .find((seat) => !players.some((player) => player.seatNumber === seat));
+          requireState(seatNumber !== undefined, "ROOM_FULL");
+          // An active-game membership requires its roster row. The existing deferred FK
+          // checks the membership after both have been written in this transaction.
+          await db.execute(sql`SET CONSTRAINTS game_players_room_membership DEFERRED`);
+          await db.insert(s.gamePlayers).values({
+            gameId: runningGame.id,
+            roomId: room.id,
+            roomMemberId: memberId,
+            rosterSeatKey: memberId,
+            seatNumber,
+            accountId: account?.id,
+            teamNumber,
+            displayName: account?.displayName ?? displayName,
+            joinedAt: now.toISOString(),
+          });
+        }
         const member = single(
           await db
             .insert(s.roomMemberships)
             .values({
               id: memberId,
               roomId: room.id,
-              accountId: actor?.account?.accountId,
-              displayName: String(body.displayName).trim(),
-              lobbyTeamNumber: Number(body.teamNumber),
+              accountId: account?.id,
+              displayName,
+              lobbyTeamNumber: teamNumber,
               joinedAt: now.toISOString(),
               joinRequestId: operationId,
               joinRequestDigest: hash,
@@ -300,8 +333,28 @@ export class RoomOperations {
             .returning(),
           "ROOMS_MEMBER_ROW",
         );
+        if (runningGame) {
+          if (account) {
+            await db.update(s.accounts)
+              .set({ activeGameId: runningGame.id, activeGameClaimedAt: now.toISOString() })
+              .where(eq(s.accounts.id, account.id));
+            if (runningGame.activeBoardPosition !== null && runningGame.activeQuestionPosition !== null) {
+              const question = single(
+                await db.select({ id: s.gameQuestions.sourceQuestionId }).from(s.gameQuestions)
+                  .where(and(
+                    eq(s.gameQuestions.gameId, runningGame.id),
+                    eq(s.gameQuestions.boardPosition, runningGame.activeBoardPosition),
+                    eq(s.gameQuestions.questionPosition, runningGame.activeQuestionPosition),
+                  )),
+                "GAMES_ACTIVE_QUESTION_ROW",
+              );
+              await recordExposure(db, runningGame.id, question.id, [account.id], now);
+            }
+          }
+          await bumpRoster(db, this.outbox, runningGame);
+        }
         await this.resolveSelections(db, room, now);
-        const updated = await this.bump(db, room, now, true);
+        const updated = await this.bump(db, room, now, true, {}, !runningGame);
         return this.receipts.saveReceipt(
           db,
           updated,
@@ -525,4 +578,16 @@ export class RoomOperations {
       });
     });
   }
+}
+
+
+function activeRoomGame(room: Room, game: Game | undefined, now: Date): Game | undefined {
+  if (room.presentationMode === "game" &&
+      game?.status === "active" &&
+      now.getTime() < new Date(game.idleExpiresAt).getTime()) return game;
+}
+
+function seatsAvailable(room: Room, members: Member[]) {
+  const guests = members.filter((member) => member.accountId !== room.ownerAccountId).length;
+  return Math.max(0, Math.min(MEMBERS_PER_ROOM - members.length, MEMBERS_PER_ROOM - 1 - guests));
 }

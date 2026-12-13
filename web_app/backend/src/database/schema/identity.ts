@@ -5,7 +5,7 @@ import { avatarKeys } from "../../gameplay/contracts/avatar-keys.js";
 import { sql } from "drizzle-orm";
 import { accountState, deletionRequestState, phoneVerificationPurpose, playerLocale } from "./enums.js";
 import { bytea } from "./types.js";
-import { gamePlayers } from "./games.js";
+import { gameAccountParticipants } from "./games.js";
 import { staffAuditEvents } from "./staff.js";
 
 type AvatarKey = (typeof avatarKeys)[number];
@@ -38,7 +38,7 @@ export const accounts = t.pgTable("accounts", {
   t.foreignKey({
     name: "accounts_active_roster",
     columns: [table.activeGameId, table.id],
-    foreignColumns: [gamePlayers.gameId, gamePlayers.accountId],
+    foreignColumns: [gameAccountParticipants.gameId, gameAccountParticipants.accountId],
   }).onDelete("no action").onUpdate("no action"),
   t.check("accounts_avatar_key", sql`avatar_key IN (${avatarList})`),
   t.check("accounts_verified_phone_pair", sql`(phone_e164 IS NULL) = (phone_verified_at IS NULL)`),

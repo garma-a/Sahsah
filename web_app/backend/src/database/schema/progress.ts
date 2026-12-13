@@ -3,7 +3,7 @@
 import * as t from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { questions } from "./catalog.js";
-import { gamePacks, gamePlayers } from "./games.js";
+import { gamePacks, gameAccountParticipants } from "./games.js";
 import { accounts } from "./identity.js";
 
 export const accountQuestionExposures = t.pgTable("account_question_exposures", {
@@ -27,7 +27,7 @@ export const accountQuestionExposures = t.pgTable("account_question_exposures", 
   t.foreignKey({
     name: "exposure_first_membership",
     columns: [table.firstGameId, table.accountId],
-    foreignColumns: [gamePlayers.gameId, gamePlayers.accountId],
+    foreignColumns: [gameAccountParticipants.gameId, gameAccountParticipants.accountId],
   }).onDelete("no action").onUpdate("no action"),
 ]);
 
@@ -41,7 +41,7 @@ export const accountPackCompletions = t.pgTable("account_pack_completions", {
   t.foreignKey({
     name: "completion_membership",
     columns: [table.gameId, table.accountId],
-    foreignColumns: [gamePlayers.gameId, gamePlayers.accountId],
+    foreignColumns: [gameAccountParticipants.gameId, gameAccountParticipants.accountId],
   }).onDelete("no action").onUpdate("no action"),
   t.foreignKey({
     name: "completion_game_pack",

@@ -289,6 +289,9 @@ export type CreateRoom = {
 export type Invitation = { code: string; joinUrl: string; issuedAt: string; expiresAt: string };
 export type InvitationPreview = {
   joinable: boolean;
+  gameInProgress?: boolean;
+  awaitingLobby?: boolean;
+  suggestedTeamNumber?: TeamNumber;
   teamOneName: string;
   teamTwoName: string;
   availableSeats: number;

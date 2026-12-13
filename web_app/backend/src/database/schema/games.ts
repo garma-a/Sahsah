@@ -80,6 +80,15 @@ export const games = t.pgTable("games", {
   t.check("games_controller_acquisition", sql`controller_acquired_at >= started_at`),
 ]);
 
+export const gameAccountParticipants = t.pgSchema("sahsah_internal").table("game_account_participants", {
+  gameId: t.uuid("game_id").notNull().references(() => games.id),
+  accountId: t.uuid("account_id").notNull().references(() => accounts.id),
+}, (table) => [
+  t.primaryKey({ name: "game_account_participants_pkey", columns: [table.gameId, table.accountId] }),
+]);
+
+const startingSeatKey = "00000000-0000-0000-0000-000000000000";
+
 export const gamePacks = t.pgTable("game_packs", {
   gameId: t.uuid("game_id").notNull(),
   categoryId: t.uuid("category_id").notNull(),
@@ -91,6 +100,7 @@ export const gamePacks = t.pgTable("game_packs", {
   categoryNameFranco: t.text("category_name_franco"),
   repeatAcceptedAt: t.timestamp("repeat_accepted_at", { withTimezone: true, mode: "string" }),
   repeatAcceptedBySeat: t.smallint("repeat_accepted_by_seat"),
+  repeatActorSeatKey: t.uuid("repeat_actor_seat_key").notNull().default(startingSeatKey),
 }, (table): t.PgTableExtraConfigValue[] => [
   t.primaryKey({ name: "game_packs_pkey", columns: [table.gameId, table.boardPosition] }),
   t.uniqueIndex("game_packs_distinct_categories").on(table.gameId, table.categoryId),
@@ -112,11 +122,12 @@ export const gamePacks = t.pgTable("game_packs", {
   }).onDelete("no action").onUpdate("no action"),
   t.foreignKey({
     name: "game_packs_repeat_actor",
-    columns: [table.gameId, table.repeatAcceptedBySeat],
-    foreignColumns: [gamePlayers.gameId, gamePlayers.seatNumber],
+    columns: [table.gameId, table.repeatAcceptedBySeat, table.repeatActorSeatKey],
+    foreignColumns: [gamePlayers.gameId, gamePlayers.seatNumber, gamePlayers.rosterSeatKey],
   }).onDelete("no action").onUpdate("no action"),
   t.check("game_packs_position_bounds", sql`board_position BETWEEN 1 AND 6`),
   t.check("game_packs_source_revision_bounds", sql`pack_number > 0 AND source_content_revision > 0`),
+  t.check("game_packs_repeat_actor_starting_seat", sql`repeat_actor_seat_key = ${sql.raw("'" + startingSeatKey + "'::uuid")}`),
   t.check("game_packs_repeat_consent_pair", sql`(repeat_accepted_at IS NULL) = (repeat_accepted_by_seat IS NULL)`),
 ]);
 
@@ -231,15 +242,18 @@ export const gamePlayers = t.pgTable("game_players", {
   roomId: t.uuid("room_id").notNull(),
   roomMemberId: t.uuid("room_member_id").notNull(),
   seatNumber: t.smallint("seat_number").notNull(),
+  rosterSeatKey: t.uuid("roster_seat_key").notNull().default(startingSeatKey),
   accountId: t.uuid("account_id"),
   teamNumber: t.smallint("team_number"),
   displayName: t.text("display_name").notNull(),
   joinedAt: t.timestamp("joined_at", { withTimezone: true, mode: "string" }).notNull(),
   leftAt: t.timestamp("left_at", { withTimezone: true, mode: "string" }),
 }, (table): t.PgTableExtraConfigValue[] => [
-  t.primaryKey({ name: "game_players_pkey", columns: [table.gameId, table.seatNumber] }),
-  t.uniqueIndex("game_players_account").on(table.gameId, table.accountId),
-  t.uniqueIndex("game_players_room_member").on(table.gameId, table.roomMemberId),
+  t.primaryKey({ name: "game_players_pkey", columns: [table.gameId, table.roomMemberId] }),
+  t.uniqueIndex("game_players_roster_seat").on(table.gameId, table.seatNumber, table.rosterSeatKey),
+  t.uniqueIndex("game_players_active_seat").on(table.gameId, table.seatNumber).where(sql`left_at IS NULL`),
+  t.uniqueIndex("game_players_active_account").on(table.gameId, table.accountId).where(sql`left_at IS NULL`),
+  t.index("game_players_account_game").on(table.accountId, table.gameId, table.joinedAt, table.roomMemberId),
   t.index("game_players_account_history").on(table.accountId, table.joinedAt, table.gameId),
   t.foreignKey({
     name: "game_players_room_membership",
