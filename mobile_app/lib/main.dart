@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'core/api/retry_connect.dart';
 import 'core/api/sahsah_api.dart';
 import 'core/audio/device_sound.dart';
 import 'core/audio/sound.dart';
@@ -12,6 +15,7 @@ import 'features/game/game_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = RetryConnect();
   final prefs = await SharedPreferences.getInstance();
   final api = SahsahApi();
   // This phone's host sign-in and the room it runs, restored before the
