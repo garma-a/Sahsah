@@ -22,7 +22,10 @@ type GameRow = {
   joined_at: string;
 };
 
-/** "<joinedAt>|<gameId>" as base64url; the page continues strictly after it, newest first. */
+// PostgreSQL's own text form of a timestamptz keeps the microseconds a JavaScript Date would drop.
+const PG_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-]\d{2}(?::\d{2})?$/;
+
+/** [joinedAt, gameId] as base64url JSON; the page continues strictly after it, newest first. */
 function readCursor(value: unknown): [string, string] | undefined {
   if (value === undefined) return undefined;
   let parts: unknown;
@@ -32,9 +35,9 @@ function readCursor(value: unknown): [string, string] | undefined {
   } catch {
     requireState(false, "INVALID_CURSOR", 400);
   }
-  requireState(Array.isArray(parts) && parts.length === 2 && typeof parts[0] === "string" && !Number.isNaN(Date.parse(parts[0])), "INVALID_CURSOR", 400);
+  requireState(Array.isArray(parts) && parts.length === 2 && typeof parts[0] === "string" && PG_TIME.test(parts[0]), "INVALID_CURSOR", 400);
   const [at, game] = parts as [string, unknown];
-  return [new Date(at).toISOString(), id(game)];
+  return [at, id(game)];
 }
 
 /**
@@ -54,7 +57,7 @@ export class AccountHistory {
     const rows = (await db.execute(sql`
       SELECT g.id AS game_id, g.room_id, g.status, g.started_at, g.ended_at,
              g.team_one_name, g.team_two_name, g.team_one_score::text, g.team_two_score::text,
-             gp.team_number, gp.joined_at
+             gp.team_number, gp.joined_at::text AS joined_at
       FROM game_players gp JOIN games g ON g.id = gp.game_id
       WHERE gp.account_id = ${accountId}
         AND (g.status = 'active' OR (g.first_question_opened_at IS NOT NULL AND g.status <> 'failed'))
@@ -83,7 +86,7 @@ export class AccountHistory {
     });
     const last = page.at(-1);
     const nextCursor = rows.length > PAGE && last
-      ? Buffer.from(JSON.stringify([new Date(last.joined_at).toISOString(), last.game_id])).toString("base64url")
+      ? Buffer.from(JSON.stringify([last.joined_at, last.game_id])).toString("base64url")
       : undefined;
     if (cursor) return { items, ...(nextCursor ? { nextCursor } : {}) };
 

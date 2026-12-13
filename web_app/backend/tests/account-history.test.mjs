@@ -62,6 +62,9 @@ test("account history: own games only, totals, outcome, packs, paging and refusa
   // Signed out, and bad cursors, are refused.
   assert.equal((await history("", { authorization: "" })).status, 401);
   assert.equal((await history("?cursor=nope")).status, 400);
-  const pastEnd = Buffer.from(JSON.stringify(["2000-01-01T00:00:00.000Z", randomUUID()])).toString("base64url");
+  const pastEnd = Buffer.from(JSON.stringify(["2000-01-01 00:00:00.123456+00", randomUUID()])).toString("base64url");
   assert.deepEqual((await history(`?cursor=${pastEnd}`)).body, { items: [] }, "later pages carry no totals");
+  const isoCursor = Buffer.from(JSON.stringify(["2000-01-01T00:00:00Z", randomUUID()])).toString("base64url");
+  assert.equal((await history(`?cursor=${isoCursor}`)).status, 400);
+
 });
