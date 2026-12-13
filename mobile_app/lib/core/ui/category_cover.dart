@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme/app_theme.dart';
 import 'surfaces.dart';
+import 'whole_name.dart';
 import 'motion.dart';
 import 'cover_image.dart';
 
@@ -169,11 +170,13 @@ class CategoryCover extends StatelessWidget {
                       horizontal: width * 0.04,
                       vertical: width * 0.03,
                     ),
-                    child: Text(
-                      name,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: WholeName(
+                      name: name,
+                      centered: true,
+                      // The lobby's posters on a small phone: words on their
+                      // own lines stay readable there.
+                      lines: width < 60 ? 3 : 2,
+                      padding: EdgeInsets.zero,
                       style: AppText.display(
                         math.max(12, width * 0.12),
                         height: 1.15,

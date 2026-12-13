@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/features/game/board_screen.dart';
 import 'package:sahsah_mobile/features/game/lobby_screen.dart';
 import 'package:sahsah_mobile/features/game/results_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,7 +13,8 @@ import 'game_flow_test.dart' show settle;
 import 'sound_test.dart' show FakeSound;
 import 'support/fake_server.dart';
 
-/// Long team names show whole in the lobby and on the results.
+/// Long names show whole, broken only between words: the teams' in the lobby,
+/// on the winner buttons and the results, the categories' on the posters.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -41,7 +43,7 @@ void main() {
     ('smallest phone', const Size(667, 375), 1.0),
     ('small phone at 150%', const Size(740, 360), 1.5),
   ]) {
-    testWidgets('long team names are never cut: $name', (tester) async {
+    testWidgets('long names are never cut: $name', (tester) async {
       tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;
       tester.platformDispatcher.textScaleFactorTestValue = text;
@@ -80,16 +82,46 @@ void main() {
       await show(const HostLobbyScreen());
       expectWhole(tester, teams[0], 1);
       expectWhole(tester, teams[1], 1);
+      for (final category in fakeBoardNames) {
+        expectWhole(tester, category, 1);
+      }
       navigator.pop();
       await settle(tester);
 
-      // Each team takes one of the first two categories.
       await game.startGame();
-      for (final (team, id) in ['cat-90s-0', 'cat-football-0'].indexed) {
-        await game.open(id);
-        await game.reveal(id);
-        await game.award(id, team);
+      await show(const BoardScreen());
+      for (final category in fakeBoardNames) {
+        expectWhole(tester, category, 1);
       }
+      // The turn's tag doesn't change its team's card.
+      final cards = find.byType(TeamScore);
+      expect(tester.getSize(cards.first), tester.getSize(cards.last));
+
+      await tester.tap(find.text(fakeBoardNames.first));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('question-cat-90s-0')));
+      await settle(tester);
+      await game.reveal('cat-90s-0');
+      await settle(tester);
+      for (final (t, team) in teams.indexed) {
+        final name = find.descendant(
+          of: find.byKey(ValueKey('award-team-$t')),
+          matching: find.text(team),
+        );
+        // On two lines (17 high each), not squeezed onto one.
+        expect(
+          tester.getSize(name).height,
+          greaterThan(17 * 1.5 * text),
+          reason: team,
+        );
+      }
+      await game.award('cat-90s-0', 0);
+      await settle(tester);
+      navigator.popUntil((route) => route.isFirst);
+      await settle(tester);
+      await game.open('cat-football-0');
+      await game.reveal('cat-football-0');
+      await game.award('cat-football-0', 1);
       await game.setScore(1, 600);
       await game.end();
       await show(const ResultsScreen());

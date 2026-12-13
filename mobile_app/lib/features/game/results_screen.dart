@@ -12,12 +12,12 @@ import '../../core/ui/backdrops.dart';
 import '../../core/ui/category_cover.dart';
 import '../../core/ui/game_button.dart';
 import '../../core/ui/surfaces.dart';
+import '../../core/ui/whole_name.dart';
 import '../home/promo_banner.dart' show BulbFrame;
 import '../../data/catalog.dart';
 import 'game_controller.dart';
 import 'setup_screen.dart';
 import 'ui/game_ui.dart';
-import 'ui/team_name.dart';
 import '../../core/ui/motion.dart';
 
 /// Final scores, locked on the server. Leaving closes the room.
@@ -488,7 +488,7 @@ class _CategoryResult extends StatelessWidget {
                             : teamColors[took],
                         border: Border.all(color: AppColors.ink, width: 2.5),
                       ),
-                      child: TeamName(
+                      child: WholeName(
                         name: ribbon,
                         centered: true,
                         style: AppText.sans(
