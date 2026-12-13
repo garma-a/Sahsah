@@ -301,6 +301,27 @@ export type ControlStatus = {
   currentGameId?: Id;
   gameControllerGeneration?: Revision;
 };
+/** One of the signed-in account's games, from `GET /v1/accounts/me/history`. Scores are exact decimal strings. */
+export type AccountGame = {
+  gameId: Id;
+  roomId: Id;
+  status: "active" | "finished" | "expired";
+  startedAt: string;
+  endedAt?: string;
+  teams: { number: 1 | 2; name: string; score: string }[];
+  /** The account's team; absent when it had none. */
+  teamNumber?: 1 | 2;
+  /** Only for ended games where the account had a team. */
+  outcome?: "won" | "lost" | "tie";
+};
+
+/** Totals and packs come with the first page only. */
+export type AccountHistory = Page<AccountGame> & {
+  gamesPlayed?: number;
+  gamesWon?: number;
+  packs?: { categoryId: Id; packsPlayed: number }[];
+};
+
 export type CurrentRoom = {
   roomId: Id;
   roomVersion: Revision;

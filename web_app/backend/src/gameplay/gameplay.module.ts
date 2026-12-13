@@ -1,4 +1,5 @@
 import { ContentPreviewController } from "./content-preview/content-preview.js";
+import { AccountHistory } from "./accounts/history.js";
 import { AccountProfileController } from "./accounts/profile.js";
 import { RoomCreation } from "./rooms/create.js";
 import { GameplayTransactions } from "./platform/transaction.js";
@@ -32,6 +33,7 @@ import { WhatsAppSender } from "./sign-in/whatsapp.js";
 @Module({
   controllers: [GameplayController, PreviewController, SignInController, AccountProfileController, ContentPreviewController],
   providers: [
+    AccountHistory,
     GameplayRuntime,
     GameplayIdentity,
     RoomAccess,

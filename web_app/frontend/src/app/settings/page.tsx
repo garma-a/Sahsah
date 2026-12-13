@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import InfoShell from "@/components/site/info-shell";
-import AccountControls from "./account-controls";
+import AccountControls from "@/components/account/account-controls";
 import SoundControls from "./sound-controls";
 
 export const metadata: Metadata = { title: "الإعدادات | صحصح" };

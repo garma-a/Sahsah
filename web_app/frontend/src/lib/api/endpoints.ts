@@ -1,5 +1,6 @@
 import { ApiError, LANGUAGE, request, setApiIdentityMode, type Auth } from "./client";
 import type {
+  AccountHistory,
   AccountProfile,
   AnnouncementList,
   Category,
@@ -76,6 +77,10 @@ export function previewSession(input: {
 
 export function updateAccountProfile(auth: Auth, operationId: string, body: Partial<AccountProfile>): Promise<AccountProfile> {
   return request("/accounts/me", { method: "PATCH", auth, operationId, body });
+}
+
+export function accountHistory(auth: Auth, cursor?: string, signal?: AbortSignal): Promise<AccountHistory> {
+  return request(`/accounts/me/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { auth, signal });
 }
 
 export function currentOwnedRoom(auth: Auth, signal?: AbortSignal): Promise<{ room?: CurrentRoom }> {

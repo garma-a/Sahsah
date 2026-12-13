@@ -57,7 +57,7 @@ export default function AccountControls() {
   );
 }
 
-function SignOut() {
+export function SignOut() {
   const identity = useIdentityApi();
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
