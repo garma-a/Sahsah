@@ -479,8 +479,8 @@ class _Progress extends StatelessWidget {
                         child: Pressable(
                           key: const ValueKey('fix-score'),
                           semanticLabel: lang.t(
-                            'صحّح النتيجة',
-                            'Sa7a7 el nateega',
+                            'صحصح النتيجة',
+                            'Sa7Sa7 el nateega',
                           ),
                           onTap: onFix,
                           child: SizedBox(
@@ -507,18 +507,19 @@ class _Progress extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Flexible(
-                                      child: Text(
-                                        lang.t(
-                                          'صحّح النتيجة',
-                                          'Sa7a7 el nateega',
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppText.sans(
-                                          13,
-                                          weight: FontWeight.w800,
-                                          color: AppColors.ink,
-                                          height: 1.1,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          lang.t(
+                                            'صحصح النتيجة',
+                                            'Sa7Sa7 el nateega',
+                                          ),
+                                          style: AppText.sans(
+                                            13,
+                                            weight: FontWeight.w800,
+                                            color: AppColors.ink,
+                                            height: 1.1,
+                                          ),
                                         ),
                                       ),
                                     ),
