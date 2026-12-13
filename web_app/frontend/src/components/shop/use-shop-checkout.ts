@@ -25,11 +25,12 @@ function returnToShop(quantity: number, code: string) {
 }
 
 export function useShopCheckout(pricing: ShopPricing, initialCode: string, initialQuantity?: number) {
-  const { bundleQuantities, minQuantity, maxQuantity } = pricing;
-  const [quantity, setQuantity] = useState(initialQuantity ?? (bundleQuantities.includes(2) ? 2 : (bundleQuantities[0] ?? minQuantity)));
+  const { bundleQuantities, minQuantity, maxQuantity, quotes } = pricing;
+  const [quantity, setQuantity] = useState(initialQuantity ?? bundleQuantities[0] ?? minQuantity);
   const [code, setCode] = useState(initialCode);
   const [applied, setApplied] = useState<AppliedCode | null>(initialCode ? { code: initialCode, fromLink: true } : null);
   const [result, setResult] = useState<QuoteResult>();
+  const [refreshQuote, setRefreshQuote] = useState(false);
   const [accepted, setAccepted] = useState<AcceptedOrder>();
   const [giftEnabled, setGiftEnabled] = useState(false);
   const [phone, setPhone] = useState("");
@@ -61,7 +62,8 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
     && result?.giftPhone === giftPhone
     && (!pending || (result.quantity === pending.quantity && (result.applied?.code ?? "") === pending.promoCode)) ? result : undefined;
   const confirmation = accepted?.accountId === accountId ? accepted : undefined;
-  const needsQuote = giftEnabled || !!activeCode || pricing.quotes.find((offer) => offer.quantity === quantity)?.totalMinor === 0;
+  const publicQuote = quotes.find((offer) => offer.quantity === quantity);
+  const needsQuote = refreshQuote || giftEnabled || !!activeCode || publicQuote?.totalMinor === 0;
   const quoting = mode === "phone" && !!accountId && needsQuote && (!giftEnabled || !!giftPhone) && !pending && !current && !confirmation;
   const canOrder = mode === "phone" && accountReady && !confirmation &&
     (!!pending || !accountId || (!needsQuote || !!current?.quote) && (!giftEnabled || !!giftPhone));
@@ -93,7 +95,9 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
         }
         const eligible = error instanceof ApiError && error.code === "PROMO_CODE_WRONG_QUANTITY" ? error.body?.eligibleQuantity : undefined;
         // Promo links without a bundle use the code's actual eligible quantity.
-        if (activeCode?.fromLink && eligible !== undefined && [1, 2, 5].includes(eligible) && eligible !== quantity) {
+        if (activeCode?.fromLink && eligible !== undefined && Number.isInteger(eligible)
+            && eligible >= minQuantity && eligible <= maxQuantity && eligible !== quantity
+            && quotes.some((offer) => offer.quantity === eligible)) {
           setQuantity(eligible);
           setApplied({ code: activeCode.code, fromLink: false });
           return;
@@ -105,7 +109,7 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [accountId, activeCode, giftPhone, identity, quantity, quoting, router]);
+  }, [accountId, activeCode, giftPhone, identity, maxQuantity, minQuantity, quantity, quotes, quoting, router]);
 
   function apply() {
     if (!normalizedCode || mode !== "phone" || !accountReady || pending || submitting.current) return;
@@ -154,8 +158,14 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
     }
     if (account.accountId !== accountId) return;
     const previous = identity.getState().pendingShopOrders[account.accountId] ?? null;
+    const shownQuote = current?.quote ?? (publicQuote && { ...publicQuote, pricingVersion: pricing.pricingVersion });
+    if (!previous && !shownQuote) return;
     const intent: PendingShopOrder = previous ?? {
       accountId: account.accountId, quantity, promoCode: activeCode?.code ?? "", operationId: newOperationId(),
+      // Older API deployments did not accept expectedQuote.
+      ...(pricing.bundles && shownQuote ? {
+        expectedQuote: { pricingVersion: shownQuote.pricingVersion, totalMinor: shownQuote.totalMinor },
+      } : {}),
       ...(giftPhone ? { gift: { phone: giftPhone } } : {}),
       ...(replacing?.accountId === account.accountId ? { replacesPendingOrderId: replacing.orderId } : {}),
     };
@@ -217,6 +227,14 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
         router.replace(returnToShop(intent.quantity, intent.promoCode));
         return;
       }
+      if (error instanceof ApiError && error.code === "SHOP_PRICE_CHANGED") {
+        clearIntent();
+        setResult(undefined);
+        setRefreshQuote(true);
+        setIssue(messageOf(error));
+        router.refresh();
+        return;
+      }
       if (error instanceof ApiError && error.code === "SHOP_ORDER_ALREADY_PENDING" && error.body?.orderId &&
           error.body.reason === "open_order_limit") {
         // A different purchase: this intent was refused, and the named order is not it.
@@ -258,6 +276,6 @@ export function useShopCheckout(pricing: ShopPricing, initialCode: string, initi
       (giftEnabled && phone && !giftPhone ? problemMessage("SHOP_GIFT_PHONE_INVALID", 400) : undefined),
     startNewOrder,
     limitOrderId: limitOrder?.accountId === accountId ? limitOrder?.orderId : undefined,
-    quote: confirmation?.quote ?? current?.quote, mode, accountReady, apply, editCode, selectQuantity, order,
+    quote: confirmation?.quote ?? current?.quote, needsQuote, mode, accountReady, apply, editCode, selectQuantity, order,
   };
 }

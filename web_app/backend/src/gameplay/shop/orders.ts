@@ -12,7 +12,7 @@ import { digest, equalProof } from "../platform/proof.js";
 import { GameplayRates } from "../platform/rates.js";
 import { GameplayTransactions } from "../platform/transaction.js";
 import type { Actor, Tx } from "../platform/types.js";
-import { normalizeCode, PROMO_CODE_PATTERN, quote, reductionOf, type Quote } from "./pricing.js";
+import { DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, normalizeCode, PROMO_CODE_PATTERN, quote, reductionOf, type Quote } from "./pricing.js";
 import { creditOrder, giftPhone, lockGiftPhone } from "./gifts.js";
 import { Paymob } from "./paymob.js";
 import { lockOrderAccounts, ShopPayments } from "./payments.js";
@@ -46,7 +46,7 @@ function checkoutQuote(
 
 function receipt(row: typeof tokenOrders.$inferSelect, checkoutUrl?: string): Contract<"ShopOrderReceipt"> {
   const {
-    id, idempotencyKey, tokenQuantity, priceTierMinimumQuantity, createdAt, zeroTotalAcceptedAt,
+    id, idempotencyKey, tokenQuantity, priceTierMinimumQuantity, usesBundlePrice, createdAt, zeroTotalAcceptedAt,
     listSubtotalMinor, quantityDiscountBps, quantityDiscountMinor, offerSubtotalMinor,
     pricingVersion, baseUnitPriceMinor, additionalDiscountBps, additionalDiscountMinor,
   } = row;
@@ -66,6 +66,7 @@ function receipt(row: typeof tokenOrders.$inferSelect, checkoutUrl?: string): Co
     ...(row.paymentState === "pending" && checkoutUrl ? { checkoutUrl } : {}),
     quote: checkoutQuote({
       quantity: tokenQuantity,
+      usesBundlePrice,
       subtotalMinor: listSubtotalMinor,
       tierMinimumQuantity: priceTierMinimumQuantity,
       tierDiscountBps: quantityDiscountBps,
@@ -117,8 +118,15 @@ async function allowanceProblem(db: Tx, buyer: Buyer, promotion: Promotion, fing
 }
 
 async function priceCheckout(db: Tx, buyer: Buyer, input: CheckoutRequest, forOrder: boolean, paymentAvailable: boolean) {
-  const { unit, version, tiers, giftBps } = await readPricing(db, forOrder);
-  let base = quote(unit, tiers, input.quantity);
+  const { unit, version, tiers, bundles, giftBps } = await readPricing(db, forOrder);
+  if (forOrder && input.expectedQuote) {
+    const expected = BigInt(input.expectedQuote.pricingVersion);
+    // The first order persists unchanged defaults as version 1.
+    const sameDefaults = expected === 0n && version === 1n && unit === BigInt(DEFAULT_UNIT_PRICE_MINOR)
+      && giftBps === DEFAULT_GIFT_DISCOUNT_BPS && tiers.length === 0 && bundles.every((bundle) => bundle.price_minor === undefined);
+    requireState(expected === version || sameDefaults, "SHOP_PRICE_CHANGED", 409);
+  }
+  let base = quote(unit, tiers, input.quantity, bundles);
   let promotion: Promotion | undefined;
   let fingerprint: Buffer | undefined;
   let discountBps = input.gift ? giftBps : 0;
@@ -187,7 +195,7 @@ async function priceCheckout(db: Tx, buyer: Buyer, input: CheckoutRequest, forOr
       // Omit each configured discount that would require an unavailable free campaign.
       if (base.totalMinor === 0n) {
         const subtotal = base.subtotalMinor;
-        base = quote(unit, tiers.filter((tier) => reductionOf(subtotal, tier.discount_bps) < subtotal), input.quantity);
+        base = quote(unit, tiers.filter((tier) => reductionOf(subtotal, tier.discount_bps) < subtotal), input.quantity, bundles);
       }
       discountBps = input.gift ? giftBps : 0;
       reduction = reductionOf(base.totalMinor, discountBps);
@@ -289,6 +297,9 @@ export class ShopOrders implements OnModuleInit {
       verifyGiftBuyer(buyer, input);
       const { base, unit, version, promotion, reduction, discountBps, discountKind, fingerprint } = await this.price(tx, buyer, input, true);
       const total = base.totalMinor - reduction;
+      if (input.expectedQuote) {
+        requireState(BigInt(input.expectedQuote.totalMinor) === total, "SHOP_PRICE_CHANGED", 409);
+      }
       const free = total === 0n;
       if (!free) {
         // Without Paymob no open order can be paid, so never point the buyer at one.
@@ -335,6 +346,7 @@ export class ShopOrders implements OnModuleInit {
         tokenQuantity: base.quantity,
         currency: "EGP",
         pricingVersion: version,
+        usesBundlePrice: base.usesBundlePrice,
         baseUnitPriceMinor: unit,
         priceTierMinimumQuantity: base.tierMinimumQuantity,
         listSubtotalMinor: base.subtotalMinor,
@@ -400,6 +412,9 @@ function normalizeRequest(input: CheckoutRequest): CheckoutRequest {
     quantity: input.quantity,
     ...(input.promoCode === undefined ? {} : { promoCode: normalizeCode(input.promoCode) }),
     ...(input.gift ? { gift: { phone: giftPhone(input.gift.phone) } } : {}),
+    ...(input.expectedQuote === undefined ? {} : {
+      expectedQuote: { pricingVersion: input.expectedQuote.pricingVersion, totalMinor: input.expectedQuote.totalMinor },
+    }),
     // Present only when sent, so earlier receipts keep their original digest.
     ...(input.replacesPendingOrderId === undefined ? {} : { replacesPendingOrderId: input.replacesPendingOrderId.toLowerCase() }),
   };

@@ -46,18 +46,19 @@ function BalanceChip() {
 }
 
 const COINS = [
-  { digit: 1, colour: "bg-cyan", place: "left-0 top-[40%]" },
-  { digit: 2, colour: "bg-yellow", place: "left-[30%] top-[13%]" },
-  { digit: 5, colour: "bg-red", place: "left-[60%] top-[43%]" },
+  { colour: "bg-cyan", place: "left-0 top-[40%]" },
+  { colour: "bg-yellow", place: "left-[30%] top-[13%]" },
+  { colour: "bg-red", place: "left-[60%] top-[43%]" },
 ];
 
 /** The Buy screen (design SS-12): pick a bundle or any count, and see the server's price for it. */
 export default function ShopView({ pricing, initialCode, initialQuantity }: { pricing: ShopPricing; initialCode: string; initialQuantity?: number }) {
-  const { bundleQuantities, quotes, minQuantity, maxQuantity } = pricing;
+  const { quotes, minQuantity, maxQuantity } = pricing;
+  const bundles = pricing.bundles ?? pricing.bundleQuantities.map((quantity) => ({ quantity }));
   const checkout = useShopCheckout(pricing, initialCode, initialQuantity);
   const { quantity, quote, pending, confirmation, ordering, quoting } = checkout;
   const quoteFor = (q: number) => quotes.find((item) => item.quantity === q);
-  const selected = quote ?? (pending || checkout.giftEnabled ? undefined : quoteFor(quantity));
+  const selected = quote ?? (pending || (checkout.signedIn && checkout.needsQuote) || checkout.giftEnabled ? undefined : quoteFor(quantity));
   const free = quote?.totalMinor === 0;
   const locked = Boolean(ordering || pending);
   // A positive total cannot be paid when this server has no Paymob configuration.
@@ -82,28 +83,28 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
           <p className="text-lg font-extrabold leading-relaxed sm:text-[1.375rem]">التوكنز مبتخلصش. اشتري دلوقتي والعب وقت ما تحب</p>
         </div>
         <div aria-hidden className="relative hidden aspect-[4/3] w-[min(400px,34%)] shrink-0 md:block">
-          {COINS.map((coin) => (
+          {bundles.slice(0, COINS.length).map(({ quantity }, i) => (
             <span
-              key={coin.digit}
+              key={quantity}
               className={cn(
                 "absolute flex aspect-square w-[37.5%] items-center justify-center rounded-full border-[6px] border-navy font-sans text-[clamp(2.5rem,5vw,4.5rem)] font-extrabold text-navy shadow-[0_10px_0_var(--color-navy),inset_0_0_0_10px_color-mix(in_srgb,var(--color-cream)_35%,transparent)]",
-                coin.colour,
-                coin.place,
+                COINS[i]?.colour,
+                COINS[i]?.place,
               )}
             >
-              {formatDigits(coin.digit)}
+              {formatDigits(quantity)}
             </span>
           ))}
         </div>
       </section>
 
-      {bundleQuantities.length > 0 && (
+      {bundles.length > 0 && (
         <section aria-labelledby="bundles-title" className="flex flex-col gap-4">
           <h2 id="bundles-title" className="text-2xl font-extrabold sm:text-[1.625rem]">
             اختار عدد الألعاب
           </h2>
           <div className="grid gap-5 sm:grid-cols-3 sm:gap-6">
-            {bundleQuantities.map((q) => {
+            {bundles.map(({ quantity: q }) => {
               const offer = quoteFor(q);
               const active = q === quantity;
               if (!offer) return null;
@@ -128,7 +129,6 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
                       <s className="text-base font-bold opacity-70">{formatPrice(offer.subtotalMinor)}</s>
                     )}
                     <span className="text-[1.625rem] font-extrabold sm:text-[1.875rem]">{formatPrice(offer.totalMinor)}</span>
-                    {q === 2 && <span className="mt-0.5 text-xs font-extrabold">الأكتر طلباً</span>}
                   </span>
                 </button>
               );

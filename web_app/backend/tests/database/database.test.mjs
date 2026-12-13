@@ -216,7 +216,7 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     assert.deepEqual(counts, { tables: 53, enums: 37, foreign_keys: 120, checks: 355, indexes: 222, partial_indexes: 36 });
     const tables = Object.values(schema).filter((entry) => is(entry, PgTable)).map(getTableConfig);
     assert.equal(tables.length, counts.tables);
-    assert.equal(tables.flatMap((table) => table.columns).length, 648);
+    assert.equal(tables.flatMap((table) => table.columns).length, 649);
     const { rows: [contactPhone] } = await owner.query("SELECT is_nullable, data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='contact_submissions' AND column_name='phone'");
     assert.deepEqual(contactPhone, { is_nullable: "YES", data_type: "text" });
     assert.equal(tables.flatMap((table) => table.foreignKeys).length, counts.foreign_keys);
@@ -276,6 +276,75 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     await assert.rejects(insertAccount(randomUUID(), malformed), { code: "23514", constraint: "accounts_e164_shape" });
     await assert.rejects(insertChallenge(malformed), { code: "23514", constraint: "phone_verification_challenges_e164_shape" });
     await assert.rejects(insertGift(malformed), { code: "23514", constraint: "token_orders_gift_fields" });
+  });
+
+  await t.test("editable bundles migrate existing defaults and enforce bounded quantities and prices", async () => {
+    const target = await pg.database("sahsah_bundle_upgrade", false);
+    t.after(() => target.end());
+    const previous = await mkdtemp(path.join(tmpdir(), "sahsah-bundle-upgrade-"));
+    try {
+      await cp(migrationsFolder, previous, { recursive: true });
+      const journalPath = path.join(previous, "meta", "_journal.json");
+      const journal = JSON.parse(await readFile(journalPath, "utf8"));
+      journal.entries = journal.entries.filter(({ idx }) => idx < 24);
+      await writeFile(journalPath, JSON.stringify(journal));
+      await applyMigrations(target, previous);
+    } finally {
+      await rm(previous, { recursive: true, force: true });
+    }
+
+    const legacy = (await target.query("INSERT INTO shop_settings(gift_discount_bps) VALUES (1000) RETURNING bundles")).rows[0].bundles;
+    const setBundles = (bundles) => target.query("UPDATE shop_settings SET bundles=$1 RETURNING bundles", [JSON.stringify(bundles)]);
+    const bundle = { quantity: 7, price_minor: 49999, is_active: true, display_order: 0 };
+    await assert.rejects(setBundles([bundle]), { code: "23514", constraint: "shop_settings_fixed_bundles" });
+    const promo = (quantity) => target.query(`INSERT INTO promotions
+      (id, trigger, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at, per_buyer_limit)
+      VALUES ($1, 'code', $2, 5000, $3, now(), now()+interval '1 day', 1)`,
+    [randomUUID(), `BUNDLE${quantity}`, quantity]);
+    await promo(5);
+    await assert.rejects(promo(7), { code: "23514", constraint: "promotions_fixed_bundle" });
+
+    const buyer = randomUUID();
+    await target.query("INSERT INTO accounts(id, display_name, phone_e164, phone_verified_at) VALUES ($1, 'Bundle buyer', '+201000000007', now())", [buyer]);
+    const insertOrder = (subtotal, tier, usesBundlePrice) => {
+      const hasPriceSource = usesBundlePrice !== undefined;
+      const bps = tier === null ? 0 : 1000;
+      const reduction = Math.round(subtotal * bps / 10000);
+      return target.query(`INSERT INTO token_orders
+        (id, buyer_account_id, beneficiary_account_id, order_kind, token_quantity, currency, pricing_version,
+         base_unit_price_minor, price_tier_minimum_quantity, list_subtotal_minor, quantity_discount_bps,
+         quantity_discount_minor, offer_subtotal_minor, additional_discount_kind, additional_discount_bps,
+         additional_discount_minor, total_minor, idempotency_key, request_digest${hasPriceSource ? ", uses_bundle_price" : ""})
+        VALUES (gen_random_uuid(), $1, $1, 'personal', 7, 'EGP', 1,
+         10000, $2, $3, $4, $5, $6, 'none', 0, 0, $6, gen_random_uuid(), $7${hasPriceSource ? ", $8" : ""})
+        RETURNING id`, [buyer, tier, subtotal, bps, reduction, subtotal - reduction, randomBytes(32),
+        ...(hasPriceSource ? [usesBundlePrice] : [])]);
+    };
+    const legacyOrder = (await insertOrder(70000, 5)).rows[0].id;
+    await applyMigrations(target);
+    assert.equal((await target.query("SELECT uses_bundle_price FROM token_orders WHERE id=$1", [legacyOrder])).rows[0].uses_bundle_price, false);
+    assert.deepEqual((await target.query("SELECT bundles FROM shop_settings")).rows[0].bundles, legacy);
+    assert.equal((await target.query("SELECT eligible_bundle_quantity FROM promotions WHERE code='BUNDLE5'")).rows[0].eligible_bundle_quantity, 5);
+    assert.deepEqual((await setBundles([bundle])).rows[0].bundles, [bundle]);
+    await setBundles(Array.from({ length: 8 }, (_, i) => ({ ...bundle, quantity: i + 1, display_order: i })));
+    for (const bundles of [
+      [], {}, Array(9).fill(bundle), [null], [{}],
+      [{ ...bundle, quantity: 21 }], [{ ...bundle, quantity: 7.5 }],
+      [{ ...bundle, price_minor: 0 }], [{ ...bundle, price_minor: null }],
+      [{ ...bundle, is_active: "true" }], [{ ...bundle, display_order: 8 }],
+    ]) await assert.rejects(setBundles(bundles), { code: "23514", constraint: "shop_settings_bundles" });
+    await promo(7);
+    await promo(20);
+    for (const quantity of [0, 21]) {
+      await assert.rejects(promo(quantity), { code: "23514", constraint: "promotions_bundle_quantity" });
+    }
+    const unitOrder = (await insertOrder(70000, null, false)).rows[0].id;
+    await insertOrder(49999, null, true);
+    await assert.rejects(insertOrder(49999, null, false), { code: "23514", constraint: "token_orders_list_total" });
+    await assert.rejects(insertOrder(49999, 5, true), { code: "23514", constraint: "token_orders_list_total" });
+    await assert.rejects(insertOrder(-1, null, true), { code: "23514", constraint: "token_orders_list_total" });
+    await assert.rejects(target.query("UPDATE token_orders SET uses_bundle_price=true WHERE id=$1", [unitOrder]),
+      /accepted order price source is immutable/);
   });
 
   await t.test("the runtime role cannot own, alter, truncate or bypass the financial guards", async () => {

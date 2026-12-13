@@ -3,7 +3,8 @@ import type { QuantityTier, ShopBundle } from "../../database/schema/types.js";
 /** Website purchase rules shared by the public shop and AdminJS (docs/database/commerce-design.md). */
 export const MIN_TOKEN_QUANTITY = 1;
 export const MAX_TOKEN_QUANTITY = 20;
-export const BUNDLE_QUANTITIES = [1, 2, 5] as const;
+export const MAX_BUNDLES = 8;
+export const MAX_PRICE_MINOR = 10_000_000; // 100,000 EGP
 export const PROMO_CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/;
 export const normalizeCode = (value: unknown) => (typeof value === "string" ? value.trim().toUpperCase() : "");
 /** Used until staff first save pricing: the accepted 100 EGP base and the historical 10% gift discount. */
@@ -17,6 +18,7 @@ export const DEFAULT_BUNDLES: ShopBundle[] = [
 
 export type Quote = {
   quantity: number;
+  usesBundlePrice: boolean;
   subtotalMinor: bigint;
   tierMinimumQuantity: number | null;
   tierDiscountBps: number;
@@ -37,14 +39,16 @@ export function reductionOf(amountMinor: bigint, bps: number): bigint {
   return (amountMinor * BigInt(bps) + 5_000n) / 10_000n;
 }
 
-/** The quantity discount alone; additional discounts apply to the remaining amount. */
-export function quote(unitPriceMinor: bigint, tiers: readonly QuantityTier[], quantity: number): Quote {
+/** A priced active bundle takes precedence over the quantity tier. */
+export function quote(unitPriceMinor: bigint, tiers: readonly QuantityTier[], quantity: number, bundles: readonly ShopBundle[] = []): Quote {
   if (!Number.isSafeInteger(quantity) || quantity < MIN_TOKEN_QUANTITY || quantity > MAX_TOKEN_QUANTITY) throw new RangeError("quantity out of range");
-  const subtotalMinor = unitPriceMinor * BigInt(quantity);
-  const tier = tierFor(tiers, quantity);
+  const price = bundles.find((bundle) => bundle.quantity === quantity && bundle.is_active)?.price_minor;
+  const subtotalMinor = price === undefined ? unitPriceMinor * BigInt(quantity) : BigInt(price);
+  const tier = price === undefined ? tierFor(tiers, quantity) : undefined;
   const tierReductionMinor = tier ? reductionOf(subtotalMinor, tier.discount_bps) : 0n;
   return {
     quantity,
+    usesBundlePrice: price !== undefined,
     subtotalMinor,
     tierMinimumQuantity: tier?.minimum_quantity ?? null,
     tierDiscountBps: tier?.discount_bps ?? 0,

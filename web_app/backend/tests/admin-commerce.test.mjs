@@ -36,7 +36,7 @@ async function signIn(base, { email, password }) {
 
 const DAY = 86400000;
 const when = (days) => new Date(Date.now() + days * DAY).toISOString();
-const bundles = (order = [0, 1, 2], active = [true, true, true]) => [1, 2, 5].map((quantity, i) => ({ quantity, is_active: active[i], display_order: order[i] }));
+const bundles = (order = [0, 1, 2], active = [true, true, true]) => [1, 2, 5].map((quantity, i) => ({ quantity, is_active: active[i], display_order: order[i], price_minor: quantity * 9000 }));
 
 test("shop: pricing, promotions, orders, payment reviews and store products", { timeout: 240000 }, async (t) => {
   const f = await gameplayFixture(t, { hosts: 3, tokens: 1 });
@@ -113,9 +113,19 @@ test("shop: pricing, promotions, orders, payment reviews and store products", { 
   await bad({ baseUnitPriceMinor: pricing.maxBaseUnitPriceMinor + 1 }, "price_invalid");
   await bad({ giftDiscountBps: 10001 }, "gift_discount_invalid");
   await bad({ bundles: bundles([0, 0, 1]) }, "bundle_order_invalid");
-  await bad({ bundles: bundles().slice(0, 2) }, "bundles_invalid");
-  assert.equal((await save({ expectedVersion: "2", tiers: Array.from({ length: 20 }, (_, i) => tier(i + 1)) })).status, 200, "twenty tiers are allowed");
-  assert.equal((await audit("pricing.update")).length, 3, "refusals leave no audit event");
+  await bad({ bundles: [] }, "bundles_invalid");
+  await bad({ bundles: Array.from({ length: 9 }, (_, i) => ({ ...bundles()[0], quantity: i + 1, display_order: i })) }, "bundles_invalid");
+  await bad({ bundles: [bundles()[0], { ...bundles()[1], quantity: 1 }] }, "bundles_invalid");
+  for (const quantity of [0, 21, 3.5]) await bad({ bundles: [{ ...bundles()[0], quantity }] }, "bundles_invalid");
+  for (const price_minor of [undefined, 0, 1.5, 10_000_001]) {
+    await bad({ bundles: [{ ...bundles()[0], price_minor }] }, "bundle_price_invalid");
+  }
+  const replacement = [{ quantity: 7, price_minor: 49999, display_order: 0, is_active: true }];
+  assert.equal((await save({ expectedVersion: "2", bundles: replacement, tiers: Array.from({ length: 20 }, (_, i) => tier(i + 1)) })).status, 200, "twenty tiers are allowed");
+  const afterReplacement = await audit("pricing.update");
+  assert.equal(afterReplacement.length, 3, "refusals leave no audit event");
+  assert.deepEqual(afterReplacement[2].details.after.bundles, replacement);
+  assert.deepEqual((await admin.read("")).bundles, replacement);
 
   // ---- promotions ---------------------------------------------------------------------------
   const promo = (over = {}) => ({ op: "promo.create", kind: "code", code: " summer-10 ", discountBps: 1000, bundle: 2, startsAt: when(-1), endsAt: when(30), maximumRedemptions: 5, perBuyerLimit: 1, ...over });
@@ -129,7 +139,7 @@ test("shop: pricing, promotions, orders, payment reviews and store products", { 
   assert.equal((await admin.post(promo({ code: "x" }))).body.error, "code_invalid");
   assert.equal((await admin.post(promo({ code: "OK1", discountBps: 0 }))).body.error, "discount_invalid");
   assert.equal((await admin.post(promo({ code: "OK1", discountBps: 10001 }))).body.error, "discount_invalid");
-  assert.equal((await admin.post(promo({ code: "OK1", bundle: 3 }))).body.error, "bundle_invalid");
+  assert.equal((await admin.post(promo({ code: "OK1", bundle: 21 }))).body.error, "bundle_invalid");
   assert.equal((await admin.post(promo({ code: "OK1", endsAt: when(-2) }))).body.error, "window_invalid");
   assert.equal((await admin.post(promo({ code: "OK1", startsAt: when(-5), endsAt: when(-2) }))).body.error, "ends_in_past");
   assert.equal((await admin.post(promo({ code: "OK1", maximumRedemptions: 0 }))).body.error, "limit_invalid");
@@ -137,11 +147,12 @@ test("shop: pricing, promotions, orders, payment reviews and store products", { 
   assert.equal((await audit("promo.create")).length, 1);
 
   // Free campaign: always 100%, no code.
-  const free = await admin.post({ op: "promo.create", kind: "automatic_free", code: "IGNORED", discountBps: 500, bundle: 5, startsAt: when(7), endsAt: when(14), maximumRedemptions: 10 });
+  const free = await admin.post({ op: "promo.create", kind: "automatic_free", code: "IGNORED", discountBps: 500, bundle: 8, startsAt: when(7), endsAt: when(14), maximumRedemptions: 10 });
   assert.equal(free.status, 200, JSON.stringify(free.body));
   const campaign = (await o.query("SELECT * FROM promotions WHERE id=$1", [free.body.id])).rows[0];
   assert.equal(campaign.trigger, "automatic_free");
   assert.equal(campaign.code, null);
+  assert.equal(campaign.eligible_bundle_quantity, 8);
   assert.equal(campaign.discount_bps, 10000);
   assert.equal(campaign.per_buyer_limit, 1);
   await assert.rejects(o.query("UPDATE promotions SET code='X1' WHERE id=$1", [free.body.id]), /promotions_trigger_shape/);

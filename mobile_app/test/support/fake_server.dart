@@ -352,6 +352,9 @@ class FakeServer {
           'minQuantity': 1,
           'maxQuantity': 20,
           'bundleQuantities': shopBundles,
+          'bundles': [
+            for (final q in shopBundles) {'quantity': q},
+          ],
           'quotes': [
             for (var q = 1; q <= 20; q++)
               {

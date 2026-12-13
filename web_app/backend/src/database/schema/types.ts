@@ -14,7 +14,8 @@ export type QuantityTier = {
   is_active: boolean;
 };
 export type ShopBundle = {
-  quantity: 1 | 2 | 5;
+  quantity: number;
+  price_minor?: number;
   is_active: boolean;
   display_order: number;
 };

@@ -8,7 +8,7 @@ import { invariant } from "../platform/invariant.js";
 import { scoped } from "../platform/logging.js";
 import type { Tx } from "../platform/types.js";
 import { Paymob } from "./paymob.js";
-import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote, type Quote } from "./pricing.js";
+import { DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_BUNDLES, MAX_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote, type Quote } from "./pricing.js";
 
 const PRICING_TTL_MS = 30_000;
 const whole = (value: unknown, min: number, max: number) => (typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined);
@@ -24,12 +24,16 @@ function tiersOf(value: unknown): QuantityTier[] {
 }
 function bundlesOf(value: unknown): ShopBundle[] {
   if (!Array.isArray(value)) return [];
+  const quantities = new Set<number>();
   return value.flatMap((raw) => {
     const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-    const quantity = whole(b.quantity, 1, 5), order = whole(b.display_order, 0, 2);
-    return quantity !== undefined && (BUNDLE_QUANTITIES as readonly number[]).includes(quantity) && order !== undefined && typeof b.is_active === "boolean"
-      ? [{ quantity: quantity as ShopBundle["quantity"], is_active: b.is_active, display_order: order }]
-      : [];
+    const quantity = whole(b.quantity, MIN_TOKEN_QUANTITY, MAX_TOKEN_QUANTITY);
+    const order = whole(b.display_order, 0, MAX_BUNDLES - 1);
+    const price = whole(b.price_minor, 1, MAX_PRICE_MINOR);
+    if (quantity === undefined || quantities.has(quantity) || order === undefined || typeof b.is_active !== "boolean"
+        || (b.price_minor !== undefined && price === undefined)) return [];
+    quantities.add(quantity);
+    return [{ quantity, is_active: b.is_active, display_order: order, ...(price === undefined ? {} : { price_minor: price }) }];
   });
 }
 
@@ -84,14 +88,18 @@ export class ShopService {
     if (this.cache && this.cache.until > Date.now()) return this.cache.value;
     const { unit, version, tiers, bundles } = await readPricing(this.database.db);
     const quotes = Array.from({ length: MAX_TOKEN_QUANTITY - MIN_TOKEN_QUANTITY + 1 }, (_, i) =>
-      publicQuote(quote(unit, tiers, MIN_TOKEN_QUANTITY + i)));
+      publicQuote(quote(unit, tiers, MIN_TOKEN_QUANTITY + i, bundles)));
+    const activeBundles = bundles.filter((b) => b.is_active).sort((a, b) => a.display_order - b.display_order);
     const value: Contract<"ShopPricing"> = {
       currency: "EGP",
       pricingVersion: String(version),
       unitPriceMinor: Number(unit),
       minQuantity: MIN_TOKEN_QUANTITY,
       maxQuantity: MAX_TOKEN_QUANTITY,
-      bundleQuantities: [...new Set(bundles.filter((b) => b.is_active).sort((a, b) => a.display_order - b.display_order).map((b) => b.quantity))],
+      bundleQuantities: activeBundles.map((b) => b.quantity),
+      bundles: activeBundles.map((b) => ({
+        quantity: b.quantity, ...(b.price_minor === undefined ? {} : { priceMinor: b.price_minor }),
+      })),
       quotes,
       paymentAvailable: !!this.paymob.config,
     };

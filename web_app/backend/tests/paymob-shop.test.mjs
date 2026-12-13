@@ -794,3 +794,34 @@ test("polling a paid gift claims only its own Paymob attempt and delivers once o
   assert.deepEqual((await f.owner.query("SELECT account_id, amount FROM token_ledger_entries WHERE source_order_id=$1", [refundable.body.orderId])).rows,
     [{ account_id: accountId, amount: 5 }]);
 });
+
+test("Paymob receives the reviewed bundle amount after a pricing edit", { timeout: 120000 }, async (t) => {
+  Object.assign(process.env, config);
+  const { intentions } = mockPaymob(t);
+  const f = await gameplayFixture(t, { hosts: 1, tokens: 1 });
+  const bundles = (price_minor) => JSON.stringify([{ quantity: 7, price_minor, is_active: true, display_order: 0 }]);
+  await f.owner.query("INSERT INTO shop_settings(gift_discount_bps, bundles) VALUES (1000, $1)", [bundles(48999)]);
+  const quote = async () => {
+    const response = await f.call("POST", "/shop/quote", { quantity: 7 });
+    assert.equal(response.status, 200);
+    return response.body;
+  };
+  const order = ({ pricingVersion, totalMinor }, operationId) => f.call("POST", "/shop/orders", {
+    quantity: 7, expectedQuote: { pricingVersion, totalMinor },
+  }, { operationId });
+  const oldQuote = await quote();
+  await f.owner.query("UPDATE shop_settings SET bundles=$1, pricing_version=2", [bundles(52999)]);
+  const stale = await order(oldQuote, randomUUID());
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, "SHOP_PRICE_CHANGED");
+  assert.equal(intentions.length, 0);
+  const fresh = await quote();
+  const operationId = randomUUID();
+  const accepted = await order(fresh, operationId);
+  assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
+  assert.deepEqual(accepted.body.quote, fresh);
+  assert.equal(intentions[0].data.amount, 52999);
+  await f.owner.query("UPDATE shop_settings SET bundles=$1, pricing_version=3", [bundles(61999)]);
+  assert.deepEqual((await order(fresh, operationId)).body, accepted.body);
+  assert.equal(intentions.length, 1);
+});

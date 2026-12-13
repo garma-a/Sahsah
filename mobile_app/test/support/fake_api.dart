@@ -63,6 +63,9 @@ SahsahApi fakeApi({
       // The server's defaults: 100 EGP a game, bundles 1, 2 and 5.
       return _json({
         'bundleQuantities': [1, 2, 5],
+        'bundles': [
+          for (final q in [1, 2, 5]) {'quantity': q},
+        ],
         'quotes': [
           for (var q = 1; q <= 20; q++)
             {'quantity': q, 'totalMinor': q * 10000},

@@ -396,12 +396,19 @@ export type ShopPricing = {
   unitPriceMinor: number;
   minQuantity: number;
   maxQuantity: number;
-  bundleQuantities: (1 | 2 | 5)[];
+  bundleQuantities: number[];
+  bundles?: { quantity: number; priceMinor?: number }[];
   quotes: ShopQuote[];
   /** False when this server cannot take paid checkouts; zero-cost orders still work. */
   paymentAvailable: boolean;
 };
-export type ShopCheckoutRequest = { quantity: number; promoCode?: string; gift?: { phone: string }; replacesPendingOrderId?: Id };
+export type ShopCheckoutRequest = {
+  quantity: number;
+  promoCode?: string;
+  gift?: { phone: string };
+  replacesPendingOrderId?: Id;
+  expectedQuote?: Pick<ShopCheckoutQuote, "pricingVersion" | "totalMinor">;
+};
 export type ShopCheckoutQuote = ShopQuote & {
   currency: "EGP";
   pricingVersion: string;
