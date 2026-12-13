@@ -217,4 +217,8 @@ export interface WireTypes {
   ShopCheckoutQuote: ({ "quantity": (number); "subtotalMinor": (number); "tierMinimumQuantity"?: (number); "tierDiscountBps": (number); "tierReductionMinor": (number); "totalMinor": (number); "currency": ("EGP"); "pricingVersion": (string); "unitPriceMinor": (number); "offerSubtotalMinor": (number); "promoDiscountBps": (number); "promoReductionMinor": (number); "giftDiscountBps"?: (number); "giftReductionMinor"?: (number) });
   ShopOrderReceipt: ({ "orderId": (WireTypes["Id"]); "operationId": (WireTypes["Id"]); "acceptedAt": (string); "paymentState": ("not_required" | "pending" | "paid" | "cancelled"); "quote": (WireTypes["ShopCheckoutQuote"]); "checkoutUrl"?: (string) });
   ShopOrderStatus: ({ "orderId": (WireTypes["Id"]); "status": ("pending" | "declined" | "paid" | "failed" | "needs_review"); "tokensCredited"?: (number); "balance"?: (number); "isGift": (boolean); "checkoutUrl"?: (string); "giftCredited"?: (boolean); "giftDeliveryBlocked"?: (boolean); "recipientPhone"?: (string) });
+  AccountGameTeam: ({ "number": (1 | 2); "name": (string); "score": (WireTypes["Score"]) });
+  AccountGame: ({ "gameId": (WireTypes["Id"]); "roomId": (WireTypes["Id"]); "status": ("active" | "finished" | "expired"); "startedAt": (string); "endedAt"?: (string); "teams": (((WireTypes["AccountGameTeam"]))[]); "teamNumber"?: (1 | 2); "outcome"?: ("won" | "lost" | "tie") });
+  AccountPackProgress: ({ "categoryId": (WireTypes["Id"]); "packsPlayed": (number) });
+  AccountHistory: ({ "gamesPlayed"?: (number); "gamesWon"?: (number); "packs"?: (((WireTypes["AccountPackProgress"]))[]); "items": (((WireTypes["AccountGame"]))[]); "nextCursor"?: (string) });
 }

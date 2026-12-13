@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Patch, Req, SerializeOptions, StandardSchemaSerializerInterceptor, UseFilters, UseInterceptors,
+  Body, Controller, Get, Patch, Query, Req, SerializeOptions, StandardSchemaSerializerInterceptor, UseFilters, UseInterceptors,
 } from "@nestjs/common";
 import { and, eq } from "drizzle-orm";
 import type { Request } from "express";
@@ -12,6 +12,7 @@ import { GameplayProblemFilter, requireState } from "../platform/problem.js";
 import { GameplayTransactions } from "../platform/transaction.js";
 import { digest, equalProof } from "../platform/proof.js";
 import { single } from "../platform/invariant.js";
+import { AccountHistory } from "./history.js";
 
 @Controller("v1/accounts")
 @UseFilters(GameplayProblemFilter)
@@ -21,7 +22,17 @@ export class AccountProfileController {
     private readonly identity: GameplayIdentity,
     private readonly receipts: RoomReceipts,
     private readonly transactions: GameplayTransactions,
+    private readonly historyReader: AccountHistory,
   ) {}
+
+  /** The signed-in account's own games, newest first, with totals and packs played on the first page. */
+  @Get("me/history")
+  @SerializeOptions({ schema: schemas.AccountHistory })
+  async history(@Req() req: Request, @Query() query: Record<string, unknown>) {
+    const actor = await this.identity.actor(req);
+    requireState(actor.account, "UNAUTHENTICATED", 401);
+    return this.historyReader.history(actor.account.accountId, query);
+  }
 
   @Patch("me")
   @SerializeOptions({ schema: schemas.AccountProfile })

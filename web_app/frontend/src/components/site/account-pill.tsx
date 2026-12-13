@@ -24,7 +24,7 @@ export default function AccountPill() {
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Link href="/settings" className="max-w-44 truncate rounded-pill border-[3px] border-cream bg-navy px-3 py-1.5 font-extrabold text-cream hover:underline" title={account.displayName}>
+      <Link href="/account" className="max-w-44 truncate rounded-pill border-[3px] border-cream bg-navy px-3 py-1.5 font-extrabold text-cream hover:underline" title={account.displayName}>
         <bdi>{account.displayName}</bdi>
       </Link>
       {/* An API deployed before this field existed omits it; show no count rather than a wrong one. */}

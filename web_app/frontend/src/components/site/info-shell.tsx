@@ -8,10 +8,10 @@ import SiteFooter from "@/components/site/site-footer";
 import Button from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export default function InfoShell({ children, page = "info" }: { children: React.ReactNode; page?: "info" | "contact" | "shop" }) {
+export default function InfoShell({ children, page = "info" }: { children: React.ReactNode; page?: "info" | "contact" | "shop" | "account" }) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
-      <Backdrop page={page} />
+      <Backdrop page={page === "account" ? "info" : page} />
       <AnnouncementBanner />
       <Ticker />
       <header className="border-b-[5px] border-cyan bg-navy px-4 py-3 sm:px-8">
