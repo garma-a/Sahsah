@@ -17,6 +17,7 @@ import '../../data/catalog.dart';
 import 'game_controller.dart';
 import 'setup_screen.dart';
 import 'ui/game_ui.dart';
+import 'ui/team_name.dart';
 import '../../core/ui/motion.dart';
 
 /// Final scores, locked on the server. Leaving closes the room.
@@ -287,12 +288,14 @@ class _Podium extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppColors.ink, width: 3),
           ),
-          child: Text(
-            game.teamNames[team],
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.display(17, height: 1.3, color: AppColors.ink),
+          // A long name shrinks to its line; it's never cut.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              game.teamNames[team],
+              maxLines: 1,
+              style: AppText.display(17, height: 1.3, color: AppColors.ink),
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -478,21 +481,16 @@ class _CategoryResult extends StatelessWidget {
                   child: Transform.rotate(
                     angle: -2 * math.pi / 180,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 1),
                       decoration: BoxDecoration(
                         color: took == null
                             ? AppColors.brandCream
                             : teamColors[took],
                         border: Border.all(color: AppColors.ink, width: 2.5),
                       ),
-                      child: Text(
-                        ribbon,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: TeamName(
+                        name: ribbon,
+                        centered: true,
                         style: AppText.sans(
                           13,
                           weight: FontWeight.w800,

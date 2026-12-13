@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -20,6 +18,7 @@ import 'lobby_screen.dart';
 import 'question_screen.dart';
 import 'results_screen.dart';
 import 'ui/game_ui.dart';
+import 'ui/team_name.dart';
 import '../../core/ui/motion.dart';
 
 /// The 6 × 6 board the host plays from.
@@ -658,10 +657,14 @@ class _TeamScoreState extends State<TeamScore>
             // Name at the start, a big score at the end: readable from
             // across the room.
             Expanded(
-              child: _TeamName(
+              child: TeamName(
                 name: game.teamNames[team],
                 color: color,
-                size: compact ? 16 : 20,
+                style: AppText.display(
+                  compact ? 16 : 20,
+                  height: 1.2,
+                  color: AppColors.ink,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -867,65 +870,6 @@ class _TeamScoreState extends State<TeamScore>
                 ]).animate(_pop),
                 child: card,
               ),
-      ),
-    );
-  }
-}
-
-/// A team's name on a ribbon of its colour. A long one goes on two lines,
-/// broken between words, and shrinks if it must; it's never cut.
-class _TeamName extends StatelessWidget {
-  const _TeamName({
-    required this.name,
-    required this.color,
-    required this.size,
-  });
-
-  final String name;
-  final Color color;
-  final double size;
-
-  static const _padding = EdgeInsets.symmetric(horizontal: 9, vertical: 1);
-
-  @override
-  Widget build(BuildContext context) {
-    final style = AppText.display(size, height: 1.2, color: AppColors.ink);
-    // The narrowest the name may wrap: its longest word, or a bit over half
-    // its length, so two lines hold it.
-    final painter = TextPainter(
-      text: TextSpan(
-        text: name,
-        style: DefaultTextStyle.of(context).style.merge(style),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final narrowest =
-        math.max(painter.minIntrinsicWidth, painter.maxIntrinsicWidth * 0.6) +
-        _padding.horizontal +
-        1;
-    painter.dispose();
-    return LayoutBuilder(
-      builder: (context, box) => Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Container(
-            constraints: BoxConstraints(
-              maxWidth: math.max(box.maxWidth, narrowest),
-            ),
-            padding: _padding,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              name,
-              textWidthBasis: TextWidthBasis.longestLine,
-              style: style,
-            ),
-          ),
-        ),
       ),
     );
   }
