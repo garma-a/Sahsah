@@ -1,15 +1,13 @@
 .popup {
   --inset: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right), env(safe-area-inset-top), env(safe-area-inset-bottom));
   margin: auto;
-  width: min(26rem, calc(100% - 2 * var(--inset)));
+  width: min(30rem, calc(100% - 2 * var(--inset)));
   max-height: calc(100dvh - 2 * var(--inset));
   overflow: auto;
   overscroll-behavior: contain;
-  border: 4px solid var(--color-cyan);
-  border-radius: var(--radius-card);
-  background: var(--color-navy);
+  border: 0;
+  background: transparent;
   color: var(--color-cream);
-  box-shadow: 4px 5px 0 var(--color-yellow);
   outline: none;
 }
 
@@ -21,14 +19,35 @@
   overflow: hidden;
 }
 
+/* The stage leaves room for the side arrows and the tilted cards behind. */
 .panel {
+  position: relative;
   display: grid;
-  gap: 0.5rem;
-  padding: 0.625rem;
+  justify-items: center;
+  padding: 1rem 3rem 0.5rem;
 }
 
 .panel :is(a, button) {
   scroll-margin: 0.5rem;
+}
+
+.layer {
+  position: absolute;
+  inset: 1.75rem 3.5rem 3rem;
+  border: 4px solid var(--color-navy);
+  border-radius: var(--radius-card);
+}
+
+.card {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.625rem;
+  border: 4px solid var(--color-cyan);
+  border-radius: var(--radius-card);
+  background: var(--color-navy);
+  box-shadow: 4px 5px 0 var(--color-yellow);
 }
 
 .slide {
@@ -48,11 +67,51 @@
   width: 100%;
   padding: 0.25rem 0.5rem 0.625rem;
   overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.arrow:active {
+  translate: 0 calc(-50% + 2px);
+}
+
+/* Inline-start is the right side in Arabic: previous sits there, next on the left. */
+/* Inset so the 6px focus ring stays inside the dialog's scroll box. */
+.previous {
+  inset-inline-start: 0.375rem;
+}
+
+.next {
+  inset-inline-end: 0.375rem;
+}
+
+.hint {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+  color: color-mix(in srgb, var(--color-cream) 85%, transparent);
+}
+
+.progress {
+  width: 0;
+  animation: fill 5s linear forwards;
+}
+
+@keyframes fill {
+  to {
+    width: 100%;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 550px) {
   .popup {
-    width: min(40rem, calc(100% - 2 * var(--inset)));
+    width: min(44rem, calc(100% - 2 * var(--inset)));
   }
 
   .slide {
@@ -61,11 +120,11 @@
   }
 
   .artwork {
-    width: clamp(5rem, calc((100dvh - 2 * var(--inset) - 9rem) * 0.8), 23rem);
+    width: clamp(5rem, calc((100dvh - 2 * var(--inset) - 11rem) * 0.8), 23rem);
   }
 
   .caption {
-    max-height: max(6.25rem, calc(100dvh - 2 * var(--inset) - 9rem));
+    max-height: max(6.25rem, calc(100dvh - 2 * var(--inset) - 11rem));
     overflow-y: auto;
   }
 }
@@ -73,5 +132,10 @@
 @media (prefers-reduced-motion: reduce) {
   .panel :is(a, button) {
     transition: none;
+  }
+
+  .progress {
+    width: 100%;
+    animation: none;
   }
 }
