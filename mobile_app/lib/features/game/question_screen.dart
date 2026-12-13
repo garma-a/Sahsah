@@ -729,7 +729,8 @@ class _AwardBar extends StatelessWidget {
       child: Container(
         key: const ValueKey('award-confirm'),
         height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        // Above and below too, or big system text runs into the border.
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: AppColors.unclaimed,
           borderRadius: BorderRadius.circular(999),
