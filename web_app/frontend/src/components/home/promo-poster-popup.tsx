@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -50,6 +51,8 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
   const slideLoaded = loaded.has(slide.id);
   const cta = linkKind(slide.linkUrl);
   const offset = (step: number) => setIndex((current) => (current + step + count) % count);
+  // The bar fills while the slide is really counting down: loaded, and not paused by hover or focus.
+  const running = open && count > 1 && slideLoaded && !hovered && !focused;
   const markLoaded = (id: string) => setLoaded((current) => (current.has(id) ? current : new Set(current).add(id)));
 
   function show() {
@@ -130,7 +133,7 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
   return (
     <>
       <Button ref={trigger} variant="outline" size="icon" aria-label="العروض" title="العروض" aria-haspopup="dialog" aria-controls={dialogId} disabled={busy} aria-busy={busy} className="border-cream motion-reduce:transition-none" onClick={() => void showCurrent()}>
-        <Icon name="posters" />
+        <Bell aria-hidden className="size-5" strokeWidth={2.5} />
       </Button>
       <dialog
         ref={dialog}
@@ -165,67 +168,88 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
             if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
           }}
         >
-          <div className="flex justify-end">
-            <Button onClick={() => dialog.current?.close()} variant="dark" size="icon" aria-label="اقفل العروض" className="border-cream shadow-none">
-              <span aria-hidden>×</span>
-            </Button>
-          </div>
-
-          <div className={styles.slide}>
-            <div
-              className={styles.artwork}
-              onTouchStart={(event) => {
-                const start = event.touches[0];
-                touch.current = start && event.touches.length === 1 ? { x: start.clientX, y: start.clientY } : null;
-              }}
-              onTouchCancel={() => { touch.current = null; }}
-              onTouchEnd={(event) => {
-                const start = touch.current;
-                const end = event.changedTouches[0];
-                touch.current = null;
-                if (!start || !end || count < 2 || event.touches.length > 0) return;
-                const dx = end.clientX - start.x;
-                const dy = end.clientY - start.y;
-                if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) offset(dx < 0 ? 1 : -1);
-              }}
-            >
-              {open && <Image key={slide.id} src={slide.imageUrl} alt="" fill unoptimized draggable={false} className="object-contain" onLoad={() => markLoaded(slide.id)} onError={() => markLoaded(slide.id)} />}
-            </div>
-            <div className={styles.caption} aria-live={hovered || focused ? "polite" : "off"}>
-              {slide.tag && <span className="inline-block rounded-pill bg-red px-3 py-0.5 text-sm font-extrabold text-cream">{slide.tag}</span>}
-              <h2 className="mt-1 font-poster text-[clamp(1.75rem,5vw,2.5rem)] leading-tight">{slide.title}</h2>
-              <p className="mt-1 text-sm font-bold leading-snug">{slide.body}</p>
-              {cta && slide.linkUrl && slide.linkLabel && (
-                <Button asChild size="sm" className="mt-3 h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center">
-                  {cta === "internal" ? (
-                    <Link href={slide.linkUrl} onNavigate={() => {
-                      focusShelves.current = slide.linkUrl === "/#shelves";
-                      dialog.current?.close();
-                    }}>{slide.linkLabel}</Link>
-                  ) : (
-                    <a href={slide.linkUrl} onClick={() => dialog.current?.close()}>{slide.linkLabel}</a>
-                  )}
-                </Button>
+          <span aria-hidden className={`${styles.layer} bg-cyan -rotate-6`} />
+          <span aria-hidden className={`${styles.layer} bg-yellow rotate-5`} />
+          <div className={styles.card}>
+            <div className="flex items-center gap-2">
+              {count > 1 && (
+                <div className="flex min-w-0 flex-1 gap-1" role="group" aria-label="اختار عرض">
+                  {posters.map(({ id }, position) => (
+                    <button key={id} type="button" onClick={() => setIndex(position)} aria-label={`عرض ${formatDigits(position + 1)}`} aria-current={position === index ? "true" : undefined}
+                      className="flex h-6 min-w-0 flex-1 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-yellow">
+                      <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-pill bg-cream/30">
+                        {position < index && <span className="block h-full w-full bg-yellow" />}
+                        {position === index && (
+                          <span key={`${index}-${running}`} className={running ? `block h-full bg-yellow ${styles.progress}` : "block h-full w-full bg-yellow"} />
+                        )}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               )}
+              <Button onClick={() => dialog.current?.close()} variant="dark" size="icon" aria-label="اقفل العروض" className="ms-auto size-9 shrink-0 border-cream text-lg shadow-none">
+                <span aria-hidden>×</span>
+              </Button>
+            </div>
+
+            <div className={styles.slide}>
+              <div
+                className={styles.artwork}
+                onTouchStart={(event) => {
+                  const start = event.touches[0];
+                  touch.current = start && event.touches.length === 1 ? { x: start.clientX, y: start.clientY } : null;
+                }}
+                onTouchCancel={() => { touch.current = null; }}
+                onTouchEnd={(event) => {
+                  const start = touch.current;
+                  const end = event.changedTouches[0];
+                  touch.current = null;
+                  if (!start || !end || count < 2 || event.touches.length > 0) return;
+                  const dx = end.clientX - start.x;
+                  const dy = end.clientY - start.y;
+                  if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) offset(dx < 0 ? 1 : -1);
+                }}
+              >
+                {!slideLoaded && (
+                  <div role="status" className="absolute inset-0 grid place-items-center rounded-panel bg-cream/10 motion-safe:animate-pulse">
+                    <span className="font-bold text-cream/80">بنحمّل العرض…</span>
+                  </div>
+                )}
+                {open && <Image key={slide.id} src={slide.imageUrl} alt="" fill unoptimized draggable={false} className="rounded-panel object-contain" onLoad={() => markLoaded(slide.id)} onError={() => markLoaded(slide.id)} />}
+              </div>
+              <div className={styles.caption} aria-live={hovered || focused ? "polite" : "off"}>
+                {slide.tag && <span className="inline-block rounded-pill bg-red px-3 py-0.5 text-sm font-extrabold text-cream">{slide.tag}</span>}
+                <h2 className="mt-1 font-poster text-[clamp(1.75rem,5vw,2.5rem)] leading-tight">{slide.title}</h2>
+                <p className="mt-1 text-sm font-bold leading-snug">{slide.body}</p>
+                {cta && slide.linkUrl && slide.linkLabel && (
+                  <Button asChild size="sm" className="mt-3 h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center">
+                    {cta === "internal" ? (
+                      <Link href={slide.linkUrl} onNavigate={() => {
+                        focusShelves.current = slide.linkUrl === "/#shelves";
+                        dialog.current?.close();
+                      }}>{slide.linkLabel}</Link>
+                    ) : (
+                      <a href={slide.linkUrl} onClick={() => dialog.current?.close()}>{slide.linkLabel}</a>
+                    )}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
 
           {count > 1 && (
-            <div className="flex min-w-0 items-center justify-center gap-2">
-              <Button size="icon" variant="outline" aria-label="العرض اللي قبله" onClick={() => offset(-1)} className="shrink-0 bg-cream">
+            <>
+              <Button size="icon" variant="outline" aria-label="العرض اللي قبله" onClick={() => offset(-1)} className={`${styles.arrow} ${styles.previous} size-10 bg-cream`}>
                 <Icon name="back" className="rotate-180" />
               </Button>
-              <div className="flex min-w-0 overflow-x-auto" role="group" aria-label="اختار عرض">
-                {posters.map(({ id }, position) => (
-                  <button key={id} type="button" onClick={() => setIndex(position)} aria-label={`عرض ${formatDigits(position + 1)}`} aria-current={position === index ? "true" : undefined} className="grid size-9 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-yellow">
-                    <span aria-hidden className={position === index ? "size-3 rounded-full bg-yellow" : "size-3 rounded-full bg-cream"} />
-                  </button>
-                ))}
-              </div>
-              <Button size="icon" variant="outline" aria-label="العرض اللي بعده" onClick={() => offset(1)} className="shrink-0 bg-cream">
+              <Button size="icon" variant="outline" aria-label="العرض اللي بعده" onClick={() => offset(1)} className={`${styles.arrow} ${styles.next} size-10 bg-cream`}>
                 <Icon name="back" />
               </Button>
-            </div>
+              <p className={styles.hint}>
+                <span className="motion-reduce:hidden">بيقلب لوحده كل {formatDigits(SLIDE_DURATION_MS / 1000)} ثواني · </span>
+                دوس على الأسهم أو اسحب عشان تقلب
+              </p>
+            </>
           )}
         </div>
       </dialog>

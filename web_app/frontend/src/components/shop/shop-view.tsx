@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Icon from "@/components/brand/icon";
 import Button from "@/components/ui/button";
 import ErrorBanner from "@/components/ui/error-banner";
 import Input from "@/components/ui/input";
@@ -192,11 +193,18 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
               </div>
             </form>
           )}
+          {checkout.mode === "phone" && !checkout.signedIn && checkout.accountReady && (
+            <p className="flex items-center gap-2 font-bold"><Icon name="gift" className="size-6 shrink-0 text-red" />عايز تبعت توكنز هدية لصاحبك؟ سجّل دخول الأول.</p>
+          )}
           {checkout.mode === "phone" && checkout.signedIn && (
-            <fieldset className="flex flex-col gap-3" disabled={locked}>
-              <label className="flex items-center gap-2 font-extrabold">
-                <input type="checkbox" checked={checkout.giftEnabled} onChange={(event) => checkout.setGiftEnabled(event.target.checked)} />
-                هدية لصاحبك
+            <fieldset className="flex flex-col gap-3 rounded-panel border-[3px] border-dashed border-red bg-red/5 p-3" disabled={locked}>
+              <label className="flex cursor-pointer items-center gap-3 font-extrabold">
+                <input type="checkbox" className="size-5 accent-red" checked={checkout.giftEnabled} onChange={(event) => checkout.setGiftEnabled(event.target.checked)} />
+                <Icon name="gift" className="size-7 shrink-0 text-red" />
+                <span>
+                  <span className="block text-lg">ابعتها هدية لصاحبك</span>
+                  <span className="block text-sm font-bold">التوكنز بتروح على رقم موبايله، ويلاقيها أول ما يسجّل.</span>
+                </span>
               </label>
               {checkout.giftEnabled && (
                 <>

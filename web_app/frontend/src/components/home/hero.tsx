@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import Icon from "@/components/brand/icon";
 import Logo from "@/components/brand/logo";
 import PromoPosterPopup from "@/components/home/promo-poster-popup";
 import Ticker from "@/components/home/ticker";
-import AccountPill from "@/components/site/account-pill";
+import AccountPill, { TokensPill } from "@/components/site/account-pill";
 import Button from "@/components/ui/button";
 import { formatDigits } from "@/lib/format";
 import { BOARD_SIZE } from "@/stores/draft-store";
@@ -17,20 +16,15 @@ export default function Hero({ onPlay, playDisabled }: HeroProps) {
     <header className="relative bg-navy text-cream">
       <Ticker className="text-navy" />
       <nav aria-label="التنقل الرئيسي" className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-8">
-        <Button asChild variant="yellow" size="sm" className="border-cream">
-          <Link href="/" aria-current="page">الرئيسية</Link>
-        </Button>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="yellow" size="sm" className="border-cream">
+            <Link href="/" aria-current="page">الرئيسية</Link>
+          </Button>
           <AccountPill />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <PromoPosterPopup />
-          <Button asChild variant="yellow" size="sm" className="border-cream px-3 sm:px-5">
-            <Link href="/tokens">توكنز</Link>
-          </Button>
-          <Button asChild variant="outline" size="icon" className="border-cream">
-            <Link href="/settings" aria-label="الإعدادات">
-              <Icon name="settings" className="size-5" />
-            </Link>
-          </Button>
+          <TokensPill />
           <Button asChild variant="cyan" size="sm" className="border-cream px-3 sm:px-5">
             <Link href="/contact">تواصل معانا</Link>
           </Button>
