@@ -17,15 +17,25 @@ export default function AccountPill() {
   const accountReady = useIdentity((state) => state.accountReady);
   const account = useIdentity((state) => state.account);
 
-  if (mode !== "phone" || !accountReady) return null;
+  // Without an account page to open, Settings (sound, preview profile) stays one tap away.
+  const settings = (
+    <Button asChild variant="outline" size="icon" className="border-cream">
+      <Link href="/settings" aria-label="الإعدادات" aria-current={next === "/settings" ? "page" : undefined}><Icon name="settings" className="size-5" /></Link>
+    </Button>
+  );
+  if (!mode || (mode === "phone" && !accountReady)) return null;
+  if (mode !== "phone") return settings;
   if (!account) {
-    return <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
-      <Link href={signInHref(next)}>سجّل دخول</Link>
-    </Button>;
+    return <>
+      <Button asChild variant="outline" size="sm" className="border-cream px-3 sm:px-5">
+        <Link href={signInHref(next)}>سجّل دخول</Link>
+      </Button>
+      {settings}
+    </>;
   }
   return (
     <Link href="/account" aria-current={next === "/account" ? "page" : undefined} title={account.displayName}
-      className="inline-flex h-11 max-w-48 items-center gap-1.5 rounded-pill border-[3px] border-cream bg-navy ps-1 pe-3 font-extrabold text-cream hover:underline focus-visible:ring-[6px] focus-visible:ring-yellow aria-[current=page]:bg-cream aria-[current=page]:text-navy">
+      className="inline-flex h-11 min-w-0 max-w-36 items-center sm:max-w-48 gap-1.5 rounded-pill border-[3px] border-cream bg-navy ps-1 pe-3 font-extrabold text-cream hover:underline focus-visible:ring-[6px] focus-visible:ring-yellow aria-[current=page]:bg-cream aria-[current=page]:text-navy">
       <ProfileAvatar avatarKey={account.avatarKey ?? null} className="size-8 rounded-full bg-cream" />
       <span className="sr-only">حسابي: </span>
       <bdi className="truncate">{account.displayName}</bdi>

@@ -161,6 +161,10 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
         <div
           ref={panel}
           className={styles.panel}
+          onClick={(event) => {
+            // The gutters around the card read as backdrop, so a tap there closes like the backdrop does.
+            if (event.target === event.currentTarget || (event.target as HTMLElement).dataset.layer !== undefined) dialog.current?.close();
+          }}
           onMouseEnter={() => setHovered(window.matchMedia("(hover: hover)").matches)}
           onMouseLeave={() => setHovered(false)}
           onFocusCapture={() => setFocused(true)}
@@ -168,28 +172,29 @@ function Slideshow({ posters, onPosters }: { posters: PromoPoster[]; onPosters: 
             if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
           }}
         >
-          <span aria-hidden className={`${styles.layer} bg-cyan -rotate-6`} />
-          <span aria-hidden className={`${styles.layer} bg-yellow rotate-5`} />
+          <span aria-hidden data-layer className={`${styles.layer} bg-cyan -rotate-6`} />
+          <span aria-hidden data-layer className={`${styles.layer} bg-yellow rotate-5`} />
           <div className={styles.card}>
             <div className="flex items-center gap-2">
+              {/* First in the tab order, shown at the row's end as in the draft. */}
+              <Button onClick={() => dialog.current?.close()} variant="dark" size="icon" aria-label="اقفل العروض" className="order-last ms-auto size-9 shrink-0 border-cream text-lg shadow-none">
+                <span aria-hidden>×</span>
+              </Button>
               {count > 1 && (
-                <div className="flex min-w-0 flex-1 gap-1" role="group" aria-label="اختار عرض">
+                <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto" role="group" aria-label="اختار عرض">
                   {posters.map(({ id }, position) => (
                     <button key={id} type="button" onClick={() => setIndex(position)} aria-label={`عرض ${formatDigits(position + 1)}`} aria-current={position === index ? "true" : undefined}
-                      className="flex h-6 min-w-0 flex-1 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-yellow">
-                      <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-pill bg-cream/30">
+                      className="flex h-6 min-w-6 flex-1 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-yellow">
+                      <span aria-hidden className={`block h-1.5 w-full overflow-hidden rounded-pill ${position === index ? "bg-cream/60" : "bg-cream/30"}`}>
                         {position < index && <span className="block h-full w-full bg-yellow" />}
                         {position === index && (
-                          <span key={`${index}-${running}`} className={running ? `block h-full bg-yellow ${styles.progress}` : "block h-full w-full bg-yellow"} />
+                          <span key={`${index}-${running}`} className={running ? `block h-full bg-yellow ${styles.progress}` : "block h-full w-0"} />
                         )}
                       </span>
                     </button>
                   ))}
                 </div>
               )}
-              <Button onClick={() => dialog.current?.close()} variant="dark" size="icon" aria-label="اقفل العروض" className="ms-auto size-9 shrink-0 border-cream text-lg shadow-none">
-                <span aria-hidden>×</span>
-              </Button>
             </div>
 
             <div className={styles.slide}>

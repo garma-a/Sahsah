@@ -203,7 +203,7 @@ export default function ShopView({ pricing, initialCode, initialQuantity }: { pr
                 <Icon name="gift" className="size-7 shrink-0 text-red" />
                 <span>
                   <span className="block text-lg">ابعتها هدية لصاحبك</span>
-                  <span className="block text-sm font-bold">التوكنز بتروح على رقم موبايله، ويلاقيها أول ما يسجّل.</span>
+                  <span className="block text-sm font-bold">بعد الدفع، التوكنز بتوصل لحساب صاحبك على رقم موبايله.</span>
                 </span>
               </label>
               {checkout.giftEnabled && (

@@ -15,8 +15,8 @@ export default function InfoShell({ children, page = "info" }: { children: React
       <AnnouncementBanner />
       <Ticker />
       <header className="border-b-[5px] border-cyan bg-navy px-4 py-3 sm:px-8">
-        <nav aria-label="التنقل الرئيسي" className="mx-auto grid max-w-[1280px] grid-cols-[auto_1fr] items-center gap-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
-          <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-2 justify-self-start sm:row-start-1">
+        <nav aria-label="التنقل الرئيسي" className="mx-auto grid max-w-[1280px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
+          <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-2 justify-self-start sm:row-start-1">
             <Button asChild variant="yellow" size="sm" className="border-cream px-3 sm:px-5">
               <Link href="/">الرئيسية</Link>
             </Button>
