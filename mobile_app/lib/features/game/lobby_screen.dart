@@ -585,14 +585,18 @@ class TeamRoster extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.display(
-                    22,
-                    height: 1.2,
-                    color: AppColors.inkOn(color),
+                // A long name shrinks to its line; it's never cut.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    style: AppText.display(
+                      22,
+                      height: 1.2,
+                      color: AppColors.inkOn(color),
+                    ),
                   ),
                 ),
               ),
