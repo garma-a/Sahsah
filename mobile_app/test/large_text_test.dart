@@ -61,6 +61,17 @@ void main() {
       await press(tester, RegExp('باقي ٦ أسئلة'));
       await press(tester, RegExp('^سؤال ١،'));
       await press(tester, 'إظهار الإجابة');
+      // The waiting button keeps its words clear of its 3px border: the marks
+      // on «أكّد» rise above their line.
+      final waiting = find.byKey(const ValueKey('award-confirm'));
+      final words = find.descendant(
+        of: waiting,
+        matching: find.byType(FittedBox),
+      );
+      expect(
+        tester.getSize(waiting).height - tester.getSize(words).height,
+        greaterThanOrEqualTo(2 * (3 + 4)),
+      );
       // The award button (name, then the points), not the score pill.
       await press(tester, RegExp('^الفراعنة، معاهم'));
       await press(tester, 'أكّد');
