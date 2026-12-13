@@ -496,14 +496,21 @@ class _Header extends StatelessWidget {
                 border: Border.all(color: AppColors.ink, width: 3),
                 boxShadow: [inkDrop(4)],
               ),
-              // As wide as the name, as tall as the header.
+              // As wide as the name, as tall as the header. A long name
+              // shrinks to its line; it's never cut.
               child: Align(
                 widthFactor: 1,
-                child: Text(
-                  category,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.display(20, height: 1.1, color: AppColors.ink),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    category,
+                    maxLines: 1,
+                    style: AppText.display(
+                      20,
+                      height: 1.1,
+                      color: AppColors.ink,
+                    ),
+                  ),
                 ),
               ),
             ),

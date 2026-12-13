@@ -14,7 +14,8 @@ import 'sound_test.dart' show FakeSound;
 import 'support/fake_server.dart';
 
 /// Long names show whole, broken only between words: the teams' in the lobby,
-/// on the winner buttons and the results, the categories' on the posters.
+/// on the winner buttons and the results, the categories' on the posters and
+/// over the question.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -101,6 +102,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.byKey(const ValueKey('question-cat-90s-0')));
       await settle(tester);
+      expectWhole(tester, fakeBoardNames.first, 1);
       await game.reveal('cat-90s-0');
       await settle(tester);
       for (final (t, team) in teams.indexed) {
