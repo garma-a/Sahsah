@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { DatabaseService } from "../../database/database.module.js";
 import { id, type Contract } from "../contract.js";
+import { GameplayIdentity } from "../platform/identity.js";
 import { scoped } from "../platform/logging.js";
 import { requireState } from "../platform/problem.js";
 
@@ -37,22 +38,31 @@ function readCursor(value: unknown): [string, string] | undefined {
   }
   requireState(Array.isArray(parts) && parts.length === 2 && typeof parts[0] === "string" && PG_TIME.test(parts[0]), "INVALID_CURSOR", 400);
   const [at, game] = parts as [string, unknown];
-  return [at, id(game)];
+  try {
+    return [at, id(game)];
+  } catch {
+    return requireState(false, "INVALID_CURSOR", 400) as never;
+  }
 }
 
 /**
  * A signed-in account's own game history, read from its game_players rows (the host has one too).
  * Counted games: a question was opened and the game ended (finished or expired); platform failures
- * refunded the token and are left out. A win: the account's team ended with more points. Ties are not wins.
+ * refunded the token and are left out. A running game is listed while the account is still in it. A win: the account's team ended with more points. Ties are not wins.
  */
 @Injectable()
 export class AccountHistory {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly identity: GameplayIdentity,
+  ) {}
 
   @scoped("account.history")
   async history(accountId: string, query: Record<string, unknown>): Promise<Contract<"AccountHistory">> {
     const cursor = readCursor(query.cursor);
     const { db } = this.database;
+    // Like the profile routes, a banned account reads nothing here, even while it finishes a game.
+    await this.identity.requireNotBanned(db, [accountId]);
     const after = cursor ? sql`AND (gp.joined_at, gp.game_id) < (${cursor[0]}::timestamptz, ${cursor[1]}::uuid)` : sql``;
     const rows = (await db.execute(sql`
       SELECT g.id AS game_id, g.room_id, g.status, g.started_at, g.ended_at,
@@ -60,7 +70,9 @@ export class AccountHistory {
              gp.team_number, gp.joined_at::text AS joined_at
       FROM game_players gp JOIN games g ON g.id = gp.game_id
       WHERE gp.account_id = ${accountId}
-        AND (g.status = 'active' OR (g.first_question_opened_at IS NOT NULL AND g.status <> 'failed'))
+        -- A running game is listed only while the account still takes part; ended ones stay.
+        AND ((g.status = 'active' AND gp.left_at IS NULL)
+             OR (g.status <> 'active' AND g.first_question_opened_at IS NOT NULL AND g.status <> 'failed'))
         ${after}
       ORDER BY gp.joined_at DESC, gp.game_id DESC
       LIMIT ${PAGE + 1}`)).rows as GameRow[];
@@ -101,6 +113,8 @@ export class AccountHistory {
       SELECT p.category_id, count(DISTINCT p.pack_id)::int AS packs_played
       FROM account_pack_completions c
       JOIN game_packs p ON p.game_id = c.game_id AND p.board_position = c.board_position
+      -- Progress counts packs that can still be played, matching the catalog's pack count.
+      JOIN question_packs q ON q.id = p.pack_id AND q.publication_state = 'published' AND q.archived_at IS NULL
       WHERE c.account_id = ${accountId}
       GROUP BY p.category_id
       ORDER BY max(c.completed_at) DESC

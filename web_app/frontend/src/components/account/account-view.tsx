@@ -3,7 +3,7 @@
 import { Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SignOut } from "@/components/account/account-controls";
 import ProfileAvatar from "@/components/brand/profile-avatar";
 import Cover from "@/components/brand/cover";
@@ -17,7 +17,7 @@ import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
 import { signInHref } from "@/lib/safe-link";
 import { useCategories } from "@/lib/use-categories";
 import { useOwnedRoom } from "@/lib/use-owned-room";
-import { useSiteSettings } from "@/lib/use-site-settings";
+import { loadSiteSettings, useSiteSettingsState } from "@/lib/use-site-settings";
 import { cn } from "@/lib/utils";
 import { useIdentity } from "@/providers/game-store-provider";
 
@@ -30,12 +30,21 @@ const dateFormat = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "lo
 
 export default function AccountView() {
   const next = usePathname();
-  const mode = useSiteSettings()?.identityMode;
+  const site = useSiteSettingsState();
+  const mode = site.status === "ready" ? site.settings.identityMode : undefined;
   const accountReady = useIdentity((s) => s.accountReady);
   const hydrated = useIdentity((s) => s.hydrated);
   const account = useIdentity((s) => s.account);
   const player = usePlayerIdentity();
 
+  if (site.status === "error") {
+    return (
+      <div className="card-sa7 space-y-3 p-6">
+        <ErrorBanner>مقدرناش نحمّل الصفحة. اتأكد من النت وجرّب تاني.</ErrorBanner>
+        <Button variant="dark" size="sm" onClick={loadSiteSettings}>جرّب تاني</Button>
+      </div>
+    );
+  }
   if (!hydrated || !mode || (mode === "phone" && !accountReady)) return <p role="status" className="card-sa7 p-6">ثانية…</p>;
   if (!player) {
     return (
@@ -55,10 +64,13 @@ function SignedIn({ player, balance, mode }: { player: Player; balance?: number;
   const [history, setHistory] = useState<HistoryState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const { lookup: owned } = useOwnedRoom(player);
-  const { state: catalog } = useCategories();
+  const { state: catalog, retry: retryCatalog } = useCategories();
+  // A reload of page one (retry, renewed credential) makes any older-page reply stale.
+  const generation = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    generation.current += 1;
     accountHistory(accountAuth(player), undefined, controller.signal)
       .then((first) => setHistory({ status: "ready", first, games: first.items, nextCursor: first.nextCursor, more: "idle" }))
       .catch((error: unknown) => {
@@ -71,14 +83,17 @@ function SignedIn({ player, balance, mode }: { player: Player; balance?: number;
 
   async function loadMore() {
     if (history.status !== "ready" || !history.nextCursor || history.more === "loading") return;
+    const cursor = history.nextCursor;
+    const asked = generation.current;
+    const fresh = (current: HistoryState) => generation.current === asked && current.status === "ready" && current.nextCursor === cursor;
     setHistory({ ...history, more: "loading" });
     try {
-      const page = await accountHistory(accountAuth(player), history.nextCursor);
-      setHistory((current) => current.status === "ready"
+      const page = await accountHistory(accountAuth(player), cursor);
+      setHistory((current) => fresh(current) && current.status === "ready"
         ? { ...current, games: [...current.games, ...page.items], nextCursor: page.nextCursor, more: "idle" }
         : current);
     } catch {
-      setHistory((current) => (current.status === "ready" ? { ...current, more: "error" } : current));
+      setHistory((current) => (fresh(current) && current.status === "ready" ? { ...current, more: "error" } : current));
     }
   }
 
@@ -151,8 +166,13 @@ function SignedIn({ player, balance, mode }: { player: Player; balance?: number;
         <section aria-labelledby="packs-title" className="card-sa7 space-y-4 p-4 sm:p-6">
           <h2 id="packs-title" className="font-heading text-3xl">الباقات اللي لعبتها</h2>
           <p className="rounded-pill border-2 border-green bg-green/10 px-3 py-1.5 text-sm font-bold">بنفتكر كل باقة لعبتها، عشان الأسئلة متتكررش عليك تاني.</p>
-          {!ready || !categories ? (
-            history.status === "error" || catalog.status === "error" ? null : <p role="status">ثانية…</p>
+          {catalog.status === "error" ? (
+            <div className="space-y-3">
+              <ErrorBanner>مقدرناش نحمّل الباقات.</ErrorBanner>
+              <Button variant="dark" size="sm" onClick={retryCatalog}>جرّب تاني</Button>
+            </div>
+          ) : !ready || !categories ? (
+            history.status === "error" ? <p className="font-semibold">هتظهر هنا لما ألعابك تحمّل.</p> : <p role="status">ثانية…</p>
           ) : (ready.first.packs ?? []).length === 0 ? (
             <p className="font-semibold">لما تخلّص باقة هتظهر هنا.</p>
           ) : (
@@ -190,7 +210,7 @@ function Stat({ tone, label, value, children }: { tone: string; label: string; v
   );
 }
 
-const OUTCOME = { won: ["كسبت", "bg-green text-navy"], lost: ["خسرت", "bg-red text-cream"], tie: ["تعادل", "bg-cream text-navy"] } as const;
+const OUTCOME = { won: ["كسبت", "bg-green text-navy"], lost: ["خسرت", "bg-red text-navy"], tie: ["تعادل", "bg-cream text-navy"] } as const;
 
 function GameRow({ game, current }: { game: AccountGame; current: boolean }) {
   const outcome = game.outcome ? OUTCOME[game.outcome] : null;
@@ -227,7 +247,7 @@ function PackProgress({ category, played, tone }: { category: Category; played: 
     <li className="min-w-0 space-y-1.5 text-center">
       <div className="relative">
         <Cover src={category.coverUrl} name={category.name} tone={tone} colorFrame sizes="(min-width: 1024px) 140px, 30vw" />
-        {done && <span className="absolute -end-1 top-3 rotate-6 rounded-sm border-2 border-navy bg-red px-1.5 text-xs font-extrabold text-cream">خلصت الباقات</span>}
+        {done && <span className="absolute -end-1 top-3 rotate-6 rounded-sm border-2 border-navy bg-red px-1.5 text-xs font-extrabold text-navy">خلصت الباقات</span>}
       </div>
       <div aria-hidden className="flex justify-center gap-1">
         {Array.from({ length: Math.min(total, 8) }, (_, i) => (

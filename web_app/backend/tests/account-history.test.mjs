@@ -66,5 +66,7 @@ test("account history: own games only, totals, outcome, packs, paging and refusa
   assert.deepEqual((await history(`?cursor=${pastEnd}`)).body, { items: [] }, "later pages carry no totals");
   const isoCursor = Buffer.from(JSON.stringify(["2000-01-01T00:00:00Z", randomUUID()])).toString("base64url");
   assert.equal((await history(`?cursor=${isoCursor}`)).status, 400);
+  const badId = Buffer.from(JSON.stringify(["2000-01-01 00:00:00+00", "nope"])).toString("base64url");
+  assert.equal((await history(`?cursor=${badId}`)).body.code, "INVALID_CURSOR");
 
 });
