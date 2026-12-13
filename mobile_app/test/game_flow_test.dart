@@ -184,8 +184,15 @@ void main() {
     expect(sounds.played, [Sfx.start, Sfx.open, Sfx.reveal, Sfx.correct]);
     expect(server.commands.last, 'resolve_question');
     expect(find.text('إظهار الإجابة'), findsNothing);
-    expect(find.text('اختار دي'), findsOneWidget);
     expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
+    // The other team starts with nothing picked: one tap on the same
+    // category picks it (it used to still be picked, so the tap closed it).
+    expect(find.text('اختار دي'), findsNothing);
+    await tester.tap(
+      find.bySemanticsLabel(RegExp('^نوستالجيا التسعينات،')).first,
+    );
+    await settle(tester);
+    expect(find.text('اختار دي'), findsOneWidget);
 
     // Leaving a question settles it: back → the second team took it.
     // (Let the award confirmation slide away first.)
@@ -206,6 +213,11 @@ void main() {
     expect(game.game!.scores, [400, 200]);
     expect(game.game!.turn, 0);
     expect(sounds.played.skip(4), [Sfx.open, Sfx.reveal, Sfx.correct]);
+    expect(find.text('اختار دي'), findsNothing);
+    await tester.tap(
+      find.bySemanticsLabel(RegExp('^نوستالجيا التسعينات،')).first,
+    );
+    await settle(tester);
     expect(find.text('اختار دي'), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const ValueKey('unpick'))),

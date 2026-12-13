@@ -66,7 +66,6 @@ void main() {
       await press(tester, 'أكّد');
       await tester.pump(const Duration(seconds: 5));
       await settle(tester);
-      await press(tester, 'رجوع للوحة');
       await press(tester, 'أنهي اللعبة');
       await tester.tap(find.byKey(const ValueKey('confirm-ok')));
       await settle(tester);

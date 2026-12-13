@@ -79,7 +79,6 @@ void main() {
       expect(find.text('اضغطوا جاهز والوقت يبدأ'), findsOneWidget);
       await press(tester, 'رجوع');
       await press(tester, 'ولا حد');
-      await press(tester, 'رجوع للوحة');
       await press(tester, 'خروج');
       await press(tester, 'اخرج');
 

@@ -110,7 +110,6 @@ void main() {
     await press(tester, 'أكّد');
     await tester.pump(const Duration(seconds: 5));
     await settle(tester);
-    await press(tester, 'رجوع للوحة');
 
     // The safe choice is the inviting one, and it keeps the game going.
     await press(tester, 'أنهي اللعبة');

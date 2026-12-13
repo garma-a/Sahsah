@@ -99,8 +99,9 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   /// The category picked on the board: its poster lights up and offers its
-  /// next question.
+  /// next question. It belongs to the team whose turn it was.
   String? _picked;
+  int? _pickedTurn;
 
   /// The picked category's cheapest open question, or null when it's done.
   String? _nextIn(Game game, String categoryId) {
@@ -184,6 +185,11 @@ class _BoardScreenState extends State<BoardScreen> {
       );
     }
     final lang = context.lang;
+    // The next team starts with nothing picked.
+    if (_pickedTurn != game.turn) {
+      _picked = null;
+      _pickedTurn = game.turn;
+    }
     // A finished category lets go of the pick.
     final picked = _picked != null && _nextIn(game, _picked!) != null
         ? _picked
