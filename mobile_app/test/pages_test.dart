@@ -22,15 +22,19 @@ void main() {
   group('shop rules', () {
     test('prices are read from the server, discounts included', () {
       final pricing = ShopPricing.fromJson({
-        'bundleQuantities': [5, 1],
+        'bundleQuantities': [7, 1],
+        'bundles': [
+          {'quantity': 7, 'priceMinor': 54050},
+          {'quantity': 1},
+        ],
         'quotes': [
           {'quantity': 1, 'totalMinor': 12000},
-          {'quantity': 5, 'totalMinor': 54050},
+          {'quantity': 7, 'totalMinor': 54050},
         ],
       });
-      expect(pricing.bundles, [5, 1]);
+      expect(pricing.bundles, [7, 1]);
       expect(pricing.totals[1], 120);
-      expect(pricing.totals[5], 540.5);
+      expect(pricing.totals[7], 540.5);
     });
 
     test('Egyptian mobile numbers with or without 0 and +20', () {

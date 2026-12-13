@@ -14,13 +14,14 @@ No account needed. `Cache-Control: public, max-age=30`; the API also keeps the r
 | `pricingVersion` | string | Bumps on every staff save. `"0"` means the defaults apply and have yet to be persisted (100 EGP a token, no tiers, bundles 1/2/5). |
 | `unitPriceMinor` | integer | Price of one token in piastres. |
 | `minQuantity`, `maxQuantity` | `1`, `20` | The custom counter's range. |
-| `bundleQuantities` | `(1\|2\|5)[]` | Active preset bundles in staff display order. |
+| `bundleQuantities` | integer[] | Active preset quantities (1–20) in staff display order. |
+| `bundles` | array | Active bundles in the same order. Each has a `quantity` and an optional `priceMinor` in piastres. |
 | `quotes` | `ShopQuote[]` | One per quantity from 1 to 20, in order. |
 | `paymentAvailable` | boolean | Whether this server can take paid checkouts (valid Paymob configuration). When `false` the shop disables payment for positive totals; zero-cost orders still work. |
 
-`ShopQuote`: `quantity`, `subtotalMinor` (unit × quantity), `tierMinimumQuantity` (the tier that applied, omitted if none), `tierDiscountBps`, `tierReductionMinor`, `totalMinor`.
+`ShopQuote`: `quantity`, `subtotalMinor` (the configured bundle price or unit × quantity), `tierMinimumQuantity` (the tier that applied, omitted if none), `tierDiscountBps`, `tierReductionMinor`, `totalMinor`.
 
-The server computes every price. The applied tier is the active tier with the highest threshold at or below the quantity. The reduction is `subtotal × bps / 10000`, rounded half up to whole piastres. The public price list and checkout share exact integer arithmetic from `gameplay/shop/pricing.ts`. The price list skips malformed tier or bundle entries.
+The server uses the configured price for an exact match to an active, priced bundle. That price skips the tier discount. Other quantities and legacy bundles without a price use unit and tier pricing. The applied tier is the active tier with the highest threshold at or below the quantity. The reduction is `subtotal × bps / 10000`, rounded half up to whole piastres. The public price list and checkout share exact integer arithmetic from `gameplay/shop/pricing.ts`. The price list skips malformed tier or bundle entries.
 
 ## `POST /api/v1/shop/quote`
 
@@ -31,6 +32,8 @@ Requires a signed-in buyer. Send `{ "quantity": 2, "promoCode": "FREELOCAL" }` w
 When configured quantity or gift pricing already makes the total zero, an active, eligible automatic free campaign must authorize it. Among overlapping campaigns, the newest eligible campaign wins. Order admission rechecks its allowance and database time window under the promotion row lock. If no automatic campaign authorizes that zero total, the ineligible free offer is omitted so the buyer can still purchase at the applicable paid price. Automatic campaigns do not change otherwise positive totals.
 
 ## `POST /api/v1/shop/orders`
+
+Website checkout sends `expectedQuote: { pricingVersion, totalMinor }` with the price the buyer saw. A changed version or total returns `409 SHOP_PRICE_CHANGED` before an order is created. The buyer reviews a fresh quote before submitting again.
 
 Send the same body and a UUID `Idempotency-Key` saved before sending. The server locks the buyer and rechecks the price and allowance. Positive checkout requires valid Paymob sandbox configuration. Admission freezes the order and creates one attempt, then calls Paymob after releasing database locks. A promo hold counts toward allowance until consumed or confirmed safe to release. A declined transaction does not prove its intention is closed.
 
@@ -51,9 +54,10 @@ For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API wit
 | 404 | `PROMO_CODE_NOT_FOUND` | No code matches |
 | 429 | `PROMO_CODE_ATTEMPTS_LIMITED` | The account made 10 lookups of unknown codes in a minute. Requests with a code are refused until `Retry-After` seconds pass; requests without a code and successful lookups do not count |
 | 409 | `PROMO_CODE_INACTIVE`, `PROMO_CODE_NOT_STARTED` | The code is switched off or its start time is in the future |
-| 409 | `PROMO_CODE_WRONG_QUANTITY` | Quantity differs from the code's exact bundle. The problem includes `eligibleQuantity` |
+| 409 | `PROMO_CODE_WRONG_QUANTITY` | Quantity differs from the code's eligible quantity. The problem includes `eligibleQuantity` |
 | 409 | `PROMO_BUYER_LIMIT_REACHED`, `PROMO_GLOBAL_LIMIT_REACHED` | The buyer or promotion has reached its allowance |
 | 409 | `SHOP_ZERO_COST_UNAVAILABLE` | The quantity tier has already reduced the offer subtotal to zero |
+| 409 | `SHOP_PRICE_CHANGED` | The displayed pricing version or total has changed |
 | 409 | `OPERATION_CONFLICT` | An accepted buyer/key pair has a different normalized request |
 | 409 | `SHOP_ORDER_ALREADY_PENDING` | `reason: "same_purchase"`: an open paid order exists for this purchase; resume the returned `orderId`. `reason: "open_order_limit"`: the buyer already holds 3 open paid orders from the last 24 hours; `orderId` is the newest. |
 | 409 | `PAYMENT_NOT_AVAILABLE` | Positive checkout is disabled by missing or invalid sandbox configuration |

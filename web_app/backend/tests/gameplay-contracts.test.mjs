@@ -37,6 +37,32 @@ test("ContactRequest accepts refund and question removal and rejects unknown top
   assert.equal(schemas.ContactRequest.safeParse({ ...removal, businessKind: "refund" }).success, false);
 });
 
+test("shop contracts accept new quantities and optional bundle prices", () => {
+  const pricing = {
+    currency: "EGP", pricingVersion: "3", unitPriceMinor: 10000, minQuantity: 1, maxQuantity: 20,
+    bundleQuantities: [20, 7], paymentAvailable: false,
+    quotes: Array.from({ length: 20 }, (_, i) => ({
+      quantity: i + 1, subtotalMinor: 10000, tierDiscountBps: 0, tierReductionMinor: 0, totalMinor: 10000,
+    })),
+  };
+  assert.deepEqual(schemas.ShopPricing.parse(pricing), pricing, "old response shape is still valid");
+  const bundles = [{ quantity: 20, priceMinor: 79999 }, { quantity: 7 }];
+  assert.deepEqual(schemas.ShopPricing.parse({ ...pricing, bundles }).bundles, bundles);
+  for (const quantity of [0, 21, 3.5]) {
+    assert.equal(schemas.ShopPricing.safeParse({ ...pricing, bundleQuantities: [quantity] }).success, false);
+    assert.equal(schemas.ShopPricing.safeParse({ ...pricing, bundles: [{ quantity }] }).success, false);
+  }
+  assert.equal(schemas.ShopPricing.safeParse({ ...pricing, bundles: [{ quantity: 7, priceMinor: 0 }] }).success, false);
+  assert.equal(schemas.ShopPricing.safeParse({ ...pricing, bundleQuantities: [1, 2, 3, 4, 5, 6, 7, 8, 9] }).success, false);
+  const problem = { type: "about:blank", title: "Wrong quantity", status: 409,
+    code: "PROMO_CODE_WRONG_QUANTITY", requestId: "cfc245e3-6e61-4a1d-a4f6-387f351e6e9a", eligibleQuantity: 7 };
+  assert.equal(schemas.Problem.parse(problem).eligibleQuantity, 7);
+  assert.equal(schemas.Problem.safeParse({ ...problem, eligibleQuantity: 21 }).success, false);
+  const order = { quantity: 7, expectedQuote: { pricingVersion: "3", totalMinor: 79999 } };
+  assert.deepEqual(schemas.ShopCheckoutRequest.parse(order), order);
+  assert.equal(schemas.ShopCheckoutRequest.safeParse({ quantity: 7, expectedQuote: { totalMinor: 79999 } }).success, false);
+});
+
 test("Nest route, status, request and response contracts match the reviewed OpenAPI", async () => {
   assert.deepEqual(
     openapi,

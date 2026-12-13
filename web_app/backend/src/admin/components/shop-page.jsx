@@ -3,6 +3,8 @@ import { Box, H3, Text } from "@adminjs/design-system";
 import { useLocation, useNavigate } from "react-router";
 import { Field, Notice, button, card, colors, get, input, messageFor, useSend } from "./content-ui";
 
+import { MAX_BUNDLES, MAX_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, quote, reductionOf } from "../../gameplay/shop/pricing.js";
+
 const PAGE = "/admin/pages/shop";
 const PAGE_NAME = "shop";
 const load = (params) => get(params, PAGE_NAME);
@@ -63,15 +65,10 @@ const Tabs = ({ view, navigate }) => {
 
 // ---- pricing ---------------------------------------------------------------------------------------
 
-const roundHalfUp = (value) => Math.floor(value + 0.5);
-/** Same arithmetic as the order rules: round each reduction to whole piasters, quantity discount first. */
-function quote(quantity, base, tiers, giftBps) {
-  const tier = tiers.filter((t) => t.is_active && t.minimum_quantity <= quantity).sort((a, b) => b.minimum_quantity - a.minimum_quantity)[0];
-  const list = quantity * base;
-  const offer = list - roundHalfUp((list * (tier?.discount_bps ?? 0)) / 10000);
-  return { tier, list, offer, gift: offer - roundHalfUp((offer * giftBps) / 10000) };
-}
 const toBps = (text) => (/^\d+(\.\d{1,2})?$/.test(String(text).trim()) ? Math.round(Number(text) * 100) : NaN);
+
+const egpToMinor = (text) => toBps(text.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/٫/g, "."));
+const within = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
 const PricingView = ({ setNotice }) => {
   const [saved, setSaved] = useState(null);
@@ -85,26 +82,50 @@ const PricingView = ({ setNotice }) => {
         price: (data.baseUnitPriceMinor / 100).toFixed(2),
         gift: String(data.giftDiscountBps / 100),
         tiers: data.tiers.map((t) => ({ min: String(t.minimum_quantity), percent: String(t.discount_bps / 100), active: t.is_active })),
-        bundles: data.bundles.map((b) => ({ quantity: b.quantity, active: b.is_active, order: String(b.display_order + 1) })),
+        bundles: data.bundles.map((b) => ({
+          quantity: String(b.quantity), active: b.is_active, order: String(b.display_order + 1),
+          price: b.price_minor === undefined ? "" : (b.price_minor / 100).toFixed(2),
+        })),
       });
     } catch { setNotice({ kind: "danger", text: "The prices could not be loaded." }); }
   }, [setNotice]);
   useEffect(() => { fetchPricing(); }, [fetchPricing]);
   if (!form) return <Text>Loading…</Text>;
-  const price = form.price.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/٫/g, ".");
-  const base = toBps(price), gift = toBps(form.gift);
-  const baseValid = base >= 1 && base <= saved.maxBaseUnitPriceMinor;
+  const base = egpToMinor(form.price), gift = toBps(form.gift);
+  const baseValid = within(base, 1, saved.maxBaseUnitPriceMinor);
   const tiers = form.tiers.map((t) => ({ minimum_quantity: Number(t.min), discount_bps: toBps(t.percent), is_active: t.active }));
-  const valid = baseValid && Number.isFinite(gift) && tiers.every((t) => Number.isInteger(t.minimum_quantity) && Number.isFinite(t.discount_bps));
+  const bundles = form.bundles.map((b) => ({
+    quantity: Number(b.quantity), is_active: b.active, display_order: Number(b.order) - 1,
+    ...(b.price.trim() === "" ? {} : { price_minor: egpToMinor(b.price) }),
+  }));
+  const unique = (field) => new Set(bundles.map((b) => b[field])).size === bundles.length;
+  const quantitiesValid = unique("quantity") && bundles.every((b) => within(b.quantity, MIN_TOKEN_QUANTITY, MAX_TOKEN_QUANTITY));
+  const positionsValid = unique("display_order") && bundles.every((b) => within(b.display_order, 0, MAX_BUNDLES - 1));
+  const pricesValid = bundles.every((b) => within(b.price_minor, 1, MAX_PRICE_MINOR));
+  const previewValid = baseValid && within(gift, 0, 10000) && tiers.every((t, i) =>
+    within(t.minimum_quantity, MIN_TOKEN_QUANTITY, MAX_TOKEN_QUANTITY) && within(t.discount_bps, 0, 10000)
+    && (i === 0 || t.minimum_quantity > tiers[i - 1].minimum_quantity))
+    && quantitiesValid && bundles.every((b) => b.price_minor === undefined || within(b.price_minor, 1, MAX_PRICE_MINOR));
+  const valid = previewValid && positionsValid && pricesValid && bundles.length > 0 && bundles.length <= MAX_BUNDLES;
   const setTier = (index, patch) => setForm({ ...form, tiers: form.tiers.map((t, i) => (i === index ? { ...t, ...patch } : t)) });
   const setBundle = (index, patch) => setForm({ ...form, bundles: form.bundles.map((b, i) => (i === index ? { ...b, ...patch } : b)) });
+  const addBundle = () => {
+    const positions = Array.from({ length: MAX_BUNDLES }, (_, i) => i + 1);
+    const order = positions.find((position) => bundles.every((b) => b.display_order < position - 1))
+      ?? positions.find((position) => !bundles.some((b) => b.display_order === position - 1));
+    setForm({ ...form, bundles: [...form.bundles, { quantity: "", price: "", active: true, order: String(order) }] });
+  };
   const save = async (e) => {
     e.preventDefault();
     if (!valid) return;
-    const done = await send({ op: "pricing.save", expectedVersion: saved.version, baseUnitPriceMinor: base, giftDiscountBps: gift, tiers, bundles: form.bundles.map((b) => ({ quantity: b.quantity, is_active: b.active, display_order: Number(b.order) - 1 })) }, { success: "Prices saved." });
+    const done = await send({ op: "pricing.save", expectedVersion: saved.version, baseUnitPriceMinor: base, giftDiscountBps: gift, tiers, bundles }, { success: "Prices saved." });
     if (done) fetchPricing();
   };
-  const rows = valid ? Array.from({ length: 20 }, (_, i) => ({ quantity: i + 1, ...quote(i + 1, base, tiers, gift) })) : [];
+  const rows = previewValid ? Array.from({ length: MAX_TOKEN_QUANTITY }, (_, i) => {
+    const quantity = i + MIN_TOKEN_QUANTITY;
+    const offer = quote(BigInt(base), tiers, quantity, bundles);
+    return { ...offer, gift: offer.totalMinor - reductionOf(offer.totalMinor, gift) };
+  }) : [];
   return (
     <form onSubmit={save}>
       <div style={{ ...card, marginBottom: 20 }}>
@@ -133,36 +154,42 @@ const PricingView = ({ setNotice }) => {
             <div style={{ marginBottom: 12 }}><button type="button" style={button("secondary")} onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}>Remove</button></div>
           </div>
         ))}
-        {form.tiers.length === 0 && <Text mb="md">No quantity discounts: every quantity pays the base price.</Text>}
+        {form.tiers.length === 0 && <Text mb="md">No quantity discounts configured.</Text>}
         <button type="button" style={button("secondary", form.tiers.length >= 20)} disabled={form.tiers.length >= 20} onClick={() => setForm({ ...form, tiers: [...form.tiers, { min: "", percent: "", active: true }] })}>Add a discount</button>
       </div>
 
       <div style={{ ...card, marginBottom: 20 }}>
         <H3>Bundles</H3>
-        <Text mb="md">The three fixed bundles. Turn one off to hide it; the position decides the order on the shop (1 first).</Text>
+        <Text mb="md">Set up to {MAX_BUNDLES} bundles. An active bundle's price applies to its exact quantity. Position 1 appears first.</Text>
         {form.bundles.map((bundle, index) => (
-          <div key={bundle.quantity} style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 8 }}>
-            <strong style={{ width: 90 }}>{bundle.quantity} token{bundle.quantity > 1 ? "s" : ""}</strong>
-            <label><input type="checkbox" checked={bundle.active} onChange={(e) => setBundle(index, { active: e.target.checked })} /> Active</label>
-            <label>Position <input aria-label={`Position of ${bundle.quantity} token bundle`} inputMode="numeric" style={{ ...input, width: 60 }} value={bundle.order} onChange={(e) => setBundle(index, { order: e.target.value })} /></label>
+          <div key={index} style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+            <div style={{ width: 125 }}><Field label="Quantity"><input aria-label={`Bundle ${index + 1} quantity`} type="number" min={MIN_TOKEN_QUANTITY} max={MAX_TOKEN_QUANTITY} required style={input} value={bundle.quantity} onChange={(e) => setBundle(index, { quantity: e.target.value })} /></Field></div>
+            <div style={{ width: 150 }}><Field label="Price (EGP)"><input aria-label={`Bundle ${index + 1} price`} inputMode="decimal" required style={input} value={bundle.price} onChange={(e) => setBundle(index, { price: e.target.value })} /></Field></div>
+            <div style={{ width: 100 }}><Field label="Position"><input aria-label={`Bundle ${index + 1} position`} type="number" min={1} max={MAX_BUNDLES} required style={input} value={bundle.order} onChange={(e) => setBundle(index, { order: e.target.value })} /></Field></div>
+            <label style={{ marginBottom: 20 }}><input type="checkbox" checked={bundle.active} onChange={(e) => setBundle(index, { active: e.target.checked })} /> Active</label>
+            <div style={{ marginBottom: 12 }}><button type="button" style={button("secondary", bundles.length <= 1)} disabled={bundles.length <= 1} onClick={() => setForm({ ...form, bundles: form.bundles.filter((_, i) => i !== index) })}>Remove</button></div>
           </div>
         ))}
+        {!quantitiesValid && <Text color={colors.red}>{messageFor("bundles_invalid")}</Text>}
+        {!positionsValid && <Text color={colors.red}>{messageFor("bundle_order_invalid")}</Text>}
+        {!pricesValid && <Text color={colors.red}>{messageFor("bundle_price_invalid")}</Text>}
+        <button type="button" style={button("secondary", bundles.length >= MAX_BUNDLES)} disabled={bundles.length >= MAX_BUNDLES} onClick={addBundle}>Add a bundle</button>
       </div>
 
       <div style={{ ...card, marginBottom: 20 }}>
         <H3>Price table</H3>
-        <Text mb="md">What each quantity costs with the values above, before saving. A gift shows the gift price; a promo code replaces the gift discount.</Text>
-        {!valid ? <Text>Enter a valid base price, discount and quantities to see prices.</Text> : (
+        <Text mb="md">What each quantity costs with the values above, before saving. A gift shows the gift price. A promo code replaces the gift discount when it saves more.</Text>
+        {!previewValid ? <Text>Enter valid prices, discounts and quantities to see the price table.</Text> : (
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead><tr><th style={th}>Tokens</th><th style={th}>List price</th><th style={th}>Quantity discount</th><th style={th}>Price</th><th style={th}>Price as a gift</th></tr></thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.quantity}>
-                  <td style={td}>{row.quantity}{[1, 2, 5].includes(row.quantity) && <Badge>bundle</Badge>}</td>
-                  <td style={td}>{pounds(row.list)}</td>
-                  <td style={td}>{row.tier ? percent(row.tier.discount_bps) : "None"}</td>
-                  <td style={td}><strong>{pounds(row.offer)}</strong></td>
-                  <td style={td}>{pounds(row.gift)}</td>
+                  <td style={td}>{row.quantity}{bundles.some((b) => b.is_active && b.quantity === row.quantity) && <Badge>bundle</Badge>}</td>
+                  <td style={td}>{pounds(Number(row.subtotalMinor))}</td>
+                  <td style={td}>{row.tierMinimumQuantity !== null ? percent(row.tierDiscountBps) : "None"}</td>
+                  <td style={td}><strong>{pounds(Number(row.totalMinor))}</strong></td>
+                  <td style={td}>{pounds(Number(row.gift))}</td>
                 </tr>
               ))}
             </tbody>
@@ -198,7 +225,7 @@ const PromoForm = ({ initial, editing, locked, busy, onSubmit, onCancel }) => {
         {!free && <div style={{ width: 200 }}><Field label="Code" hint="Letters, digits, - and _. Saved in capitals."><input aria-label="Code" style={input} value={form.code} disabled={locked} onChange={set("code")} /></Field></div>}
         {!free && <div style={{ width: 120 }}><Field label="Discount (%)"><input aria-label="Discount percent" inputMode="decimal" style={input} value={form.percent} disabled={locked} onChange={set("percent")} /></Field></div>}
         {free && <div style={{ width: 160 }}><Field label="Discount"><input style={input} value="100% (free)" disabled readOnly /></Field></div>}
-        <div style={{ width: 150 }}><Field label="Eligible bundle"><select aria-label="Eligible bundle" style={input} value={form.bundle} disabled={locked} onChange={set("bundle")}><option value="1">1 token</option><option value="2">2 tokens</option><option value="5">5 tokens</option></select></Field></div>
+        <div style={{ width: 150 }}><Field label="Eligible quantity"><input aria-label="Eligible quantity" type="number" min={MIN_TOKEN_QUANTITY} max={MAX_TOKEN_QUANTITY} required style={input} value={form.bundle} disabled={locked} onChange={set("bundle")} /></Field></div>
       </div>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         <div style={{ width: 220 }}><Field label="Starts"><input aria-label="Starts" type="datetime-local" style={input} value={form.startsAt} onChange={set("startsAt")} /></Field></div>
@@ -206,7 +233,7 @@ const PromoForm = ({ initial, editing, locked, busy, onSubmit, onCancel }) => {
         <div style={{ width: 170 }}><Field label="Total uses (blank: no cap)"><input aria-label="Total uses" inputMode="numeric" style={input} value={form.max} onChange={set("max")} /></Field></div>
         <div style={{ width: 150 }}><Field label="Uses per buyer"><input aria-label="Uses per buyer" inputMode="numeric" style={input} value={form.perBuyer} onChange={set("perBuyer")} /></Field></div>
       </div>
-      {locked && <Text mb="md">This promotion was already used, so its code, discount and bundle are fixed. Dates and limits can still change.</Text>}
+      {locked && <Text mb="md">This promotion was already used, so its code, discount and eligible quantity are fixed. Dates and limits can still change.</Text>}
       <div style={{ display: "flex", gap: 8 }}>
         <button style={button("primary", busy)} disabled={busy}>{editing ? "Save changes" : free ? "Create free campaign" : "Create promo code"}</button>
         <button type="button" style={button("secondary")} onClick={onCancel}>Cancel</button>

@@ -105,7 +105,19 @@ export const shopSettings = t.pgTable("shop_settings", {
   t.check("shop_settings_gift_discount", sql`gift_discount_bps BETWEEN 0 AND 10000`),
   t.check("shop_settings_positive_version", sql`pricing_version > 0`),
   t.check("shop_settings_bounded_tiers", sql`jsonb_typeof(quantity_tiers) = 'array' AND jsonb_array_length(quantity_tiers) <= 20`),
-  t.check("shop_settings_fixed_bundles", sql`jsonb_typeof(bundles) = 'array' AND jsonb_array_length(bundles) = 3`),
+  t.check("shop_settings_bundles", sql`CASE WHEN jsonb_typeof(bundles) = 'array' THEN
+    jsonb_array_length(bundles) BETWEEN 1 AND 8
+    AND NOT jsonb_path_exists(bundles, '$[*] ? (
+      @.type() != "object"
+      || !(exists(@.quantity)) || @.quantity.type() != "number"
+      || @.quantity < 1 || @.quantity > 20 || @.quantity != @.quantity.floor()
+      || !(exists(@.is_active)) || @.is_active.type() != "boolean"
+      || !(exists(@.display_order)) || @.display_order.type() != "number"
+      || @.display_order < 0 || @.display_order > 7 || @.display_order != @.display_order.floor()
+      || (exists(@.price_minor) && (@.price_minor.type() != "number"
+        || @.price_minor < 1 || @.price_minor > 10000000 || @.price_minor != @.price_minor.floor()))
+    )')
+  ELSE false END`),
 ]);
 
 export const promotions = t.pgTable("promotions", {
@@ -131,7 +143,7 @@ export const promotions = t.pgTable("promotions", {
   t.check("promotions_valid_window", sql`ends_at > starts_at`),
   t.check("promotions_global_limit", sql`maximum_redemptions IS NULL OR maximum_redemptions > 0`),
   t.check("promotions_buyer_limit", sql`per_buyer_limit IS NULL OR per_buyer_limit > 0`),
-  t.check("promotions_fixed_bundle", sql`eligible_bundle_quantity IN (1, 2, 5)`),
+  t.check("promotions_bundle_quantity", sql`eligible_bundle_quantity BETWEEN 1 AND 20`),
 ]);
 
 export const tokenOrders = t.pgTable("token_orders", {
@@ -142,6 +154,7 @@ export const tokenOrders = t.pgTable("token_orders", {
   tokenQuantity: t.integer("token_quantity").notNull(),
   currency: t.char("currency", { length: 3 }),
   pricingVersion: t.bigint("pricing_version", { mode: "bigint" }),
+  usesBundlePrice: t.boolean("uses_bundle_price").default(false).notNull(),
   priceTierMinimumQuantity: t.smallint("price_tier_minimum_quantity"),
   baseUnitPriceMinor: t.bigint("base_unit_price_minor", { mode: "bigint" }),
   quantityDiscountBps: t.smallint("quantity_discount_bps"),
@@ -247,7 +260,11 @@ export const tokenOrders = t.pgTable("token_orders", {
   t.check("token_orders_currency", sql`purchase_channel <> 'paymob' OR (currency = 'EGP')`),
   t.check("token_orders_price_basis", sql`purchase_channel <> 'paymob' OR (pricing_version > 0 AND base_unit_price_minor > 0)`),
   t.check("token_orders_discount_bounds", sql`purchase_channel <> 'paymob' OR (quantity_discount_bps BETWEEN 0 AND 10000 AND additional_discount_bps BETWEEN 0 AND 10000)`),
-  t.check("token_orders_list_total", sql`purchase_channel <> 'paymob' OR (list_subtotal_minor = token_quantity::numeric * base_unit_price_minor)`),
+  t.check("token_orders_list_total", sql`CASE
+    WHEN uses_bundle_price THEN purchase_channel = 'paymob' AND price_tier_minimum_quantity IS NULL
+      AND quantity_discount_bps = 0 AND list_subtotal_minor BETWEEN 1 AND 10000000
+    WHEN purchase_channel = 'paymob' THEN list_subtotal_minor = token_quantity::numeric * base_unit_price_minor
+    ELSE true END`),
   t.check("token_orders_quantity_reduction", sql`purchase_channel <> 'paymob' OR (quantity_discount_minor = round(list_subtotal_minor::numeric * quantity_discount_bps / 10000))`),
   t.check("token_orders_offer_total", sql`purchase_channel <> 'paymob' OR (offer_subtotal_minor = list_subtotal_minor - quantity_discount_minor)`),
   t.check("token_orders_extra_reduction", sql`purchase_channel <> 'paymob' OR (additional_discount_minor = round(offer_subtotal_minor::numeric * additional_discount_bps / 10000))`),
@@ -256,7 +273,7 @@ export const tokenOrders = t.pgTable("token_orders", {
   t.check("token_orders_one_extra_discount", sql`purchase_channel <> 'paymob' OR ((additional_discount_kind = 'none' AND additional_discount_bps = 0) OR (additional_discount_kind = 'gift' AND order_kind = 'gift' AND additional_discount_bps > 0) OR (additional_discount_kind = 'promo_code' AND additional_discount_bps > 0 AND applied_promotion_id IS NOT NULL))`),
   t.check("token_orders_promotion_trigger_pair", sql`(applied_promotion_id IS NULL) = (applied_promotion_trigger IS NULL)`),
   t.check("token_orders_promotion_application", sql`purchase_channel <> 'paymob' OR ((applied_promotion_trigger IS NULL AND additional_discount_kind <> 'promo_code') OR (applied_promotion_trigger = 'code' AND additional_discount_kind = 'promo_code') OR (applied_promotion_trigger = 'automatic_free' AND additional_discount_kind <> 'promo_code' AND total_minor = 0))`),
-  t.check("token_orders_promo_fixed_bundle", sql`applied_promotion_id IS NULL OR token_quantity IN (1, 2, 5)`),
+  t.check("token_orders_promo_bundle_quantity", sql`applied_promotion_id IS NULL OR token_quantity BETWEEN 1 AND 20`),
   t.check("token_orders_free_campaign_required", sql`purchase_channel <> 'paymob' OR (total_minor <> 0 OR applied_promotion_id IS NOT NULL)`),
   t.check("token_orders_payment_marker", sql`(payment_state = 'paid') = (verified_paid_at IS NOT NULL)`),
   t.check("token_orders_zero_marker", sql`(payment_state = 'not_required') = (zero_total_accepted_at IS NOT NULL)`),

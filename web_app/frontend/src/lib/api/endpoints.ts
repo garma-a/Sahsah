@@ -145,11 +145,13 @@ export function getShopQuote(auth: Auth, body: ShopCheckoutRequest, signal?: Abo
 /** The order body for a saved intent; a retry resends exactly what the key first carried. */
 export function shopOrderRequest(intent: {
   quantity: number; promoCode: string; gift?: { phone: string }; replacesPendingOrderId?: Id;
+  expectedQuote?: ShopCheckoutRequest["expectedQuote"];
 }): ShopCheckoutRequest {
   return {
     quantity: intent.quantity, ...(intent.promoCode ? { promoCode: intent.promoCode } : {}),
     ...(intent.gift ? { gift: { phone: intent.gift.phone } } : {}),
     ...(intent.replacesPendingOrderId ? { replacesPendingOrderId: intent.replacesPendingOrderId } : {}),
+    ...(intent.expectedQuote ? { expectedQuote: intent.expectedQuote } : {}),
   };
 }
 

@@ -44,6 +44,8 @@ test("a promo quote sends no order or idempotency key", async (t) => {
   assert.deepEqual(shopOrderRequest({ quantity: 2, promoCode: "", gift: { phone: "+201000000001" }, replacesPendingOrderId: replaced }),
     { quantity: 2, gift: { phone: "+201000000001" }, replacesPendingOrderId: replaced });
   assert.deepEqual(shopOrderRequest({ quantity: 2, promoCode: "FREELOCAL" }), body, "an ordinary order sends no replacement");
+  const expectedQuote = { pricingVersion: "8", totalMinor: 48999 };
+  assert.deepEqual(shopOrderRequest({ quantity: 7, promoCode: "", expectedQuote }), { quantity: 7, expectedQuote });
   const newKey = "5c1b9b8e-8f0e-4b7a-9d3c-2a6f1e4d7b20";
   await placeShopOrder(auth, newKey, shopOrderRequest({ quantity: 1, promoCode: "", replacesPendingOrderId: replaced }));
   assert.deepEqual(requests.pop(), {
@@ -72,7 +74,10 @@ test("unsettled shop orders are kept per buyer and bounded", async (t) => {
   t.after(() => delete globalThis.localStorage);
   const { createIdentityStore, dropRejectedAccount } = await import("../src/stores/identity-store.ts");
   const store = createIdentityStore();
-  const order = (accountId) => ({ accountId, operationId: `${accountId}-key`, quantity: 2, promoCode: "FREE" });
+  const order = (accountId) => ({
+    accountId, operationId: `${accountId}-key`, quantity: 7, promoCode: "FREE",
+    expectedQuote: { pricingVersion: "4", totalMinor: 0 },
+  });
   store.getState().setPendingShopOrder("a", order("a"));
   store.getState().setPendingShopOrder("b", order("b"));
   assert.deepEqual(Object.keys(store.getState().pendingShopOrders), ["a", "b"], "a second buyer keeps the first one's key");

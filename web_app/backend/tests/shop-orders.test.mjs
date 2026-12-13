@@ -323,3 +323,71 @@ test("redemption needs the phone key, one buyer limit holds across keys, and wro
   assert.equal(other.status, 404, "another account has its own allowance");
   await other.arrayBuffer();
 });
+
+test("bundle checkout freezes the quoted subtotal and keeps promotions when a bundle is removed", { timeout: 240000 }, async (t) => {
+  const f = await gameplayFixture(t, { hosts: 2, tokens: 1 });
+  const key = process.env.SHOP_PROMO_PHONE_KEY;
+  process.env.SHOP_PROMO_PHONE_KEY = randomBytes(32).toString("base64");
+  t.after(() => {
+    if (key === undefined) delete process.env.SHOP_PROMO_PHONE_KEY;
+    else process.env.SHOP_PROMO_PHONE_KEY = key;
+  });
+  const { rows: [recipient] } = await f.owner.query("SELECT phone_e164 FROM accounts WHERE id=$1", [f.accounts[1]]);
+  const promoId = randomUUID();
+  await f.owner.query(`INSERT INTO promotions
+    (id, trigger, code, discount_bps, eligible_bundle_quantity, starts_at, ends_at, per_buyer_limit)
+    VALUES ($1, 'code', 'GIFT50', 5000, 7, now()-interval '1 day', now()+interval '1 day', 1),
+           ($2, 'code', 'GIFT10', 1000, 7, now()-interval '1 day', now()+interval '1 day', 1),
+           ($3, 'code', 'GIFT100', 10000, 7, now()-interval '1 day', now()+interval '1 day', 1)`,
+  [randomUUID(), randomUUID(), promoId]);
+  await f.owner.query(`INSERT INTO shop_settings(id, base_unit_price_minor, gift_discount_bps, pricing_version, quantity_tiers, bundles)
+    VALUES (1, 10000, 1000, 7, '[{"minimum_quantity":5,"discount_bps":1500,"is_active":true}]', $1)`,
+  [JSON.stringify([{ quantity: 7, price_minor: 49999, is_active: true, display_order: 0 }])]);
+
+  const gift = { phone: recipient.phone_e164 };
+  const quote = (body) => f.call("POST", "/shop/quote", { quantity: 7, gift, ...body });
+  const giftQuote = await quote({});
+  assert.equal(giftQuote.status, 200, JSON.stringify(giftQuote.body));
+  assert.equal(giftQuote.body.offerSubtotalMinor, 49999);
+  assert.equal(giftQuote.body.tierDiscountBps, 0);
+  assert.equal(giftQuote.body.giftReductionMinor, 5000);
+  assert.equal(giftQuote.body.totalMinor, 44999);
+  assert.deepEqual((await quote({ promoCode: "GIFT10" })).body, giftQuote.body, "gift wins on a tie");
+  const promoQuote = await quote({ promoCode: "GIFT50" });
+  assert.equal(promoQuote.body.promoReductionMinor, 25000);
+  assert.equal(promoQuote.body.giftReductionMinor, undefined);
+  assert.equal(promoQuote.body.totalMinor, 24999);
+  assert.equal((await quote({ quantity: 2, promoCode: "GIFT50" })).body.eligibleQuantity, 7);
+
+  const body = { quantity: 7, gift, promoCode: "GIFT100" };
+  const before = await quote(body);
+  const expectedQuote = ({ body: { pricingVersion, totalMinor } }) => ({ pricingVersion, totalMinor });
+  await f.owner.query(`UPDATE shop_settings SET pricing_version = 8, bundles = '[{"quantity":7,"price_minor":48999,"is_active":true,"display_order":0}]'`);
+  const stale = await f.call("POST", "/shop/orders", { ...body, expectedQuote: expectedQuote(before) });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, "SHOP_PRICE_CHANGED");
+  assert.equal((await f.owner.query("SELECT 1 FROM token_orders")).rowCount, 0);
+
+  const fresh = await quote(body);
+  const wrongTotal = await f.call("POST", "/shop/orders", { ...body, expectedQuote: { ...expectedQuote(fresh), totalMinor: 1 } });
+  assert.equal(wrongTotal.body.code, "SHOP_PRICE_CHANGED");
+  const operationId = randomUUID();
+  const request = { ...body, expectedQuote: expectedQuote(fresh) };
+  const accepted = await f.call("POST", "/shop/orders", request, { operationId });
+  assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
+  assert.deepEqual(accepted.body.quote, fresh.body);
+  assert.equal(accepted.body.quote.offerSubtotalMinor, 48999);
+  const { rows: [stored] } = await f.owner.query(`SELECT pricing_version, uses_bundle_price, list_subtotal_minor, quantity_discount_minor,
+    offer_subtotal_minor, additional_discount_minor, total_minor, applied_promotion_id FROM token_orders WHERE id=$1`,
+  [accepted.body.orderId]);
+  assert.deepEqual(stored, {
+    pricing_version: "8", uses_bundle_price: true, list_subtotal_minor: "48999", quantity_discount_minor: "0", offer_subtotal_minor: "48999",
+    additional_discount_minor: "48999", total_minor: "0", applied_promotion_id: promoId,
+  });
+
+  await f.owner.query(`UPDATE shop_settings SET pricing_version = 9, bundles = '[{"quantity":1,"price_minor":9000,"is_active":true,"display_order":0}]'`);
+  const removed = await quote({ promoCode: "GIFT50" });
+  assert.equal(removed.body.offerSubtotalMinor, 59500);
+  assert.equal(removed.body.promoReductionMinor, 29750);
+  assert.deepEqual((await f.call("POST", "/shop/orders", request, { operationId })).body, accepted.body);
+});

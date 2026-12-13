@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { DatabaseConnection, SahsahDatabase } from "../../database/connection.js";
 import { accounts, paymentAttempts, paymentEvents, paymentReconciliationCases, paymentTransactions, promotions, shopSettings, staffAccounts, staffAuditEvents, storeProducts, storePurchases, tokenOrders } from "../../database/schema/index.js";
 import type { JsonObject, QuantityTier, ShopBundle } from "../../database/schema/types.js";
-import { BUNDLE_QUANTITIES, DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_TOKEN_QUANTITY, normalizeCode, PROMO_CODE_PATTERN } from "../../gameplay/shop/pricing.js";
+import { DEFAULT_BUNDLES, DEFAULT_GIFT_DISCOUNT_BPS, DEFAULT_UNIT_PRICE_MINOR, MAX_BUNDLES, MAX_PRICE_MINOR, MAX_TOKEN_QUANTITY, MIN_TOKEN_QUANTITY, normalizeCode, PROMO_CODE_PATTERN } from "../../gameplay/shop/pricing.js";
 import { applyOnce, recordAudit } from "../audit.js";
 import { normalizePhone } from "../players/phones.js";
 import { StaffError } from "../staff-service.js";
@@ -15,7 +15,6 @@ type Actor = { actorId: string; requestKey: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PAGE_SIZE = 25;
 export const MAX_TIERS = 20;
-const MAX_PRICE_MINOR = 100_000_00; // 100,000 EGP per token is far beyond any sane price
 const ORDER_STATES = ["pending", "paid", "not_required", "store_verified", "cancelled"] as const;
 const SETTLEMENTS = ["payment", "zero_cost", "native_store", "none"] as const;
 const PROMO_STATUSES = ["scheduled", "active", "ended", "inactive", "used_up"] as const;
@@ -56,7 +55,7 @@ function errorSource(error: unknown) {
 // ---- pricing validation -------------------------------------------------------------------------
 
 const normalizeTiers = (tiers: QuantityTier[]): QuantityTier[] => tiers.map((t) => ({ minimum_quantity: t.minimum_quantity, discount_bps: t.discount_bps, is_active: t.is_active }));
-const normalizeBundles = (bundles: ShopBundle[]): ShopBundle[] => bundles.map((b) => ({ quantity: b.quantity, is_active: b.is_active, display_order: b.display_order }));
+const normalizeBundles = (bundles: ShopBundle[]): ShopBundle[] => bundles.map((b) => ({ quantity: b.quantity, is_active: b.is_active, display_order: b.display_order, ...(b.price_minor === undefined ? {} : { price_minor: b.price_minor }) }));
 
 function parseTiers(input: unknown): QuantityTier[] {
   if (!Array.isArray(input)) throw new CommerceError("tiers_invalid");
@@ -75,19 +74,19 @@ function parseTiers(input: unknown): QuantityTier[] {
 }
 
 function parseBundles(input: unknown): ShopBundle[] {
-  if (!Array.isArray(input) || input.length !== BUNDLE_QUANTITIES.length) throw new CommerceError("bundles_invalid");
-  const byQuantity = new Map<number, ShopBundle>();
-  for (const raw of input) {
+  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_BUNDLES) throw new CommerceError("bundles_invalid");
+  const quantities = new Set<number>(), positions = new Set<number>();
+  return input.map((raw) => {
     const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-    const quantity = wholeNumber(row.quantity), order = wholeNumber(row.display_order);
-    if (quantity === undefined || !BUNDLE_QUANTITIES.includes(quantity as 1 | 2 | 5) || byQuantity.has(quantity) || typeof row.is_active !== "boolean") throw new CommerceError("bundles_invalid");
-    if (order === undefined) throw new CommerceError("bundle_order_invalid");
-    byQuantity.set(quantity, { quantity: quantity as 1 | 2 | 5, is_active: row.is_active, display_order: order });
-  }
-  const bundles = BUNDLE_QUANTITIES.map((q) => byQuantity.get(q)!);
-  // The three display positions are exactly 0, 1 and 2, each used once.
-  if (new Set(bundles.map((b) => b.display_order)).size !== 3 || bundles.some((b) => b.display_order < 0 || b.display_order > 2)) throw new CommerceError("bundle_order_invalid");
-  return bundles;
+    const quantity = wholeNumber(row.quantity), order = wholeNumber(row.display_order), price = wholeNumber(row.price_minor);
+    if (quantity === undefined || quantity < MIN_TOKEN_QUANTITY || quantity > MAX_TOKEN_QUANTITY
+        || quantities.has(quantity) || typeof row.is_active !== "boolean") throw new CommerceError("bundles_invalid");
+    if (order === undefined || order < 0 || order >= MAX_BUNDLES || positions.has(order)) throw new CommerceError("bundle_order_invalid");
+    if (price === undefined || price < 1 || price > MAX_PRICE_MINOR) throw new CommerceError("bundle_price_invalid");
+    quantities.add(quantity);
+    positions.add(order);
+    return { quantity, is_active: row.is_active, display_order: order, price_minor: price };
+  }).sort((a, b) => a.quantity - b.quantity);
 }
 
 // ---- promotion validation -------------------------------------------------------------------------
@@ -114,7 +113,7 @@ function parseLimit(value: unknown, code: string, { optional }: { optional: bool
 }
 const parseBundle = (value: unknown) => {
   const n = wholeNumber(value);
-  if (n === undefined || !BUNDLE_QUANTITIES.includes(n as 1 | 2 | 5)) throw new CommerceError("bundle_invalid");
+  if (n === undefined || n < MIN_TOKEN_QUANTITY || n > MAX_TOKEN_QUANTITY) throw new CommerceError("bundle_invalid");
   return n;
 };
 function parseDiscount(value: unknown) {
