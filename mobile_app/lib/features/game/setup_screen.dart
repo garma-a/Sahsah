@@ -10,6 +10,7 @@ import '../../core/ui/brand_art.dart';
 import '../../core/ui/play_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
+import '../../core/ui/whole_name.dart';
 import '../../core/api/sahsah_api.dart';
 import '../../data/catalog.dart';
 import '../../data/game_rules.dart';
@@ -988,6 +989,8 @@ class _TeamsStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final chosen = [for (final id in selected) ?context.catalog.byId(id)];
+    // On a small phone the two buttons give way to the categories' names.
+    final width = MediaQuery.sizeOf(context).width;
     // Scrolls only when the keyboard takes the room.
     return SingleChildScrollView(
       child: Column(
@@ -1066,19 +1069,22 @@ class _TeamsStep extends StatelessWidget {
                         // A button needs a bounded width, and a row's
                         // fixed child gets none of its own.
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 170),
+                          constraints: BoxConstraints(
+                            maxWidth: math.min(170, width * 0.17),
+                          ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                lang.t('فئات اللعبة', 'Fe2at el le3ba'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.display(
-                                  17,
-                                  height: 1.2,
-                                  color: AppColors.ink,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  lang.t('فئات اللعبة', 'Fe2at el le3ba'),
+                                  style: AppText.display(
+                                    17,
+                                    height: 1.2,
+                                    color: AppColors.ink,
+                                  ),
                                 ),
                               ),
                               if (onEditCategories != null) ...[
@@ -1094,25 +1100,28 @@ class _TeamsStep extends StatelessWidget {
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          LucideIcons.pencil,
-                                          size: 14,
-                                          color: AppColors.ink,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          lang.t('غيّر', 'Ghayyar'),
-                                          style: AppText.sans(
-                                            13,
-                                            weight: FontWeight.w800,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            LucideIcons.pencil,
+                                            size: 14,
                                             color: AppColors.ink,
-                                            height: 1,
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            lang.t('غيّر', 'Ghayyar'),
+                                            style: AppText.sans(
+                                              13,
+                                              weight: FontWeight.w800,
+                                              color: AppColors.ink,
+                                              height: 1,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1134,19 +1143,14 @@ class _TeamsStep extends StatelessWidget {
                                 return Semantics(
                                   label: c.name,
                                   child: ExcludeSemantics(
-                                    child: Align(
-                                      alignment:
-                                          AlignmentDirectional.centerStart,
-                                      child: Text(
-                                        c.name,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppText.sans(
-                                          13,
-                                          weight: FontWeight.w800,
-                                          color: AppColors.ink,
-                                          height: 1.15,
-                                        ),
+                                    child: WholeName(
+                                      name: c.name,
+                                      padding: EdgeInsets.zero,
+                                      style: AppText.sans(
+                                        13,
+                                        weight: FontWeight.w800,
+                                        color: AppColors.ink,
+                                        height: 1.15,
                                       ),
                                     ),
                                   ),
@@ -1163,7 +1167,7 @@ class _TeamsStep extends StatelessWidget {
                                         children: [
                                           for (var col = 0; col < 3; col++) ...[
                                             if (col > 0)
-                                              const SizedBox(width: 8),
+                                              const SizedBox(width: 6),
                                             Expanded(
                                               child: r * 3 + col < chosen.length
                                                   ? pick(r * 3 + col)
@@ -1185,13 +1189,14 @@ class _TeamsStep extends StatelessWidget {
                 ),
                 const SizedBox(width: 16),
                 SizedBox(
-                  width: 236,
+                  width: math.min(236, width * 0.27),
                   child: PlayButton(
                     onPressed: onStart,
                     radius: 22,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        const SizedBox(width: 12),
                         if (starting)
                           const SizedBox(
                             width: 22,
@@ -1210,19 +1215,24 @@ class _TeamsStep extends StatelessWidget {
                           ),
                         const SizedBox(width: 8),
                         Flexible(
-                          child: Text(
-                            starting
-                                ? lang.t('بنجهّز الغرفة…', 'Bengahhez el oda…')
-                                : lang.t('افتح الغرفة', 'Efta7 el oda'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.sans(
-                              22,
-                              weight: FontWeight.w800,
-                              height: 1.1,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              starting
+                                  ? lang.t(
+                                      'بنجهّز الغرفة…',
+                                      'Bengahhez el oda…',
+                                    )
+                                  : lang.t('افتح الغرفة', 'Efta7 el oda'),
+                              style: AppText.sans(
+                                22,
+                                weight: FontWeight.w800,
+                                height: 1.1,
+                              ),
                             ),
                           ),
                         ),
+                        const SizedBox(width: 14),
                       ],
                     ),
                   ),
@@ -1285,11 +1295,13 @@ class _TeamField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.display(20, height: 1.2, color: AppColors.ink),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              label,
+              style: AppText.display(20, height: 1.2, color: AppColors.ink),
+            ),
           ),
           Container(
             height: 42,
