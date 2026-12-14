@@ -132,6 +132,8 @@ flutter test
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001/api
 ```
 
+GitHub runs `flutter analyze` and `flutter test` on every pull request that changes this folder (`.github/workflows/mobile-app.yml`), with the Flutter version named there.
+
 Phone sign-in also needs `--dart-define=FIREBASE_API_KEY=…`, the Firebase project's public web API key (the website's `NEXT_PUBLIC_FIREBASE_API_KEY`; not a secret). Without it a phone-mode server's sign-in says it isn't available in this build.
 
 `API_BASE_URL` defaults to the live API, `https://api.sa7sa7.cc/api`. For a local backend, pick the address that reaches it from the device:
