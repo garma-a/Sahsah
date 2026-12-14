@@ -13,26 +13,29 @@ import 'sound_test.dart' show FakeSound;
 
 import 'support/fake_server.dart';
 
+/// Draws with the app's own letters instead of the test font's squares.
+Future<void> loadAppFonts() async {
+  for (final (family, files) in [
+    ('Cairo', ['Regular', 'SemiBold', 'Bold', 'ExtraBold', 'Black']),
+    ('Rakkas', ['Regular']),
+  ]) {
+    final loader = FontLoader(family);
+    final name = family.replaceAll(' ', '');
+    for (final w in files) {
+      final bytes = File('assets/fonts/$name-$w.ttf').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  }
+}
+
 /// Every control on home, the menu's pages, setup, the lobby and the
 /// board is at least 48×48 dp
 /// (Android's tap-target guideline), on a landscape phone. With the app's
 /// real fonts: the test font's square glyphs are wider, and a strip that
 /// shrinks to fit would shrink its buttons with it.
 void main() {
-  setUpAll(() async {
-    for (final (family, files) in [
-      ('Cairo', ['Regular', 'SemiBold', 'Bold', 'ExtraBold', 'Black']),
-      ('Rakkas', ['Regular']),
-    ]) {
-      final loader = FontLoader(family);
-      final name = family.replaceAll(' ', '');
-      for (final w in files) {
-        final bytes = File('assets/fonts/$name-$w.ttf').readAsBytesSync();
-        loader.addFont(Future.value(ByteData.sublistView(bytes)));
-      }
-      await loader.load();
-    }
-  });
+  setUpAll(loadAppFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('home, its pages, setup, lobby and board meet 48 dp', (

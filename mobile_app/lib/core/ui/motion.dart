@@ -131,6 +131,8 @@ class Pop extends StatelessWidget {
   final Object? trigger;
   final Widget child;
 
+  static const curve = Cubic(0.3, 1.6, 0.5, 1);
+
   @override
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
@@ -138,7 +140,7 @@ class Pop extends StatelessWidget {
       key: ValueKey(trigger),
       tween: Tween(begin: 0.6, end: 1),
       duration: const Duration(milliseconds: 350),
-      curve: const Cubic(0.3, 1.6, 0.5, 1),
+      curve: curve,
       child: child,
       builder: (context, s, child) => Transform.scale(scale: s, child: child),
     );

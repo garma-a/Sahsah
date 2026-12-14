@@ -27,6 +27,7 @@ class GameScaffold extends StatelessWidget {
     required this.child,
     this.bottom,
     this.tv = false,
+    this.wide = false,
     this.backdrop,
   });
 
@@ -39,6 +40,10 @@ class GameScaffold extends StatelessWidget {
   /// Stage [child] on the retro TV.
   final bool tv;
 
+  /// [child] runs to the screen's sides, and keeps its own content clear of
+  /// the camera cutout.
+  final bool wide;
+
   /// Pinned action area above the system bar.
   final Widget? bottom;
 
@@ -50,6 +55,8 @@ class GameScaffold extends StatelessWidget {
   Widget _frame(BuildContext context) {
     final cream = backdrop?.cream ?? false;
     Widget body = SafeArea(
+      left: !wide,
+      right: !wide,
       bottom: bottom == null,
       child: tv
           ? Padding(
