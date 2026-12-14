@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/core/ui/whole_name.dart';
 import 'package:sahsah_mobile/core/ui/tablet_scale.dart';
 import 'package:sahsah_mobile/features/shell/header.dart';
 import 'package:sahsah_mobile/features/shell/ticker.dart';
@@ -148,7 +149,10 @@ void main() {
         final slot = find.byWidgetPredicate(
           (w) => w is Semantics && w.properties.label == category,
         );
-        final name = find.descendant(of: slot, matching: find.text(category));
+        final name = find.descendant(
+          of: slot,
+          matching: find.byType(WholeName),
+        );
         expect(
           tester.getSize(name).width,
           closeTo(tester.getSize(slot).width, 0.5),
