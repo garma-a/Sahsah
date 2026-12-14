@@ -93,6 +93,11 @@ void main() {
       await press(tester, 'تواصل معنا');
       namedLinks();
       expect(find.text('أو كلمنا على السوشيال'), findsOneWidget);
+      // The name has a whole box to type in, like the email under it.
+      expect(
+        tester.getSize(find.byKey(const ValueKey('contact-name'))).width,
+        tester.getSize(find.byKey(const ValueKey('contact-email'))).width,
+      );
       semantics.dispose();
     });
   }

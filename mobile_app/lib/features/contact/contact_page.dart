@@ -5,7 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons_600.dart';
 
 import '../../core/api/sahsah_api.dart' show ApiError;
-import '../../core/api/wire.dart' show ContactBusinessKind, ContactSupportReason;
+import '../../core/api/wire.dart'
+    show ContactBusinessKind, ContactSupportReason;
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
@@ -316,6 +317,7 @@ class _ContactPageState extends State<ContactPage> {
     );
 
     final name = SahsahField(
+      fieldKey: const ValueKey('contact-name'),
       label: lang.t('الاسم', 'El esm'),
       controller: _name,
       maxLength: 60,
@@ -350,11 +352,11 @@ class _ContactPageState extends State<ContactPage> {
       autofillHints: const [AutofillHints.telephoneNumber],
       onChanged: (_) => _clearError(),
     );
-    // Under the phone's row, at that row's full width.
     final phoneError = _errorAt == _Row.phone
         ? FormError(_error)
         : const SizedBox.shrink();
-    final handle = _tab == ContactTab.business &&
+    final handle =
+        _tab == ContactTab.business &&
             _kind != ContactBusinessKind.questionRemoval
         ? SahsahField(
             label: _kind == ContactBusinessKind.influencer
@@ -382,6 +384,16 @@ class _ContactPageState extends State<ContactPage> {
       ],
     );
 
+    final who = [
+      name,
+      const SizedBox(height: 8),
+      email,
+      const SizedBox(height: 8),
+      phone,
+      phoneError,
+      if (handle != null) ...[const SizedBox(height: 8), handle],
+    ];
+
     final form = DesignPanel(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: AutofillGroup(
@@ -402,26 +414,7 @@ class _ContactPageState extends State<ContactPage> {
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Name and phone share a row, so the column
-                            // keeps its height and the form fits.
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: name),
-                                const SizedBox(width: 8),
-                                // Wide enough for a whole 11-digit number.
-                                Expanded(flex: 3, child: phone),
-                              ],
-                            ),
-                            phoneError,
-                            const SizedBox(height: 8),
-                            email,
-                            if (handle != null) ...[
-                              const SizedBox(height: 8),
-                              handle,
-                            ],
-                          ],
+                          children: who,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -441,13 +434,7 @@ class _ContactPageState extends State<ContactPage> {
               children: [
                 topic,
                 const SizedBox(height: 12),
-                name,
-                const SizedBox(height: 8),
-                email,
-                const SizedBox(height: 8),
-                phone,
-                phoneError,
-                if (handle != null) ...[const SizedBox(height: 8), handle],
+                ...who,
                 const SizedBox(height: 8),
                 message,
                 const SizedBox(height: 10),

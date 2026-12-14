@@ -151,6 +151,7 @@ void main() {
       for (final id in [
         'cat-football-1', // words only
         'cat-90s-0', // a picture
+        'cat-90s-3', // its colour
         'cat-90s-4', // blurred, in three steps
         'cat-emoji-2', // memory
         'cat-emoji-4', // clues
@@ -173,6 +174,11 @@ void main() {
         await settle(tester);
         await settle(tester);
         expect(bar, findsOneWidget, reason: id);
+        if (id == 'cat-90s-3') {
+          // The colour used to push the answer's words out of the slab.
+          final words = find.text('إجابة 4 في نوستالجيا التسعينات');
+          expect(tester.getSize(words).height, greaterThanOrEqualTo(18));
+        }
         await game.award(id, 0);
         await settle(tester);
         navigator.popUntil((route) => route.isFirst);

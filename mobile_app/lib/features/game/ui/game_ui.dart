@@ -19,14 +19,12 @@ import '../sign_in_sheet.dart';
 const teamColors = [AppColors.cyan, AppColors.sun];
 
 /// Full-screen frame for game screens: the poster wall, safe area, no
-/// bottom bar. With [tv] the screen is played on the retro TV, as the
-/// website stages its board, questions and result.
+/// bottom bar.
 class GameScaffold extends StatelessWidget {
   const GameScaffold({
     super.key,
     required this.child,
     this.bottom,
-    this.tv = false,
     this.wide = false,
     this.backdrop,
   });
@@ -36,9 +34,6 @@ class GameScaffold extends StatelessWidget {
   /// The screen's sketched scene; a cream one also turns the default text
   /// navy.
   final Backdrop? backdrop;
-
-  /// Stage [child] on the retro TV.
-  final bool tv;
 
   /// [child] runs to the screen's sides, and keeps its own content clear of
   /// the camera cutout.
@@ -58,12 +53,7 @@ class GameScaffold extends StatelessWidget {
       left: !wide,
       right: !wide,
       bottom: bottom == null,
-      child: tv
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
-              child: RetroScreen(child: child),
-            )
-          : child,
+      child: child,
     );
     if (cream) {
       body = DefaultTextStyle.merge(

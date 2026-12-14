@@ -116,13 +116,6 @@ abstract final class AppColors {
   /// The brand art's dark cast (its badge outline and shadow).
   static const artCast = Color(0xFF1D2321);
 
-  /// The retro screen's frame: top, bottom and face, and its teal glow.
-  static const retroTop = Color(0xFF3B4240);
-  static const retroBottom = Color(0xFF1F2624);
-  static const retroFace = Color(0xFF151B19);
-  static const retroTeal = Color(0xFF4FBDBA);
-  static const retroScanline = Color(0xFFE8DFC6);
-
   /// The top of a dark glass panel's sheen.
   static const glassTop = Color(0xFF353D3A);
 
