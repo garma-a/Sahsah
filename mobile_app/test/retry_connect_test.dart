@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/io_client.dart';
 import 'package:sahsah_mobile/core/api/retry_connect.dart';
 import 'package:sahsah_mobile/core/api/sahsah_api.dart';
+import 'package:sahsah_mobile/core/api/wire.dart';
 
 void main() {
   late ServerSocket server;
@@ -69,7 +70,11 @@ void main() {
         return;
       }
       request.response.write(
-        jsonEncode({'status': 'ok', 'service': request.uri.path}),
+        jsonEncode({
+          'items': [
+            {'id': request.uri.path, 'name': 'x', 'publishedPackCount': 1},
+          ],
+        }),
       );
       await request.response.close();
     });
@@ -78,11 +83,11 @@ void main() {
     addTearDown(() => client.close(force: true));
     final at = '127.0.0.1:${server.port}';
 
-    final health = await SahsahApi(
+    final categories = await SahsahApi(
       baseUrl: 'http://$at/api',
       client: IOClient(client),
-    ).getHealth();
-    expect(health.service, '/api/health');
+    ).listCategories(ContentLanguage.ar);
+    expect(categories.single.id, '/api/v1/categories');
 
     final socket = await WebSocket.connect('ws://$at/', customClient: client);
     expect(await socket.first, 'hi');
