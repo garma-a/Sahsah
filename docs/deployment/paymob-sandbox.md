@@ -1,9 +1,14 @@
-# Paymob sandbox checkout
+# Paymob website checkout
 
-Configure these variables on the website API. Use the Paymob dashboard's **Test** mode for the secret key, public key and every integration ID. Incomplete or invalid configuration disables positive checkout at boot. Live key prefixes are refused.
+Configure these variables on the website API. Incomplete or invalid configuration disables paid checkout at boot.
+
+## Sandbox setup
+
+Use the Paymob dashboard's **Test** mode for credentials and integration IDs. Test mode rejects known live key prefixes.
 
 | Variable | Value |
 | --- | --- |
+| `PAYMOB_MODE` | `test` by default when unset or empty. Only `live` opts into live checkout. |
 | `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY` | Egyptian test key pair, prefixed `egy_sk_test_` and `egy_pk_test_` (or the regionless `sk_test_` and `pk_test_` forms). |
 | `PAYMOB_HMAC_SECRET` | The dashboard HMAC secret for signing callbacks. |
 | `PAYMOB_CARD_INTEGRATION_ID` | Test online card integration ID. |
@@ -15,6 +20,15 @@ Configure these variables on the website API. Use the Paymob dashboard's **Test*
 | `SHOP_PROMO_PHONE_KEY` | Existing stable base64-encoded 32-byte key. Required when a promo wins, including zero-cost gift tests. |
 
 Use origins without path or query. With an HTTPS callback base the API sends `/api/v1/payments/paymob/callback` as the Intention's notification URL. With a loopback HTTP base it omits that field and uses authenticated inquiry for recovery. The browser returns via `<PAYMOB_CALLBACK_BASE>/api/v1/payments/paymob/return/<orderId>` and is redirected to `<PAYMOB_RETURN_BASE>/tokens/checkout?order=<orderId>`. Keep the sandbox key pair and HMAC secret stable while testing open orders. Known limitation: Abandoned checkouts are not closed automatically. Paymob gives no supported affirmative closed-unpaid signal for an abandoned intention, so its order stays pending and any promo hold stays counted; automatic closure is deferred. Each buyer may keep at most 3 open paid orders created in the last 24 hours. Every 30 seconds the API also inquires about one aged ready checkout, so a paid order whose callback was lost still settles. The secret key also encrypts the saved checkout credential.
+
+## Live mode
+
+Do not switch keys while live orders are open. Changing the public key changes the checkout namespace, and changing the secret key changes the encryption key for saved checkout credentials.
+
+1. Set `PAYMOB_MODE=live` on the website API. From the client's live Paymob dashboard, copy the live `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_API_KEY`, `PAYMOB_HMAC_SECRET` and `PAYMOB_CARD_INTEGRATION_ID`. Set `PAYMOB_WALLET_INTEGRATION_ID` to the live wallet ID if enabled, otherwise leave it empty.
+2. Set `PAYMOB_CALLBACK_BASE=https://api.sa7sa7.cc` and `PAYMOB_RETURN_BASE=https://sa7sa7.cc`. Both must use HTTPS. Leave `PAYMOB_API_BASE` unset.
+3. Restart the API and check that the `shop.paymob.config` boot log shows `"mode":"live"` with no reason code.
+4. Make a small real purchase, confirm the order settles, then refund it in the Paymob dashboard.
 
 ## Local walkthrough
 
