@@ -75,6 +75,7 @@ void main() {
     expect(find.text('اختاروا ٦ فئات'), findsOneWidget);
     // Nothing picked: the count says what to do, not "zero of six".
     expect(find.text('اختاروا ٦'), findsOneWidget);
+    expect(find.text('عشوائي'), findsOneWidget);
     expect(find.textContaining('صفر'), findsNothing);
     for (final name in [
       'نوستالجيا التسعينات',

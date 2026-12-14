@@ -71,7 +71,7 @@ void main() {
     );
     await settle(tester);
     await press(tester, 'معاك كود؟ ادخل');
-    await press(tester, 'امسح الـQR');
+    await press(tester, 'امسح الـQR بالكاميرا');
     await settle(tester);
 
     // The code is checked at once: the room's teams to pick from.

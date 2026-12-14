@@ -238,25 +238,111 @@ class _BoardScreenState extends State<BoardScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                height: BoardScreen.progressSize.height,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: TeamScore(game: game, team: 0)),
-                    const SizedBox(width: 12),
-                    _Progress(game: game, onFix: () => _fixScore(game)),
-                    const SizedBox(width: 12),
-                    Expanded(child: TeamScore(game: game, team: 1)),
-                  ],
-                ),
-              ),
+              _BoardFoot(game: game, onFix: () => _fixScore(game)),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// The board on a player's phone: the host's board, shown only. The host
+/// picks, so its place says that, and the only control is the way out.
+class ViewerBoard extends StatelessWidget {
+  const ViewerBoard({super.key, required this.game, required this.onLeave});
+
+  final Game game;
+  final VoidCallback onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return GameScaffold(
+      backdrop: Backdrop.board,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, BoardScreen.footGap),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.brandCream,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            lang.t(
+                              'المضيف بيختار السؤال الجاي…',
+                              'El host beyekhtar el so2al el gay…',
+                            ),
+                            style: AppText.sans(
+                              15,
+                              weight: FontWeight.w800,
+                              color: AppColors.ink,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _TopPill(
+                    icon: LucideIcons.x,
+                    label: lang.t('اخرج من الغرفة', 'Okhrog men el oda'),
+                    onTap: onLeave,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: BoardPanel(child: BoardGrid(game: game)),
+            ),
+            const SizedBox(height: 10),
+            _BoardFoot(game: game),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The board's foot: the two scores, and between them how far the game has
+/// come with the host's [onFix].
+class _BoardFoot extends StatelessWidget {
+  const _BoardFoot({required this.game, this.onFix});
+
+  final Game game;
+  final VoidCallback? onFix;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: BoardScreen.progressSize.height,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: TeamScore(game: game, team: 0)),
+        const SizedBox(width: 12),
+        _Progress(game: game, onFix: onFix),
+        const SizedBox(width: 12),
+        Expanded(child: TeamScore(game: game, team: 1)),
+      ],
+    ),
+  );
 }
 
 /// The board's top row: the room's code, whose turn it is, and the
@@ -410,7 +496,7 @@ class _Progress extends StatelessWidget {
   const _Progress({required this.game, required this.onFix});
 
   final Game game;
-  final VoidCallback onFix;
+  final VoidCallback? onFix;
 
   @override
   Widget build(BuildContext context) {
@@ -1409,13 +1495,17 @@ class _Left extends StatelessWidget {
       borderRadius: BorderRadius.circular(999),
       border: Border.all(color: AppColors.ink, width: 2),
     ),
-    child: Text(
-      text,
-      style: AppText.sans(
-        12,
-        weight: FontWeight.w800,
-        color: AppColors.ink,
-        height: 1.2,
+    // One line on the narrowest posters too.
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        text,
+        style: AppText.sans(
+          12,
+          weight: FontWeight.w800,
+          color: AppColors.ink,
+          height: 1.2,
+        ),
       ),
     ),
   );

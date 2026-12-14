@@ -150,7 +150,7 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
         : lang.t('كله جاهز. يلا نبدأ', 'Kollo gahez. Yalla nebda2');
 
     // Start: the QR to scan, and how to play.
-    final scan = _WhitePanel(
+    final scan = WhitePanel(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -397,8 +397,12 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
 }
 
 /// A flat white panel with a navy outline and drop.
-class _WhitePanel extends StatelessWidget {
-  const _WhitePanel({required this.child, this.padding = EdgeInsets.zero});
+class WhitePanel extends StatelessWidget {
+  const WhitePanel({
+    super.key,
+    required this.child,
+    this.padding = EdgeInsets.zero,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -784,7 +788,9 @@ class _MemberRow extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          member.ready ? LucideIcons600.check : LucideIcons.clock,
+                          member.ready
+                              ? LucideIcons600.check
+                              : LucideIcons.clock,
                           size: 13,
                           color: AppColors.ink,
                         ),

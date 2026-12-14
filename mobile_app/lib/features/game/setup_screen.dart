@@ -665,48 +665,84 @@ class _PicksPanel extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      lang.t('اختياراتك', 'Ekhtiaratak'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.display(17, height: 1.2, color: cream),
-                    ),
-                  ),
                   // Shrinks rather than pushing the shuffle off a small phone.
-                  Flexible(
+                  Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        // Nothing picked yet says what to do, not "zero of six".
-                        n == 0
-                            ? lang.t(
-                                'اختاروا ${lang.toAr(boardCategories)}',
-                                'Ekhtaro $boardCategories',
-                              )
-                            : '${lang.toAr(n)}/${lang.toAr(boardCategories)}',
-                        textDirection: n == 0 ? null : TextDirection.ltr,
-                        style: AppText.sans(
-                          15,
-                          weight: FontWeight.w800,
-                          color: AppColors.sun,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Row(
+                        children: [
+                          if (n > 0) ...[
+                            Text(
+                              lang.t('اختياراتك', 'Ekhtiaratak'),
+                              style: AppText.display(
+                                17,
+                                height: 1.2,
+                                color: cream,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Text(
+                            // Nothing picked yet says what to do, not "zero
+                            // of six".
+                            n == 0
+                                ? lang.t(
+                                    'اختاروا ${lang.toAr(boardCategories)}',
+                                    'Ekhtaro $boardCategories',
+                                  )
+                                : '${lang.toAr(n)}/${lang.toAr(boardCategories)}',
+                            textDirection: n == 0 ? null : TextDirection.ltr,
+                            style: AppText.sans(
+                              15,
+                              weight: FontWeight.w800,
+                              color: AppColors.sun,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Pressable(
+                    semanticLabel: lang.t('عشوائي', '3ashwa2y'),
+                    onTap: onRandom,
+                    child: SizedBox(
+                      height: 48,
+                      child: Center(
+                        widthFactor: 1,
+                        child: Container(
+                          height: 32,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: AppColors.sun,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.shuffle,
+                                size: 15,
+                                color: AppColors.ink,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                lang.t('عشوائي', '3ashwa2y'),
+                                style: AppText.sans(
+                                  13,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.ink,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  Pressable(
-                    semanticLabel: lang.t('عشوائي', '3ashwa2y'),
-                    onTap: onRandom,
-                    child: const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Icon(
-                        LucideIcons.shuffle,
-                        size: 18,
-                        color: AppColors.sun,
-                      ),
-                    ),
-                  ),
+                  const SizedBox(width: 4),
                 ],
               ),
               // Six slots, 3 by 2: each a 48 dp target even on a small

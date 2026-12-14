@@ -119,6 +119,7 @@ void main() {
 
     await tapText(tester, 'معاك كود؟ ادخل');
     expect(find.text('ادخل اللعبة بالكود'), findsOneWidget);
+    expect(find.text('كاميرا'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('join-code')), '12a34');
     await settle(tester);

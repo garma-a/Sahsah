@@ -224,21 +224,42 @@ class _JoinSheetState extends State<JoinSheet> {
               ),
               const SizedBox(width: 12),
               Pressable(
-                semanticLabel: lang.t('امسح الـQR', 'Emsa7 el QR'),
+                semanticLabel: lang.t(
+                  'امسح الـQR بالكاميرا',
+                  'Emsa7 el QR bel camera',
+                ),
                 onTap: _scan,
                 child: Container(
                   width: 60,
                   height: 60,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
                     color: AppColors.sun,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.ink, width: 3),
                     boxShadow: [inkDrop(4)],
                   ),
-                  child: const Icon(
-                    LucideIcons.scanLine,
-                    size: 26,
-                    color: AppColors.ink,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      children: [
+                        const Icon(
+                          LucideIcons.scanLine,
+                          size: 24,
+                          color: AppColors.ink,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          lang.t('كاميرا', 'Camera'),
+                          style: AppText.sans(
+                            13,
+                            weight: FontWeight.w800,
+                            color: AppColors.ink,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

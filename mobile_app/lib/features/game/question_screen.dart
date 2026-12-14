@@ -1807,14 +1807,38 @@ class _AnswerView extends StatelessWidget {
               children: [
                 // The label stays small, so large text goes to the answer.
                 MediaQuery.withNoTextScaling(
-                  child: Text(
-                    lang.t('الإجابة الصحيحة', 'El egaba el sa7ee7a'),
-                    textAlign: TextAlign.center,
-                    style: AppText.display(
-                      16,
-                      height: 1.4,
-                      color: AppColors.ink.withValues(alpha: 0.7),
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        lang.t('الإجابة الصحيحة', 'El egaba el sa7ee7a'),
+                        style: AppText.display(
+                          16,
+                          height: 1.4,
+                          color: AppColors.ink.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      // On the label's line: under the answer it took the
+                      // answer's room on a small phone.
+                      if (q.color != null) ...[
+                        const SizedBox(width: 10),
+                        Semantics(
+                          label: lang.t('اللون الأصلي', 'El loon el asly'),
+                          child: Container(
+                            width: 44,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: q.color,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppColors.ink,
+                                width: 3,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1831,23 +1855,6 @@ class _AnswerView extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (q.color != null) ...[
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Semantics(
-                      label: lang.t('اللون الأصلي', 'El loon el asly'),
-                      child: Container(
-                        width: 64,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: q.color,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.ink, width: 3),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

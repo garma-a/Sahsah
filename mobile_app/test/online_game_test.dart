@@ -7,8 +7,11 @@ import 'package:sahsah_mobile/core/api/problems.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/ui/play_button.dart';
+import 'package:sahsah_mobile/features/game/board_screen.dart';
 import 'package:sahsah_mobile/features/game/game_controller.dart';
+import 'package:sahsah_mobile/features/game/guest_room_screen.dart';
 import 'package:sahsah_mobile/features/game/lobby_screen.dart';
+import 'package:sahsah_mobile/features/game/ui/game_ui.dart';
 import 'package:sahsah_mobile/features/shell/ticker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +19,7 @@ import 'game_flow_test.dart' show settle;
 import 'screen_reader_test.dart' show pickBoard, press;
 import 'sound_test.dart' show FakeSound;
 import 'support/fake_server.dart';
+import 'tap_targets_test.dart' show loadAppFonts;
 
 const _board = [
   'cat-90s',
@@ -405,6 +409,8 @@ void main() {
     expect(player.isGuest, isTrue);
     expect(find.text('أهلًا سارة، اختار فريقك'), findsOneWidget);
     expect(server.room!.players.single.team, 2);
+    // None ready is said in a word: a lone ٠ reads as a dot.
+    expect(find.textContaining('صفر من ١ جاهزين'), findsOneWidget);
     await press(tester, 'أنا جاهز');
     expect(server.room!.players.single.ready, isTrue);
 
@@ -439,6 +445,57 @@ void main() {
     host.dispose();
     semantics.dispose();
   });
+
+  for (final lang in Lang.values) {
+    // Any overflow fails.
+    testWidgets('a player\'s screens fit a small phone: ${lang.name}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(640, 360) * 2;
+      tester.view.devicePixelRatio = 2;
+      tester.view.padding = const FakeViewPadding(left: 100);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(loadAppFonts);
+      final server = FakeServer();
+      final host = await server.game();
+      addTearDown(host.dispose);
+      await host.openRoom(categoryIds: _board, teams: ['الفراعنة', 'الجدعان']);
+      final player = server.guest();
+      addTearDown(player.dispose);
+      await player.join(code: server.room!.code, name: 'سارة', team: 1);
+      await tester.pumpWidget(
+        SahsahApp(
+          api: server.api,
+          lang: LangController(lang),
+          game: player,
+          sound: SoundController(backend: FakeSound()),
+        ),
+      );
+      await settle(tester);
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .push(
+            MaterialPageRoute<void>(builder: (_) => const GuestRoomScreen()),
+          );
+      await settle(tester);
+      expect(find.byType(PlayerLobby), findsOneWidget);
+      await player.toggleReady();
+      await host.startGame();
+      await settle(tester);
+      expect(find.byType(ViewerBoard), findsOneWidget);
+      // It's only shown: the turn and the scores aren't the player's.
+      expect(find.byKey(const ValueKey('turn-chip')), findsNothing);
+      expect(find.byKey(const ValueKey('fix-score')), findsNothing);
+
+      // Out of the room: the player is told, with a way home.
+      await player.leaveRoom();
+      await settle(tester);
+      expect(find.byType(ViewerBoard), findsNothing);
+      expect(find.byType(GoldButton), findsOneWidget);
+    });
+  }
 
   testWidgets('the host removes a player, whose phone says so', (tester) async {
     final semantics = tester.ensureSemantics();

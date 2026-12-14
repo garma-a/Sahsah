@@ -7,11 +7,12 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/api/game_wire.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/backdrops.dart';
 import '../../core/ui/play_button.dart';
 import 'board_screen.dart';
 import 'game_controller.dart';
 import '../../core/ui/motion.dart';
-import 'lobby_screen.dart' show TeamRoster;
+import 'lobby_screen.dart' show TeamRoster, WhitePanel;
 import 'question_screen.dart';
 import 'results_screen.dart';
 import 'ui/game_ui.dart';
@@ -86,7 +87,7 @@ class _GuestRoomScreenState extends State<GuestRoomScreen> {
     } else if (state.activeId case final id?) {
       page = QuestionScreen(key: ValueKey(id), questionId: id);
     } else {
-      page = _ViewerBoard(game: state, onLeave: _leave);
+      page = ViewerBoard(game: state, onLeave: _leave);
     }
     return PopScope(
       canPop: !game.hasRoom || game.replaced,
@@ -117,36 +118,39 @@ class PlayerLobby extends StatelessWidget {
     final players = lobby.players;
     final ready = players.where((m) => m.ready).length;
     return GameScaffold(
-      tv: true,
+      backdrop: Backdrop.lobby,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                RoundIconButton(
-                  icon: LucideIcons.x,
-                  label: lang.t('اخرج من الغرفة', 'Okhrog men el oda'),
-                  onTap: onLeave,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    me == null
-                        ? lang.t('بنجهّز مكانك…', 'Bengahhez makanak…')
-                        : lang.t(
-                            'أهلًا ${me.displayName}، اختار فريقك',
-                            'Ahlan ${me.displayName}, ekhtar fare2ak',
-                          ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.display(24, height: 1.2),
+            WhitePanel(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              child: Row(
+                children: [
+                  RoundIconButton(
+                    icon: LucideIcons.x,
+                    label: lang.t('اخرج من الغرفة', 'Okhrog men el oda'),
+                    onTap: onLeave,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      me == null
+                          ? lang.t('بنجهّز مكانك…', 'Bengahhez makanak…')
+                          : lang.t(
+                              'أهلًا ${me.displayName}، اختار فريقك',
+                              'Ahlan ${me.displayName}, ekhtar fare2ak',
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.display(22, height: 1.2),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -173,18 +177,33 @@ class PlayerLobby extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    lang.t(
-                      '${lang.toAr(ready)} من ${lang.toAr(players.length)} جاهزين. المضيف هو اللي هيبدأ اللعبة.',
-                      '$ready men ${players.length} gahzeen. El host howa elly hayebda2 el le3ba.',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.sans(15, weight: FontWeight.w600),
+                    decoration: BoxDecoration(
+                      color: AppColors.navy,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      lang.t(
+                        '${lang.count(ready)} من ${lang.toAr(players.length)} جاهزين. المضيف هو اللي هيبدأ اللعبة.',
+                        '$ready men ${players.length} gahzeen. El host howa elly hayebda2 el le3ba.',
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.sans(
+                        14,
+                        weight: FontWeight.w800,
+                        color: AppColors.brandCream,
+                        height: 1.3,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -230,53 +249,6 @@ class PlayerLobby extends StatelessWidget {
   }
 }
 
-/// The board on a player's phone: the scores and the packs, shown only.
-class _ViewerBoard extends StatelessWidget {
-  const _ViewerBoard({required this.game, required this.onLeave});
-
-  final Game game;
-  final VoidCallback onLeave;
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.lang;
-    return GameScaffold(
-      tv: true,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-            child: Row(
-              children: [
-                RoundIconButton(
-                  icon: LucideIcons.x,
-                  label: lang.t('اخرج من الغرفة', 'Okhrog men el oda'),
-                  onTap: onLeave,
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: TeamScore(game: game, team: 0)),
-                const SizedBox(width: 8),
-                Expanded(child: TeamScore(game: game, team: 1)),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              lang.t(
-                'المضيف بيختار السؤال الجاي…',
-                'El host beyekhtar el so2al el gay…',
-              ),
-              style: AppText.sans(14, weight: FontWeight.w600),
-            ),
-          ),
-          Expanded(child: BoardGrid(game: game)),
-        ],
-      ),
-    );
-  }
-}
-
 enum _NoticeKind { loading, gone, replaced, removed }
 
 class _Notice extends StatelessWidget {
@@ -315,47 +287,47 @@ class _Notice extends StatelessWidget {
       ),
     };
     return GameScaffold(
-      tv: true,
+      backdrop: Backdrop.lobby,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (kind == _NoticeKind.loading) ...[
-                const SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: AppColors.gold,
+          child: WhitePanel(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (kind == _NoticeKind.loading) ...[
+                  const SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: AppColors.press,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
+                ],
+                Text(title, style: AppText.display(26)),
+                if (text != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: AppText.sans(15, color: AppColors.inkMuted),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: 220,
+                    child: GoldButton(
+                      label: lang.t('الرئيسية', 'El re2eseya'),
+                      icon: LucideIcons600.house,
+                      onTap: () =>
+                          Navigator.of(context).popUntil((r) => r.isFirst),
+                    ),
+                  ),
+                ],
               ],
-              Text(title, style: AppText.display(26)),
-              if (text != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: AppText.sans(
-                    15,
-                    color: AppColors.ivory.withValues(alpha: 0.8),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: 220,
-                  child: GoldButton(
-                    label: lang.t('الرئيسية', 'El re2eseya'),
-                    icon: LucideIcons600.house,
-                    onTap: () =>
-                        Navigator.of(context).popUntil((r) => r.isFirst),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
