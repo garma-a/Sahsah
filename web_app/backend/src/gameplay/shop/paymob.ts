@@ -7,10 +7,10 @@ export const PAYMOB_CALLBACK = "/api/v1/payments/paymob/callback";
 export const PAYMOB_RETURN = "/api/v1/payments/paymob/return";
 const MAX_RESPONSE_BYTES = 256 * 1024;
 
-function origin(raw: string) {
+function origin(raw: string, allowLoopbackHttp = true) {
   const url = URL.parse(raw);
   if (!url || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return;
-  if (url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
+  if (url.protocol === "https:" || (allowLoopbackHttp && url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
     return url.origin;
 }
 
@@ -24,32 +24,39 @@ export function sha256(value: string) {
 }
 
 export function readPaymobConfig(env: NodeJS.ProcessEnv) {
+  const mode = env.PAYMOB_MODE || "test";
+  if (mode !== "test" && mode !== "live") return { reason: "PAYMOB_CONFIG_INVALID" } as const;
   const secret = env.PAYMOB_SECRET_KEY;
   const publicKey = env.PAYMOB_PUBLIC_KEY;
   const hmac = env.PAYMOB_HMAC_SECRET;
   const apiKey = env.PAYMOB_API_KEY || undefined;
-  if ([secret, publicKey, apiKey, hmac].some((key) => /(?:^|_)(?:sk|pk|api)_live_|^(?:skl|pkl)_/i.test(key ?? "")))
+  if (mode === "test" && [secret, publicKey, apiKey, hmac].some((key) => /(?:^|_)(?:sk|pk|api)_live_|^(?:skl|pkl)_/i.test(key ?? "")))
     return { reason: "PAYMOB_LIVE_KEYS_REJECTED" } as const;
+  if (mode === "live" && [secret, publicKey, apiKey].some((key) => /_test_/i.test(key ?? "")))
+    return { reason: "PAYMOB_TEST_KEYS_IN_LIVE_MODE" } as const;
   if (!secret || !publicKey || !hmac || !env.PAYMOB_CALLBACK_BASE || !env.PAYMOB_RETURN_BASE || !env.PAYMOB_CARD_INTEGRATION_ID)
     return { reason: "PAYMOB_CONFIG_MISSING" } as const;
   const apiBase = origin(env.PAYMOB_API_BASE || "https://accept.paymob.com");
-  const callbackBase = origin(env.PAYMOB_CALLBACK_BASE);
-  const returnBase = origin(env.PAYMOB_RETURN_BASE);
+  const callbackBase = origin(env.PAYMOB_CALLBACK_BASE, mode === "test");
+  const returnBase = origin(env.PAYMOB_RETURN_BASE, mode === "test");
   const card = integration(env.PAYMOB_CARD_INTEGRATION_ID);
   const wallet = integration(env.PAYMOB_WALLET_INTEGRATION_ID);
-  if (!/^(?:egy_)?sk_test_[\w-]+$/.test(secret) || !/^(?:egy_)?pk_test_[\w-]+$/.test(publicKey) ||
+  const validPair = mode === "test"
+    ? /^(?:egy_)?sk_test_[\w-]+$/.test(secret) && /^(?:egy_)?pk_test_[\w-]+$/.test(publicKey)
+    : /^\S+$/.test(secret) && /^\S+$/.test(publicKey) && secret !== publicKey;
+  if (!validPair ||
       !/^\S+$/.test(hmac) || (apiKey && !/^\S+$/.test(apiKey)) ||
       !apiBase || !callbackBase || !returnBase || !card || card === wallet ||
       (env.PAYMOB_WALLET_INTEGRATION_ID && !wallet))
     return { reason: "PAYMOB_CONFIG_INVALID" } as const;
   if (!apiKey) return { reason: "PAYMOB_INQUIRY_KEY_REQUIRED" } as const;
   return { config: {
-    secret, publicKey, hmac, apiKey, apiBase, callbackBase, returnBase,
+    mode, secret, publicKey, hmac, apiKey, apiBase, callbackBase, returnBase,
     integrations: wallet ? [card, wallet] : [card],
     namespace: sha256(`${apiBase}\0${publicKey}`).toString("hex"),
     configurationKey: sha256(JSON.stringify([card, wallet, publicKey])).toString("hex"),
     encryptionKey: createHmac("sha256", secret).update("sahsah:paymob:checkout:v1").digest(),
-  } };
+  } } as const;
 }
 
 const positiveId = z.union([z.number().int().positive(), z.string().regex(/^[1-9]\d{0,18}$/)]).transform(String);
@@ -138,6 +145,7 @@ export class Paymob {
     const parsed = readPaymobConfig(process.env);
     this.config = parsed.config;
     if (parsed.reason) log.warn("shop.paymob.config", { code: parsed.reason });
+    else log.info("shop.paymob.config", { mode: parsed.config.mode });
   }
 
   private async request(path: string, body?: object, authorization?: string) {

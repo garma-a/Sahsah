@@ -1,6 +1,6 @@
 # Website token shop
 
-The website's `/tokens` page shows public prices and lets signed-in buyers buy tokens through Paymob sandbox checkout or redeem eligible zero-cost offers. Either type can be a gift. Staff manage prices and codes in AdminJS (Shop → Pricing and Promotions). The rules are in [commerce-design.md](../database/commerce-design.md). Mobile purchases use store prices (ADR 0009).
+The website's `/tokens` page shows public prices and lets signed-in buyers buy tokens through Paymob checkout or redeem eligible zero-cost offers. Either type can be a gift. Staff manage prices and codes in AdminJS (Shop → Pricing and Promotions). The rules are in [commerce-design.md](../database/commerce-design.md). Mobile purchases use store prices (ADR 0009).
 
 ## `GET /api/v1/shop/pricing`
 
@@ -35,7 +35,7 @@ When configured quantity or gift pricing already makes the total zero, an active
 
 Website checkout sends `expectedQuote: { pricingVersion, totalMinor }` with the price the buyer saw. A changed version or total returns `409 SHOP_PRICE_CHANGED` before an order is created. The buyer reviews a fresh quote before submitting again.
 
-Send the same body and a UUID `Idempotency-Key` saved before sending. The server locks the buyer and rechecks the price and allowance. Positive checkout requires valid Paymob sandbox configuration. Admission freezes the order and creates one attempt, then calls Paymob after releasing database locks. A promo hold counts toward allowance until consumed or confirmed safe to release. A declined transaction does not prove its intention is closed.
+Send the same body and a UUID `Idempotency-Key` saved before sending. The server locks the buyer and rechecks the price and allowance. Positive checkout requires valid Paymob configuration. Admission freezes the order and creates one attempt, then calls Paymob after releasing database locks. A promo hold counts toward allowance until consumed or confirmed safe to release. A declined transaction does not prove its intention is closed.
 
 `201 ShopOrderReceipt` includes `orderId`, `operationId`, `acceptedAt`, `paymentState`, and the accepted `quote`. Save the order reference and original key before redirecting the buyer to `checkoutUrl`. A matching replay returns the same order and frozen price with `Idempotency-Replayed: true`. For pending orders it returns the saved checkout URL once available. A timeout can leave a pending order without a checkout URL. Show status for that order and give authenticated inquiry time to recover it. If a fresh key matches an open unpaid Paymob purchase for the same buyer, quantity and recipient, the API refuses with `409 SHOP_ORDER_ALREADY_PENDING`, the open order's `orderId` and `reason: "same_purchase"` so the buyer can resume it. Zero-cost orders and settled, cancelled or review-held orders do not block a fresh purchase. A buyer may hold at most 3 open paid orders created in the last 24 hours (older abandoned checkouts stop counting): a fourth returns the same 409 code with the newest open order's `orderId` and `reason: "open_order_limit"`, even with `replacesPendingOrderId`. Without Paymob configuration a positive total returns `409 PAYMENT_NOT_AVAILABLE` before either check. To knowingly start another order instead, send `replacesPendingOrderId` with that exact `orderId` under a new key. The replaced order stays open and payable, and a payment on it is still verified and credited once. Any other ID returns the same 409 naming the newest open order. Zero-cost orders ignore the field.
 
@@ -60,7 +60,7 @@ For local and hosted redemption, configure `SHOP_PROMO_PHONE_KEY` on the API wit
 | 409 | `SHOP_PRICE_CHANGED` | The displayed pricing version or total has changed |
 | 409 | `OPERATION_CONFLICT` | An accepted buyer/key pair has a different normalized request |
 | 409 | `SHOP_ORDER_ALREADY_PENDING` | `reason: "same_purchase"`: an open paid order exists for this purchase; resume the returned `orderId`. `reason: "open_order_limit"`: the buyer already holds 3 open paid orders from the last 24 hours; `orderId` is the newest. |
-| 409 | `PAYMENT_NOT_AVAILABLE` | Positive checkout is disabled by missing or invalid sandbox configuration |
+| 409 | `PAYMENT_NOT_AVAILABLE` | Positive checkout is disabled by missing or invalid Paymob configuration |
 | 410 | `PROMO_CODE_EXPIRED` | The code has reached its end time |
 | 503 | `SHOP_PROMO_UNAVAILABLE` | Preview mode or the required phone fingerprint key is unavailable. It is raised before anything is written, so the client may treat the order as not placed |
 
@@ -82,4 +82,4 @@ For an open order, status polling (`GET` and `HEAD` share the separate checkout 
 - `POST /api/v1/payments/paymob/callback?hmac=…` accepts Paymob's `TRANSACTION` delivery. A missing or invalid signature returns `401 PAYMOB_INVALID_SIGNATURE`. A verified delivery returns `204` after commit. The API records sanitized facts and deduplicates exact signed deliveries. Amount or currency mismatches, unmatched references, reversals, and duplicate successful payments go to the existing AdminJS Shop → Payment reviews queue. Shop → Orders displays read-only attempts, transactions and evidence.
 - `GET /api/v1/payments/paymob/return/:id?hmac=…` always issues `303` to the configured website's `/tokens/checkout?order=…` for a UUID `id` (or `/tokens` otherwise). Its HMAC is advisory and only logged; the route writes nothing and has no financial side effects. The browser reads order status from the buyer-only endpoint.
 
-See the [sandbox setup and walkthrough](../deployment/paymob-sandbox.md).
+See the [Paymob setup and sandbox walkthrough](../deployment/paymob-sandbox.md).

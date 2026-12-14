@@ -16,6 +16,7 @@ export interface LogContext {
 }
 export interface LogFields {
   code?: string;
+  mode?: "test" | "live";
   name?: string;
   operation?: string;
   bucketRole?: "gameplay" | "public";

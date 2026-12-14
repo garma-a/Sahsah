@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { log } from "../dist/gameplay/platform/logging.js";
 import { GameplayRuntime } from "../dist/gameplay/platform/runtime.js";
 import { ShopPayments } from "../dist/gameplay/shop/payments.js";
-import { readPaymobConfig } from "../dist/gameplay/shop/paymob.js";
+import { Paymob, readPaymobConfig } from "../dist/gameplay/shop/paymob.js";
 import { WhatsAppSender } from "../dist/gameplay/sign-in/whatsapp.js";
 import { gameplayFixture } from "./gameplay/fixture.mjs";
 
 const config = {
+  PAYMOB_MODE: "test",
   PAYMOB_SECRET_KEY: "egy_sk_test_mock",
   PAYMOB_PUBLIC_KEY: "egy_pk_test_mock",
   PAYMOB_HMAC_SECRET: "mock-hmac",
@@ -17,6 +19,14 @@ const config = {
   PAYMOB_API_BASE: "https://paymob.example.invalid",
   PAYMOB_CALLBACK_BASE: "https://shop-api.example.invalid",
   PAYMOB_RETURN_BASE: "http://localhost:3000",
+};
+
+const liveConfig = {
+  ...config,
+  PAYMOB_MODE: "live",
+  PAYMOB_SECRET_KEY: "opaque-secret",
+  PAYMOB_PUBLIC_KEY: "opaque-public",
+  PAYMOB_RETURN_BASE: "https://shop.example.invalid",
 };
 
 function transaction(orderId, overrides = {}) {
@@ -85,6 +95,14 @@ function mockPaymob(t) {
   return provider;
 }
 
+test("Paymob defaults to test mode and rejects unknown modes", () => {
+  const { PAYMOB_MODE, ...unset } = config;
+  assert.equal(readPaymobConfig(unset).config.mode, "test");
+  assert.equal(readPaymobConfig({ ...config, PAYMOB_MODE: "" }).config.mode, "test");
+  assert.deepEqual(readPaymobConfig({ ...liveConfig, PAYMOB_MODE: "LIVE" }), { reason: "PAYMOB_CONFIG_INVALID" });
+  assert.deepEqual(readPaymobConfig({ ...liveConfig, PAYMOB_MODE }), { reason: "PAYMOB_CONFIG_INVALID" });
+});
+
 test("sandbox configuration validates official test keys and refuses live keys", () => {
   assert.deepEqual(readPaymobConfig(config).config.integrations, [41, 42]);
   for (const [key, live] of [
@@ -95,6 +113,40 @@ test("sandbox configuration validates official test keys and refuses live keys",
   assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_WALLET_INTEGRATION_ID: "" }).config.integrations, [41]);
   assert.deepEqual(readPaymobConfig({ ...config, PAYMOB_API_KEY: "", PAYMOB_CALLBACK_BASE: "http://localhost:3001" }),
     { reason: "PAYMOB_INQUIRY_KEY_REQUIRED" });
+});
+
+test("live Paymob accepts distinct opaque keys and requires HTTPS for both origins", () => {
+  assert.equal(readPaymobConfig(liveConfig).config.mode, "live");
+  for (const overrides of [
+    { PAYMOB_PUBLIC_KEY: liveConfig.PAYMOB_SECRET_KEY },
+    { PAYMOB_SECRET_KEY: "two words" },
+    { PAYMOB_PUBLIC_KEY: " space" },
+    { PAYMOB_CALLBACK_BASE: "http://localhost:3001" },
+    { PAYMOB_RETURN_BASE: "http://localhost:3000" },
+  ]) assert.deepEqual(readPaymobConfig({ ...liveConfig, ...overrides }), { reason: "PAYMOB_CONFIG_INVALID" });
+});
+
+test("live Paymob refuses test pairs, mixed pairs and test API keys", () => {
+  const { PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY } = config;
+  for (const overrides of [
+    { PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY },
+    { PAYMOB_SECRET_KEY },
+    { PAYMOB_PUBLIC_KEY },
+    { PAYMOB_API_KEY: "api_TeSt_mock" },
+  ]) assert.deepEqual(readPaymobConfig({ ...liveConfig, ...overrides }), { reason: "PAYMOB_TEST_KEYS_IN_LIVE_MODE" });
+});
+
+test("Paymob logs only the mode on success or the reason on failure", (t) => {
+  t.mock.property(process, "env", { ...process.env, ...liveConfig });
+  const info = t.mock.method(log, "info", () => {});
+  const warn = t.mock.method(log, "warn", () => {});
+  new Paymob();
+  assert.deepEqual(info.mock.calls.map(c => c.arguments), [["shop.paymob.config", { mode: "live" }]]);
+  assert.equal(warn.mock.callCount(), 0);
+  process.env.PAYMOB_API_KEY = "api_test_mock";
+  new Paymob();
+  assert.equal(info.mock.callCount(), 1);
+  assert.deepEqual(warn.mock.calls.map(c => c.arguments), [["shop.paymob.config", { code: "PAYMOB_TEST_KEYS_IN_LIVE_MODE" }]]);
 });
 
 test("Paymob checkout, proof, replay, inquiry and gifted payment over HTTP", { timeout: 120000 }, async (t) => {
