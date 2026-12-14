@@ -224,12 +224,12 @@ export default function JoinView({ code }: { code: string }) {
                   aria-pressed={selected}
                   onClick={() => setTeam(option.number)}
                   className={cn(
-                    "flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border-4 border-navy px-2 py-3 font-heading text-2xl leading-tight transition-[transform,box-shadow]",
+                    "flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border-4 border-navy px-2 py-3 font-heading text-xl leading-tight transition-[transform,box-shadow] sm:text-2xl",
                     teamTone(option.number).fill,
                     selected ? "-translate-y-1 shadow-[0_8px_0_var(--color-navy)]" : "opacity-85 shadow-[0_4px_0_var(--color-navy)]",
                   )}
                 >
-                  <span className="max-w-full truncate">{option.name}</span>
+                  <span className="max-w-full text-balance [overflow-wrap:anywhere]">{option.name}</span>
                   <span className="flex items-center gap-1 font-sans text-sm font-bold">
                     {selected ? (
                       <>

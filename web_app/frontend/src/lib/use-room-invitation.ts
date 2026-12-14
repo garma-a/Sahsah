@@ -21,6 +21,7 @@ export function useRoomInvitation(roomId: string, auth: Auth | null, roomVersion
     request: NonNullable<typeof request>;
     invitation: Invitation | null;
     error: string | null;
+    renewable: boolean;
   } | null>(null);
   const serverNow = useEffectEvent(() => Date.now() + clockOffsetMs);
 
@@ -37,7 +38,7 @@ export function useRoomInvitation(roomId: string, auth: Auth | null, roomVersion
         timer = setTimeout(expire, remaining);
       } else {
         current = undefined;
-        setResult({ request, invitation: null, error: "كود الغرفة انتهت صلاحيته." });
+        setResult({ request, invitation: null, error: "كود الغرفة انتهت صلاحيته.", renewable: true });
       }
     };
     document.addEventListener("visibilitychange", expire);
@@ -45,17 +46,19 @@ export function useRoomInvitation(roomId: string, auth: Auth | null, roomVersion
       .then((invitation) => {
         if (controller.signal.aborted) return;
         current = invitation;
-        setResult({ request, invitation, error: null });
+        setResult({ request, invitation, error: null, renewable: false });
         expire();
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        const error = cause instanceof ApiError && cause.code === "INVITATION_EXPIRED"
+        const code = cause instanceof ApiError ? cause.code : undefined;
+        const error = code === "INVITATION_EXPIRED"
           ? "كود الغرفة انتهت صلاحيته."
-          : cause instanceof ApiError && cause.code === "INVITATION_UNAVAILABLE"
+          : code === "INVITATION_UNAVAILABLE"
             ? "كود الغرفة مش متاح دلوقتي."
             : messageOf(cause, "مقدرناش نحمّل الكود.");
-        setResult({ request, invitation: null, error });
+        // An expired or cleared code is replaced by issuing a new one (the host's «كود جديد»).
+        setResult({ request, invitation: null, error, renewable: code === "INVITATION_EXPIRED" || code === "INVITATION_UNAVAILABLE" });
       });
     return () => {
       controller.abort();
@@ -64,5 +67,5 @@ export function useRoomInvitation(roomId: string, auth: Auth | null, roomVersion
     };
   }, [request]);
 
-  return result && result.request === request ? result : { invitation: null, error: null };
+  return result && result.request === request ? result : { invitation: null, error: null, renewable: false };
 }

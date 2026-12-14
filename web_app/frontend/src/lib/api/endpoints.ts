@@ -236,6 +236,11 @@ export function removeMember(roomId: Id, membershipId: Id, auth: Auth, operation
   return request(`/rooms/${roomId}/memberships/${membershipId}/removal`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
 }
 
+/** Host: issue a fresh 6-digit room code (codes expire a day after they are issued). */
+export function rotateInvitation(roomId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {
+  return request(`/rooms/${roomId}/invitation/rotations`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
+}
+
 export function closeRoom(roomId: Id, auth: Auth, operationId: string, expectedRoomVersion: string): Promise<Receipt> {
   return request(`/rooms/${roomId}/closure`, { method: "POST", auth, operationId, body: { expectedRoomVersion } });
 }
