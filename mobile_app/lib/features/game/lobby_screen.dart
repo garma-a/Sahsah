@@ -369,11 +369,10 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
       ],
     );
 
-    final pad = MediaQuery.paddingOf(context);
     return GameScaffold(
       backdrop: Backdrop.lobby,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16 + pad.left, 12, 16 + pad.right, 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

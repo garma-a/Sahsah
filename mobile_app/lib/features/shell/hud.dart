@@ -67,7 +67,7 @@ class GameHud extends StatelessWidget {
                 ),
               ],
             )
-          // Elsewhere the title takes the room and shortens itself.
+          // Elsewhere the title takes the room.
           : Row(
               children: [
                 RoundIconButton(
@@ -81,18 +81,8 @@ class GameHud extends StatelessWidget {
                 const SizedBox(width: 10),
                 const Logo(size: 34),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    routeTitle(lang, route),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.display(
-                      22,
-                      height: 1.2,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ),
+                Expanded(child: _BarTitle(routeTitle(lang, route))),
+                const SizedBox(width: 8),
                 const TokenWallet(),
                 const SizedBox(width: 8),
                 const LangToggle(),
@@ -152,14 +142,8 @@ class PillBar extends StatelessWidget {
             const SizedBox(width: 10),
             const Logo(size: 34),
             const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.display(22, height: 1.2, color: AppColors.ink),
-              ),
-            ),
+            Expanded(child: _BarTitle(title)),
+            const SizedBox(width: 8),
             for (final (i, w) in trailing.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               w,
@@ -169,6 +153,24 @@ class PillBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A bar's title: on a small phone it shrinks to its place, never cut.
+class _BarTitle extends StatelessWidget {
+  const _BarTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(
+      title,
+      maxLines: 1,
+      style: AppText.display(22, height: 1.2, color: AppColors.ink),
+    ),
+  );
 }
 
 /// Screen names for the top bar.
