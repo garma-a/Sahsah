@@ -18,6 +18,7 @@ import '../../core/ui/play_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/scan_code.dart';
 import '../../core/ui/surfaces.dart';
+import '../../core/ui/whole_name.dart';
 import '../../data/catalog.dart';
 import '../home/home_page.dart' show showHowToPlay;
 import '../home/promo_banner.dart' show BulbFrame;
@@ -175,20 +176,20 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            lang.t('امسحوا الـQR بالكاميرا', 'Emsa7o el QR bel camera'),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          WholeName(
+            name: lang.t('امسحوا الـQR بالكاميرا', 'Emsa7o el QR bel camera'),
+            centered: true,
+            padding: EdgeInsets.zero,
             style: AppText.sans(
               15,
               weight: FontWeight.w800,
               color: AppColors.ink,
+              height: 1.2,
             ),
           ),
           const SizedBox(height: 8),
           GameButton(
-            height: 40,
+            height: 46,
             tapHeight: 48,
             radius: 999,
             depth: 4,
@@ -199,11 +200,14 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
             ),
             onTap: () => showHowToPlay(context),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                lang.t('أول مرة؟ إزاي تلعبوا', 'Awel marra? Ezay tel3abo'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 5),
+              child: WholeName(
+                name: lang.t(
+                  'أول مرة؟ إزاي تلعبوا',
+                  'Awel marra? Ezay tel3abo',
+                ),
+                centered: true,
+                padding: EdgeInsets.zero,
                 style: AppText.sans(
                   14,
                   weight: FontWeight.w800,
@@ -275,16 +279,17 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
               ),
               if (invitation != null) ...[
                 const SizedBox(height: 6),
-                Text(
-                  _shortLink(invitation.joinUrl),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.ltr,
-                  style: AppText.sans(
-                    13,
-                    weight: FontWeight.w800,
-                    color: AppColors.brandCream,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _shortLink(invitation.joinUrl),
+                    maxLines: 1,
+                    textDirection: TextDirection.ltr,
+                    style: AppText.sans(
+                      13,
+                      weight: FontWeight.w800,
+                      color: AppColors.brandCream,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -302,7 +307,7 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var t = 0; t < 2; t++) ...[
-          if (t > 0) const SizedBox(height: 12),
+          if (t > 0) const SizedBox(height: 10),
           Expanded(
             child: TeamRoster(
               name: lobby.teamNames[t],
@@ -320,17 +325,16 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 6,
+                  vertical: 4,
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.navy,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  status,
+                child: WholeName(
                   key: const ValueKey('lobby-status'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  name: status,
+                  padding: EdgeInsets.zero,
                   style: AppText.sans(
                     12,
                     weight: FontWeight.w800,
@@ -351,18 +355,25 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const SizedBox(width: 10),
               const Icon(Icons.play_arrow_rounded, size: 26),
               const SizedBox(width: 6),
               Flexible(
-                child: Text(
-                  game.busy
-                      ? lang.t('ثانية…', 'Sanya…')
-                      : lang.t('ابدأ اللعبة', 'Ebda2 el le3ba'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(20, weight: FontWeight.w800, height: 1.1),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    game.busy
+                        ? lang.t('ثانية…', 'Sanya…')
+                        : lang.t('ابدأ اللعبة', 'Ebda2 el le3ba'),
+                    style: AppText.sans(
+                      20,
+                      weight: FontWeight.w800,
+                      height: 1.1,
+                    ),
+                  ),
                 ),
               ),
+              const SizedBox(width: 16),
             ],
           ),
         ),
@@ -377,10 +388,11 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(flex: 5, child: scan),
-            const SizedBox(width: 16),
+            const SizedBox(width: 12),
             Expanded(flex: 6, child: code),
-            const SizedBox(width: 16),
-            Expanded(flex: 6, child: teams),
+            const SizedBox(width: 12),
+            // The widest: players' names sit beside their buttons.
+            Expanded(flex: 7, child: teams),
           ],
         ),
       ),
@@ -467,15 +479,16 @@ class _CopyLink extends StatelessWidget {
                 const Icon(LucideIcons.copy, size: 15, color: AppColors.ink),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
-                    lang.t('انسخ اللينك', 'Ensakh el link'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.sans(
-                      14,
-                      weight: FontWeight.w800,
-                      color: AppColors.ink,
-                      height: 1.1,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      lang.t('انسخ اللينك', 'Ensakh el link'),
+                      style: AppText.sans(
+                        14,
+                        weight: FontWeight.w800,
+                        color: AppColors.ink,
+                        height: 1.1,
+                      ),
                     ),
                   ),
                 ),
@@ -575,7 +588,7 @@ class TeamRoster extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final card = Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(20),
@@ -588,17 +601,21 @@ class TeamRoster extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                // A long name shrinks to its line; it's never cut.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    style: AppText.display(
-                      22,
-                      height: 1.2,
-                      color: AppColors.inkOn(color),
+                // A long name shrinks to its line; it's never cut. Big text
+                // stops at 30 to leave the players their room.
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 30),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      style: AppText.display(
+                        22,
+                        height: 1.2,
+                        color: AppColors.inkOn(color),
+                      ),
                     ),
                   ),
                 ),
@@ -614,7 +631,7 @@ class TeamRoster extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Expanded(
             child: SingleChildScrollView(
               child: LayoutBuilder(
@@ -690,12 +707,10 @@ class _MemberRow extends StatelessWidget {
         : lang.t('مستنيينه', 'Mestanyeeno');
     final name = member.displayName.trim();
     return Container(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        3,
-        3,
-        onRemove == null ? 10 : 2,
-        3,
-      ),
+      // The remove button's 48 is the pill's height already.
+      padding: onRemove == null
+          ? const EdgeInsetsDirectional.fromSTEB(3, 3, 10, 3)
+          : const EdgeInsetsDirectional.only(start: 3),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(999),
@@ -744,21 +759,24 @@ class _MemberRow extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Flexible(
-                    child: Text(
-                      me
-                          ? lang.t(
-                              '${member.displayName} (إنت)',
-                              '${member.displayName} (enta)',
-                            )
-                          : member.displayName,
-                      // A long name wraps once before it is cut.
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.sans(
-                        15,
-                        weight: FontWeight.w800,
-                        color: AppColors.ink,
-                        height: 1.2,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 36),
+                      child: WholeName(
+                        name: me
+                            ? lang.t(
+                                '${member.displayName} (إنت)',
+                                '${member.displayName} (enta)',
+                              )
+                            : member.displayName,
+                        centered: true,
+                        hug: true,
+                        padding: EdgeInsets.zero,
+                        style: AppText.sans(
+                          15,
+                          weight: FontWeight.w800,
+                          color: AppColors.ink,
+                          height: 1.2,
+                        ),
                       ),
                     ),
                   ),
@@ -838,13 +856,16 @@ class _WaitingPill extends StatelessWidget {
     painter: const _DashedPill(),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      child: Text(
-        label,
-        style: AppText.sans(
-          13,
-          weight: FontWeight.w800,
-          color: AppColors.ink.withValues(alpha: 0.75),
-          height: 1.2,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          label,
+          style: AppText.sans(
+            13,
+            weight: FontWeight.w800,
+            color: AppColors.ink.withValues(alpha: 0.75),
+            height: 1.2,
+          ),
         ),
       ),
     ),
