@@ -379,59 +379,69 @@ class _FactsStrip extends StatelessWidget {
     ];
     return _WhitePanel(
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Row(
-        children: [
-          // Its own width: a share of the row it didn't use was the empty
-          // band.
-          if (playable > 0) ...[
-            Text(
-              categoryCount(lang, playable),
-              maxLines: 1,
-              style: AppText.display(20, color: AppColors.ink, height: 1.2),
-            ),
-            const SizedBox(width: 10),
-          ],
-          // The pills spread over the strip (bunched at one end they left an
-          // empty band), and shrink as one before they'd spill.
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerEnd,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: box.maxWidth),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      for (final (i, label) in facts.indexed) ...[
-                        if (i > 0)
-                          Text(
-                            '  ·  ',
-                            style: AppText.sans(
-                              14,
-                              weight: FontWeight.w800,
-                              color: AppColors.inkMuted,
+      child: LayoutBuilder(
+        builder: (context, strip) {
+          final count = Text(
+            categoryCount(lang, playable),
+            maxLines: 1,
+            style: AppText.display(20, color: AppColors.ink, height: 1.2),
+          );
+          // A strip too narrow for the facts at a size anyone can read
+          // keeps the count; the play panel says the rest.
+          if (playable > 0 &&
+              strip.maxWidth < MediaQuery.textScalerOf(context).scale(190)) {
+            return Center(
+              child: FittedBox(fit: BoxFit.scaleDown, child: count),
+            );
+          }
+          return Row(
+            children: [
+              // Its own width: a share of the row it didn't use was the empty
+              // band.
+              if (playable > 0) ...[count, const SizedBox(width: 10)],
+              // The pills spread over the strip (bunched at one end they left an
+              // empty band), and shrink as one before they'd spill.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: box.maxWidth),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          for (final (i, label) in facts.indexed) ...[
+                            if (i > 0)
+                              Text(
+                                '  ·  ',
+                                style: AppText.sans(
+                                  14,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
+                            Text(
+                              label,
+                              maxLines: 1,
+                              style: AppText.sans(
+                                14,
+                                weight: FontWeight.w800,
+                                color: AppColors.ink,
+                                height: 1.3,
+                              ),
                             ),
-                          ),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          style: AppText.sans(
-                            14,
-                            weight: FontWeight.w800,
-                            color: AppColors.ink,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ],
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

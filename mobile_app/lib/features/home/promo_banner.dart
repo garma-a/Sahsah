@@ -146,7 +146,10 @@ class PromoBanner extends StatelessWidget {
         if (count > 1) ...[
           const SizedBox(height: 12),
           ExcludeSemantics(
-            child: _Dots(page: page, count: count),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _Dots(page: page, count: count),
+            ),
           ),
         ],
       ],
@@ -173,13 +176,21 @@ class PromoBanner extends StatelessWidget {
           final artH = poster
               ? (artW - 2 * _Art.border) * 5 / 4 + 2 * _Art.border
               : artW * 3 / 2;
+          // On the narrowest phones the words would be left a few letters
+          // wide: they take the whole stage, and the picture goes.
+          final room = box.maxWidth - 28 - 16 - artW;
+          final showArt =
+              room >=
+              (poster ? 60 : MediaQuery.textScalerOf(context).scale(96));
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
                 // A staff poster is full of small words: tap for the whole
                 // of it, full screen.
-                if (promo.poster case final url?)
+                if (!showArt)
+                  const SizedBox.shrink()
+                else if (promo.poster case final url?)
                   Pressable(
                     semanticLabel: lang.t('كبّر الصورة', 'Kabbar el soora'),
                     onTap: () => showPhotoViewer(
@@ -195,15 +206,24 @@ class PromoBanner extends StatelessWidget {
                   ExcludeSemantics(
                     child: _Art(promo: promo, width: artW, height: artH),
                   ),
-                const SizedBox(width: 16),
+                if (showArt) const SizedBox(width: 16),
                 Expanded(
                   // With big system text the words may not fit the stage:
-                  // they shrink together rather than spill out.
+                  // they shrink together rather than spill out. With the
+                  // picture gone, a title word and the full button still fit.
                   child: LayoutBuilder(
                     builder: (context, inner) => FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
-                      child: SizedBox(width: inner.maxWidth, child: words),
+                      child: SizedBox(
+                        width: showArt
+                            ? inner.maxWidth
+                            : math.max(
+                                inner.maxWidth,
+                                MediaQuery.textScalerOf(context).scale(130),
+                              ),
+                        child: words,
+                      ),
                     ),
                   ),
                 ),
