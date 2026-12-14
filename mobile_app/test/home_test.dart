@@ -132,8 +132,6 @@ void main() {
     // A code the server doesn't know says so.
     await tester.enterText(find.byKey(const ValueKey('join-code')), '123456');
     await settle(tester);
-    await tester.tap(find.text('ادخل اللعبة'));
-    await settle(tester);
     expect(find.text('ملقيناش اللي بتدور عليه.'), findsOneWidget);
   });
 

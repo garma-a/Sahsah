@@ -341,6 +341,7 @@ class _MediaLayout extends StatelessWidget {
     required this.media,
     required this.top,
     required this.bottom,
+    this.headerEnd,
   });
 
   /// Width / height of the picture.
@@ -350,8 +351,11 @@ class _MediaLayout extends StatelessWidget {
   /// The question or the answer; takes the space that's left.
   final Widget top;
 
-  /// Buttons; as tall as they need.
-  final Widget bottom;
+  /// Buttons; as tall as they need. Null where there's no room for them.
+  final Widget? bottom;
+
+  /// See [_Header.end].
+  final Widget? headerEnd;
 
   /// What the timer and its button, or the three picture steps, need.
   static const _words = 330.0;
@@ -375,11 +379,13 @@ class _MediaLayout extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _Header(),
+                    _Header(end: headerEnd),
                     const SizedBox(height: 12),
                     Expanded(child: top),
-                    const SizedBox(height: 12),
-                    bottom,
+                    if (bottom case final bottom?) ...[
+                      const SizedBox(height: 12),
+                      bottom,
+                    ],
                   ],
                 ),
               ),
@@ -391,13 +397,15 @@ class _MediaLayout extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Header(),
+            _Header(end: headerEnd),
             const SizedBox(height: 12),
             Expanded(flex: 2, child: top),
             const SizedBox(height: 8),
             Expanded(flex: 3, child: media),
-            const SizedBox(height: 12),
-            bottom,
+            if (bottom case final bottom?) ...[
+              const SizedBox(height: 12),
+              bottom,
+            ],
           ],
         );
       },
@@ -527,7 +535,11 @@ class _HeaderData extends InheritedWidget {
 /// question is worth. No language button mid-game, as on the board. Beside a picture it tops the question's
 /// side only, so the picture can take the card's full height.
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({this.end});
+
+  /// A round button at the header's far end, on a short card. It takes the
+  /// points' place there: the bar below already shows them.
+  final Widget? end;
 
   @override
   Widget build(BuildContext context) {
@@ -535,73 +547,78 @@ class _Header extends StatelessWidget {
     final data = context.dependOnInheritedWidgetOfExactType<_HeaderData>()!;
     final back = data.onBack;
     final category = data.category;
-    final points = data.points;
-    return SizedBox(
-      // Room for the buttons' 48px tap areas.
-      height: 48,
-      child: Row(
-        children: [
-          if (back != null) ...[
-            RoundIconButton(
-              icon: lang.ar ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
-              label: lang.t('رجوع', 'Rogoo3'),
-              onTap: back,
+    final points = end == null ? data.points : null;
+    final row = Row(
+      children: [
+        if (back != null) ...[
+          RoundIconButton(
+            icon: lang.ar ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
+            label: lang.t('رجوع', 'Rogoo3'),
+            onTap: back,
+          ),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: AppColors.sun,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.ink, width: 3),
+              boxShadow: [inkDrop(4)],
             ),
-            const SizedBox(width: 8),
-          ],
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: AppColors.sun,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.ink, width: 3),
-                boxShadow: [inkDrop(4)],
-              ),
-              // As wide as the name, as tall as the header. A long name
-              // shrinks to its line; it's never cut.
-              child: Align(
-                widthFactor: 1,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    category,
-                    maxLines: 1,
-                    style: AppText.display(
-                      20,
-                      height: 1.1,
-                      color: AppColors.ink,
-                    ),
-                  ),
+            // As wide as the name, as tall as the header. A long name
+            // shrinks to its line; it's never cut.
+            child: Align(
+              widthFactor: 1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  category,
+                  maxLines: 1,
+                  style: AppText.display(20, height: 1.1, color: AppColors.ink),
                 ),
               ),
             ),
           ),
-          if (points != null) ...[
-            const SizedBox(width: 8),
-            Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.ink, width: 3),
-              ),
-              child: Text(
-                points,
-                maxLines: 1,
-                style: AppText.sans(
-                  16,
-                  weight: FontWeight.w800,
-                  color: AppColors.ink,
-                  height: 1.1,
-                ),
+        ),
+        if (points != null) ...[
+          const SizedBox(width: 8),
+          Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.ink, width: 3),
+            ),
+            child: Text(
+              points,
+              maxLines: 1,
+              style: AppText.sans(
+                16,
+                weight: FontWeight.w800,
+                color: AppColors.ink,
+                height: 1.1,
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
+    );
+    return SizedBox(
+      // Room for the buttons' 48px tap areas.
+      height: 48,
+      child: end == null
+          ? row
+          : Row(
+              children: [
+                Expanded(child: row),
+                const SizedBox(width: 8),
+                end!,
+              ],
+            ),
     );
   }
 }
@@ -1783,7 +1800,17 @@ class _AnswerView extends StatelessWidget {
   final VoidCallback onBackToQuestion;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    // Under this (higher with big text) the buttons and the label left the
+    // answer little or no room: the way back to the question joins the
+    // header, and the label goes.
+    builder: (context, box) => _card(
+      context,
+      box.maxHeight < 150 + MediaQuery.textScalerOf(context).scale(50),
+    ),
+  );
+
+  Widget _card(BuildContext context, bool short) {
     final lang = context.lang;
     final q = question;
     // The answer's picture; a riddle's illustration may stay.
@@ -1792,6 +1819,8 @@ class _AnswerView extends StatelessWidget {
         (q.kind == QuestionKind.riddle || q.kind == QuestionKind.standard
             ? q.image
             : null);
+
+    final label = lang.t('الإجابة الصحيحة', 'El egaba el sa7ee7a');
 
     // The website's answer slab: yellow, ink-edged, turning up from its
     // top edge once when it appears.
@@ -1806,52 +1835,57 @@ class _AnswerView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // The label stays small, so large text goes to the answer.
-                MediaQuery.withNoTextScaling(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        lang.t('الإجابة الصحيحة', 'El egaba el sa7ee7a'),
-                        style: AppText.display(
-                          16,
-                          height: 1.4,
-                          color: AppColors.ink.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      // On the label's line: under the answer it took the
-                      // answer's room on a small phone.
-                      if (q.color != null) ...[
-                        const SizedBox(width: 10),
-                        Semantics(
-                          label: lang.t('اللون الأصلي', 'El loon el asly'),
-                          child: Container(
-                            width: 44,
-                            height: 22,
-                            decoration: BoxDecoration(
-                              color: q.color,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: AppColors.ink,
-                                width: 3,
+                if (!short || q.color != null)
+                  MediaQuery.withNoTextScaling(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (!short)
+                          Text(
+                            label,
+                            style: AppText.display(
+                              16,
+                              height: 1.4,
+                              color: AppColors.ink.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        // On the label's line: under the answer it took the
+                        // answer's room on a small phone.
+                        if (q.color != null) ...[
+                          const SizedBox(width: 10),
+                          Semantics(
+                            label: lang.t('اللون الأصلي', 'El loon el asly'),
+                            child: Container(
+                              width: 44,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: q.color,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppColors.ink,
+                                  width: 3,
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
+                if (!short) const SizedBox(height: 4),
                 Flexible(
-                  child: FitText(
-                    q.answer,
-                    max: 40,
-                    min: 18,
-                    textAlign: TextAlign.center,
-                    style: (size) => AppText.display(
-                      size,
-                      height: 1.25,
-                      color: AppColors.ink,
+                  child: Semantics(
+                    label: short ? label : null,
+                    child: FitText(
+                      q.answer,
+                      max: 40,
+                      min: 18,
+                      textAlign: TextAlign.center,
+                      style: (size) => AppText.display(
+                        size,
+                        height: 1.25,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ),
                 ),
@@ -1864,7 +1898,18 @@ class _AnswerView extends StatelessWidget {
 
     // A player sees the answer; the host says who took it in the bar
     // below, and can look at the question again.
-    final Widget foot = context.game.isGuest
+    final back = lang.t('ارجع للسؤال', 'Erga3 lel so2al');
+    final guest = context.game.isGuest;
+    final headerEnd = short && !guest
+        ? RoundIconButton(
+            icon: LucideIcons.undo2,
+            label: back,
+            onTap: onBackToQuestion,
+          )
+        : null;
+    final Widget? foot = short
+        ? null
+        : guest
         ? _Hint(
             icon: LucideIcons600.trophy,
             label: lang.t(
@@ -1878,7 +1923,7 @@ class _AnswerView extends StatelessWidget {
               width: 240,
               child: _MainButton(
                 icon: LucideIcons.undo2,
-                label: lang.t('ارجع للسؤال', 'Erga3 lel so2al'),
+                label: back,
                 onTap: onBackToQuestion,
               ),
             ),
@@ -1896,11 +1941,10 @@ class _AnswerView extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Header(),
-          const SizedBox(height: 12),
+          _Header(end: headerEnd),
+          SizedBox(height: short ? 6 : 12),
           Expanded(child: answer),
-          const SizedBox(height: 10),
-          foot,
+          if (foot != null) ...[const SizedBox(height: 10), foot],
         ],
       );
     }
@@ -1911,6 +1955,7 @@ class _AnswerView extends StatelessWidget {
           : media,
       top: answer,
       bottom: foot,
+      headerEnd: headerEnd,
     );
     // The answer's picture gets a frame of its own shape too.
     final provider = media is _Photo ? context.game.image(picture!) : null;
