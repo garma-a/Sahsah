@@ -300,12 +300,7 @@ class _SetupScreenState extends State<SetupScreen> {
       child: GameScaffold(
         backdrop: Backdrop.setup,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            16 + MediaQuery.paddingOf(context).left,
-            8,
-            16 + MediaQuery.paddingOf(context).right,
-            12,
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
