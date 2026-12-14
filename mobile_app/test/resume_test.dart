@@ -4,6 +4,7 @@ import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/features/game/question_screen.dart';
+import 'package:sahsah_mobile/features/game/results_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle, tapText;
@@ -60,6 +61,49 @@ void main() {
     expect(find.byType(QuestionScreen), findsOneWidget);
     expect(game.viewOf('cat-places-0'), isNotNull);
     expect(find.text('مقدرناش نفتح السؤال'), findsNothing);
+  });
+
+  // Seen on the emulator: after a restart, home said a finished game's room
+  // was waiting for its players.
+  testWidgets('home says where the held room stands after a restart', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(892 * 3, 412 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    Future<void> restart() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        SahsahApp(
+          api: server.api,
+          lang: LangController(Lang.ar),
+          game: await server.game(),
+          sound: SoundController(backend: FakeSound()),
+        ),
+      );
+      await settle(tester);
+    }
+
+    const waiting = 'الغرفة مستنية اللاعبين';
+    final before = await server.game();
+    await before.openRoom(categoryIds: board, teams: ['النسور', 'الجدعان']);
+    await restart();
+    expect(find.text('ارجع للغرفة'), findsOneWidget);
+    expect(find.text(waiting), findsOneWidget);
+
+    await before.startGame();
+    await before.open('cat-places-0');
+    await before.award('cat-places-0', 0);
+    await before.end();
+    before.dispose();
+    await restart();
+    expect(find.text(waiting), findsNothing);
+    expect(find.text('النسور ٢٠٠  –  الجدعان صفر'), findsOneWidget);
+    await tapText(tester, 'شوفوا النتيجة');
+    await settle(tester);
+    expect(find.byType(ResultsScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
   });
 
   test('opening while the room cannot be fetched says why', () async {
