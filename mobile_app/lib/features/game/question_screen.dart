@@ -279,36 +279,37 @@ class _QuestionScreenState extends State<QuestionScreen> {
     final choice = _choice;
     final page = GameScaffold(
       backdrop: Backdrop.question,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _QuestionCard(
-                category: categoryName,
-                points: q.kind == QuestionKind.staged
-                    ? null
-                    : lang.t('${lang.toAr(points)} نقطة', '$points no2ta'),
-                onBack: host ? _leave : null,
-                child: content,
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (host)
-              _AwardBar(
+      wide: true,
+      child: _Stage(
+        // The host says who took it once the answer is out; a player's
+        // phone keeps the scores up.
+        open: !host || p.revealed,
+        barHeight: host ? _AwardBar.height : _ScoreBar.height,
+        card: _HeaderData(
+          category: categoryName,
+          points: q.kind == QuestionKind.staged
+              ? null
+              : lang.t('${lang.toAr(points)} نقطة', '$points no2ta'),
+          onBack: host ? _leave : null,
+          child: content,
+        ),
+        bar: (entrance, clear) => host
+            ? _AwardBar(
+                key: const ValueKey('award-bar'),
                 game: game,
                 points: points,
                 choice: choice,
+                entrance: entrance,
+                clear: clear,
                 onChoose: (c) => setState(() => _choice = c),
                 onConfirm: choice == null
                     ? null
                     : () => _award(choice == _nobody ? null : choice),
               )
-            else
-              _ScoreBar(game: game),
-          ],
-        ),
+            : Padding(
+                padding: clear,
+                child: _ScoreBar(game: game),
+              ),
       ),
     );
     // A player's room screen handles back itself.
@@ -352,12 +353,21 @@ class _MediaLayout extends StatelessWidget {
   /// Buttons; as tall as they need.
   final Widget bottom;
 
+  /// What the timer and its button, or the three picture steps, need.
+  static const _words = 330.0;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
         if (box.maxWidth > box.maxHeight * 1.3) {
-          final width = math.min(box.maxWidth * 0.48, box.maxHeight * aspect);
+          // The picture is as big as it can be while the words and buttons
+          // beside it keep their width; it never gets smaller than 36%.
+          final words = MediaQuery.textScalerOf(context).scale(_words);
+          final width = math.min(
+            math.min(box.maxWidth * 0.48, box.maxHeight * aspect),
+            math.max(box.maxWidth * 0.36, box.maxWidth - 14 - words),
+          );
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -395,47 +405,99 @@ class _MediaLayout extends StatelessWidget {
   }
 }
 
-/// The question's white card: back, the category's yellow tag and what
-/// the question is worth along the top, the question or answer below.
-class _QuestionCard extends StatelessWidget {
-  const _QuestionCard({
-    required this.category,
-    required this.points,
-    required this.onBack,
-    required this.child,
+/// The question's white card over the whole screen, and the bar that comes
+/// in under it: when [open] turns true the card's lower edge lifts and the
+/// bar rises into the room it leaves. Only the card's paper moves; what is
+/// on it is laid out once, at its final size, so no text jumps on the way.
+class _Stage extends StatelessWidget {
+  const _Stage({
+    required this.open,
+    required this.barHeight,
+    required this.card,
+    required this.bar,
   });
 
-  final String category;
+  final bool open;
+  final double barHeight;
+  final Widget card;
 
-  /// Null where the stage boxes already show the points.
-  final String? points;
+  /// The bar, at a point of its entrance (0 to 1), with the space its
+  /// content leaves for the camera cutout.
+  final Widget Function(double entrance, EdgeInsets clear) bar;
 
-  /// Leave the question (the host's); null on a player's phone.
-  final VoidCallback? onBack;
-  final Widget child;
+  /// The scene left showing around the card, and between it and the bar.
+  static const _edge = 8.0;
+  static const _foot = 10.0;
+  static const _gap = 10.0;
+
+  /// From [entrance]'s start: the bar is in place by here, and its team
+  /// buttons land after.
+  static const _lift = Interval(0, 0.72, curve: Rise.curve);
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AppColors.ink, width: 5),
-        boxShadow: [inkDrop(6)],
-      ),
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(color: AppColors.ink),
-        child: IconTheme.merge(
-          data: const IconThemeData(color: AppColors.ink),
-          child: _HeaderData(
-            category: category,
-            points: points,
-            onBack: onBack,
-            child: child,
+    // The paper runs under the camera cutout; what's on it doesn't.
+    final cutout = MediaQuery.paddingOf(context);
+    final inner = EdgeInsets.only(
+      left: math.max(0, cutout.left - _edge - 8),
+      right: math.max(0, cutout.right - _edge - 8),
+    );
+    final room = barHeight + _gap;
+    return TweenAnimationBuilder<double>(
+      // Starts where it is: a question reopened after its answer has its
+      // bar from the first frame.
+      tween: Tween(end: open ? 1 : 0),
+      duration: motionFor(context, const Duration(milliseconds: 620)),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          _edge + 5 + 16 + inner.left,
+          _edge + 5 + 12,
+          _edge + 5 + 16 + inner.right,
+          _foot + 5 + 14 + (open ? room : 0),
+        ),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: AppColors.ink),
+          child: IconTheme.merge(
+            data: const IconThemeData(color: AppColors.ink),
+            child: card,
           ),
         ),
       ),
+      builder: (context, t, content) {
+        final lift = _lift.transform(t);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              left: _edge,
+              right: _edge,
+              top: _edge,
+              bottom: _foot + room * lift,
+              child: DecoratedBox(
+                key: const ValueKey('question-card'),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: AppColors.ink, width: 5),
+                  boxShadow: [inkDrop(5)],
+                ),
+              ),
+            ),
+            content!,
+            if (open)
+              Positioned(
+                left: _edge,
+                right: _edge,
+                bottom: _foot,
+                height: barHeight,
+                child: Transform.translate(
+                  offset: Offset(0, (room + _foot) * (1 - lift)),
+                  child: bar(t, inner),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -549,9 +611,12 @@ class _Header extends StatelessWidget {
 /// and nothing else, so the worth is shown, not picked.
 class _AwardBar extends StatelessWidget {
   const _AwardBar({
+    super.key,
     required this.game,
     required this.points,
     required this.choice,
+    required this.entrance,
+    required this.clear,
     required this.onChoose,
     required this.onConfirm,
   });
@@ -563,6 +628,25 @@ class _AwardBar extends StatelessWidget {
   final int? choice;
   final ValueChanged<int?> onChoose;
   final VoidCallback? onConfirm;
+
+  /// How far the bar's entrance is, 0 to 1.
+  final double entrance;
+
+  /// Space for the camera cutout at the bar's ends.
+  final EdgeInsets clear;
+
+  static const height = 88.0;
+
+  /// The teams pop in one after the other as the bar arrives: they are the
+  /// question it asks.
+  double _pop(int team) =>
+      0.6 +
+      0.4 *
+          Interval(
+            0.3 + 0.14 * team,
+            0.86 + 0.14 * team,
+            curve: Pop.curve,
+          ).transform(entrance);
 
   @override
   Widget build(BuildContext context) {
@@ -802,7 +886,7 @@ class _AwardBar extends StatelessWidget {
     );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10) + clear,
       decoration: BoxDecoration(
         // The deeper red: white words on it read at 5:1.
         color: AppColors.press,
@@ -822,9 +906,12 @@ class _AwardBar extends StatelessWidget {
                 Text(lang.t('مين كسب؟', 'Meen kesb?'), style: label),
                 const SizedBox(width: 12),
               ],
-              Expanded(child: team(0)),
-              const SizedBox(width: 10),
-              Expanded(child: team(1)),
+              for (final t in const [0, 1]) ...[
+                if (t > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: Transform.scale(scale: _pop(t), child: team(t)),
+                ),
+              ],
               const SizedBox(width: 10),
               nobodyButton,
               const SizedBox(width: 14),
@@ -849,18 +936,17 @@ class _ScoreBar extends StatelessWidget {
 
   final Game game;
 
+  static const height = 64.0;
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 64,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: TeamScore(game: game, team: 0, compact: true)),
-          const SizedBox(width: 12),
-          Expanded(child: TeamScore(game: game, team: 1, compact: true)),
-        ],
-      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: TeamScore(game: game, team: 0, compact: true)),
+        const SizedBox(width: 12),
+        Expanded(child: TeamScore(game: game, team: 1, compact: true)),
+      ],
     );
   }
 }
@@ -909,9 +995,12 @@ class _QuestionView extends StatelessWidget {
               'Rakkezo fel soora… el so2al gay ba3d ma tekhtefy',
             )
           : q.prompt,
-      max: textOnly ? 46 : 38,
+      max: textOnly ? 58 : 38,
       min: 16,
-      textAlign: TextAlign.start,
+      // Acting centres it under its icon.
+      textAlign: q.kind == QuestionKind.acting
+          ? TextAlign.center
+          : TextAlign.start,
       style: (size) => AppText.display(
         size,
         height: 1.35,
@@ -1251,12 +1340,12 @@ class _Hint extends StatelessWidget {
           Icon(icon, size: 18, color: AppColors.inkMuted),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(
+            child: FitText(
               label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.sans(
-                14,
+              max: 14,
+              min: 10,
+              style: (size) => AppText.sans(
+                size,
                 weight: FontWeight.w700,
                 color: AppColors.inkMuted,
                 height: 1.2,
@@ -1610,7 +1699,7 @@ class _StageLadder extends StatelessWidget {
               child: AnimatedContainer(
                 duration: motionFor(context, const Duration(milliseconds: 220)),
                 height: 42,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(
                   color: i == stage
                       ? AppColors.cyan
@@ -1640,24 +1729,25 @@ class _StageLadder extends StatelessWidget {
                           ? AppColors.ink
                           : AppColors.ink.withValues(alpha: 0.5),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     Flexible(
-                      child: Text(
-                        lang.t('صورة ${lang.toAr(i + 1)}', 'Soora ${i + 1}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.fade,
-                        softWrap: false,
-                        style: AppText.sans(
-                          13,
-                          weight: FontWeight.w700,
-                          color: AppColors.ink.withValues(
-                            alpha: i == stage ? 0.85 : 0.5,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          lang.t('صورة ${lang.toAr(i + 1)}', 'Soora ${i + 1}'),
+                          maxLines: 1,
+                          style: AppText.sans(
+                            13,
+                            weight: FontWeight.w700,
+                            color: AppColors.ink.withValues(
+                              alpha: i == stage ? 0.85 : 0.5,
+                            ),
+                            height: 1,
                           ),
-                          height: 1,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     Text(
                       lang.toAr(points),
                       style:
@@ -1715,13 +1805,16 @@ class _AnswerView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  lang.t('الإجابة الصحيحة', 'El egaba el sa7ee7a'),
-                  textAlign: TextAlign.center,
-                  style: AppText.display(
-                    16,
-                    height: 1.4,
-                    color: AppColors.ink.withValues(alpha: 0.7),
+                // The label stays small, so large text goes to the answer.
+                MediaQuery.withNoTextScaling(
+                  child: Text(
+                    lang.t('الإجابة الصحيحة', 'El egaba el sa7ee7a'),
+                    textAlign: TextAlign.center,
+                    style: AppText.display(
+                      16,
+                      height: 1.4,
+                      color: AppColors.ink.withValues(alpha: 0.7),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -2148,60 +2241,70 @@ class _ClipCardState extends State<_ClipCard> {
     return _Framed(
       aspect: 4 / 3,
       child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Pressable(
-                semanticLabel: _playing
-                    ? lang.t('وقّف المقطع', 'Wa22af el ma2ta3')
-                    : lang.t('شغّل المقطع', 'Shaghghal el ma2ta3'),
-                onTap: ready ? _toggle : null,
-                child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    color: ready ? AppColors.gold : AppColors.disabled,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.ink, width: 3),
-                    boxShadow: [inkDrop(4)],
+        // Shrinks to a small phone's box; nothing is cut or scrolled.
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Pressable(
+                    semanticLabel: _playing
+                        ? lang.t('وقّف المقطع', 'Wa22af el ma2ta3')
+                        : lang.t('شغّل المقطع', 'Shaghghal el ma2ta3'),
+                    onTap: ready ? _toggle : null,
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        color: ready ? AppColors.gold : AppColors.disabled,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.ink, width: 3),
+                        boxShadow: [inkDrop(4)],
+                      ),
+                      child: ready
+                          ? Icon(
+                              _playing
+                                  ? LucideIcons600.pause
+                                  : LucideIcons600.play,
+                              size: 38,
+                              color: AppColors.ink,
+                            )
+                          : const Padding(
+                              padding: EdgeInsets.all(26),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 3,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                    ),
                   ),
-                  child: ready
-                      ? Icon(
-                          _playing ? LucideIcons600.pause : LucideIcons600.play,
-                          size: 38,
-                          color: AppColors.ink,
-                        )
-                      : const Padding(
-                          padding: EdgeInsets.all(26),
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _failed
+                        ? lang.t(
+                            'المقطع مشتغلش. جرّب تاني.',
+                            'El ma2ta3 mashtaghalsh. Garrab tany.',
+                          )
+                        : widget.label ??
+                              lang.t('اسمعوا كويس', 'Esma3o kwayes'),
+                    textAlign: TextAlign.center,
+                    style: AppText.display(20, height: 1.2),
+                  ),
+                  if (widget.hint case final hint?) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      hint,
+                      textAlign: TextAlign.center,
+                      style: AppText.sans(14, height: 1.4),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                _failed
-                    ? lang.t(
-                        'المقطع مشتغلش. جرّب تاني.',
-                        'El ma2ta3 mashtaghalsh. Garrab tany.',
-                      )
-                    : widget.label ?? lang.t('اسمعوا كويس', 'Esma3o kwayes'),
-                textAlign: TextAlign.center,
-                style: AppText.display(20, height: 1.2),
-              ),
-              if (widget.hint case final hint?) ...[
-                const SizedBox(height: 6),
-                Text(
-                  hint,
-                  textAlign: TextAlign.center,
-                  style: AppText.sans(14, height: 1.4),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -2365,48 +2468,55 @@ class _MemoryPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              ready ? LucideIcons.brain : LucideIcons.eyeOff,
-              size: 34,
-              color: AppColors.gold,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              ready
-                  ? lang.t('عيونكم معانا؟', '3eneekom ma3ana?')
-                  : lang.t('الصورة اختفت', 'El soora ekhtafet'),
-              textAlign: TextAlign.center,
-              style: AppText.display(22, height: 1.2),
-            ),
-            if (ready && onShow != null) ...[
-              const SizedBox(height: 10),
-              PlayButton(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                onPressed: onShow,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons600.eye, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      lang.t('اعرض الصورة', 'E3red el soora'),
-                      style: AppText.sans(
-                        16,
-                        weight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+      // Shrinks to a small phone's box; nothing is cut or scrolled.
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 260),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  ready ? LucideIcons.brain : LucideIcons.eyeOff,
+                  size: 34,
+                  color: AppColors.gold,
                 ),
-              ),
-            ],
-          ],
+                const SizedBox(height: 8),
+                Text(
+                  ready
+                      ? lang.t('عيونكم معانا؟', '3eneekom ma3ana?')
+                      : lang.t('الصورة اختفت', 'El soora ekhtafet'),
+                  textAlign: TextAlign.center,
+                  style: AppText.display(22, height: 1.2),
+                ),
+                if (ready && onShow != null) ...[
+                  const SizedBox(height: 10),
+                  PlayButton(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    onPressed: onShow,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons600.eye, size: 18),
+                        const SizedBox(width: 8),
+                        Text(
+                          lang.t('اعرض الصورة', 'E3red el soora'),
+                          style: AppText.sans(
+                            16,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
