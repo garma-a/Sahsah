@@ -13,6 +13,7 @@ class WholeName extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
     this.centered = false,
     this.lines = 2,
+    this.hug = false,
   });
 
   final String name;
@@ -24,6 +25,9 @@ class WholeName extends StatelessWidget {
   /// the start of its place.
   final bool centered;
   final int lines;
+
+  /// Only as wide as the name, for a pill around it.
+  final bool hug;
 
   /// The narrowest the name may wrap: no word broken, on [lines] at most.
   double _narrowest(BuildContext context) {
@@ -56,6 +60,7 @@ class WholeName extends StatelessWidget {
         alignment: centered
             ? Alignment.center
             : AlignmentDirectional.centerStart,
+        widthFactor: hug ? 1 : null,
         heightFactor: centered ? 1 : null,
         child: FittedBox(
           fit: BoxFit.scaleDown,
