@@ -30,11 +30,13 @@ type HostLobbyProps = {
   catalog: { status: "loading" | "error" | "ready"; retry: () => void };
   invitation: Invitation | null;
   invitationError: string | null;
+  /** Present when the room code ran out and the host can issue a new one. */
+  renewal: { onRenew: () => void; busy: boolean; error: string | null } | null;
   connected: ReadonlySet<string>;
   onRefresh: () => void;
 };
 
-export default function HostLobby({ roomId, view, roomVersion, auth, categories, catalog, connected, onRefresh, invitation, invitationError }: HostLobbyProps) {
+export default function HostLobby({ roomId, view, roomVersion, auth, categories, catalog, connected, onRefresh, invitation, invitationError, renewal }: HostLobbyProps) {
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string | ApiError | null>(null);
@@ -244,8 +246,13 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
             </Button>
           </>
         ) : (
-          <div role="status" className="my-3 flex size-52 items-center justify-center rounded-panel border-[3px] border-dashed border-navy/50 bg-cream p-3 text-base font-bold short:col-span-2 short:size-28 short:text-sm">
-            {invitationError ?? "بنجهّز الكود…"}
+          <div className="my-3 flex size-52 flex-col items-center justify-center gap-3 rounded-panel border-[3px] border-dashed border-navy/50 bg-cream p-3 text-center text-base font-bold short:col-span-2 short:size-auto short:min-h-28 short:gap-1.5 short:text-sm">
+            <p role="status">{renewal?.error ?? invitationError ?? "بنجهّز الكود…"}</p>
+            {renewal && (
+              <Button size="sm" onClick={renewal.onRenew} disabled={renewal.busy} className="short:px-3 short:text-sm">
+                {renewal.busy ? "ثانية…" : "كود جديد"}
+              </Button>
+            )}
           </div>
         )}
         <div className="flex w-full flex-col items-center gap-2 border-t-2 border-navy/15 pt-3 short:col-span-2 short:gap-1 short:pt-1.5">

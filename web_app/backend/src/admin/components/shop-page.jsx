@@ -73,18 +73,26 @@ const within = (value, min, max) => Number.isInteger(value) && value >= min && v
 const PricingView = ({ setNotice }) => {
   const [saved, setSaved] = useState(null);
   const [form, setForm] = useState(null);
+  const [prefilled, setPrefilled] = useState([]);
   const { send, busy } = useSend(setNotice, PAGE_NAME);
   const fetchPricing = useCallback(async () => {
     try {
       const data = await load({ view: "pricing" });
       setSaved(data);
+      // Bundles saved before each bundle had its own price show what that quantity costs today, so saving
+      // keeps every customer price as it is instead of blocking the form until each price is typed.
+      const today = (quantity) => {
+        try { return Number(quote(BigInt(data.baseUnitPriceMinor), data.tiers, quantity).totalMinor); } catch { return undefined; }
+      };
+      const filled = data.bundles.filter((b) => b.price_minor == null).map((b) => b.quantity);
+      setPrefilled(filled);
       setForm({
         price: (data.baseUnitPriceMinor / 100).toFixed(2),
         gift: String(data.giftDiscountBps / 100),
         tiers: data.tiers.map((t) => ({ min: String(t.minimum_quantity), percent: String(t.discount_bps / 100), active: t.is_active })),
         bundles: data.bundles.map((b) => ({
           quantity: String(b.quantity), active: b.is_active, order: String(b.display_order + 1),
-          price: b.price_minor === undefined ? "" : (b.price_minor / 100).toFixed(2),
+          price: ((minor) => (minor === undefined ? "" : (minor / 100).toFixed(2)))(b.price_minor ?? today(b.quantity)),
         })),
       });
     } catch { setNotice({ kind: "danger", text: "The prices could not be loaded." }); }
@@ -161,6 +169,7 @@ const PricingView = ({ setNotice }) => {
       <div style={{ ...card, marginBottom: 20 }}>
         <H3>Bundles</H3>
         <Text mb="md">Set up to {MAX_BUNDLES} bundles. An active bundle's price applies to its exact quantity. Position 1 appears first.</Text>
+        {prefilled.length > 0 && <Text mb="md">Bundles {prefilled.join(", ")} had no saved price, so they show today's price. Saving keeps it.</Text>}
         {form.bundles.map((bundle, index) => (
           <div key={index} style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
             <div style={{ width: 125 }}><Field label="Quantity"><input aria-label={`Bundle ${index + 1} quantity`} type="number" min={MIN_TOKEN_QUANTITY} max={MAX_TOKEN_QUANTITY} required style={input} value={bundle.quantity} onChange={(e) => setBundle(index, { quantity: e.target.value })} /></Field></div>
