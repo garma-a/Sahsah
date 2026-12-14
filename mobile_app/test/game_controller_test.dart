@@ -40,6 +40,28 @@ void main() {
     expect(game.game!.scores, [0, 0]);
   });
 
+  test('joining with a code opens the running board for a guest', () async {
+    final (server, host) = await started();
+    final guest = server.guest();
+    addTearDown(host.dispose);
+    addTearDown(guest.dispose);
+    final code = server.room!.code;
+
+    final preview = await guest.preview(code);
+    expect(preview.joinable, isTrue);
+    expect(preview.gameInProgress, isTrue);
+
+    await guest.join(code: code, name: 'Guest', team: 0);
+    expect(guest.hasActiveGame, isTrue);
+    expect(guest.game!.categoryIds, board);
+
+    await host.end();
+    final resultPreview = await guest.preview(code);
+    expect(resultPreview.joinable, isFalse);
+    expect(resultPreview.gameInProgress, isFalse);
+    expect(resultPreview.awaitingLobby, isTrue);
+  });
+
   test('a dropped request while opening is sent again, once', () async {
     for (final path in ['/packs', '/v1/rooms']) {
       SharedPreferences.setMockInitialValues({});

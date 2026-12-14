@@ -87,7 +87,7 @@ export interface WireTypes {
   SaveSetup: ({ "expectedRoomVersion": (WireTypes["Revision"]); "teamOneName": (string); "teamTwoName": (string); "hostTeamNumber": ((1 | 2 | null)) | null; "selections": (WireTypes["Selections"]) });
   RoomMutation: ({ "expectedRoomVersion": (WireTypes["Revision"]) });
   Invitation: ({ "code": (string); "joinUrl": (string); "issuedAt": (WireTypes["Time"]); "expiresAt": (WireTypes["Time"]) });
-  InvitationPreview: ({ "joinable": (boolean); "teamOneName": (string); "teamTwoName": (string); "availableSeats": (number); "expiresAt": (WireTypes["Time"]); "admission": ("open" | "paused") });
+  InvitationPreview: ({ "joinable": (boolean); "gameInProgress"?: (boolean); "awaitingLobby"?: (boolean); "suggestedTeamNumber"?: (1 | 2); "teamOneName": (string); "teamTwoName": (string); "availableSeats": (number); "expiresAt": (WireTypes["Time"]); "admission": ("open" | "paused") });
   JoinAnonymous: ({ "identity": ("anonymous"); "displayName": (string); "teamNumber": (number); "reconnectSecret": (WireTypes["Secret"]) });
   JoinAccount: ({ "identity": ("account"); "displayName": (string); "teamNumber": (number) });
   JoinRoom: ((((WireTypes["JoinAnonymous"])) | ((WireTypes["JoinAccount"]))));

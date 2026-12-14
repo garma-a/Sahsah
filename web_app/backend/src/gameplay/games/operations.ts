@@ -12,11 +12,12 @@ import { writtenAtMost } from "../platform/invariant.js";
 import { scoped, enrichContext, log } from "../platform/logging.js";
 import { single, invariant, versionIncrement } from "../platform/invariant.js";
 import { Injectable } from "@nestjs/common";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import * as s from "../../database/schema/index.js";
 import { CatalogService } from "../catalog/catalog.js";
 import { remaining } from "./content.js";
+import { activePlayers, recordExposure } from "./roster.js";
 import { revision } from "../contract.js";
 import { digest, equalProof, proof } from "../platform/proof.js";
 import { requireState } from "../platform/problem.js";
@@ -81,10 +82,7 @@ export class GameOperations {
       : [];
   }
   async lockRoster(db: Tx, game: Game) {
-    const players = await db
-      .select()
-      .from(s.gamePlayers)
-      .where(eq(s.gamePlayers.gameId, game.id));
+    const players = await activePlayers(db, game.id);
     return this.accounts(db, [
       game.hostAccountId,
       ...players.flatMap((p) => (p.accountId ? [p.accountId] : [])),
@@ -175,10 +173,7 @@ export class GameOperations {
       reason === "idle_timeout" ? new Date(game.idleExpiresAt) : now;
     const endedAt =
       reason === "idle_timeout" ? game.idleExpiresAt : now.toISOString();
-    const players = await db
-      .select()
-      .from(s.gamePlayers)
-      .where(eq(s.gamePlayers.gameId, game.id));
+    const players = await activePlayers(db, game.id);
     await this.accounts(db, [
       game.hostAccountId,
       ...players.flatMap((p) => (p.accountId ? [p.accountId] : [])),
@@ -335,12 +330,7 @@ export class GameOperations {
     );
   }
   async exposure(db: Tx, game: Game, q: Question, now: Date) {
-    const players = await db
-      .select()
-      .from(s.gamePlayers)
-      .where(
-        and(eq(s.gamePlayers.gameId, game.id), isNull(s.gamePlayers.leftAt)),
-      );
+    const players = await activePlayers(db, game.id);
     const accounts = await this.accounts(
       db,
       players.flatMap((p) => (p.accountId ? [p.accountId] : [])),
@@ -348,23 +338,7 @@ export class GameOperations {
     const eligible = accounts.filter(
       (a) => a.state === "active" && a.activeGameId === game.id,
     );
-    if (eligible.length)
-      await writtenAtMost(
-        db
-          .insert(s.accountQuestionExposures)
-          .values(
-            eligible.map((a) => ({
-              accountId: a.id,
-              questionId: q.sourceQuestionId,
-              firstGameId: game.id,
-              firstExposedAt: now.toISOString(),
-            })),
-          )
-          .onConflictDoNothing()
-          .returning(),
-        eligible.length,
-        "ACCOUNTQUESTIONEXPOSURES_WRITE_COUNT",
-      );
+    await recordExposure(db, game.id, q.sourceQuestionId, eligible.map((a) => a.id), now);
   }
   async completion(db: Tx, game: Game, q: Question, now: Date) {
     const all = await db
@@ -377,12 +351,7 @@ export class GameOperations {
         ),
       );
     if (!all.every((x) => x.resolvedAt)) return;
-    const players = await db
-      .select()
-      .from(s.gamePlayers)
-      .where(
-        and(eq(s.gamePlayers.gameId, game.id), isNull(s.gamePlayers.leftAt)),
-      );
+    const players = await activePlayers(db, game.id);
     const accounts = await this.accounts(
       db,
       players.flatMap((p) => (p.accountId ? [p.accountId] : [])),

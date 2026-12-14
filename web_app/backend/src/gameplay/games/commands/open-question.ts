@@ -14,9 +14,9 @@ export const open_question: Handler<"open_question"> = async (ctx) => {
   if (!q.firstOpenedAt) {
     qc.firstOpenedAt = now.toISOString();
     if (q.format !== "IMAGE_MEMORY") Object.assign(qc, running(now, 60000));
-    await operations.exposure(db, game, q, now);
   } else if (q.resumeTimerOnReopen && !q.revealedAt)
     Object.assign(qc, running(now, q.remainingMs));
+  await operations.exposure(db, game, q, now);
   await writeQuestion(ctx, q, qc);
   return changed(changes);
 };

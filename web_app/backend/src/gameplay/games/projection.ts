@@ -2,7 +2,7 @@ import { DatabaseService } from "../../database/database.module.js";
 import { RoomAccess } from "../rooms/access.js";
 import { GameplayIdentity } from "../platform/identity.js";
 import { Injectable } from "@nestjs/common";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import * as s from "../../database/schema/index.js";
 import { freshTime, iso, plusDay } from "../platform/clock.js";
 import type { Actor, Game, Room, Tx } from "../platform/types.js";
@@ -28,19 +28,25 @@ function teamNumber(value: number | null): 1 | 2 | null {
 
 /** Seated players by team, in seat order; `current` leaves out players who left. */
 async function teamPlayers(db: Tx, gameId: string, current: boolean) {
-  const rows = await db
-    .select({
-      membershipId: s.gamePlayers.roomMemberId,
-      displayName: s.gamePlayers.displayName,
-      teamNumber: s.gamePlayers.teamNumber,
-    })
-    .from(s.gamePlayers)
-    .where(
-      current
-        ? and(eq(s.gamePlayers.gameId, gameId), isNull(s.gamePlayers.leftAt))
-        : eq(s.gamePlayers.gameId, gameId),
-    )
-    .orderBy(asc(s.gamePlayers.seatNumber));
+  const fields = {
+    membershipId: s.gamePlayers.roomMemberId,
+    displayName: s.gamePlayers.displayName,
+    teamNumber: s.gamePlayers.teamNumber,
+  };
+  const game = eq(s.gamePlayers.gameId, gameId);
+  // A final scoreboard keeps the last occupant of each seat. Departed members retain access.
+  const rows = current
+    ? await db.select(fields).from(s.gamePlayers)
+        .where(and(game, isNull(s.gamePlayers.leftAt)))
+        .orderBy(asc(s.gamePlayers.seatNumber))
+    : await db.selectDistinctOn([s.gamePlayers.seatNumber], fields).from(s.gamePlayers)
+        .where(game)
+        .orderBy(
+          asc(s.gamePlayers.seatNumber),
+          desc(s.gamePlayers.joinedAt),
+          desc(isNull(s.gamePlayers.leftAt)),
+          desc(s.gamePlayers.roomMemberId),
+        );
   return (number: 1 | 2) =>
     rows
       .filter((row) => teamNumber(row.teamNumber) === number)
@@ -67,6 +73,7 @@ export class ProjectionService {
         .select()
         .from(s.gamePlayers)
         .where(and(eq(s.gamePlayers.gameId, game.id), predicate))
+        .orderBy(desc(isNull(s.gamePlayers.leftAt)))
     )[0];
     requireState(
       player && (!actor.member || player.accountId === null),

@@ -336,3 +336,9 @@ RoomOutcome roomOutcome(String code) => switch (code) {
 /// timeouts). A refusal like FORBIDDEN won't change on a retry.
 bool isTemporaryProblem(String code) =>
     roomOutcome(code) == RoomOutcome.show && code != 'FORBIDDEN';
+
+
+String joinLobbyProblem(LangController lang) => lang.t(
+  'اللعبة لسه خالصة. استنى المضيف يرجع للوبي وجرّب تاني',
+  'El le3ba lessa khalset. Estanna el host yerga3 lel lobby w garrab tany',
+);

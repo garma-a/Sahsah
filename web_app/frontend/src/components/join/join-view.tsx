@@ -12,6 +12,7 @@ import ErrorBanner from "@/components/ui/error-banner";
 import { ApiError } from "@/lib/api/client";
 import { joinRoom, previewInvitation } from "@/lib/api/endpoints";
 import { asApiError, messageOf, requireField } from "@/lib/api/errors";
+import { joinAwaitingLobbyMessage } from "@/lib/api/problems";
 import type { InvitationPreview, TeamNumber } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
 import { accountAuth } from "@/lib/player-identity";
@@ -40,6 +41,7 @@ export default function JoinView({ code }: { code: string }) {
   const guestSeats = useIdentity((s) => s.guestSeats);
   const ids = { name: useId(), error: useId() };
   const [preview, setPreview] = useState<Preview>({ status: "loading" });
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [name, setName] = useState<string | null>(null);
   const [team, setTeam] = useState<TeamNumber | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +56,7 @@ export default function JoinView({ code }: { code: string }) {
         setPreview({ status: "error", error: asApiError(error) });
       });
     return () => controller.abort();
-  }, [code]);
+  }, [code, previewAttempt]);
 
   // Resolve sign-in first. The saved code finds the room, and RoomView resolves ownership before using a seat.
   const heldRoomId = Object.entries(guestSeats).find(([, seat]) => seat.code === code && (!seat.accountId || seat.accountId === accountId))?.[0];
@@ -65,6 +67,9 @@ export default function JoinView({ code }: { code: string }) {
   // A join that was sent but never answered is retried with its own name and team, so the key and secret match.
   const retry = pendingJoin?.code === code && pendingJoin.accountId === accountId ? pendingJoin : null;
   const shownName = account?.displayName ?? name ?? retry?.displayName ?? savedName;
+  const suggestedTeam = preview.status === "ready" && preview.preview.gameInProgress
+    ? preview.preview.suggestedTeamNumber
+    : undefined;
   const shownTeam = team ?? retry?.teamNumber ?? null;
 
   async function submit(event: FormEvent) {
@@ -99,7 +104,8 @@ export default function JoinView({ code }: { code: string }) {
       identity.getState().setPendingJoin(null);
       router.replace(`/room/${receipt.roomId}`);
     } catch (cause) {
-      setProblem(messageOf(cause));
+      const error = asApiError(cause);
+      setProblem(error.code === "LOBBY_NOT_OPEN" ? joinAwaitingLobbyMessage : messageOf(cause));
       setBusy(false);
       submitting.current = false;
     }
@@ -142,15 +148,31 @@ export default function JoinView({ code }: { code: string }) {
 
   const { preview: room } = preview;
   if (!room.joinable) {
-    const text = room.admission === "paused" ? "السيرفر مش بيستقبل لاعبين جداد دلوقتي. جرّب تاني كمان شوية." : room.availableSeats === 0 ? "الغرفة اتملت. بتاخد ٥ لاعبين غير المضيف." : "الغرفة دي مش بتستقبل لاعبين دلوقتي.";
+    const text = room.awaitingLobby
+      ? joinAwaitingLobbyMessage
+      : room.admission === "paused"
+        ? "السيرفر مش بيستقبل لاعبين جداد دلوقتي. جرّب تاني كمان شوية."
+        : room.availableSeats === 0
+          ? "الغرفة اتملت. بتاخد ٥ لاعبين غير المضيف."
+          : "الغرفة دي مش بتستقبل لاعبين دلوقتي.";
     return (
       <JoinShell>
         <div role="alert" className="space-y-4 text-center">
           <h1 className="font-heading text-4xl">مش هينفع تدخل</h1>
           <p className="text-lg font-medium">{text}</p>
-          <Button asChild variant="outline">
-            <Link href="/join">كود تاني</Link>
-          </Button>
+          {room.awaitingLobby && (
+            <Button onClick={() => {
+              setPreview({ status: "loading" });
+              setPreviewAttempt((attempt) => attempt + 1);
+            }}>
+              جرّب تاني
+            </Button>
+          )}
+          <div>
+            <Button asChild variant="outline">
+              <Link href="/join">كود تاني</Link>
+            </Button>
+          </div>
         </div>
       </JoinShell>
     );
@@ -167,7 +189,7 @@ export default function JoinView({ code }: { code: string }) {
         <div className="text-center">
           <h1 className="font-heading text-4xl leading-tight">ادخل اللعبة</h1>
           <p className="mt-1 text-base font-medium text-navy">
-            في {formatDigits(room.availableSeats)} أماكن فاضية.
+            {room.gameInProgress ? "اللعبة شغالة، هتدخل على طول" : `في ${formatDigits(room.availableSeats)} أماكن فاضية.`}
           </p>
         </div>
 
@@ -214,7 +236,7 @@ export default function JoinView({ code }: { code: string }) {
                         <Check className="size-4" aria-hidden strokeWidth={3} /> اخترت
                       </>
                     ) : (
-                      "اضغط للاختيار"
+                      suggestedTeam === option.number ? "الفريق الأقل عددًا" : "اضغط للاختيار"
                     )}
                   </span>
                 </button>

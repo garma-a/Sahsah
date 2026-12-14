@@ -176,6 +176,13 @@
       "when": 1797120295683,
       "tag": "0024_editable_shop_bundles",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797134043356,
+      "tag": "0025_mid_game_join",
+      "breakpoints": true
     }
   ]
 }

@@ -213,10 +213,10 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
       (SELECT count(*)::int FROM pg_indexes WHERE schemaname='public') AS indexes,
       (SELECT count(*)::int FROM pg_index i JOIN pg_class c ON c.oid=i.indrelid
         WHERE c.relnamespace='public'::regnamespace AND indpred IS NOT NULL) AS partial_indexes`);
-    assert.deepEqual(counts, { tables: 53, enums: 37, foreign_keys: 120, checks: 355, indexes: 222, partial_indexes: 36 });
-    const tables = Object.values(schema).filter((entry) => is(entry, PgTable)).map(getTableConfig);
+    assert.deepEqual(counts, { tables: 53, enums: 37, foreign_keys: 120, checks: 356, indexes: 224, partial_indexes: 38 });
+    const tables = Object.values(schema).filter((entry) => is(entry, PgTable)).map(getTableConfig).filter((table) => !table.schema || table.schema === "public");
     assert.equal(tables.length, counts.tables);
-    assert.equal(tables.flatMap((table) => table.columns).length, 649);
+    assert.equal(tables.flatMap((table) => table.columns).length, 651);
     const { rows: [contactPhone] } = await owner.query("SELECT is_nullable, data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='contact_submissions' AND column_name='phone'");
     assert.deepEqual(contactPhone, { is_nullable: "YES", data_type: "text" });
     assert.equal(tables.flatMap((table) => table.foreignKeys).length, counts.foreign_keys);

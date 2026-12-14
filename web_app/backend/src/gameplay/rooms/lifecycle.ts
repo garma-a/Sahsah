@@ -1,3 +1,4 @@
+import { bumpRoster } from "../games/roster.js";
 import { DatabaseService } from "../../database/database.module.js";
 import { GameplayTransactions } from "../platform/transaction.js";
 import { GameplayOutbox } from "../platform/outbox.js";
@@ -473,26 +474,7 @@ export class RoomLifecycle {
             1,
             "ACCOUNT_CLAIM_RELEASE_COUNT",
           );
-        const changed = single(
-          await db
-            .update(s.games)
-            .set({
-              stateVersion: game.stateVersion + 1n,
-              projectionVersion: game.projectionVersion + 1n,
-            })
-            .where(eq(s.games.id, game.id))
-            .returning(),
-          "LIFECYCLE_CHANGED_ROW",
-        );
-        versionIncrement(game.stateVersion, changed.stateVersion);
-        versionIncrement(game.projectionVersion, changed.projectionVersion);
-        await this.outbox.hint(
-          db,
-          roomId,
-          0n,
-          game.id,
-          changed.projectionVersion,
-        );
+        await bumpRoster(db, this.outbox, game);
       }
       const changes =
         action === "unblock"

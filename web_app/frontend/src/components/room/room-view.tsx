@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { House } from "lucide-react";
+import { Check, CircleAlert, House, Link2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Backdrop from "@/components/brand/backdrop";
 import CloseRoomDialog from "@/components/room/close-room-dialog";
@@ -16,7 +16,7 @@ import StatusCard from "@/components/ui/status-card";
 import { type Auth } from "@/lib/api/client";
 import { closeRoom, getControlStatus, previewSession, takeControl } from "@/lib/api/endpoints";
 import { isConflict, messageOf, requireField } from "@/lib/api/errors";
-import type { Category, LobbyView } from "@/lib/api/types";
+import type { Category, Invitation, LobbyView } from "@/lib/api/types";
 import { formatDigits } from "@/lib/format";
 import { exitPageFullscreen } from "@/lib/fullscreen";
 import { accountAuth, refreshAccount, usePlayerIdentity } from "@/lib/player-identity";
@@ -249,11 +249,7 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
       {stage && <Backdrop page={snapshot?.view.phase === "board" ? "board" : snapshot?.view.phase === "result" ? "winners" : "question"} />}
       <RoomShell status={status} stage={stage} isHost={controlsRoom} showHelp={showingRoom} heading={heading} actions={controlsRoom && (
         <>
-          {stage && invitation && (
-            <p className="flex items-center gap-1.5 whitespace-nowrap rounded-pill border-[3px] border-navy bg-yellow px-2 py-1 text-[.8125rem] font-extrabold text-navy">
-              كود الغرفة: <bdi dir="ltr" className="tabular text-base">{formatDigits(invitation.code)}</bdi>
-            </p>
-          )}
+          {stage && invitation && <GameInvitation key={invitation.joinUrl} invitation={invitation} />}
           <Button asChild variant="outline" size="sm" className="px-2 max-sm:size-11 sm:px-3">
             <Link href="/">
               <House aria-hidden className="size-5 sm:hidden" />
@@ -330,3 +326,30 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
   return shell(<GameScreen channel={channel} roomId={roomId} auth={auth} isHost={isHost} categories={categories} />, true, view.phase === "board" ? "لوحة اللعبة" : undefined);
 }
 
+
+
+function GameInvitation({ invitation }: { invitation: Invitation }) {
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const Icon = copyState === "copied" ? Check : copyState === "failed" ? CircleAlert : Link2;
+  const message = copyState === "copied"
+    ? "اتنسخ رابط الانضمام"
+    : copyState === "failed" ? "مقدرناش ننسخ الرابط" : "";
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(invitation.joinUrl);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+  }
+
+  return (
+    <Button variant="outline" size="sm" onClick={copyLink} aria-label="انسخ رابط الانضمام"
+      className="gap-1 whitespace-nowrap bg-yellow px-2 text-[.8125rem] text-navy">
+      <Icon aria-hidden className="size-4" />
+      <span className="max-sm:sr-only">كود الغرفة</span>
+      <bdi dir="ltr" className="tabular text-base">{formatDigits(invitation.code)}</bdi>
+      <span role="status" className="sr-only">{message}</span>
+    </Button>
+  );
+}
