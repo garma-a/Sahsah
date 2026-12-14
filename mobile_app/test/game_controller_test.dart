@@ -25,6 +25,18 @@ Future<(FakeServer, GameController)> started() async {
   return (server, game);
 }
 
+/// A phone sign-in whose token renews fine when asked.
+class _Renews extends HostSession {
+  _Renews(super.api, super.prefs);
+
+  int renewals = 0;
+
+  @override
+  Future<void> renewIfDue({bool force = false}) async {
+    if (force) renewals++;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -251,7 +263,7 @@ void main() {
     expect(game.game, isNull);
   });
 
-  test('a new game closes the old room, even one opened elsewhere', () async {
+  test('a new game closes the room this phone holds', () async {
     final (server, game) = await started();
     final first = server.room!.id;
     await game.openRoom(
@@ -259,19 +271,92 @@ void main() {
       teams: ['أ', 'ب'],
     );
     expect(server.room!.id, isNot(first));
+  });
 
-    // Another phone signed in as the same host (here: a fresh controller
-    // that holds no room) still gets a new game.
-    SharedPreferences.setMockInitialValues({
-      HostSession.storageKey: (await SharedPreferences.getInstance()).getString(
-        HostSession.storageKey,
-      )!,
-    });
-    final other = await server.game();
+  test('a game running on another phone ends only when told to', () async {
+    final (server, game) = await started();
+    final first = server.room!;
+    // Another phone signed in as the same host, holding no room.
+    final other = GameController(
+      api: server.api,
+      session: game.session,
+      connect: server.connect,
+    );
+    await expectLater(
+      other.openRoom(categoryIds: board, teams: ['ج', 'د']),
+      throwsA(isA<OtherRoomOpen>()),
+    );
+    expect(first.closed, isFalse);
     expect(other.hasRoom, isFalse);
-    await other.openRoom(categoryIds: board, teams: ['ج', 'د']);
+
+    await other.openRoom(categoryIds: board, teams: ['ج', 'د'], endOther: true);
+    expect(first.closed, isTrue);
     expect(other.lobby!.teamNames, ['ج', 'د']);
     expect(server.room!.teams, ['ج', 'د']);
+  });
+
+  test('a finished game left open elsewhere is closed unasked', () async {
+    final (server, game) = await started();
+    await game.end();
+    final first = server.room!;
+    final other = GameController(
+      api: server.api,
+      session: game.session,
+      connect: server.connect,
+    );
+    await other.openRoom(categoryIds: board, teams: ['ج', 'د']);
+    expect(first.closed, isTrue);
+    expect(other.lobby!.teamNames, ['ج', 'د']);
+  });
+
+  test('joining that fails keeps the game this phone hosts', () async {
+    final (server, game) = await started();
+    await expectLater(
+      game.join(code: '000000', name: 'علي', team: 0),
+      throwsA(isA<ApiError>()),
+    );
+    expect(game.hasActiveGame, isTrue);
+    expect(server.room!.closed, isFalse);
+  });
+
+  test('the hour-long sign-in running out keeps the game', () async {
+    final (server, held) = await started();
+    held.dispose();
+    final prefs = await SharedPreferences.getInstance();
+    final game = GameController(
+      api: server.api,
+      session: _Renews(server.api, prefs),
+      prefs: prefs,
+      connect: server.connect,
+    );
+    await game.refresh();
+    await pumpEventQueue();
+    expect(server.openSockets, 1);
+
+    server.endStreams('CREDENTIAL_EXPIRED');
+    await pumpEventQueue();
+    expect(game.removed, isFalse);
+    expect(game.hasActiveGame, isTrue);
+    expect((game.session as _Renews).renewals, 1);
+    expect(server.openSockets, 1);
+    await game.open('cat-football-1');
+    expect(game.game!.activeId, 'cat-football-1');
+  });
+
+  test('points saved with their answer lost still pass the turn', () async {
+    final (server, game) = await started();
+    await pumpEventQueue();
+    await game.open('cat-football-0');
+    await game.reveal('cat-football-0');
+    server.loseAnswerTo = 'resolve_question';
+    await game.award('cat-football-0', 0);
+    await pumpEventQueue();
+    expect(game.game!.resolvedCount, 1);
+    expect(game.game!.turn, 1);
+
+    await game.open('cat-football-1');
+    await game.award('cat-football-1', 1);
+    expect(game.game!.turn, 0);
   });
 
   test('a refused command is reported, not thrown', () async {

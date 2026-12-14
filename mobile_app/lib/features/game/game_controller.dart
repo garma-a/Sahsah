@@ -128,6 +128,12 @@ class NoPackLeft extends StartProblem {
   final List<String> empty;
 }
 
+/// This host has a room open on another phone or the website: opening a new
+/// one would end it for everybody there, so the host is asked first.
+class OtherRoomOpen extends StartProblem {
+  const OtherRoomOpen();
+}
+
 /// Where question pictures come from: their short-lived signed links.
 /// Tests swap in a local picture.
 abstract final class MediaImages {
@@ -573,12 +579,13 @@ class GameController extends ChangeNotifier {
   /// Opens a room for a game of [categoryIds] (in board order) and [teams]:
   /// picks each category's next unplayed pack and opens the room's lobby,
   /// where players join with its code; [startGame] starts it. Any room this
-  /// phone already holds is closed first. Throws [StartProblem] or
-  /// [ApiError].
+  /// phone already holds is closed first; one open elsewhere only with
+  /// [endOther]. Throws [StartProblem] or [ApiError].
   Future<void> openRoom({
     required List<String> categoryIds,
     required List<String> teams,
     Map<String, String> names = const {},
+    bool endOther = false,
   }) async {
     assert(categoryIds.length == 6 && teams.length == 2);
     await _session.renewIfDue();
@@ -622,7 +629,7 @@ class GameController extends ChangeNotifier {
             'observedRevision': packs[i]!.contentRevision,
           },
       ];
-      await retryOnce(() => _create(auth, teams, selections));
+      await retryOnce(() => _create(auth, teams, selections, endOther));
       _board = null;
       _snapshot = null;
       _actorReady.clear();
@@ -658,8 +665,9 @@ class GameController extends ChangeNotifier {
   Future<InvitationPreview> preview(String code) =>
       _api.previewInvitation(code);
 
-  /// Joins the room of [code] as [name] on [team] (0 or 1). A room this
-  /// phone holds is left first. The key and seat secret are saved before
+  /// Joins the room of [code] as [name] on [team] (0 or 1). A seat this
+  /// phone holds is left first; a room it hosts is closed only once the
+  /// join is accepted. The key and seat secret are saved before
   /// sending, so a retry after a lost answer recovers the same seat.
   /// Throws [ApiError].
   Future<void> join({
@@ -669,7 +677,7 @@ class GameController extends ChangeNotifier {
   }) async {
     _setBusy(true);
     try {
-      if (hasRoom) await _leaveHeld();
+      if (isGuest) await _leaveHeld();
       final signature = jsonEncode([code, name, team]);
       Map<String, dynamic>? pending;
       try {
@@ -694,6 +702,7 @@ class GameController extends ChangeNotifier {
         reconnectSecret: pending['secret'] as String,
       );
       _prefs?.remove(_pendingJoinKey);
+      if (isHost) await _leaveHeld();
       _removed = false;
       _seat = _GuestSeat(
         roomId: receipt.roomId,
@@ -967,14 +976,9 @@ class GameController extends ChangeNotifier {
       view = viewOf(id);
       if (view == null || !view.revealed) return;
     }
-    final ok = await _question('resolve_question', view, {
+    await _question('resolve_question', view, {
       'winningTeamNumber': team == null ? null : team + 1,
     });
-    if (ok && _room != null) {
-      _room!.turn = 1 - _room!.turn;
-      _save();
-      notifyListeners();
-    }
   }
 
   /// The host hands the next pick to the other team.
@@ -1125,6 +1129,7 @@ class GameController extends ChangeNotifier {
     AccountAuth auth,
     List<String> teams,
     List<Map<String, Object>> selections,
+    bool endOther,
   ) async {
     final signature = jsonEncode([teams, selections]);
     Map<String, dynamic>? pending;
@@ -1155,13 +1160,16 @@ class GameController extends ChangeNotifier {
         hostTeamNumber: pending['hostTeamNumber'] as int?,
       );
     } on ApiError catch (e) {
-      final existing = e.body?['existingRoomId'] as String?;
-      if (e.code != 'ROOM_ALREADY_OPEN' || existing == null) rethrow;
+      if (e.code != 'ROOM_ALREADY_OPEN') rethrow;
       // An open room from another device (or a lost install): close it,
-      // then open this one.
-      await _closeOther(existing, auth);
+      // then open this one. Only a finished game is closed unasked.
+      final other = await _api.currentRoom(auth);
+      if (other != null) {
+        if (!endOther && other.focus != 'result') throw const OtherRoomOpen();
+        await _closeOther(other.roomId, auth);
+      }
       _prefs?.remove(_pendingKey);
-      return _create(auth, teams, selections);
+      return _create(auth, teams, selections, endOther);
     }
     _prefs?.remove(_pendingKey);
     _seat = null;
@@ -1242,6 +1250,14 @@ class GameController extends ChangeNotifier {
     _snapshot = snapshot;
     final view = snapshot.view;
     if (view is BoardView) {
+      // Each question decided passes the turn. Counted from the server's
+      // board, so an award whose answer was lost passes it too.
+      final (room, before) = (_room, _board);
+      if (room != null &&
+          before != null &&
+          (_decided(view) - _decided(before)).isOdd) {
+        room.turn = 1 - room.turn;
+      }
       _board = view;
       _room?.board = _boardJson(view);
       _seat?.board = _boardJson(view);
@@ -1510,6 +1526,11 @@ class GameController extends ChangeNotifier {
       }
     }
   }
+
+  static int _decided(BoardView view) => [
+    for (final c in view.board)
+      ...c.tiles.where((t) => t.state == TileState.resolved),
+  ].length;
 
   static Map<String, dynamic> _boardJson(BoardView view) => {
     'phase': 'board',

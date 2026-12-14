@@ -201,7 +201,7 @@ class FakeServer {
   FakeServer() {
     api = SahsahApi(
       baseUrl: 'http://api.test/api',
-      client: MockClient(_handle),
+      client: MockClient(_answer),
     );
   }
 
@@ -217,6 +217,10 @@ class FakeServer {
   /// connection, before the server sees them.
   int drops = 0;
   String dropPath = '';
+
+  /// The next request whose body contains this is done, but its answer is
+  /// lost on the way back.
+  String? loseAnswerTo;
 
   /// The host's token balance runs out: starting is refused.
   bool broke = false;
@@ -283,6 +287,14 @@ class FakeServer {
     }
   }
 
+  /// The server ends the open live streams for [code], as it does when a
+  /// host's hour-long token runs out (`CREDENTIAL_EXPIRED`).
+  void endStreams(String code) {
+    for (final s in _sockets.toList()) {
+      s.revoke(code);
+    }
+  }
+
   String? _returning;
 
   /// The bundles staff put on sale, in their order.
@@ -321,6 +333,16 @@ class FakeServer {
       'id': 'msg-${seen < 0 ? contacts.length : seen + 1}',
       'receivedAt': '2026-12-04T10:00:00.000Z',
     });
+  }
+
+  Future<http.Response> _answer(http.Request request) async {
+    final answer = await _handle(request);
+    final lost = loseAnswerTo;
+    if (lost != null && request.body.contains(lost)) {
+      loseAnswerTo = null;
+      throw http.ClientException('lost');
+    }
+    return answer;
   }
 
   Future<http.Response> _handle(http.Request request) async {
@@ -573,7 +595,11 @@ class FakeServer {
         'room': {
           'roomId': open.first.id,
           'roomVersion': '${open.first.version}',
-          'focus': open.first.gameId == null ? 'lobby' : 'game',
+          'focus': open.first.gameId == null
+              ? 'lobby'
+              : open.first.finished
+              ? 'result'
+              : 'game',
         },
     });
   }
@@ -1274,9 +1300,9 @@ class _FakeSocket implements RoomSocket {
     push();
   }
 
-  /// The host removed this seat.
-  void revoke() {
-    _send('membership_revoked', const {});
+  /// This seat's stream ends: by default, the host removed it.
+  void revoke([String code = 'MEMBERSHIP_REVOKED']) {
+    _send('membership_revoked', {'code': code});
     _room = null;
     close();
   }

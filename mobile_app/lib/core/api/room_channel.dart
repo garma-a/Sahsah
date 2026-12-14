@@ -242,21 +242,25 @@ class RoomChannel {
     _drop();
   }
 
+  /// The server ended this stream, and [code] says why.
+  void _refused(String code) {
+    // The server closes the socket next, and the reconnect retries.
+    if (isTemporaryProblem(code)) return;
+    problem = code;
+    _stopWith(switch (roomOutcome(code)) {
+      RoomOutcome.gone => ChannelStatus.closed,
+      RoomOutcome.removed => ChannelStatus.revoked,
+      RoomOutcome.controlLost => ChannelStatus.controlLost,
+      RoomOutcome.signInAgain || RoomOutcome.show => ChannelStatus.failed,
+    });
+  }
+
   void _handle(Map<String, dynamic> frame) {
     final event = frame['event'] as String?;
     final data = (frame['data'] as Map<String, dynamic>?) ?? const {};
     if (event == 'protocol_error') {
       // Read before the stream check: a refused sign-in has no stream.
-      final code = '${data['code']}';
-      if (isTemporaryProblem(code)) return; // The reconnect retries.
-      problem = code;
-      _stopWith(switch (roomOutcome(code)) {
-        RoomOutcome.gone => ChannelStatus.closed,
-        RoomOutcome.removed => ChannelStatus.revoked,
-        RoomOutcome.controlLost => ChannelStatus.controlLost,
-        RoomOutcome.signInAgain || RoomOutcome.show => ChannelStatus.failed,
-      });
-      return;
+      return _refused('${data['code']}');
     }
     if (event == 'authenticated') {
       _stream = '${data['streamId']}';
@@ -287,7 +291,9 @@ class RoomChannel {
       case 'control_revoked':
         _stopWith(ChannelStatus.controlLost);
       case 'membership_revoked':
-        _stopWith(ChannelStatus.revoked);
+        // Also sent when a host's hour-long token runs out, or the server
+        // has a passing fault: neither takes anyone out of the room.
+        _refused('${data['code'] ?? 'MEMBERSHIP_REVOKED'}');
       case 'room_closed':
         _stopWith(ChannelStatus.closed);
       default:

@@ -167,12 +167,12 @@ class _SetupScreenState extends State<SetupScreen> {
       );
   }
 
-  Future<void> _start() async {
+  Future<void> _start({bool endOther = false}) async {
     final lang = context.lang;
     final game = context.game;
     final catalog = context.catalog;
     if (_starting) return;
-    if (game.hasActiveGame) {
+    if (game.hasActiveGame && !endOther) {
       final ok = await confirmDialog(
         context,
         title: lang.t('نبدأ لعبة جديدة؟', 'Nebda2 le3ba gdeeda?'),
@@ -233,6 +233,7 @@ class _SetupScreenState extends State<SetupScreen> {
         categoryIds: _selected,
         teams: names,
         names: {for (final c in catalog.categories) c.id: c.name},
+        endOther: endOther,
       );
       if (!mounted) return;
       // The room's lobby: players join with its code, then the game starts.
@@ -241,7 +242,23 @@ class _SetupScreenState extends State<SetupScreen> {
       );
     } on SignInNeeded {
       if (mounted) setState(() => _starting = false);
-      return _start();
+      return _start(endOther: endOther);
+    } on OtherRoomOpen {
+      if (!mounted) return;
+      setState(() => _starting = false);
+      final ok = await confirmDialog(
+        context,
+        title: lang.t('عندك غرفة تانية مفتوحة', '3andak oda tanya maftoo7a'),
+        message: lang.t(
+          'مفتوحة على جهاز تاني أو على الموقع. لو بدأت جديدة هنا، هتتقفل عند كل اللي فيها.',
+          'Maftoo7a 3ala gehaz tany aw 3al website. Law bada2t gdeeda hena, hatet2efel 3and kol elly feeha.',
+        ),
+        confirm: lang.t('ابدأ جديدة', 'Ebda2 gdeeda'),
+        cancel: lang.t('خليها', 'Khaleeha'),
+        destructive: true,
+      );
+      // Awaited, so the button stays busy until the second try is over.
+      if (ok && mounted) await _start(endOther: true);
     } on NoPackLeft catch (e) {
       final names = [...e.played, ...e.empty].join('، ');
       _showProblem(
