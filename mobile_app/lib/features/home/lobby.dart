@@ -464,8 +464,10 @@ class _PlayColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final nav = ShellNav.of(context);
-    final game = active;
     final controller = context.game;
+    // Over, but its results are still open to go back to.
+    final over = controller.isHost && (controller.game?.finished ?? false);
+    final game = over ? controller.game : active;
     // A room is held: a game, its lobby, or a seat in someone's room.
     final held = game != null || controller.hasRoom;
     void resume() => openHeldRoom(context);
@@ -475,6 +477,8 @@ class _PlayColumn extends StatelessWidget {
         ? lang.t('العب', 'EL3AB')
         : game == null
         ? lang.t('ارجع للغرفة', 'Erga3 lel oda')
+        : over
+        ? lang.t('شوفوا النتيجة', 'Shoofo el nateega')
         : lang.t('كمّلوا', 'Kammelo');
     final String sub;
     if (held && game == null) {
