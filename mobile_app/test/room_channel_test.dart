@@ -164,5 +164,46 @@ void main() {
       await pumpEventQueue();
       expect(statuses.last, ChannelStatus.closed);
     });
+
+    test(
+      'a stream ended by the sign-in running out is not a removal',
+      () async {
+        channel.start();
+        await pumpEventQueue();
+        socket.frame('authenticated', data(0));
+        socket.frame('membership_revoked', {
+          ...data(1),
+          'code': 'CREDENTIAL_EXPIRED',
+        });
+        await pumpEventQueue();
+        expect(statuses.last, ChannelStatus.failed);
+        expect(channel.problem, 'CREDENTIAL_EXPIRED');
+      },
+    );
+
+    test('a stream ended by a passing server fault reconnects', () async {
+      channel.start();
+      await pumpEventQueue();
+      socket.frame('authenticated', data(0));
+      socket.frame('membership_revoked', {
+        ...data(1),
+        'code': 'PROJECTION_UNAVAILABLE',
+      });
+      await socket.close(); // The server closes right after.
+      await pumpEventQueue();
+      expect(statuses.last, ChannelStatus.reconnecting);
+    });
+
+    test('a removed player is told so', () async {
+      channel.start();
+      await pumpEventQueue();
+      socket.frame('authenticated', data(0));
+      socket.frame('membership_revoked', {
+        ...data(1),
+        'code': 'MEMBERSHIP_REVOKED',
+      });
+      await pumpEventQueue();
+      expect(statuses.last, ChannelStatus.revoked);
+    });
   });
 }

@@ -16,7 +16,7 @@ import '../../core/api/sahsah_api.dart';
 import '../../core/ui/game_button.dart';
 import '../game/game_controller.dart';
 import '../game/guest_room_screen.dart';
-import '../game/ui/game_ui.dart' show GameScaffold, teamColors;
+import '../game/ui/game_ui.dart' show GameScaffold, confirmDialog, teamColors;
 import '../shared/form_widgets.dart';
 import '../shell/header.dart' show LangToggle;
 import '../shell/hud.dart' show PillBar;
@@ -126,6 +126,21 @@ class _JoinSheetState extends State<JoinSheet> {
             : lang.t('اختار فريقك.', 'Ekhtar fare2ak.'),
       );
       return;
+    }
+    // Joining closes the room this phone hosts, for everybody in it.
+    if (game.isHost && !(game.game?.finished ?? false)) {
+      final ok = await confirmDialog(
+        context,
+        title: lang.t('تقفل غرفتك؟', 'Te2fel odtak?'),
+        message: lang.t(
+          'إنت فاتح غرفة دلوقتي. لو دخلت دي، غرفتك هتتقفل عند كل اللي فيها.',
+          'Enta fate7 oda delwa2ty. Law dakhalt di, odtak hatet2efel 3and kol elly feeha.',
+        ),
+        confirm: lang.t('اقفلها وادخل', 'E2felha w odkhol'),
+        cancel: lang.t('خليها', 'Khaleeha'),
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
     }
     setState(() {
       _busy = true;

@@ -17,6 +17,15 @@ import 'screen_reader_test.dart' show pickBoard, press;
 import 'sound_test.dart' show FakeSound;
 import 'support/fake_server.dart';
 
+const _board = [
+  'cat-90s',
+  'cat-football',
+  'cat-emoji',
+  'cat-places',
+  'cat-cinema',
+  'cat-songs',
+];
+
 /// Hosting through the server: the passcode once, then rounds the offline
 /// game didn't have (audio, clue cards, a real charades code).
 void main() {
@@ -474,6 +483,77 @@ void main() {
     expect(find.text('المضيف شالك من الغرفة'), findsOneWidget);
     expect(player.hasRoom, isFalse);
     expect(player.removed, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('a new game asks before ending one on another phone', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final (server, game) = await pump(tester);
+    final other = GameController(
+      api: server.api,
+      session: game.session,
+      connect: server.connect,
+    );
+    addTearDown(other.dispose);
+    await other.openRoom(categoryIds: _board, teams: ['أ', 'ب']);
+    await other.startGame();
+    final running = server.room!;
+
+    await toTeams(tester);
+    await press(tester, 'افتح الغرفة');
+    expect(find.text('عندك غرفة تانية مفتوحة'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm-cancel')));
+    await settle(tester);
+    expect(running.closed, isFalse);
+    expect(game.hasRoom, isFalse);
+
+    await press(tester, 'افتح الغرفة');
+    await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+    await settle(tester);
+    expect(running.closed, isTrue);
+    expect(find.byKey(const ValueKey('lobby-start')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('joining asks before ending the game this phone hosts', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final (server, game) = await pump(tester);
+    await game.openRoom(categoryIds: _board, teams: ['أ', 'ب']);
+    await game.startGame();
+    final mine = server.room!;
+    // A friend's room, hosted by another account.
+    SharedPreferences.setMockInitialValues({});
+    final friend = await server.game(hostName: 'سارة');
+    addTearDown(friend.dispose);
+    await friend.openRoom(categoryIds: _board, teams: ['ج', 'د']);
+    final theirs = server.room!;
+    expect(theirs.id, isNot(mine.id));
+    await settle(tester);
+
+    await press(tester, 'بكود');
+    await tester.enterText(find.byType(EditableText).first, theirs.code);
+    await settle(tester);
+    await press(tester, 'ادخل اللعبة');
+    await tester.tap(find.byKey(const ValueKey('join-team-0')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('join-go')));
+    await settle(tester);
+    expect(find.text('تقفل غرفتك؟'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm-cancel')));
+    await settle(tester);
+    expect(mine.closed, isFalse);
+    expect(game.isHost, isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('join-go')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+    await settle(tester);
+    expect(mine.closed, isTrue);
+    expect(game.isGuest, isTrue);
     semantics.dispose();
   });
 
