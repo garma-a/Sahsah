@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -16,7 +18,8 @@ import '../../core/api/sahsah_api.dart';
 import '../../core/ui/game_button.dart';
 import '../game/game_controller.dart';
 import '../game/guest_room_screen.dart';
-import '../game/ui/game_ui.dart' show GameScaffold, confirmDialog, teamColors;
+import '../game/ui/game_ui.dart'
+    show GameScaffold, RoundIconButton, confirmDialog, teamColors;
 import '../shared/form_widgets.dart';
 import '../shell/header.dart' show LangToggle;
 import '../shell/hud.dart' show PillBar;
@@ -45,6 +48,9 @@ class _JoinSheetState extends State<JoinSheet> {
   final _code = TextEditingController();
   final _name = TextEditingController();
   final _focus = FocusNode();
+
+  /// Keeps the field, and so the keyboard, while the page makes room for it.
+  final _boxes = GlobalKey();
   String? _message;
   bool _busy = false;
 
@@ -78,13 +84,14 @@ class _JoinSheetState extends State<JoinSheet> {
   /// player types a name.
   Future<void> _check() async {
     final lang = context.lang;
+    final code = _code.text;
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      final room = await context.game.preview(_code.text);
-      if (!mounted) return;
+      final room = await context.game.preview(code);
+      if (!mounted || _code.text != code) return;
       setState(() {
         if (room.joinable) {
           _room = room;
@@ -108,9 +115,15 @@ class _JoinSheetState extends State<JoinSheet> {
         }
       });
     } on ApiError catch (e) {
-      if (mounted) setState(() => _message = e.message(lang));
+      if (mounted && _code.text == code) {
+        setState(() => _message = e.message(lang));
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        // Changed while it was being checked: the new code is the one to check.
+        if (_code.text != code && _complete) unawaited(_check());
+      }
     }
   }
 
@@ -179,6 +192,13 @@ class _JoinSheetState extends State<JoinSheet> {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final room = _room;
+    // A landscape keyboard leaves a strip of the page: only the boxes, the
+    // way back, and what the server says stay in it.
+    final media = MediaQuery.of(context);
+    final tight =
+        room == null &&
+        media.viewInsets.bottom > 0 &&
+        media.size.height - media.viewInsets.bottom < 360;
     final heading = AppText.display(22, height: 1.2, color: AppColors.ink);
     final hint = AppText.sans(
       14,
@@ -197,28 +217,46 @@ class _JoinSheetState extends State<JoinSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            lang.t('ادخل اللعبة بالكود', 'Odkhol el le3ba bel code'),
-            style: heading,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            lang.t(
-              'الكود ٦ أرقام على شاشة المضيف.',
-              'El code 6 arqam 3ala shashet el host.',
+          if (!tight) ...[
+            Text(
+              lang.t('ادخل اللعبة بالكود', 'Odkhol el le3ba bel code'),
+              style: heading,
             ),
-            style: hint,
-          ),
-          const SizedBox(height: 14),
-          Text(lang.t('كود الغرفة', 'Code el oda'), style: label),
-          const SizedBox(height: 8),
+            const SizedBox(height: 4),
+            Text(
+              lang.t(
+                'الكود ٦ أرقام على شاشة المضيف.',
+                'El code 6 arqam 3ala shashet el host.',
+              ),
+              style: hint,
+            ),
+            const SizedBox(height: 14),
+            Text(lang.t('كود الغرفة', 'Code el oda'), style: label),
+            const SizedBox(height: 8),
+          ],
           Row(
             children: [
+              if (tight) ...[
+                RoundIconButton(
+                  icon: lang.ar
+                      ? LucideIcons.arrowRight
+                      : LucideIcons.arrowLeft,
+                  label: lang.t('رجوع', 'Rogoo3'),
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: _CodeBoxes(
+                  key: _boxes,
                   controller: _code,
                   focusNode: _focus,
-                  onChanged: () => setState(() => _message = null),
+                  // The sixth digit checks it: the keyboard can cover the
+                  // button, and an iPhone's number pad has no "go".
+                  onChanged: () {
+                    setState(() => _message = null);
+                    if (_complete && !_busy) _check();
+                  },
                   onSubmitted: _complete && !_busy ? _check : null,
                 ),
               ),
@@ -266,7 +304,7 @@ class _JoinSheetState extends State<JoinSheet> {
             ],
           ),
           if (_message != null) _Message(_message!),
-          const SizedBox(height: 18),
+          SizedBox(height: tight ? 10 : 18),
           PlayButton(
             height: 56,
             radius: 18,
@@ -387,16 +425,20 @@ class _JoinSheetState extends State<JoinSheet> {
     return GameScaffold(
       backdrop: Backdrop.join,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        padding: tight
+            ? const EdgeInsets.fromLTRB(16, 4, 16, 0)
+            : const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PillBar(
-              title: lang.t('خش اللعبة', 'Khosh el le3ba'),
-              onBack: () => Navigator.of(context).maybePop(),
-              trailing: const [LangToggle()],
-            ),
-            const SizedBox(height: 14),
+            if (!tight) ...[
+              PillBar(
+                title: lang.t('خش اللعبة', 'Khosh el le3ba'),
+                onBack: () => Navigator.of(context).maybePop(),
+                trailing: const [LangToggle()],
+              ),
+              const SizedBox(height: 14),
+            ],
             Expanded(
               child: Center(
                 // Scrolls when the keyboard leaves little room.
@@ -404,7 +446,9 @@ class _JoinSheetState extends State<JoinSheet> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
                     child: Container(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                      padding: tight
+                          ? const EdgeInsets.fromLTRB(12, 8, 12, 12)
+                          : const EdgeInsets.fromLTRB(20, 14, 20, 18),
                       decoration: sheetDecoration(
                         radius: BorderRadius.circular(22),
                       ),
@@ -454,6 +498,7 @@ class _Message extends StatelessWidget {
 /// pasting a whole code all work naturally.
 class _CodeBoxes extends StatelessWidget {
   const _CodeBoxes({
+    super.key,
     required this.controller,
     required this.focusNode,
     required this.onChanged,

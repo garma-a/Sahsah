@@ -150,6 +150,9 @@ class _Stage extends StatelessWidget {
     final lang = context.lang;
     final win = leader;
     final name = win == null ? lang.t('تعادل', 'Ta3adol') : game.teamNames[win];
+    final label = win == null
+        ? lang.t('النتيجة', 'El nateega')
+        : lang.t('الفايز هو', 'El fayez howa');
     final title = Row(
       children: [
         const Icon(LucideIcons600.trophy, size: 44, color: AppColors.sun),
@@ -160,9 +163,7 @@ class _Stage extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                win == null
-                    ? lang.t('النتيجة', 'El nateega')
-                    : lang.t('الفايز هو', 'El fayez howa'),
+                label,
                 style: AppText.sans(
                   17,
                   weight: FontWeight.w800,
@@ -173,20 +174,7 @@ class _Stage extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  style:
-                      AppText.display(
-                        46,
-                        height: 1.15,
-                        color: AppColors.brandCream,
-                      ).copyWith(
-                        shadows: const [
-                          Shadow(color: AppColors.ink, offset: Offset(3, 3)),
-                        ],
-                      ),
-                ),
+                child: _WinnerName(name),
               ),
             ],
           ),
@@ -196,7 +184,15 @@ class _Stage extends StatelessWidget {
 
     // The winner stands on the taller block; on a tie both stand level.
     final order = win == null ? [0, 1] : [win, 1 - win];
-    return Padding(
+    final played = Text(
+      lang.t(
+        // A lone Arabic zero is a dot, so none is said in words.
+        '${game.resolvedCount == 0 ? 'ولا سؤال' : questionCount(lang, game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
+        '${questionCount(lang, game.resolvedCount)} men ${game.totalQuestions}',
+      ),
+      style: AppText.sans(14, weight: FontWeight.w700, color: Colors.white),
+    );
+    final full = Padding(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.9, end: 1),
@@ -208,18 +204,7 @@ class _Stage extends StatelessWidget {
           children: [
             title,
             const SizedBox(height: 6),
-            Text(
-              lang.t(
-                // A lone Arabic zero is a dot, so none is said in words.
-                '${game.resolvedCount == 0 ? 'ولا سؤال' : questionCount(lang, game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
-                '${questionCount(lang, game.resolvedCount)} men ${game.totalQuestions}',
-              ),
-              style: AppText.sans(
-                14,
-                weight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
+            played,
             const SizedBox(height: 8),
             Expanded(
               child: LayoutBuilder(
@@ -247,6 +232,165 @@ class _Stage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // What the title, at this text size, leaves the podium. With too
+        // little the totals shrank to nothing, so there they come first.
+        final podium =
+            box.maxHeight - MediaQuery.textScalerOf(context).scale(95) - 26;
+        return podium < 150
+            ? _ShortStage(
+                game: game,
+                label: label,
+                name: name,
+                played: played,
+                order: order,
+              )
+            : full;
+      },
+    );
+  }
+}
+
+/// The stage on a short screen, or with big text: the winner's name on one
+/// line, then both totals side by side. Each part has its share of the
+/// height and shrinks inside it, so none can push another out.
+class _ShortStage extends StatelessWidget {
+  const _ShortStage({
+    required this.game,
+    required this.label,
+    required this.name,
+    required this.played,
+    required this.order,
+  });
+
+  final Game game;
+
+  /// "The winner is": the trophy says it here; screen readers hear it.
+  final String label;
+  final String name;
+  final Widget played;
+  final List<int> order;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget part(int flex, Widget child) => Expanded(
+      flex: flex,
+      child: FittedBox(fit: BoxFit.scaleDown, child: child),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          part(
+            3,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  LucideIcons600.trophy,
+                  size: 36,
+                  color: AppColors.sun,
+                  semanticLabel: label,
+                ),
+                const SizedBox(width: 10),
+                _WinnerName(name),
+              ],
+            ),
+          ),
+          part(1, played),
+          const SizedBox(height: 6),
+          Expanded(
+            flex: 5,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, team) in order.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: teamColors[team],
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.ink, width: 3),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          part(2, _TeamName(game: game, team: team)),
+                          part(3, _Total(team: team, score: game.scores[team])),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The winner's name (or "a draw"), with the design's hard shadow.
+class _WinnerName extends StatelessWidget {
+  const _WinnerName(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    name,
+    maxLines: 1,
+    style: AppText.display(46, height: 1.15, color: AppColors.brandCream)
+        .copyWith(
+          shadows: const [Shadow(color: AppColors.ink, offset: Offset(3, 3))],
+        ),
+  );
+}
+
+class _TeamName extends StatelessWidget {
+  const _TeamName({required this.game, required this.team});
+
+  final Game game;
+  final int team;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    game.teamNames[team],
+    key: ValueKey('result-name-$team'),
+    maxLines: 1,
+    style: AppText.display(17, height: 1.3, color: AppColors.ink),
+  );
+}
+
+/// A team's total, counting up to its score.
+class _Total extends StatelessWidget {
+  const _Total({required this.team, required this.score});
+
+  final int team;
+  final int score;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: score.toDouble()),
+      duration: motionFor(context, const Duration(milliseconds: 1200)),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => Text(
+        lang.count(v.round()),
+        key: ValueKey('result-score-$team'),
+        textDirection: TextDirection.ltr,
+        style: AppText.num(40, color: AppColors.ink, height: 1.1),
       ),
     );
   }
@@ -289,11 +433,7 @@ class _Podium extends StatelessWidget {
           // A long name shrinks to its line; it's never cut.
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              game.teamNames[team],
-              maxLines: 1,
-              style: AppText.display(17, height: 1.3, color: AppColors.ink),
-            ),
+            child: _TeamName(game: game, team: team),
           ),
         ),
         const SizedBox(height: 6),
@@ -316,19 +456,7 @@ class _Podium extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: game.scores[team].toDouble()),
-                    duration: motionFor(
-                      context,
-                      const Duration(milliseconds: 1200),
-                    ),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, v, _) => Text(
-                      lang.count(v.round()),
-                      textDirection: TextDirection.ltr,
-                      style: AppText.num(40, color: AppColors.ink, height: 1.1),
-                    ),
-                  ),
+                  _Total(team: team, score: game.scores[team]),
                   Text(
                     lang.t('نقطة', 'no2ta'),
                     style: AppText.sans(
@@ -568,42 +696,49 @@ class _ResultsBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (early)
-            Flexible(
-              child: CustomPaint(
-                painter: const DashedOutline(color: AppColors.ink),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        LucideIcons.info,
-                        size: 16,
-                        color: AppColors.ink,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          lang.t('اللعبة خلصت بدري', 'El le3ba khelset badry'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.sans(
-                            14,
-                            weight: FontWeight.w800,
-                            color: AppColors.ink,
-                          ),
+          // The note takes all that the buttons leave.
+          Expanded(
+            child: !early
+                ? const SizedBox()
+                : Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: CustomPaint(
+                      painter: const DashedOutline(color: AppColors.ink),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.info,
+                              size: 16,
+                              color: AppColors.ink,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                lang.t(
+                                  'اللعبة خلصت بدري',
+                                  'El le3ba khelset badry',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.sans(
+                                  14,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.ink,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-            ),
-          const Spacer(),
+          ),
           if (replay != null) ...[
             SizedBox(
               width: 220,

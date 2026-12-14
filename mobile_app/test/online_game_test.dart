@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sahsah_mobile/app.dart';
+import 'package:sahsah_mobile/core/api/game_wire.dart';
 import 'package:sahsah_mobile/core/api/problems.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/core/session/host_session.dart';
 import 'package:sahsah_mobile/core/ui/play_button.dart';
 import 'package:sahsah_mobile/features/game/board_screen.dart';
 import 'package:sahsah_mobile/features/game/game_controller.dart';
@@ -390,12 +394,8 @@ void main() {
     await press(tester, 'معاك كود؟ ادخل');
     await tester.enterText(find.byKey(const ValueKey('join-code')), '999999');
     await settle(tester);
-    await tester.tap(find.text('ادخل اللعبة'));
-    await settle(tester);
     expect(find.text('الكود ده مش شغال. تأكد منه مع المضيف.'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('join-code')), code);
-    await settle(tester);
-    await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
     expect(find.text('لقينا الغرفة'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('join-name')), 'سارة');
@@ -574,6 +574,43 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a code changed while it is checked is checked again', (
+    tester,
+  ) async {
+    final server = FakeServer();
+    final host = await server.game();
+    addTearDown(host.dispose);
+    await host.openRoom(categoryIds: _board, teams: ['أ', 'ب']);
+    final code = server.room!.code;
+    final player = _SlowFirstCheck(server);
+    addTearDown(player.dispose);
+    tester.view.physicalSize = const Size(892, 412) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: player,
+        sound: SoundController(backend: FakeSound()),
+      ),
+    );
+    await settle(tester);
+    await press(tester, 'معاك كود؟ ادخل');
+    final field = find.byKey(const ValueKey('join-code'));
+    // A good code, changed to a wrong one before the server answers.
+    await tester.enterText(field, code);
+    await tester.pump();
+    await tester.enterText(field, '999999');
+    await tester.pump();
+    expect(player.asked, [code]);
+    player.answer.complete();
+    await settle(tester);
+    expect(player.asked, [code, '999999']);
+    expect(find.text('لقينا الغرفة'), findsNothing);
+    expect(find.text('الكود ده مش شغال. تأكد منه مع المضيف.'), findsOneWidget);
+  });
+
   testWidgets('joining asks before ending the game this phone hosts', (
     tester,
   ) async {
@@ -594,7 +631,6 @@ void main() {
     await press(tester, 'بكود');
     await tester.enterText(find.byType(EditableText).first, theirs.code);
     await settle(tester);
-    await press(tester, 'ادخل اللعبة');
     await tester.tap(find.byKey(const ValueKey('join-team-0')));
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('join-go')));
@@ -697,4 +733,24 @@ void main() {
     );
     semantics.dispose();
   });
+}
+
+/// A player's phone whose first code check waits for [answer].
+class _SlowFirstCheck extends GameController {
+  _SlowFirstCheck(FakeServer server)
+    : super(
+        api: server.api,
+        session: HostSession(server.api),
+        connect: server.connect,
+      );
+
+  final answer = Completer<void>();
+  final asked = <String>[];
+
+  @override
+  Future<InvitationPreview> preview(String code) async {
+    asked.add(code);
+    if (asked.length == 1) await answer.future;
+    return super.preview(code);
+  }
 }

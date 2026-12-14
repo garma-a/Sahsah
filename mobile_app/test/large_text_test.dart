@@ -80,7 +80,7 @@ void main() {
       await press(tester, 'أنهي اللعبة');
       await tester.tap(find.byKey(const ValueKey('confirm-ok')));
       await settle(tester);
-      expect(find.text('الفايز هو'), findsOneWidget);
+      expect(find.bySemanticsLabel('الفايز هو'), findsOneWidget);
       semantics.dispose();
     });
   }
