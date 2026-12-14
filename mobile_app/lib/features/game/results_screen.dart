@@ -211,10 +211,8 @@ class _Stage extends StatelessWidget {
             Text(
               lang.t(
                 // A lone Arabic zero is a dot, so none is said in words.
-                game.resolvedCount == 0
-                    ? 'ولا سؤال من ${lang.toAr(game.totalQuestions)}'
-                    : '${lang.toAr(game.resolvedCount)} سؤال من ${lang.toAr(game.totalQuestions)}',
-                '${game.resolvedCount} so2al men ${game.totalQuestions}',
+                '${game.resolvedCount == 0 ? 'ولا سؤال' : questionCount(lang, game.resolvedCount)} من ${lang.toAr(game.totalQuestions)}',
+                '${questionCount(lang, game.resolvedCount)} men ${game.totalQuestions}',
               ),
               style: AppText.sans(
                 14,

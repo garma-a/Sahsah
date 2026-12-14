@@ -1288,8 +1288,8 @@ class _CategoryColumn extends StatelessWidget {
                 semanticLabel: done
                     ? lang.t('$name، خلصت', '$name, khelset')
                     : lang.t(
-                        '$name، باقي ${lang.toAr(left)} أسئلة',
-                        '$name, ba2y $left as2ela',
+                        '$name، باقي ${questionCount(lang, left)}',
+                        '$name, ba2y ${questionCount(lang, left)}',
                       ),
                 selected: picked,
                 scale: 0.97,

@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
-import 'package:sahsah_mobile/data/catalog.dart' show categoryCount;
+import 'package:sahsah_mobile/data/catalog.dart'
+    show categoryCount, questionCount;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -78,6 +79,20 @@ void main() {
     expect(categoryCount(franco, 6), '6 fe2at');
     expect(categoryCount(franco, 19), '19 fe2a');
     expect(categoryCount(LangController(), 19), '١٩ فئة');
+  });
+
+  test('a question count says one and two in words, plural for 3 to 10', () {
+    final ar = LangController(Lang.ar), franco = LangController(Lang.en);
+    expect(questionCount(ar, 1), 'سؤال واحد');
+    expect(questionCount(ar, 2), 'سؤالين');
+    expect(questionCount(ar, 3), '٣ أسئلة');
+    expect(questionCount(ar, 10), '١٠ أسئلة');
+    expect(questionCount(ar, 11), '١١ سؤال');
+    expect(questionCount(ar, 36), '٣٦ سؤال');
+    expect(questionCount(franco, 1), 'so2al wa7ed');
+    expect(questionCount(franco, 2), 'so2aleen');
+    expect(questionCount(franco, 6), '6 as2ela');
+    expect(questionCount(franco, 36), '36 so2al');
   });
 
   setUp(() => SharedPreferences.setMockInitialValues({}));

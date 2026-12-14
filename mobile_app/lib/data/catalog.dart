@@ -226,6 +226,15 @@ String categoryCount(LangController lang, int n) {
   );
 }
 
+/// A count of questions as it's said: "سؤال واحد", "سؤالين", "٣ أسئلة",
+/// "١١ سؤال". For zero, the caller says it its own way.
+String questionCount(LangController lang, int n) => switch (n) {
+  1 => lang.t('سؤال واحد', 'so2al wa7ed'),
+  2 => lang.t('سؤالين', 'so2aleen'),
+  >= 3 && <= 10 => lang.t('${lang.toAr(n)} أسئلة', '$n as2ela'),
+  _ => lang.t('${lang.toAr(n)} سؤال', '$n so2al'),
+};
+
 /// Where category covers come from: the server's public pictures, kept on
 /// the phone after the first download. Tests swap in a local picture.
 abstract final class CatalogImages {
