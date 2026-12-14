@@ -1,0 +1,32 @@
+name: mobile_app
+
+# Only on pull requests, which test the result of merging into main. Railway's
+# "Wait for CI" holds a server deploy for every check on a main commit, so the
+# app's tests stay off main.
+on:
+  pull_request:
+    paths: ["mobile_app/**", ".github/workflows/mobile-app.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile_app
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Flutter
+        run: |
+          git clone --quiet --depth 1 --branch 3.38.9 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
