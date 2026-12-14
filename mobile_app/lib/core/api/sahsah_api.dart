@@ -10,23 +10,6 @@ import 'game_wire.dart';
 import 'problems.dart';
 import 'wire.dart';
 
-/// Body of `GET /api/health`, matching the web frontend's `HealthResponse`.
-class HealthResponse {
-  const HealthResponse({required this.status, required this.service});
-
-  factory HealthResponse.fromJson(Map<String, dynamic> json) {
-    return HealthResponse(
-      status: json['status'] as String? ?? '',
-      service: json['service'] as String? ?? '',
-    );
-  }
-
-  final String status;
-  final String service;
-
-  bool get isOk => status == 'ok';
-}
-
 /// Who a request speaks for (the website's `Auth`).
 sealed class Auth {
   const Auth();
@@ -161,9 +144,6 @@ class SahsahApi {
   /// The live updates socket (`/api/v1/realtime`), on the same host.
   Uri get realtimeUrl =>
       Uri.parse('$_baseUrl/v1/realtime'.replaceFirst(RegExp('^http'), 'ws'));
-
-  Future<HealthResponse> getHealth() async =>
-      _read(await _request('GET', '/health'), HealthResponse.fromJson);
 
   // ---- Catalogue ---------------------------------------------------------
 

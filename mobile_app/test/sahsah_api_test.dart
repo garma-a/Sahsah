@@ -29,23 +29,6 @@ Future<ApiError> failure(Future<Object?> call) async {
 }
 
 void main() {
-  test('getHealth calls /health and parses the response', () async {
-    late Uri requested;
-    final api = SahsahApi(
-      baseUrl: 'http://example.test/api/',
-      client: MockClient((request) async {
-        requested = request.url;
-        return json({'status': 'ok', 'service': 'sahsah-backend'});
-      }),
-    );
-
-    final health = await api.getHealth();
-
-    expect(requested.toString(), 'http://example.test/api/health');
-    expect(health.isOk, isTrue);
-    expect(health.service, 'sahsah-backend');
-  });
-
   test('a problem response carries its code and status', () async {
     final api = SahsahApi(
       baseUrl: 'http://example.test/api',
@@ -58,7 +41,7 @@ void main() {
       ),
     );
 
-    final error = await failure(api.getHealth());
+    final error = await failure(api.listCategories(ContentLanguage.ar));
     expect(error.status, 429);
     expect(error.code, 'RATE_LIMITED');
     expect(error.retryAfter, 12);
@@ -70,7 +53,7 @@ void main() {
       client: MockClient((_) async => http.Response('down', 503)),
     );
 
-    final error = await failure(api.getHealth());
+    final error = await failure(api.listCategories(ContentLanguage.ar));
     expect(error.code, 'UNKNOWN');
     expect(
       error.message(LangController(Lang.ar)),
@@ -84,7 +67,7 @@ void main() {
       client: MockClient((_) async => throw http.ClientException('offline')),
     );
 
-    final error = await failure(api.getHealth());
+    final error = await failure(api.listCategories(ContentLanguage.ar));
     expect(error.code, 'NETWORK');
     expect(
       error.message(LangController(Lang.ar)),
@@ -105,7 +88,7 @@ void main() {
   test('listCategories follows the cursor in the asked language', () async {
     final asked = <Uri>[];
     final api = SahsahApi(
-      baseUrl: 'http://example.test/api',
+      baseUrl: 'http://example.test/api/',
       client: MockClient((request) async {
         asked.add(request.url);
         return request.url.queryParameters['cursor'] == null
