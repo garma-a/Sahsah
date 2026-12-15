@@ -36,3 +36,19 @@ export function formatPrice(minor: number): string {
 export function tokensPhrase(count: number): string {
   return count === 1 ? "توكن واحد" : `${formatScore(count)} ${count === 0 || count > 10 ? "توكن" : "توكنز"}`;
 }
+
+/** The word after a count of three or more: the plural for 3 to 10 (and 103 to 110), the singular otherwise. */
+function counted(count: number, plural: string, singular: string): string {
+  const tail = count % 100;
+  return `${formatNumber(count)} ${tail >= 3 && tail <= 10 ? plural : singular}`;
+}
+
+/** "ثانية واحدة", "ثانيتين", "٧ ثواني", "٢٠ ثانية". */
+export function secondsPhrase(count: number): string {
+  return count === 1 ? "ثانية واحدة" : count === 2 ? "ثانيتين" : counted(count, "ثواني", "ثانية");
+}
+
+/** "باقة واحدة", "باقتين", "٣ باقات", "١١ باقة". */
+export function packsPhrase(count: number): string {
+  return count === 1 ? "باقة واحدة" : count === 2 ? "باقتين" : counted(count, "باقات", "باقة");
+}

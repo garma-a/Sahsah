@@ -12,7 +12,7 @@ import ErrorBanner from "@/components/ui/error-banner";
 import { accountHistory } from "@/lib/api/endpoints";
 import { messageOf } from "@/lib/api/errors";
 import type { AccountGame, AccountHistory, AvatarKey, Category } from "@/lib/api/types";
-import { formatNumber, formatScore, tokensPhrase } from "@/lib/format";
+import { formatNumber, formatScore, packsPhrase, tokensPhrase } from "@/lib/format";
 import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
 import { signInHref } from "@/lib/safe-link";
 import { useCategories } from "@/lib/use-categories";
@@ -254,7 +254,7 @@ function PackProgress({ category, played, tone }: { category: Category; played: 
           <span key={i} className={cn("h-2 w-5 rounded-pill border border-navy", i < played ? "bg-green" : "bg-cream")} />
         ))}
       </div>
-      <p className="text-xs font-bold">لعبت {formatNumber(played)} من {formatNumber(total)} باقات</p>
+      <p className="text-xs font-bold">لعبت {formatNumber(played)} من {packsPhrase(total)}</p>
     </li>
   );
 }
