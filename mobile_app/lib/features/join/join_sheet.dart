@@ -313,7 +313,7 @@ class _JoinSheetState extends State<JoinSheet> {
             child: Text(
               _busy
                   ? lang.t('ثانية…', 'Sanya…')
-                  : lang.t('ادخل اللعبة', 'Dakhal el le3ba'),
+                  : lang.t('ادخل اللعبة', 'Edkhol el le3ba'),
               style: AppText.sans(20, weight: FontWeight.w800, height: 1.1),
             ),
           ),
@@ -557,7 +557,8 @@ class _CodeBoxes extends StatelessWidget {
                         if (i > 0) SizedBox(width: i == 3 ? 14 : 8),
                         Expanded(
                           child: _Box(
-                            digit: i < text.length ? text[i] : '',
+                            // The host's room shows Arabic digits in Arabic.
+                            digit: i < text.length ? lang.toAr(text[i]) : '',
                             active:
                                 focusNode.hasFocus &&
                                 (i == text.length ||

@@ -124,7 +124,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('join-code')), '12a34');
     await settle(tester);
     // Letters are dropped and the code isn't complete yet.
-    expect(find.text('4'), findsOneWidget);
+    expect(find.text('٤'), findsOneWidget);
     await tester.tap(find.text('ادخل اللعبة'));
     await settle(tester);
     expect(find.text('لقينا الغرفة'), findsNothing);
