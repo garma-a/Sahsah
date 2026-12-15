@@ -82,6 +82,10 @@ class QuestionScreen extends StatefulWidget {
 class _QuestionScreenState extends State<QuestionScreen> {
   Timer? _tick;
   int _lastSecond = -1;
+
+  /// The clock's second: only the timer ring listens, so the question
+  /// isn't redrawn once a second.
+  final _second = ValueNotifier<int>(-1);
   TimerStatus? _lastStatus;
 
   /// After the reveal, the host can look at the question again (7A).
@@ -120,14 +124,16 @@ class _QuestionScreenState extends State<QuestionScreen> {
         sound.play(Sfx.timeUp);
       }
       _lastSecond = secs;
-      _lastStatus = status;
-      setState(() {});
+      _second.value = secs;
+      // A new state (running, paused, up) changes more than the ring.
+      if (status != _lastStatus) setState(() => _lastStatus = status);
     });
   }
 
   @override
   void dispose() {
     _tick?.cancel();
+    _second.dispose();
     super.dispose();
   }
 
@@ -259,7 +265,10 @@ class _QuestionScreenState extends State<QuestionScreen> {
         p.revealed ||
         (q.kind == QuestionKind.memory && !p.memoryAsked) ||
         (q.kind == QuestionKind.acting && !controller.actorReady(id));
-    final timer = _TimerRing(questionId: id, disabled: timerOff);
+    final timer = ListenableBuilder(
+      listenable: _second,
+      builder: (context, _) => _TimerRing(questionId: id, disabled: timerOff),
+    );
 
     final Widget content = p.revealed && !_showQuestion
         ? _AnswerView(

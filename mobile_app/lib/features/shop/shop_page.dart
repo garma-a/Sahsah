@@ -88,7 +88,10 @@ class _ShopPageState extends State<ShopPage> {
           selected: count == c,
           onTap: () => setState(() => _count = c),
         ),
-      if (bundles.isEmpty)
+      // Still coming: the packs' shape, the first saying what's happening.
+      if (bundles.isEmpty && pricing == null && !session.pricingFailed)
+        for (var i = 0; i < 3; i++) _PackFrame(first: i == 0)
+      else if (bundles.isEmpty)
         _PricesMissing(
           failed: session.pricingFailed,
           loaded: pricing != null,
@@ -327,7 +330,46 @@ String _countWords(LangController lang, int count) => count == 1
     ? lang.t('لعبة واحدة', 'Le3ba wa7da')
     : lang.t('${lang.toAr(count)} ألعاب', '$count al3ab');
 
-/// No bundles to show: still loading, couldn't load, or none on sale.
+/// An empty pack, while the prices are on their way.
+class _PackFrame extends StatelessWidget {
+  const _PackFrame({required this.first});
+
+  /// The first one says what's happening, for eyes and screen readers.
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    return Container(
+      key: const ValueKey('pack-frame'),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.ink.withValues(alpha: 0.2),
+          width: 4,
+        ),
+      ),
+      child: first
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                lang.t('بنجيب الأسعار…', 'Bengib el as3ar…'),
+                style: AppText.sans(
+                  15,
+                  weight: FontWeight.w800,
+                  color: AppColors.inkMuted,
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+/// No bundles to show: couldn't load, or none on sale.
 class _PricesMissing extends StatelessWidget {
   const _PricesMissing({
     required this.failed,
@@ -358,9 +400,10 @@ class _PricesMissing extends StatelessWidget {
         ),
       );
     }
-    final text = loaded
-        ? lang.t('مفيش باقات متاحة دلوقتي.', 'Mafish ba2at mota7a delwa2ty.')
-        : lang.t('بنجيب الأسعار…', 'Bengib el as3ar…');
+    final text = lang.t(
+      'مفيش باقات متاحة دلوقتي.',
+      'Mafish ba2at mota7a delwa2ty.',
+    );
     return DesignPanel(
       child: Center(
         child: Column(
