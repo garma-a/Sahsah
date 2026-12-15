@@ -9,6 +9,7 @@ import '../../core/i18n/lang.dart';
 import '../game/game_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/game_button.dart';
+import '../../core/ui/load_problem.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart' show inkDrop;
 import '../game/setup_screen.dart';
@@ -293,7 +294,12 @@ class _ShopPageState extends State<ShopPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final pack in packs) ...[
-              SizedBox(height: 96, child: pack),
+              // A pack is a fixed-size tab; "couldn't load" takes what its
+              // words need.
+              if (pack is _PricesMissing)
+                pack
+              else
+                SizedBox(height: 96, child: pack),
               const SizedBox(height: 10),
             ],
             summary,
@@ -336,13 +342,24 @@ class _PricesMissing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.lang;
+    if (failed && !loaded) {
+      return DesignPanel(
+        child: Center(
+          child: LoadProblem(
+            icon: LucideIcons.wifiOff,
+            title: lang.t('الأسعار ما اتحمّلتش', 'El as3ar ma et7ammaletsh'),
+            message: lang.t(
+              'اتأكد من النت وجرّب تاني.',
+              'Et2akked men el net we garrab tany.',
+            ),
+            action: lang.t('جرّب تاني', 'Garrab tany'),
+            onAction: onRetry,
+          ),
+        ),
+      );
+    }
     final text = loaded
         ? lang.t('مفيش باقات متاحة دلوقتي.', 'Mafish ba2at mota7a delwa2ty.')
-        : failed
-        ? lang.t(
-            'مقدرناش نجيب الأسعار. اتأكد من النت وجرّب تاني.',
-            'Ma2dernash negib el as3ar. Et2akked men el net we garrab tany.',
-          )
         : lang.t('بنجيب الأسعار…', 'Bengib el as3ar…');
     return DesignPanel(
       child: Center(
@@ -355,24 +372,6 @@ class _PricesMissing extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppText.sans(15, weight: FontWeight.w800, height: 1.4),
             ),
-            if (failed && !loaded) ...[
-              const SizedBox(height: 12),
-              GameButton(
-                key: const ValueKey('shop-retry'),
-                height: 44,
-                radius: 999,
-                depth: 3,
-                color: AppColors.sun,
-                onTap: onRetry,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Text(
-                    lang.t('جرّب تاني', 'Garrab tany'),
-                    style: AppText.display(17, color: AppColors.ink),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),

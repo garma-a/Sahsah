@@ -268,7 +268,7 @@ class Poster extends StatelessWidget {
                   child: Text(
                     lang.t('جديد', 'Gdeed'),
                     style: AppText.sans(
-                      12,
+                      AppText.caption,
                       weight: FontWeight.w700,
                       color: Colors.white,
                     ),

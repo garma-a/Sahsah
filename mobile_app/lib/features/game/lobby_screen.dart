@@ -336,7 +336,7 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
                   name: status,
                   padding: EdgeInsets.zero,
                   style: AppText.sans(
-                    12,
+                    AppText.caption,
                     weight: FontWeight.w800,
                     color: AppColors.brandCream,
                     height: 1.3,
@@ -837,7 +837,7 @@ class _MemberRow extends StatelessWidget {
                     Text(
                       lang.t('المضيف', 'El host'),
                       style: AppText.sans(
-                        12,
+                        AppText.caption,
                         weight: FontWeight.w800,
                         color: AppColors.ink,
                       ),

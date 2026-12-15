@@ -789,7 +789,7 @@ class _TeamScoreState extends State<TeamScore>
                     Text(
                       lang.t('نقطة', 'no2ta'),
                       style: AppText.sans(
-                        12,
+                        AppText.caption,
                         weight: FontWeight.w700,
                         color: AppColors.inkMuted,
                         height: 1.1,
@@ -1540,7 +1540,7 @@ class _Left extends StatelessWidget {
       child: Text(
         text,
         style: AppText.sans(
-          12,
+          AppText.caption,
           weight: FontWeight.w800,
           color: AppColors.ink,
           height: 1.2,

@@ -725,7 +725,7 @@ class _AwardBar extends StatelessWidget {
                         child: Text(
                           lang.t('معاهم $said', 'Ma3ahom $score'),
                           style: AppText.sans(
-                            12,
+                            AppText.caption,
                             weight: FontWeight.w700,
                             color: AppColors.ink,
                             height: 1.2,
@@ -853,7 +853,7 @@ class _AwardBar extends StatelessWidget {
               Text(
                 lang.t('اختار مين كسب', 'Ekhtar meen kesb'),
                 style: AppText.sans(
-                  12,
+                  AppText.caption,
                   weight: FontWeight.w800,
                   color: AppColors.ink,
                   height: 1.1,

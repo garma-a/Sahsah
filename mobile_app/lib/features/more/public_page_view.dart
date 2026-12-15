@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/api/sahsah_api.dart' show ApiError;
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/ui/game_button.dart';
+import '../../core/ui/load_problem.dart';
 import '../../data/catalog.dart';
 import '../shell/app_route.dart';
 
@@ -65,7 +65,7 @@ class _PublicPageViewState extends State<PublicPageView> {
         }
         final error = snap.error;
         if (error is ApiError && error.status == 404) {
-          return _Status(
+          return LoadProblem(
             icon: LucideIcons.fileClock,
             title: lang.t(
               'الصفحة دي لسه مش جاهزة',
@@ -80,7 +80,7 @@ class _PublicPageViewState extends State<PublicPageView> {
           );
         }
         if (error != null || !snap.hasData) {
-          return _Status(
+          return LoadProblem(
             icon: LucideIcons.wifiOff,
             title: lang.t('الصفحة ما فتحتش', 'El saf7a ma fata7etsh'),
             message: error is ApiError
@@ -158,57 +158,3 @@ class _Content extends StatelessWidget {
 }
 
 /// Not published yet, or couldn't load: what happened and one way on.
-class _Status extends StatelessWidget {
-  const _Status({
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.action,
-    required this.onAction,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final String action;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Column(
-        children: [
-          Icon(icon, size: 40, color: AppColors.ink),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: AppText.display(24, height: 1.2),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: AppText.sans(15, weight: FontWeight.w600),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: 220,
-            child: GameButton(
-              height: 48,
-              radius: 999,
-              depth: 4,
-              color: AppColors.sun,
-              onTap: onAction,
-              child: Text(
-                action,
-                style: AppText.sans(16, weight: FontWeight.w800),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

@@ -167,12 +167,52 @@ abstract final class AppFonts {
   static const displayFallback = [sans];
 }
 
+/// Named spacing steps, on a 4 dp grid. New and touched code uses these
+/// instead of typed numbers.
+abstract final class AppSpace {
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+}
+
+/// Named corner sizes.
+abstract final class AppRadius {
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 20;
+  static const double sheet = 28;
+  static const double pill = 999;
+}
+
+/// Named timings: a press, a quick change, the usual move, a slow reveal and
+/// a number counting up. Pass them through `motionFor` so reduced motion
+/// still wins.
+abstract final class AppMotion {
+  static const press = Duration(milliseconds: 120);
+  static const quick = Duration(milliseconds: 200);
+  static const base = Duration(milliseconds: 350);
+  static const slow = Duration(milliseconds: 600);
+  static const count = Duration(milliseconds: 1200);
+}
+
 /// Text style helpers. Heights follow Tailwind v4's default line heights so
 /// spacing matches the web build.
 ///
 /// Without a [color], text takes the surface's colour from the nearest
 /// [DefaultTextStyle]: cream on dark screens, ink on paper (see `Paper`).
 abstract final class AppText {
+  /// Text sizes by role. Nothing is smaller than [caption]: Arabic gets
+  /// hard to read under 13.
+  static const double caption = 13;
+  static const double body = 15;
+  static const double label = 16;
+  static const double title = 20;
+  static const double headline = 26;
+  static const double hero = 40;
+
   /// Line height Tailwind pairs with each named size.
   static double? _tailwindHeight(double size) => switch (size) {
     12 => 16 / 12,

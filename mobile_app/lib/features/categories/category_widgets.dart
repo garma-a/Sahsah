@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
+import '../../core/ui/load_problem.dart';
 import '../../core/ui/play_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../data/catalog.dart';
@@ -212,7 +213,7 @@ Future<void> showCategorySheet(BuildContext context, Category category) {
                                   'Lessa mafeesh ba2at gahza fel fe2a di.',
                                 ),
                           style: AppText.sans(
-                            12,
+                            AppText.caption,
                             weight: FontWeight.w600,
                             color: AppColors.ivory.withValues(alpha: 0.72),
                           ),
@@ -273,43 +274,37 @@ class CatalogStatusView extends StatelessWidget {
     final catalog = context.catalog;
     final error = catalog.error;
     final color = context.onPaper ? AppColors.ink : AppColors.ivory;
+    if (error != null) {
+      // Bounded, so a short screen drops the picture instead of spilling.
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxl),
+          child: LoadProblem(
+            icon: LucideIcons.wifiOff,
+            title: lang.t('الفئات ما اتحمّلتش', 'El fe2at ma et7ammaletsh'),
+            message: error.message(lang),
+            action: lang.t('جرّب تاني', 'Garrab tany'),
+            onAction: catalog.retry,
+          ),
+        ),
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (error == null) ...[
-              SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(strokeWidth: 3, color: color),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                lang.t('بنجيب الفئات…', 'Bengeeb el fe2at…'),
-                style: AppText.sans(16, weight: FontWeight.w600, color: color),
-              ),
-            ] else ...[
-              Text(
-                error.message(lang),
-                textAlign: TextAlign.center,
-                style: AppText.sans(16, weight: FontWeight.w600, color: color),
-              ),
-              const SizedBox(height: 16),
-              PlayButton(
-                height: 48,
-                onPressed: catalog.retry,
-                child: Text(
-                  lang.t('جرّب تاني', 'Garrab tany'),
-                  style: const TextStyle(
-                    fontFamily: AppFonts.sans,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 3, color: color),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              lang.t('بنجيب الفئات…', 'Bengeeb el fe2at…'),
+              style: AppText.sans(16, weight: FontWeight.w600, color: color),
+            ),
           ],
         ),
       ),

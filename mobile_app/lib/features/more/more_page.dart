@@ -195,7 +195,7 @@ class MorePage extends StatelessWidget {
       Text(
         '© ${lang.toAr(DateTime.now().year)} ${lang.t('صح صح', 'Sa7Sa7')}',
         textAlign: TextAlign.center,
-        style: AppText.sans(12, color: muted),
+        style: AppText.sans(AppText.caption, color: muted),
       ),
     ];
 
@@ -344,7 +344,7 @@ class _Row extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: AppText.sans(
-                          12,
+                          AppText.caption,
                           color: AppColors.ivory.withValues(alpha: 0.72),
                         ),
                       ),
@@ -433,7 +433,7 @@ class _Quote extends StatelessWidget {
               Text(
                 label,
                 style: AppText.sans(
-                  12,
+                  AppText.caption,
                   weight: FontWeight.w700,
                   color: AppColors.inkMuted,
                 ),
