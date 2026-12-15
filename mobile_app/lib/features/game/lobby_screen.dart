@@ -444,22 +444,11 @@ class _CopyLink extends StatelessWidget {
       onTap: () async {
         await Clipboard.setData(ClipboardData(text: url));
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: AppColors.ink,
-              content: Text(
-                lang.t('اتنسخ اللينك', 'Et-nasakh el link'),
-                style: AppText.sans(
-                  14,
-                  weight: FontWeight.w700,
-                  color: AppColors.brandCream,
-                ),
-              ),
-            ),
-          );
+        showGameNote(
+          context,
+          lang.t('اتنسخ اللينك', 'Et-nasakh el link'),
+          duration: const Duration(seconds: 2),
+        );
       },
       // A 48px target around the 32px pill.
       child: SizedBox(
@@ -620,6 +609,38 @@ class TeamRoster extends StatelessWidget {
                   ),
                 ),
               ),
+              // How many, when they may not all be in sight.
+              if (members.length > 2) ...[
+                const SizedBox(width: 6),
+                Semantics(
+                  label: lang.t(
+                    '${lang.toAr(members.length)} لاعبين',
+                    '${members.length} la3eebeen',
+                  ),
+                  excludeSemantics: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons600.users,
+                        size: 15,
+                        color: AppColors.inkOn(color),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        lang.toAr(members.length),
+                        style: AppText.sans(
+                          14,
+                          weight: FontWeight.w800,
+                          color: AppColors.inkOn(color),
+                          height: 1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               if (onJoin != null || mine)
                 Text(
                   mine ? lang.t('فريقك', 'Fare2ak') : lang.t('انضم', 'Endam'),
@@ -633,37 +654,59 @@ class TeamRoster extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Expanded(
-            child: SingleChildScrollView(
-              child: LayoutBuilder(
-                builder: (context, box) => Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final m in members)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: box.maxWidth),
-                        child: _MemberRow(
-                          member: m,
-                          color: color,
-                          online: connected.contains(m.id),
-                          me: m.id == meId,
-                          onRemove: m.host || onRemove == null
-                              ? null
-                              : () => onRemove!(m),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // Every player in sight where it can be: one under the
+                // other while each has its full height, else two side by
+                // side where the card is wide enough. The host's pills are
+                // full 48 taps when there's room.
+                const gap = 6.0;
+                final n = members.length;
+                final tallest = onRemove == null ? 40.0 : 48.0;
+                double heightFor(int rows) =>
+                    ((box.maxHeight - gap * (rows - 1)) / rows).clamp(
+                      math.min(26.0, box.maxHeight),
+                      tallest,
+                    );
+                final pairs =
+                    n > 1 && heightFor(n) < tallest && box.maxWidth >= 240;
+                final h = heightFor(pairs ? (n / 2).ceil() : n);
+                return SingleChildScrollView(
+                  child: Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final m in members)
+                        SizedBox(
+                          width: pairs ? (box.maxWidth - gap) / 2 : null,
+                          height: h,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: box.maxWidth),
+                            child: _MemberRow(
+                              member: m,
+                              color: color,
+                              online: connected.contains(m.id),
+                              me: m.id == meId,
+                              height: h,
+                              onRemove: m.host || onRemove == null
+                                  ? null
+                                  : () => onRemove!(m),
+                            ),
+                          ),
                         ),
-                      ),
-                    // The dashed place for the first player; once someone
-                    // is in, the card's room goes to the players.
-                    if (members.isEmpty)
-                      _WaitingPill(
-                        label: lang.t(
-                          'مستنيين أول لاعب',
-                          'Mestanyeen awel la3eb',
+                      // The dashed place for the first player; once someone
+                      // is in, the card's room goes to the players.
+                      if (members.isEmpty)
+                        _WaitingPill(
+                          label: lang.t(
+                            'مستنيين أول لاعب',
+                            'Mestanyeen awel la3eb',
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -690,6 +733,7 @@ class _MemberRow extends StatelessWidget {
     required this.color,
     required this.online,
     required this.me,
+    required this.height,
     this.onRemove,
   });
 
@@ -697,6 +741,9 @@ class _MemberRow extends StatelessWidget {
   final Color color;
   final bool online;
   final bool me;
+
+  /// The pill's height: everything in it fits inside.
+  final double height;
   final VoidCallback? onRemove;
 
   @override
@@ -706,11 +753,16 @@ class _MemberRow extends StatelessWidget {
         ? lang.t('جاهز', 'Gahez')
         : lang.t('مستنيينه', 'Mestanyeeno');
     final name = member.displayName.trim();
-    return Container(
-      // The remove button's 48 is the pill's height already.
-      padding: onRemove == null
-          ? const EdgeInsetsDirectional.fromSTEB(3, 3, 10, 3)
-          : const EdgeInsetsDirectional.only(start: 3),
+    final inner = height - 6;
+    final initial = math.min(28.0, inner - 4);
+    final mark = math.min(22.0, inner - 6);
+    final pill = Container(
+      key: ValueKey('member-${member.id}'),
+      height: height,
+      padding: EdgeInsetsDirectional.only(
+        start: 3,
+        end: onRemove == null ? 10 : 0,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(999),
@@ -731,8 +783,8 @@ class _MemberRow extends StatelessWidget {
                         ? lang.t('متصل', 'Mettasel')
                         : lang.t('مش متصل', 'Mesh mettasel'),
                     child: Container(
-                      width: 28,
-                      height: 28,
+                      width: initial,
+                      height: initial,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: color,
@@ -748,7 +800,7 @@ class _MemberRow extends StatelessWidget {
                               ? '?'
                               : name.characters.first.toUpperCase(),
                           style: AppText.sans(
-                            13,
+                            initial < 24 ? 11 : 13,
                             weight: FontWeight.w800,
                             color: AppColors.ink,
                             height: 1,
@@ -760,7 +812,7 @@ class _MemberRow extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 36),
+                      constraints: BoxConstraints(maxHeight: inner - 2),
                       child: WholeName(
                         name: me
                             ? lang.t(
@@ -796,8 +848,8 @@ class _MemberRow extends StatelessWidget {
                       excludeSemantics: true,
                       child: Container(
                         key: ValueKey('status-${member.id}'),
-                        width: 22,
-                        height: 22,
+                        width: mark,
+                        height: mark,
                         decoration: BoxDecoration(
                           color: member.ready
                               ? AppColors.green
@@ -817,23 +869,23 @@ class _MemberRow extends StatelessWidget {
               ),
             ),
           ),
-          // The host's way to take a player out: a 48px target around a
-          // small mark, the platform minimum for a tap.
+          // The host's way to take a player out: the mark says so, and
+          // the whole pill is the tap (it asks first).
           if (onRemove != null)
-            Pressable(
-              key: ValueKey('remove-${member.id}'),
-              semanticLabel: lang.t(
+            Semantics(
+              button: true,
+              label: lang.t(
                 'شيل ${member.displayName}',
                 'Sheel ${member.displayName}',
               ),
               onTap: onRemove,
+              excludeSemantics: true,
               child: const SizedBox(
-                width: 48,
-                height: 48,
+                width: 30,
                 child: Center(
                   child: Icon(
                     LucideIcons.userX,
-                    size: 17,
+                    size: 16,
                     color: AppColors.inkMuted,
                   ),
                 ),
@@ -841,6 +893,14 @@ class _MemberRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+    if (onRemove == null) return pill;
+    return GestureDetector(
+      key: ValueKey('remove-${member.id}'),
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onRemove,
+      child: pill,
     );
   }
 }

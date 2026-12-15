@@ -8,6 +8,7 @@ import 'package:sahsah_mobile/features/game/lobby_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
+import 'resume_test.dart' show board;
 import 'sound_test.dart' show FakeSound;
 import 'support/fake_server.dart';
 import 'tap_targets_test.dart' show loadAppFonts;
@@ -130,5 +131,69 @@ void main() {
         );
       });
     }
+  }
+
+  for (final (size, text, names) in [
+    (const Size(892, 412), 1.0, ['عبد الرحمن', 'منى']),
+    (const Size(892, 412), 1.0, ['عبد الرحمن', 'منى', 'محمد علي', 'يوسف']),
+    (
+      const Size(892, 412),
+      1.0,
+      ['عبد الرحمن', 'منى', 'محمد علي', 'يوسف', 'سارة'],
+    ),
+    (const Size(892, 412), 1.5, ['عبد الرحمن', 'منى', 'محمد علي', 'يوسف']),
+    (const Size(640, 360), 1.0, ['عبد الرحمن', 'منى']),
+    // shortcut: with 150% text a small phone shows one player, the next
+    // peeks in under it.  Two at once would need a smaller layout.
+    (const Size(640, 360), 1.5, ['عبد الرحمن']),
+    (const Size(640, 320), 1.5, ['عبد الرحمن']),
+  ]) {
+    testWidgets('the host sees all ${names.length} players of a team whole: '
+        '$size, text x$text', (tester) async {
+      tester.view.physicalSize = size * 2;
+      tester.view.devicePixelRatio = 2;
+      tester.view.padding = const FakeViewPadding(left: 100);
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(loadAppFonts);
+      final server = FakeServer();
+      final game = await server.game();
+      await tester.pumpWidget(
+        SahsahApp(
+          api: server.api,
+          lang: LangController(Lang.ar),
+          game: game,
+          sound: SoundController(backend: FakeSound()),
+        ),
+      );
+      await settle(tester);
+      await game.openRoom(categoryIds: board, teams: ['النسور', 'الجدعان']);
+      tester
+          .state<NavigatorState>(find.byType(Navigator).first)
+          .push(
+            MaterialPageRoute<void>(builder: (_) => const HostLobbyScreen()),
+          );
+      await settle(tester);
+      for (final name in names) {
+        final player = server.addPlayer(name, team: 2);
+        await settle(tester);
+        expect(find.byKey(ValueKey('member-${player.id}')), findsOneWidget);
+      }
+      for (final player in server.room!.players) {
+        final pill = find.byKey(ValueKey('member-${player.id}'));
+        final rect = tester.getRect(pill);
+        final list = tester.getRect(
+          find.ancestor(of: pill, matching: find.byType(SingleChildScrollView)),
+        );
+        expect(rect.top, greaterThanOrEqualTo(list.top - 0.5));
+        expect(rect.bottom, lessThanOrEqualTo(list.bottom + 0.5));
+        expect(rect.width, lessThanOrEqualTo(list.width + 0.5));
+        final name = tester.getRect(find.text(player.name));
+        expect(name.height, greaterThanOrEqualTo(13), reason: player.name);
+        expect(rect.contains(name.topLeft), isTrue, reason: player.name);
+        expect(rect.contains(name.bottomRight), isTrue, reason: player.name);
+      }
+    });
   }
 }

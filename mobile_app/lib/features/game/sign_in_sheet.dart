@@ -8,6 +8,7 @@ import '../../core/i18n/lang.dart';
 import '../../core/session/host_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/play_button.dart';
+import 'ui/game_ui.dart' show showGameNote;
 import '../../data/shop.dart';
 import '../shared/form_widgets.dart';
 
@@ -29,18 +30,7 @@ Future<bool> showSignInSheet(
   if (session.site == null) await session.loadMode();
   if (!context.mounted) return false;
   if (session.site == null) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.ui,
-          content: Text(
-            const ApiError(0, 'NETWORK').message(context.lang),
-            style: AppText.sans(14, weight: FontWeight.w600),
-          ),
-        ),
-      );
+    showGameNote(context, const ApiError(0, 'NETWORK').message(context.lang));
     return false;
   }
   final done = await showModalBottomSheet<bool>(
