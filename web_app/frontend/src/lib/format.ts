@@ -31,3 +31,8 @@ const money = new Intl.NumberFormat("ar-EG", { useGrouping: true, maximumFractio
 export function formatPrice(minor: number): string {
   return `${money.format(minor / 100)} ج.م`;
 }
+
+/** "توكن واحد", "٣ توكنز", "٩٧ توكن": Egyptian Arabic counts use the singular for 0 and above 10. */
+export function tokensPhrase(count: number): string {
+  return count === 1 ? "توكن واحد" : `${formatScore(count)} ${count === 0 || count > 10 ? "توكن" : "توكنز"}`;
+}
