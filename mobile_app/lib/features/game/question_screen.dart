@@ -684,79 +684,78 @@ class _AwardBar extends StatelessWidget {
         selected: selected,
         scale: 0.97,
         onTap: () => onChoose(selected ? null : t),
-        child: Opacity(
-          opacity: choice != null && !selected ? 0.6 : 1,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                height: 60,
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 3,
+        // The chosen team gets a thick white outline and a tick; the other
+        // stays at full strength, still a choice.
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              height: 60,
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: teamColors[t],
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: selected ? Colors.white : AppColors.ink,
+                  width: selected ? 5 : 3,
                 ),
-                decoration: BoxDecoration(
-                  color: teamColors[t],
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.ink, width: 3),
-                  boxShadow: [inkDrop(selected ? 1 : 4)],
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: WholeName(
-                        name: game.teamNames[t],
-                        centered: true,
-                        padding: EdgeInsets.zero,
-                        style: AppText.display(
-                          17,
-                          height: 1.15,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                    ),
-                    // With big system text the room goes to the name.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 16),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          lang.t('معاهم $said', 'Ma3ahom $score'),
-                          style: AppText.sans(
-                            AppText.caption,
-                            weight: FontWeight.w700,
-                            color: AppColors.ink,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                boxShadow: [inkDrop(selected ? 1 : 4)],
               ),
-              if (selected)
-                PositionedDirectional(
-                  top: -8,
-                  end: -8,
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: AppColors.press,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2.5),
-                    ),
-                    child: const Icon(
-                      LucideIcons.check,
-                      size: 15,
-                      color: Colors.white,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: WholeName(
+                      name: game.teamNames[t],
+                      centered: true,
+                      padding: EdgeInsets.zero,
+                      style: AppText.display(
+                        17,
+                        height: 1.15,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ),
+                  // With big system text the room goes to the name.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 16),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        lang.t('معاهم $said', 'Ma3ahom $score'),
+                        style: AppText.sans(
+                          AppText.caption,
+                          weight: FontWeight.w700,
+                          color: AppColors.ink,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              PositionedDirectional(
+                top: -8,
+                end: -8,
+                child: Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: AppColors.press,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2.5),
+                  ),
+                  child: const Icon(
+                    LucideIcons.check,
+                    size: 15,
+                    color: Colors.white,
+                  ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       );
     }

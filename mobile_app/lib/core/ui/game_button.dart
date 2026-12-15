@@ -70,7 +70,13 @@ class _GameButtonState extends State<GameButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final radius = BorderRadius.circular(widget.radius);
-    final edge = widget.edgeColor ?? AppColors.ink;
+    final edge = enabled
+        ? widget.edgeColor ?? AppColors.ink
+        : AppColors.ink.withValues(alpha: 0.4);
+    final face = enabled ? widget.color : AppColors.disabled;
+    final ink = enabled
+        ? AppColors.inkOn(widget.color)
+        : AppColors.ink.withValues(alpha: 0.7);
     final sink = _down ? widget.depth : 0.0;
     final tap = enabled
         ? () {
@@ -96,60 +102,59 @@ class _GameButtonState extends State<GameButton> {
         onTapUp: (_) => _set(false),
         onTapCancel: () => _set(false),
         onTap: tap,
-        child: Opacity(
-          opacity: enabled ? 1 : 0.5,
-          child: _tapArea(
-            SizedBox(
-              width: widget.width,
-              height: widget.height,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    top: widget.depth,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: edge,
-                        borderRadius: radius,
+        // Off: the app's one grey face with a faint outline, like the play
+        // button's (see-through would pick up the colour behind it).
+        child: _tapArea(
+          SizedBox(
+            width: widget.width,
+            height: widget.height,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  top: widget.depth,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: edge,
+                      borderRadius: radius,
+                    ),
+                  ),
+                ),
+                AnimatedPositioned(
+                  duration: motionFor(
+                    context,
+                    const Duration(milliseconds: 70),
+                  ),
+                  left: 0,
+                  right: 0,
+                  top: sink,
+                  bottom: widget.depth - sink,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      color: face,
+                      border: Border.all(
+                        color: enabled
+                            ? widget.borderColor ?? AppColors.ink
+                            : AppColors.ink.withValues(alpha: 0.4),
+                        width: widget.borderWidth,
+                      ),
+                    ),
+                    padding:
+                        widget.padding ??
+                        (widget.width == null
+                            ? const EdgeInsets.symmetric(horizontal: 16)
+                            : null),
+                    // Text and icons default to what reads on the face.
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: ink),
+                      child: IconTheme.merge(
+                        data: IconThemeData(color: ink),
+                        child: Center(child: widget.child),
                       ),
                     ),
                   ),
-                  AnimatedPositioned(
-                    duration: motionFor(
-                      context,
-                      const Duration(milliseconds: 70),
-                    ),
-                    left: 0,
-                    right: 0,
-                    top: sink,
-                    bottom: widget.depth - sink,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: radius,
-                        color: widget.color,
-                        border: Border.all(
-                          color: widget.borderColor ?? AppColors.ink,
-                          width: widget.borderWidth,
-                        ),
-                      ),
-                      padding:
-                          widget.padding ??
-                          (widget.width == null
-                              ? const EdgeInsets.symmetric(horizontal: 16)
-                              : null),
-                      // Text and icons default to what reads on the face.
-                      child: DefaultTextStyle.merge(
-                        style: TextStyle(color: AppColors.inkOn(widget.color)),
-                        child: IconTheme.merge(
-                          data: IconThemeData(
-                            color: AppColors.inkOn(widget.color),
-                          ),
-                          child: Center(child: widget.child),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

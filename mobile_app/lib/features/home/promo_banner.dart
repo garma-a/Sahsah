@@ -40,7 +40,11 @@ class PromoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final tag = promoTag(lang, promo);
+    // With big system text the words need every line: the small tag
+    // gives way first (the picture already has), and the line may run
+    // longer, since the words shrink together to fit the stage.
+    final bigText = MediaQuery.textScalerOf(context).scale(10) > 12;
+    final tag = bigText ? null : promoTag(lang, promo);
 
     final words = Column(
       mainAxisSize: MainAxisSize.min,
@@ -68,7 +72,7 @@ class PromoBanner extends StatelessWidget {
         ExcludeSemantics(
           child: Text(
             promo.body,
-            maxLines: 3,
+            maxLines: bigText ? 6 : 3,
             overflow: TextOverflow.ellipsis,
             style: AppText.sans(
               13,
