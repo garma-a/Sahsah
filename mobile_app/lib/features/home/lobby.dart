@@ -121,7 +121,7 @@ class _MenuPanel extends StatelessWidget {
     final items = [
       (
         LucideIcons600.userRound,
-        named ? me : lang.t('حسابي', 'Hesaby'),
+        named ? me : lang.t('حسابي', '7esaby'),
         AppRoute.account,
         Colors.white,
       ),
@@ -167,7 +167,7 @@ class _MenuPanel extends StatelessWidget {
                     child: Pressable(
                       key: ValueKey('home-menu-${route.name}'),
                       semanticLabel: named && route == AppRoute.account
-                          ? lang.t('$label، حسابي', '$label, Hesaby')
+                          ? lang.t('$label، حسابي', '$label, 7esaby')
                           : label,
                       onTap: () => nav.go(route),
                       child: FittedBox(

@@ -15,7 +15,7 @@ import '../game/room_route.dart';
 import '../game/game_controller.dart';
 import '../game/setup_screen.dart';
 import '../game/sign_in_sheet.dart';
-import '../game/ui/game_ui.dart' show teamColors;
+import '../game/ui/game_ui.dart' show confirmDialog, teamColors;
 import '../shared/form_widgets.dart';
 
 /// Account: who's playing above the game to pick up again, and beside
@@ -141,7 +141,21 @@ class _AccountPageState extends State<AccountPage> {
               radius: 999,
               depth: 4,
               color: Colors.white,
-              onTap: session.signOut,
+              // Coming back needs a new WhatsApp code: ask first.
+              onTap: () async {
+                if (await confirmDialog(
+                  context,
+                  title: lang.t('تخرج من الحساب؟', 'Tekhrog men el 7esab?'),
+                  message: lang.t(
+                    'عشان ترجع هتحتاج كود جديد على واتساب.',
+                    '3ashan terga3 hate7tag code gedeed 3ala WhatsApp.',
+                  ),
+                  confirm: lang.t('اخرج', 'Okhrog'),
+                  destructive: true,
+                )) {
+                  session.signOut();
+                }
+              },
               child: Text(
                 lang.t('اخرج من الحساب', 'Okhrog men el 7esab'),
                 style: AppText.sans(16, weight: FontWeight.w800),

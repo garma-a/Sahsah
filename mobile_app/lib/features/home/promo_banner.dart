@@ -159,7 +159,16 @@ class PromoBanner extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: sentences(promo.title, promo.body),
+      // Where it is in the slideshow, as the dots show it.
+      label: count > 1
+          ? sentences(
+              sentences(promo.title, promo.body),
+              lang.t(
+                'شريحة ${lang.toAr(page + 1)} من ${lang.toAr(count)}',
+                'Slide ${page + 1} men $count',
+              ),
+            )
+          : sentences(promo.title, promo.body),
       child: LayoutBuilder(
         builder: (context, box) {
           // The design's 132×198 picture in a 400-wide stage; it shrinks
@@ -295,7 +304,7 @@ class _Dots extends StatelessWidget {
           decoration: BoxDecoration(
             color: i == page
                 ? AppColors.sun
-                : AppColors.brandCream.withValues(alpha: 0.45),
+                : AppColors.brandCream.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(4),
           ),
         ),

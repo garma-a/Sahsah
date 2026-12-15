@@ -45,7 +45,20 @@ class _ResultsScreenState extends State<ResultsScreen> {
     _game ??= context.game.game;
   }
 
-  void _home() {
+  /// Leaving closes the room for good, so the host is asked first.
+  Future<void> _home() async {
+    final lang = context.lang;
+    final leave = await confirmDialog(
+      context,
+      title: lang.t('تخرجوا من النتيجة؟', 'Tekhrogo men el nateega?'),
+      message: lang.t(
+        'الغرفة هتتقفل، ومش هتقدروا ترجعوا للنتيجة دي تاني.',
+        'El oda hatet2efel, w mesh hate2daro terga3o lel nateega di tany.',
+      ),
+      confirm: lang.t('اخرج', 'Okhrog'),
+      destructive: true,
+    );
+    if (!leave || !mounted) return;
     context.game.discard();
     Navigator.of(context).popUntil((route) => route.isFirst);
   }

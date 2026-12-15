@@ -414,6 +414,38 @@ void main() {
     expect(find.text('منى علي'), findsWidgets);
   });
 
+  testWidgets('signing out asks first: coming back needs a new code', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(892 * 3, 412 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = session();
+    await tester.runAsync(() => signIn(s));
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: GameController(api: server.api, session: s, prefs: prefs),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey('home-menu-account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-sign-out')));
+    await tester.pumpAndSettle();
+    // A slip keeps the account.
+    expect(find.text('تخرج من الحساب؟'), findsOneWidget);
+    await tester.tap(find.text('لأ'));
+    await tester.pumpAndSettle();
+    expect(s.signedIn, isTrue);
+    await tester.tap(find.byKey(const ValueKey('account-sign-out')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-ok')));
+    await tester.pumpAndSettle();
+    expect(s.signedIn, isFalse);
+  });
+
   testWidgets('signed in, the contact form starts with their number', (
     tester,
   ) async {
