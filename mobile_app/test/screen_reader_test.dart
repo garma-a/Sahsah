@@ -204,7 +204,7 @@ void main() {
 
     // The buy button says buying isn't open yet, and where it will be.
     expect(
-      find.bySemanticsLabel('الشراء من Google Play قريبًا'),
+      find.bySemanticsLabel('الشراء قريبًا'),
       findsOneWidget,
     );
     semantics.dispose();

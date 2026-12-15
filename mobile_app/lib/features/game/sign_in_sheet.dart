@@ -400,7 +400,13 @@ class _PhoneSheetState extends State<_PhoneSheet> {
             ltr: true,
             keyboardType: TextInputType.number,
             maxLength: challenge.codeLength,
+            autofocus: true,
             autofillHints: const [AutofillHints.oneTimeCode],
+            // The last digit checks the code: no extra tap.
+            onChanged: (t) {
+              final digits = westernDigits(t).replaceAll(RegExp(r'\D'), '');
+              if (digits.length == challenge.codeLength && !_busy) _verify();
+            },
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _verify(),
           ),

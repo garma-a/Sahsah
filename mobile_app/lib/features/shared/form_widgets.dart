@@ -28,6 +28,7 @@ class SahsahField extends StatelessWidget {
     this.obscure = false,
     this.onSubmitted,
     this.textInputAction,
+    this.autofocus = false,
   });
 
   final String label;
@@ -50,6 +51,7 @@ class SahsahField extends StatelessWidget {
   final bool obscure;
   final ValueChanged<String>? onSubmitted;
   final TextInputAction? textInputAction;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +89,7 @@ class SahsahField extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           TextField(
+            autofocus: autofocus,
             key: fieldKey,
             controller: controller,
             keyboardType: keyboardType,

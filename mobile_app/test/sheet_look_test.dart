@@ -73,7 +73,7 @@ void main() {
   testWidgets('the notice sheet', (tester) async {
     await pumpApp(tester, size: const Size(892, 412));
     await openShopFromHome(tester);
-    await tapText(tester, 'الشراء من Google Play قريبًا');
+    await tapText(tester, 'الشراء قريبًا');
     expectPaper(tester, 'notice');
   });
 

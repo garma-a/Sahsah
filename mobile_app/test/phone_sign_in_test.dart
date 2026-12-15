@@ -576,6 +576,57 @@ void main() {
     return s;
   }
 
+  testWidgets('the code field is ready, and the last digit signs in', (
+    tester,
+  ) async {
+    server.newNumber = false;
+    final s = session();
+    await s.loadMode();
+    bool? done;
+    await tester.pumpWidget(
+      LangScope(
+        controller: LangController(),
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async => done = await showSignInSheet(context, s),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('sign-in-phone')),
+      '01012345678',
+    );
+    await tester.tap(find.byKey(const ValueKey('sign-in-submit')));
+    await tester.pumpAndSettle();
+    // No extra tap on the field once the code arrives.
+    final code = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('sign-in-code')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(code.focusNode.hasFocus, isTrue);
+    // Five digits wait; the sixth checks the code with no button press.
+    await tester.enterText(find.byKey(const ValueKey('sign-in-code')), '12345');
+    await tester.pumpAndSettle();
+    expect(done, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('sign-in-code')),
+      '١٢٣٤٥٦',
+    );
+    await tester.pumpAndSettle();
+    expect(done, isTrue);
+    s.dispose();
+  });
+
   testWidgets('logging in takes the number alone', (tester) async {
     server.newNumber = false;
     bool? done;

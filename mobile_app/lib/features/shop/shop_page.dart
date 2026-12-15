@@ -104,10 +104,8 @@ class _ShopPageState extends State<ShopPage> {
       radius: 999,
       depth: 4,
       color: Colors.white,
-      semanticLabel: lang.t(
-        'الشراء من $store قريبًا',
-        'El shera2 men $store 2orayeb',
-      ),
+      // The store's name is in the card beside it: short words fit.
+      semanticLabel: lang.t('الشراء قريبًا', 'El shera2 2orayeb'),
       onTap: _buy,
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -117,7 +115,7 @@ class _ShopPageState extends State<ShopPage> {
             const Icon(LucideIcons.clock, size: 19, color: AppColors.ink),
             const SizedBox(width: 8),
             Text(
-              lang.t('الشراء من $store قريبًا', 'El shera2 men $store 2orayeb'),
+              lang.t('الشراء قريبًا', 'El shera2 2orayeb'),
               style: AppText.display(19, height: 1.1, color: AppColors.ink),
             ),
           ],
@@ -196,8 +194,8 @@ class _ShopPageState extends State<ShopPage> {
           const SizedBox(height: 6),
           Text(
             lang.t(
-              'بتدفع بحسابك على $store، والتوكنز بتتضاف لرصيدك على طول.',
-              'Btedfa3 be 7esabak 3ala $store, wel tokens btetdaf le rasidak 3ala tool.',
+              'هتدفع بحسابك على $store، والتوكنز هتتضاف لرصيدك على طول.',
+              'Hatedfa3 be 7esabak 3ala $store, wel tokens hatetdaf le rasidak 3ala tool.',
             ),
             style: AppText.sans(14, weight: FontWeight.w700, height: 1.4),
           ),
