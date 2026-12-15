@@ -1074,11 +1074,8 @@ class TurnChip extends StatelessWidget {
 /// Host enters a new nonnegative total (Q55).
 Future<void> _editScore(BuildContext context, Game game, int team) async {
   final controller = context.game;
-  final saved = await showModalBottomSheet<int>(
+  final saved = await showPaperSheet<int>(
     context: context,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    backgroundColor: Colors.transparent,
     builder: (_) => _ScoreSheet(game: game, team: team),
   );
   if (saved != null) controller.setScore(team, saved);
@@ -1117,78 +1114,93 @@ class _ScoreSheetState extends State<_ScoreSheet> {
     final game = widget.game;
     final team = widget.team;
     final color = teamColors[team];
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.forest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(top: BorderSide(color: color.withValues(alpha: 0.5))),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            lang.t('تعديل نقط الفريق', 'Ta3deel no2at el fare2'),
+            style: AppText.display(26, height: 1.2, color: AppColors.ink),
+          ),
         ),
-        padding: EdgeInsets.fromLTRB(
-          20,
-          18,
-          20,
-          20 + MediaQuery.paddingOf(context).bottom,
+        const SizedBox(height: AppSpace.xs),
+        // The team in its colour, its name in ink (yellow words on white
+        // don't read).
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: AppColors.ink, width: 2),
+            ),
+            child: Text(
+              game.teamNames[team],
+              style: AppText.sans(
+                15,
+                weight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
         ),
-        // Scrolls when the keyboard leaves little room (landscape).
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        const SizedBox(height: 18),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
             children: [
-              Text(
-                lang.t('تعديل نقط الفريق', 'Ta3deel no2at el fare2'),
-                style: AppText.display(26, height: 1.2),
-              ),
-              Text(
-                game.teamNames[team],
-                style: AppText.sans(15, weight: FontWeight.w700, color: color),
-              ),
-              const SizedBox(height: 18),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Row(
-                  children: [
-                    _Step(label: '−100', onTap: () => set(value - 100)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('score-field'),
-                        controller: field,
-                        keyboardType: TextInputType.number,
-                        textAlign: TextAlign.center,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(6),
-                        ],
-                        onChanged: (t) => value = int.tryParse(t) ?? 0,
-                        style: AppText.num(34, color: AppColors.ivory),
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: Colors.white.withValues(alpha: 0.06),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
+              _Step(label: '−100', onTap: () => set(value - 100)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('score-field'),
+                  controller: field,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
+                  onChanged: (t) => value = int.tryParse(t) ?? 0,
+                  style: AppText.num(34, color: AppColors.ink),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: AppColors.brandCream,
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(
+                        color: AppColors.ink,
+                        width: 3,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    _Step(label: '+100', onTap: () => set(value + 100)),
-                  ],
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(
+                        color: AppColors.cyan,
+                        width: 3,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 18),
-              GoldButton(
-                label: lang.t('احفظ', 'E7faz'),
-                icon: LucideIcons600.check,
-                onTap: () => Navigator.of(context).pop(value),
-              ),
+              const SizedBox(width: 10),
+              _Step(label: '+100', onTap: () => set(value + 100)),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 18),
+        GoldButton(
+          label: lang.t('احفظ', 'E7faz'),
+          icon: LucideIcons600.check,
+          onTap: () => Navigator.of(context).pop(value),
+        ),
+      ],
     );
   }
 }
@@ -1200,24 +1212,16 @@ class _Step extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: Pressable(
-        onTap: onTap,
-        child: Container(
-          width: 72,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: glassDecoration(
-            radius: BorderRadius.circular(16),
-            shadow: false,
-          ),
-          child: Text(label, style: AppText.num(16, color: AppColors.ivory)),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => GameButton(
+    width: 72,
+    height: 56,
+    radius: 16,
+    depth: 4,
+    color: Colors.white,
+    semanticLabel: label,
+    onTap: onTap,
+    child: Text(label, style: AppText.num(16, color: AppColors.ink)),
+  );
 }
 
 /// The board's panel: cream, in a thick cyan frame, as the design draws

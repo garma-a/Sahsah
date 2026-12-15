@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
 import '../../core/ui/load_problem.dart';
 import '../../core/ui/play_button.dart';
+import '../../core/ui/surfaces.dart';
 import '../../core/ui/pressable.dart';
 import '../../data/catalog.dart';
 import '../game/setup_screen.dart';
@@ -127,125 +128,81 @@ class CategoryPosterButton extends StatelessWidget {
 /// Category details: artwork, what it is, and a shortcut to play.
 Future<void> showCategorySheet(BuildContext context, Category category) {
   final navigator = Navigator.of(context);
-  return showModalBottomSheet<void>(
+  return showPaperSheet<void>(
     context: context,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.55),
     builder: (sheetContext) {
       final lang = sheetContext.lang;
-      final safe = MediaQuery.paddingOf(sheetContext).bottom;
-      return Container(
-        decoration: BoxDecoration(
-          color: AppColors.forest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(
-            top: BorderSide(color: AppColors.gold.withValues(alpha: 0.3)),
-          ),
-        ),
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + safe),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.ivory.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+              // Framed in ink like every poster on paper.
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.ink, width: 3),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  width: 96,
+                  height: 96 / Poster.aspect,
+                  child: switch (coverOf(category)) {
+                    final cover? => CoverPicture(
+                      cover,
+                      errorBuilder: (_, _, _) =>
+                          const ColoredBox(color: AppColors.card),
+                    ),
+                    null => const ColoredBox(color: AppColors.card),
+                  },
                 ),
               ),
-              const SizedBox(height: 18),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox(
-                      width: 96,
-                      height: 96 / Poster.aspect,
-                      child: switch (coverOf(category)) {
-                        final cover? => CoverPicture(
-                          cover,
-                          errorBuilder: (_, _, _) =>
-                              const ColoredBox(color: AppColors.card),
-                        ),
-                        null => const ColoredBox(color: AppColors.card),
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          category.name,
-                          style: AppText.display(28, height: 1.15),
-                        ),
-                        if (category.description case final about?) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            about,
-                            style: AppText.sans(
-                              14,
-                              height: 1.6,
-                              color: AppColors.ivory.withValues(alpha: 0.75),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        Text(
-                          category.playable
-                              ? lang.t(
-                                  '${_packs(lang, category.publishedPackCount)}، '
-                                      'كل باقة ٦ أسئلة من ٢٠٠ لـ٦٠٠ نقطة',
-                                  '${category.publishedPackCount} ba2a, kol '
-                                      'ba2a 6 as2ela men 200 le 600 no2ta',
-                                )
-                              : lang.t(
-                                  'لسه مفيش باقات جاهزة في الفئة دي.',
-                                  'Lessa mafeesh ba2at gahza fel fe2a di.',
-                                ),
-                          style: AppText.sans(
-                            AppText.caption,
-                            weight: FontWeight.w600,
-                            color: AppColors.ivory.withValues(alpha: 0.72),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              PlayButton(
-                height: 58,
-                onPressed: category.playable
-                    ? () {
-                        Navigator.of(sheetContext).pop();
-                        openSetup(navigator.context, categoryId: category.id);
-                      }
-                    : null,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.play_arrow_rounded, size: 24),
-                    const SizedBox(width: 10),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        category.name,
+                        style: AppText.display(
+                          28,
+                          height: 1.15,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                    if (category.description case final about?) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        about,
+                        style: AppText.sans(
+                          14,
+                          height: 1.6,
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
                     Text(
                       category.playable
-                          ? lang.t('العب بالفئة دي', 'El3ab bel fe2a di')
-                          : lang.t('قريبًا', '2orayeban'),
-                      // No colour: the button dims the label when disabled.
-                      style: const TextStyle(
-                        fontFamily: AppFonts.sans,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                          ? lang.t(
+                              '${_packs(lang, category.publishedPackCount)}، '
+                                  'كل باقة ٦ أسئلة من ٢٠٠ لـ٦٠٠ نقطة',
+                              '${category.publishedPackCount} ba2a, kol '
+                                  'ba2a 6 as2ela men 200 le 600 no2ta',
+                            )
+                          : lang.t(
+                              'لسه مفيش باقات جاهزة في الفئة دي.',
+                              'Lessa mafeesh ba2at gahza fel fe2a di.',
+                            ),
+                      style: AppText.sans(
+                        AppText.caption,
+                        weight: FontWeight.w600,
+                        color: AppColors.inkMuted,
                       ),
                     ),
                   ],
@@ -253,7 +210,35 @@ Future<void> showCategorySheet(BuildContext context, Category category) {
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 20),
+          PlayButton(
+            height: 58,
+            onPressed: category.playable
+                ? () {
+                    Navigator.of(sheetContext).pop();
+                    openSetup(navigator.context, categoryId: category.id);
+                  }
+                : null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.play_arrow_rounded, size: 24),
+                const SizedBox(width: 10),
+                Text(
+                  category.playable
+                      ? lang.t('العب بالفئة دي', 'El3ab bel fe2a di')
+                      : lang.t('قريبًا', '2orayeban'),
+                  // No colour: the button dims the label when disabled.
+                  style: const TextStyle(
+                    fontFamily: AppFonts.sans,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       );
     },
   );
