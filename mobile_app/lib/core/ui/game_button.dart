@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'key_tap.dart';
 import 'motion.dart';
 
 /// Chunky game-style button after the website's tiles: a flat face with an
@@ -96,65 +97,69 @@ class _GameButtonState extends State<GameButton> {
       label: widget.semanticLabel,
       onTap: labelled ? tap : null,
       excludeSemantics: labelled,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _set(true),
-        onTapUp: (_) => _set(false),
-        onTapCancel: () => _set(false),
+      child: KeyTap(
         onTap: tap,
-        // Off: the app's one grey face with a faint outline, like the play
-        // button's (see-through would pick up the colour behind it).
-        child: _tapArea(
-          SizedBox(
-            width: widget.width,
-            height: widget.height,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  top: widget.depth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: edge,
-                      borderRadius: radius,
-                    ),
-                  ),
-                ),
-                AnimatedPositioned(
-                  duration: motionFor(
-                    context,
-                    const Duration(milliseconds: 70),
-                  ),
-                  left: 0,
-                  right: 0,
-                  top: sink,
-                  bottom: widget.depth - sink,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      color: face,
-                      border: Border.all(
-                        color: enabled
-                            ? widget.borderColor ?? AppColors.ink
-                            : AppColors.ink.withValues(alpha: 0.4),
-                        width: widget.borderWidth,
-                      ),
-                    ),
-                    padding:
-                        widget.padding ??
-                        (widget.width == null
-                            ? const EdgeInsets.symmetric(horizontal: 16)
-                            : null),
-                    // Text and icons default to what reads on the face.
-                    child: DefaultTextStyle.merge(
-                      style: TextStyle(color: ink),
-                      child: IconTheme.merge(
-                        data: IconThemeData(color: ink),
-                        child: Center(child: widget.child),
+        radius: widget.radius,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _set(true),
+          onTapUp: (_) => _set(false),
+          onTapCancel: () => _set(false),
+          onTap: tap,
+          // Off: the app's one grey face with a faint outline, like the play
+          // button's (see-through would pick up the colour behind it).
+          child: _tapArea(
+            SizedBox(
+              width: widget.width,
+              height: widget.height,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    top: widget.depth,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: edge,
+                        borderRadius: radius,
                       ),
                     ),
                   ),
-                ),
-              ],
+                  AnimatedPositioned(
+                    duration: motionFor(
+                      context,
+                      const Duration(milliseconds: 70),
+                    ),
+                    left: 0,
+                    right: 0,
+                    top: sink,
+                    bottom: widget.depth - sink,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        color: face,
+                        border: Border.all(
+                          color: enabled
+                              ? widget.borderColor ?? AppColors.ink
+                              : AppColors.ink.withValues(alpha: 0.4),
+                          width: widget.borderWidth,
+                        ),
+                      ),
+                      padding:
+                          widget.padding ??
+                          (widget.width == null
+                              ? const EdgeInsets.symmetric(horizontal: 16)
+                              : null),
+                      // Text and icons default to what reads on the face.
+                      child: DefaultTextStyle.merge(
+                        style: TextStyle(color: ink),
+                        child: IconTheme.merge(
+                          data: IconThemeData(color: ink),
+                          child: Center(child: widget.child),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'key_tap.dart';
 import 'motion.dart';
 
 /// The prototype's `--ease-brand` curve.
@@ -62,6 +63,12 @@ class _PlayButtonState extends State<PlayButton> {
     final radius = BorderRadius.circular(widget.radius ?? 999);
     final ink = enabled ? Colors.white : AppColors.ink.withValues(alpha: 0.7);
     final sink = _pressed ? widget.depth : 0.0;
+    final tap = widget.onPressed == null
+        ? null
+        : () {
+            HapticFeedback.lightImpact();
+            widget.onPressed!();
+          };
 
     final face = Container(
       decoration: BoxDecoration(
@@ -96,45 +103,47 @@ class _PlayButtonState extends State<PlayButton> {
       button: true,
       enabled: enabled,
       label: widget.semanticLabel,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _setPressed(true),
-        onTapUp: (_) => _setPressed(false),
-        onTapCancel: () => _setPressed(false),
-        onTap: widget.onPressed == null
-            ? null
-            : () {
-                HapticFeedback.lightImpact();
-                widget.onPressed!();
-              },
-        child: SizedBox(
-          height: widget.height,
-          width: widget.width,
-          child: Stack(
-            // The face sizes the button (it may hug its label); the lip
-            // fills in behind it.
-            fit: StackFit.passthrough,
-            children: [
-              if (enabled)
-                Positioned.fill(
-                  top: widget.depth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.pressDeep,
-                      borderRadius: radius,
+      child: KeyTap(
+        onTap: tap,
+        radius: widget.radius ?? 999,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          onTap: tap,
+          child: SizedBox(
+            height: widget.height,
+            width: widget.width,
+            child: Stack(
+              // The face sizes the button (it may hug its label); the lip
+              // fills in behind it.
+              fit: StackFit.passthrough,
+              children: [
+                if (enabled)
+                  Positioned.fill(
+                    top: widget.depth,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.pressDeep,
+                        borderRadius: radius,
+                      ),
                     ),
                   ),
+                AnimatedPadding(
+                  duration: motionFor(
+                    context,
+                    const Duration(milliseconds: 90),
+                  ),
+                  curve: easeBrand,
+                  padding: EdgeInsets.only(
+                    top: sink,
+                    bottom: widget.depth - sink,
+                  ),
+                  child: face,
                 ),
-              AnimatedPadding(
-                duration: motionFor(context, const Duration(milliseconds: 90)),
-                curve: easeBrand,
-                padding: EdgeInsets.only(
-                  top: sink,
-                  bottom: widget.depth - sink,
-                ),
-                child: face,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
