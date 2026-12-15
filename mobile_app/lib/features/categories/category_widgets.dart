@@ -270,25 +270,57 @@ class CatalogStatusView extends StatelessWidget {
         ),
       );
     }
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(strokeWidth: 3, color: color),
+    // The shape of what's coming: four empty poster frames, and the words
+    // under them. A short space keeps only the words.
+    final words = Text(
+      lang.t('بنجيب الفئات…', 'Bengeeb el fe2at…'),
+      style: AppText.sans(16, weight: FontWeight.w600, color: color),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = ((box.maxWidth - 48 - 3 * 12) / 4).clamp(0.0, 96.0);
+        final height = width * 1.5;
+        final room =
+            width >= 40 &&
+            (!box.hasBoundedHeight || box.maxHeight >= height + 14 + 32 + 64);
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (room) ...[
+                  ExcludeSemantics(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < 4; i++) ...[
+                          if (i > 0) const SizedBox(width: 12),
+                          Container(
+                            key: ValueKey('poster-frame-$i'),
+                            width: width,
+                            height: height,
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: color.withValues(alpha: 0.2),
+                                width: 3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                words,
+              ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              lang.t('بنجيب الفئات…', 'Bengeeb el fe2at…'),
-              style: AppText.sans(16, weight: FontWeight.w600, color: color),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

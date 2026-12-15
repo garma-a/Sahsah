@@ -248,6 +248,7 @@ class FakeServer {
   Future<GameController> game({
     bool signedIn = true,
     String hostName = 'الفراعنة',
+    DateTime Function()? now,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final session = HostSession(api, prefs);
@@ -259,6 +260,7 @@ class FakeServer {
       session: session,
       prefs: prefs,
       connect: connect,
+      now: now,
     );
   }
 
