@@ -234,22 +234,33 @@ class _Stage extends StatelessWidget {
         ),
       ),
     );
-    return LayoutBuilder(
-      builder: (context, box) {
-        // What the title, at this text size, leaves the podium. With too
-        // little the totals shrank to nothing, so there they come first.
-        final podium =
-            box.maxHeight - MediaQuery.textScalerOf(context).scale(95) - 26;
-        return podium < 150
-            ? _ShortStage(
-                game: game,
-                label: label,
-                name: name,
-                played: played,
-                order: order,
-              )
-            : full;
-      },
+    // Who won, said once and read out as it appears.
+    final [a, b] = [for (final t in order) lang.count(game.scores[t])];
+    final sentence = win == null
+        ? lang.t('تعادل، $a مقابل $b', 'Ta3adol, $a mo2abel $b')
+        : lang.t('$name كسبوا، $a مقابل $b', '$name kesbo, $a mo2abel $b');
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: sentence,
+      explicitChildNodes: true,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // What the title, at this text size, leaves the podium. With too
+          // little the totals shrank to nothing, so there they come first.
+          final podium =
+              box.maxHeight - MediaQuery.textScalerOf(context).scale(95) - 26;
+          return podium < 150
+              ? _ShortStage(
+                  game: game,
+                  label: label,
+                  name: name,
+                  played: played,
+                  order: order,
+                )
+              : full;
+        },
+      ),
     );
   }
 }
@@ -386,11 +397,15 @@ class _Total extends StatelessWidget {
       tween: Tween(begin: 0, end: score.toDouble()),
       duration: motionFor(context, const Duration(milliseconds: 1200)),
       curve: Curves.easeOutCubic,
-      builder: (context, v, _) => Text(
-        lang.count(v.round()),
-        key: ValueKey('result-score-$team'),
-        textDirection: TextDirection.ltr,
-        style: AppText.num(40, color: AppColors.ink, height: 1.1),
+      // The stage says the result in one sentence; a number half-way
+      // through counting would only confuse.
+      builder: (context, v, _) => ExcludeSemantics(
+        child: Text(
+          lang.count(v.round()),
+          key: ValueKey('result-score-$team'),
+          textDirection: TextDirection.ltr,
+          style: AppText.num(40, color: AppColors.ink, height: 1.1),
+        ),
       ),
     );
   }
