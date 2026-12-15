@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/core/ui/game_button.dart';
-import 'package:sahsah_mobile/core/ui/play_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_test.dart' show pumpApp;
@@ -47,7 +46,7 @@ void main() {
         final text = lang == Lang.ar ? 'جرّب تاني' : 'Garrab tany';
         expectRoom(
           tester,
-          find.ancestor(of: find.text(text), matching: find.byType(PlayButton)),
+          find.ancestor(of: find.text(text), matching: find.byType(GameButton)),
           text,
         );
       });

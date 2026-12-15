@@ -100,10 +100,7 @@ void main() {
     );
     await openShopFromHome(tester);
 
-    expect(
-      find.text('مقدرناش نجيب الأسعار. اتأكد من النت وجرّب تاني.'),
-      findsOneWidget,
-    );
+    expect(find.text('الأسعار ما اتحمّلتش'), findsOneWidget);
     expect(find.textContaining('ج.م'), findsNothing);
 
     down = false;

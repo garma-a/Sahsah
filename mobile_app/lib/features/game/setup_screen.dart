@@ -853,7 +853,7 @@ class _PickSlot extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
                                   style: AppText.sans(
-                                    12,
+                                    AppText.caption,
                                     weight: FontWeight.w700,
                                     color: cream,
                                     height: 1.2,
@@ -1034,7 +1034,7 @@ class _TeamsStep extends StatelessWidget {
                             'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
                           ),
                       style: AppText.sans(
-                        12,
+                        AppText.caption,
                         weight: FontWeight.w700,
                         color: AppColors.ink,
                         height: 1.4,

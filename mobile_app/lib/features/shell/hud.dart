@@ -250,7 +250,7 @@ class _PlayerBadge extends StatelessWidget {
                       Text(
                         lang.t('سجّل دخولك', 'Sagel dokhoolak'),
                         style: AppText.sans(
-                          12,
+                          AppText.caption,
                           weight: FontWeight.w700,
                           color: AppColors.pressDeep,
                           height: 1.2,

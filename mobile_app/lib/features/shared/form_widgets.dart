@@ -77,7 +77,10 @@ class SahsahField extends StatelessWidget {
                 if (optional)
                   TextSpan(
                     text: lang.t(' (اختياري)', ' (e5tyary)'),
-                    style: AppText.sans(12, color: context.mutedText),
+                    style: AppText.sans(
+                      AppText.caption,
+                      color: context.mutedText,
+                    ),
                   ),
               ],
             ),
