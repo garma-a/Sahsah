@@ -490,10 +490,18 @@ class _ProfileState extends State<_Profile> {
       depth: 4,
       color: AppColors.green,
       onTap: _saving || !_changed ? null : _save,
-      child: Text(
-        _saving ? lang.t('بيتحفظ…', 'Beyet7efez…') : lang.t('احفظ', 'E7faz'),
-        maxLines: 1,
-        style: AppText.sans(16, weight: FontWeight.w800, color: AppColors.ink),
+      // "Saving…" in Franco with big text shrinks rather than spills.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          _saving ? lang.t('بيتحفظ…', 'Beyet7efez…') : lang.t('احفظ', 'E7faz'),
+          maxLines: 1,
+          style: AppText.sans(
+            16,
+            weight: FontWeight.w800,
+            color: AppColors.ink,
+          ),
+        ),
       ),
     );
     return Column(
@@ -586,19 +594,18 @@ class _Resume extends StatelessWidget {
     final controller = context.game;
     final game = controller.hasActiveGame ? controller.game : null;
 
+    // Dark and loud only with a game to go back to; empty, it's paper.
+    final empty = game == null;
+    final ink = empty ? AppColors.ink : Colors.white;
     return DesignPanel(
-      color: AppColors.navy,
-      border: AppColors.cyan,
+      color: empty ? Colors.white : AppColors.navy,
+      border: empty ? AppColors.ink : AppColors.cyan,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             lang.t('كمّل من مكان ما وقفت', 'Kammel men makan ma we2eft'),
-            style: AppText.sans(
-              18,
-              weight: FontWeight.w800,
-              color: Colors.white,
-            ),
+            style: AppText.sans(18, weight: FontWeight.w800, color: ink),
           ),
           const SizedBox(height: 12),
           if (game == null)
@@ -607,7 +614,7 @@ class _Resume extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.25),
+                  color: AppColors.ink.withValues(alpha: 0.2),
                   width: 2,
                 ),
               ),
@@ -622,7 +629,7 @@ class _Resume extends StatelessWidget {
                       style: AppText.sans(
                         15,
                         weight: FontWeight.w600,
-                        color: Colors.white,
+                        color: AppColors.ink,
                       ),
                     ),
                   ),

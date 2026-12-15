@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -640,4 +641,51 @@ void showGameNote(
         content: content,
       ),
     );
+}
+
+/// Under a "we're opening it…" spinner: after [delay] with no answer, a
+/// way home, so a stuck wait is never a dead end.
+class HomeAfterWait extends StatefulWidget {
+  const HomeAfterWait({super.key});
+
+  static const delay = Duration(seconds: 8);
+
+  @override
+  State<HomeAfterWait> createState() => _HomeAfterWaitState();
+}
+
+class _HomeAfterWaitState extends State<HomeAfterWait> {
+  late final Timer _timer;
+  bool _late = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(HomeAfterWait.delay, () {
+      if (mounted) setState(() => _late = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_late) return const SizedBox.shrink();
+    final lang = context.lang;
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: SizedBox(
+        width: 220,
+        child: GoldButton(
+          label: lang.t('الرئيسية', 'El re2eseya'),
+          icon: LucideIcons600.house,
+          onTap: () => Navigator.of(context).popUntil((r) => r.isFirst),
+        ),
+      ),
+    );
+  }
 }

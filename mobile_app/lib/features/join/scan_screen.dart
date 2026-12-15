@@ -116,10 +116,26 @@ class _ScanScreenState extends State<ScanScreen> {
                       onTap: () => Navigator.of(context).pop(),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        lang.t('امسح كود الغرفة', 'Emsa7 code el oda'),
-                        style: AppText.display(26, height: 1.2),
+                    // On the hint's dark pill, so a bright room can't wash
+                    // it out.
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.ink.withValues(alpha: 0.8),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          lang.t('امسح كود الغرفة', 'Emsa7 code el oda'),
+                          style: AppText.display(
+                            26,
+                            height: 1.2,
+                            color: AppColors.ivory,
+                          ),
+                        ),
                       ),
                     ),
                   ],

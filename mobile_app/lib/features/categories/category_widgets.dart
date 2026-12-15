@@ -229,11 +229,7 @@ Future<void> showCategorySheet(BuildContext context, Category category) {
                       ? lang.t('العب بالفئة دي', 'El3ab bel fe2a di')
                       : lang.t('قريبًا', '2orayeban'),
                   // No colour: the button dims the label when disabled.
-                  style: const TextStyle(
-                    fontFamily: AppFonts.sans,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppText.sans(18, weight: FontWeight.w700),
                 ),
               ],
             ),
