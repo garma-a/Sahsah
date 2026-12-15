@@ -4,7 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/brand_art.dart';
-import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
 import '../game/ui/game_ui.dart';
 import 'app_route.dart';
@@ -15,9 +14,9 @@ import 'header.dart';
 const hudHeight = 56.0; // 48 inside the 4px ink border: tap targets stay 48 dp.
 
 /// Landscape top bar, as the final design draws it: a white pill with a
-/// navy outline and a hard navy drop. Logo and player badge on the home,
-/// a back button, the logo and the screen title elsewhere; tokens and
-/// language on the other side.
+/// navy outline and a hard navy drop. A back button, the logo and the
+/// screen title; tokens and language on the other side. Home doesn't use
+/// it.
 class GameHud extends StatelessWidget {
   const GameHud({super.key, required this.route});
 
@@ -27,7 +26,6 @@ class GameHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final lang = context.lang;
     final nav = ShellNav.of(context);
-    final home = route == AppRoute.home;
 
     final bar = Container(
       height: hudHeight,
@@ -38,56 +36,26 @@ class GameHud extends StatelessWidget {
         border: Border.all(color: AppColors.ink, width: 4),
         boxShadow: [inkDrop(5)],
       ),
-      child: home
-          // Two groups at either end; each shrinks only when they'd meet
-          // (long Franco words, big system text).
-          ? Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Flexible(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Logo(size: 40),
-                      SizedBox(width: 12),
-                      Flexible(child: _PlayerBadge()),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Flexible(child: TokenWallet()),
-                      const SizedBox(width: 8),
-                      const LangToggle(),
-                    ],
-                  ),
-                ),
-              ],
-            )
-          // Elsewhere the title takes the room.
-          : Row(
-              children: [
-                RoundIconButton(
-                  key: const ValueKey('hud-back'),
-                  icon: lang.ar
-                      ? LucideIcons.arrowRight
-                      : LucideIcons.arrowLeft,
-                  label: lang.t('رجوع', 'Rogoo3'),
-                  onTap: () => nav.go(backFrom(route)),
-                ),
-                const SizedBox(width: 10),
-                const Logo(size: 34),
-                const SizedBox(width: 10),
-                Expanded(child: _BarTitle(routeTitle(lang, route))),
-                const SizedBox(width: 8),
-                const TokenWallet(),
-                const SizedBox(width: 8),
-                const LangToggle(),
-              ],
-            ),
+      // Home has its own side panel (logo, tokens, language), never this
+      // bar: here the title takes the room.
+      child: Row(
+        children: [
+          RoundIconButton(
+            key: const ValueKey('hud-back'),
+            icon: lang.ar ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
+            label: lang.t('رجوع', 'Rogoo3'),
+            onTap: () => nav.go(backFrom(route)),
+          ),
+          const SizedBox(width: 10),
+          const Logo(size: 34),
+          const SizedBox(width: 10),
+          Expanded(child: _BarTitle(routeTitle(lang, route))),
+          const SizedBox(width: 8),
+          const TokenWallet(),
+          const SizedBox(width: 8),
+          const LangToggle(),
+        ],
+      ),
     );
     // Everything inside reads on white: navy text and buttons.
     return DefaultTextStyle.merge(
@@ -193,81 +161,3 @@ String routeTitle(LangController lang, AppRoute route) => switch (route) {
   AppRoute.privacy => lang.t('سياسة الخصوصية', 'Seyaset el khososeya'),
   AppRoute.terms => lang.t('الشروط والأحكام', 'El shoroot wel a7kam'),
 };
-
-/// Guest profile pill. Accounts aren't in the backend yet, so it leads to
-/// the sign-in placeholder.
-class _PlayerBadge extends StatelessWidget {
-  const _PlayerBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = context.lang;
-    return Semantics(
-      button: true,
-      child: Pressable(
-        onTap: () => ShellNav.of(context).go(AppRoute.account),
-        child: Container(
-          height: 48,
-          // The ink outline takes 3px a side, so the padding is slim.
-          padding: const EdgeInsetsDirectional.fromSTEB(2, 2, 14, 2),
-          decoration: BoxDecoration(
-            color: AppColors.brandCream,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: AppColors.ink, width: 3),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.ink,
-                ),
-                child: const Icon(
-                  LucideIcons.userRound,
-                  size: 18,
-                  color: AppColors.brandCream,
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Two lines in a 44px pill: with big system text they shrink
-              // to fit rather than spill out.
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        lang.t('ضيف', 'Deif'),
-                        style: AppText.sans(
-                          13,
-                          weight: FontWeight.w800,
-                          color: AppColors.ink,
-                          height: 1.2,
-                        ),
-                      ),
-                      Text(
-                        lang.t('سجّل دخولك', 'Sagel dokhoolak'),
-                        style: AppText.sans(
-                          AppText.caption,
-                          weight: FontWeight.w700,
-                          color: AppColors.pressDeep,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

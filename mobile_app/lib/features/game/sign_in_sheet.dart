@@ -7,6 +7,7 @@ import '../../core/api/wire.dart';
 import '../../core/i18n/lang.dart';
 import '../../core/session/host_session.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/game_button.dart';
 import '../../core/ui/play_button.dart';
 import '../../core/ui/surfaces.dart';
 import 'ui/game_ui.dart' show showGameNote;
@@ -352,11 +353,6 @@ class _PhoneSheetState extends State<_PhoneSheet> {
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => _send(),
     );
-    final link = AppText.sans(
-      14,
-      weight: FontWeight.w700,
-      color: AppColors.pressDeep,
-    );
     return _SheetFrame(
       title: naming
           ? lang.t('اسمك إيه؟', 'Esmak eih?')
@@ -411,30 +407,24 @@ class _PhoneSheetState extends State<_PhoneSheet> {
             onSubmitted: (_) => _verify(),
           ),
           const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
-              TextButton(
+              _SmallButton(
                 key: const ValueKey('sign-in-resend'),
-                onPressed: _busy || wait > 0 ? null : _send,
-                child: Text(
-                  wait > 0
-                      ? lang.t(
-                          'ابعت تاني بعد ${lang.toAr(wait)} ثانية',
-                          'Eb3at tany ba3d $wait sanya',
-                        )
-                      : lang.t('ابعت كود تاني', 'Eb3at code tany'),
-                  style: wait > 0
-                      ? link.copyWith(color: AppColors.inkMuted)
-                      : link,
-                ),
+                label: wait > 0
+                    ? lang.t(
+                        'ابعت تاني بعد ${lang.toAr(wait)} ثانية',
+                        'Eb3at tany ba3d $wait sanya',
+                      )
+                    : lang.t('ابعت كود تاني', 'Eb3at code tany'),
+                onTap: _busy || wait > 0 ? null : _send,
               ),
-              TextButton(
-                onPressed: _busy ? null : _restart,
-                child: Text(
-                  lang.t('غيّر الرقم', 'Ghayar el raqam'),
-                  style: link,
-                ),
+              _SmallButton(
+                label: lang.t('غيّر الرقم', 'Ghayar el raqam'),
+                onTap: _busy ? null : _restart,
               ),
             ],
           ),
@@ -479,11 +469,7 @@ class _SubmitButton extends StatelessWidget {
       onPressed: busy ? null : onPressed,
       child: Text(
         busy ? context.lang.t('ثانية…', 'Sanya…') : label,
-        style: const TextStyle(
-          fontFamily: AppFonts.sans,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-        ),
+        style: AppText.sans(19, weight: FontWeight.w700),
       ),
     );
   }
@@ -559,4 +545,27 @@ class _SheetFrame extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small white app button (48 tall) for the sheet's side ways: "send
+/// again" and "change number". Off, it shows the app's grey face.
+class _SmallButton extends StatelessWidget {
+  const _SmallButton({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GameButton(
+    height: 48,
+    radius: 999,
+    depth: 3,
+    color: Colors.white,
+    semanticLabel: label,
+    onTap: onTap,
+    child: Text(
+      label,
+      style: AppText.sans(14, weight: FontWeight.w700, color: AppColors.ink),
+    ),
+  );
 }

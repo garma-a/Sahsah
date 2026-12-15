@@ -646,6 +646,19 @@ void main() {
       ),
     );
     expect(code.focusNode.hasFocus, isTrue);
+    // "Send again" and "change number" are the app's buttons, 48 tall.
+    for (final label in ['ابعت تاني بعد', 'غيّر الرقم']) {
+      final button = find.ancestor(
+        of: find.textContaining(label),
+        matching: find.byType(GameButton),
+      );
+      expect(button, findsOneWidget, reason: label);
+      expect(
+        tester.getSize(button).height,
+        greaterThanOrEqualTo(48),
+        reason: label,
+      );
+    }
     // Five digits wait; the sixth checks the code with no button press.
     await tester.enterText(find.byKey(const ValueKey('sign-in-code')), '12345');
     await tester.pumpAndSettle();

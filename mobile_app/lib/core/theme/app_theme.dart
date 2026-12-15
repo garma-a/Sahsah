@@ -17,7 +17,6 @@ abstract final class AppColors {
   static const brandCream = Color(0xFFFFF3DC);
 
   static const charcoal = navy;
-  static const orangeRed = press;
   static const amber = sun;
   static const logoBlue = Color(0xFF1B4FA0);
 
@@ -35,9 +34,8 @@ abstract final class AppColors {
   static const ink = navy;
   static const night = Color(0xFF000010);
 
-  /// Paper: the page cream, and its shade.
+  /// Paper: the page cream.
   static const paper = brandCream;
-  static const paperShade = Color(0xFFEADBC0);
 
   /// Muted text on paper (7:1 on [paper]).
   static const inkMuted = Color(0xFF47465E);
@@ -54,7 +52,6 @@ abstract final class AppColors {
 
   /// Primary accent.
   static const gold = sun;
-  static const goldBright = Color(0xFFFFE27A);
 
   /// Text on dark.
   static const ivory = brandCream;
@@ -66,7 +63,6 @@ abstract final class AppColors {
   /// The main button and alarms. Teams are [cyan] and [sun], so red is
   /// never a team colour.
   static const play = press;
-  static const playHover = pressDeep;
 
   /// Behind artwork.
   static const card = Color(0xFF140F2E);
@@ -102,10 +98,7 @@ abstract final class AppColors {
   static const teal = cyan;
   static const orange = Color(0xFFF39223);
   static const green = brandGreen;
-  static const purple = pinkPress;
-  static const blue = logoBlue;
   static const pink = Color(0xFFFF0A84);
-  static const maroon = darkRed;
 
   // Art and depth: the inks behind the brand art, covers and shadows.
   // Most are drawn at an alpha (`.withAlpha`), never as flat fills.

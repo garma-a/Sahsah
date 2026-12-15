@@ -1679,6 +1679,7 @@ class _Gone extends StatelessWidget {
               lang.t('بنفتح اللعبة…', 'Benfta7 el le3ba…'),
               style: AppText.display(22),
             ),
+            const HomeAfterWait(),
           ] else ...[
             Text(
               lang.t('اللعبة دي خلصت', 'El le3ba di khelset'),

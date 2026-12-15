@@ -231,11 +231,7 @@ class PlayerLobby extends StatelessWidget {
                         me?.ready ?? false
                             ? lang.t('جاهز (اضغط تلغي)', 'Gahez (edghat tlghy)')
                             : lang.t('أنا جاهز', 'Ana gahez'),
-                        style: const TextStyle(
-                          fontFamily: AppFonts.sans,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: AppText.sans(18, weight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -308,6 +304,7 @@ class _Notice extends StatelessWidget {
                   const SizedBox(height: 14),
                 ],
                 Text(title, style: AppText.display(26)),
+                if (kind == _NoticeKind.loading) const HomeAfterWait(),
                 if (text != null) ...[
                   const SizedBox(height: 6),
                   Text(
