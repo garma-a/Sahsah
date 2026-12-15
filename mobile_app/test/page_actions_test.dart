@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/features/shared/form_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'home_test.dart' show openShopFromHome, pumpApp, settle, tapText;
+import 'home_test.dart' show openShopFromHome, pumpApp, tapText;
 
 /// Each page's main action is in plain sight and says only what's true.
 void main() {
