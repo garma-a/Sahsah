@@ -23,7 +23,7 @@ A mobile game lobby laid out as a phone game, first built from the prototype (`.
 - **Enter code** (`lib/features/join/join_sheet.dart`): the final design's **خش اللعبة** screen on the microbus backdrop, with the ticker and the white top bar. Six white boxes with a navy outline (the next one outlined in red) take the code from the host's screen beside a yellow QR button, and **ادخل اللعبة** checks it with the server first (a wrong, full or started room says so). Then **لقينا الغرفة!** with the free places, a name and a team, and **يلا**. The design's "sign in" tab and its "you won't repeat a pack" note wait for player accounts, which the server doesn't have yet. The seat proof stays on the phone, so a player's room survives the app closing. The QR button opens the camera (`lib/features/join/scan_screen.dart`): the host's join link, or a bare code, fills the digits and is checked at once; a refused camera says why and points back to typing.
 - **Waiting room** (`lib/features/game/lobby_screen.dart`), on the ahwa backdrop with the ticker, in the design's three columns: the QR on a white panel with "scan it with the camera" and **أول مرة؟ إزاي تلعبوا**; the code in a big yellow box in a navy light-bulb frame, with the real join link, **انسخ اللينك** (copies it) and the game's six posters; and the two teams as cards in their colours, each player a white pill (their initial, a green ring while their phone is connected, the name, whether they're ready, and the host's remove), the status, the language and the big red **ابدأ اللعبة**, live as players join. A player's own lobby uses the same team cards.
 - **More:** sign-in entry, language switch, contact/feedback/business, mission and vision, socials, in two columns.
-- **Portrait fallback:** if a tablet ignores the lock, the app falls back to a scrolling page with a bottom tab bar.
+- **Held upright:** if a tablet or foldable ignores the lock, the same landscape game shows in a band across the middle of the screen, as wide as the screen and 0.6 of that tall (`lib/core/ui/tablet_scale.dart`). There is no second layout.
 - **Sound:** a tick for each of the last ten seconds, a time-up sound, a chime when a team takes the points, a soft note for nobody and a fanfare on the results screen (`lib/core/audio/`). The files in `assets/sfx/` are synthesized placeholders from `tool/make_sfx.py`; a recording with the same name replaces one. Sounds can be turned off under More.
 - **Readability rules:** no text is smaller than 12 px (`test/text_size_test.dart` enforces it). The teams are cyan and yellow everywhere, as on the website, so red only means the main button and the clock's alarm. An Arabic zero is a small dot, so a lone zero is written "صفر", and no "·" sits next to a number (it reads as a zero: "٣٦ ·" looks like "٣٦٠"); scores are joined by a dash and counts by "و".
 - **Feel:** buttons and cards give press feedback and haptics, and screens fade.
@@ -79,8 +79,8 @@ lib/
   data/catalog.dart               # the server's categories, kept on the phone
   data/game_rules.dart            # board size
   features/game/                  # server game controller, sign-in, setup, board, pack, question, results
-  features/shell/                 # game top bar, portrait bottom bar, routes
-  features/home/                  # lobby (lobby.dart) + portrait home
+  features/shell/                 # game top bar, routes
+  features/home/                  # lobby (lobby.dart)
   features/categories/            # grid, poster rows, details sheet
   features/join/                  # join-with-code sheet
   features/more/

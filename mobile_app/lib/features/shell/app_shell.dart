@@ -14,17 +14,15 @@ import '../join/join_sheet.dart';
 import '../more/more_page.dart';
 import '../shop/shop_page.dart';
 import 'app_route.dart';
-import 'bottom_nav.dart';
 import '../more/public_page_view.dart';
 import '../../data/catalog.dart' show PageSlug;
-import 'header.dart';
 import 'hud.dart';
 import 'ticker.dart';
 import '../../core/ui/motion.dart';
 
-/// App frame. Landscape (the app's orientation): a game top bar over the
-/// lobby or the current screen. Portrait fallback: floating top bar, the
-/// scrolling page and the floating bottom bar. See `docs/mobile-game-design.md`.
+/// App frame, always landscape: a game top bar over the lobby or the
+/// current screen (held upright, [TabletScale] shows it in a band). See
+/// `docs/mobile-game-design.md`.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -32,9 +30,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
-  final _scroll = ScrollController();
-
+class _AppShellState extends State<AppShell> {
   /// Landscape paper pages, one controller each: during the switch the
   /// old and new pages are both on screen, and a shown scrollbar needs its
   /// controller on one page only.
@@ -59,7 +55,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   @override
   void dispose() {
     shellRequest.removeListener(_onRequest);
-    _scroll.dispose();
     for (final c in _paperScrolls.values) {
       c.dispose();
     }
@@ -74,8 +69,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     }
     if (route == _route) {
       // Tapping the current tab scrolls back to the top, like most apps.
-      for (final c in [_scroll, ?_paperScrolls[_route]]) {
-        if (c.positions.length != 1) continue;
+      if (_paperScrolls[_route] case final c? when c.positions.length == 1) {
         if (MediaQuery.disableAnimationsOf(context)) {
           c.jumpTo(0);
         } else {
@@ -89,9 +83,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       return;
     }
     setState(() => _route = route);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(0);
-    });
   }
 
   void _openJoin() => showJoinSheet(context);
@@ -159,34 +150,9 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     ),
   };
 
-  Widget _scrollArea({required double bottomSpace}) => CustomScrollView(
-    controller: _scroll,
-    slivers: [
-      SliverPersistentHeader(
-        floating: true,
-        delegate: ShellHeaderDelegate(vsync: this),
-      ),
-      SliverToBoxAdapter(
-        child: AnimatedSwitcher(
-          duration: motionFor(context, const Duration(milliseconds: 220)),
-          switchInCurve: Curves.easeOut,
-          switchOutCurve: Curves.easeIn,
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.topCenter,
-            children: [...previous, ?current],
-          ),
-          child: KeyedSubtree(key: ValueKey(_route), child: _page()),
-        ),
-      ),
-      SliverToBoxAdapter(child: SizedBox(height: bottomSpace)),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
-    final size = MediaQuery.sizeOf(context);
-    final landscape = size.width > size.height;
 
     return PopScope(
       // Back goes home first, like browser history on the web.
@@ -205,79 +171,61 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
               Positioned.fill(
                 child: BrandBackground(backdrop: _backdrop(_route)),
               ),
-              if (landscape)
-                // Landscape game frame: top bar, then a fixed screen (the
-                // lobby, the category shelf) or a scrolling panel. Side
-                // padding keeps clear of camera cutouts.
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // The design's news strip, edge to edge, on home only:
-                    // elsewhere it would repeat what the page already says.
-                    Padding(
-                      padding: EdgeInsets.only(top: padding.top),
-                      child: _route == AppRoute.home
-                          ? const NewsTicker()
-                          : null,
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          padding.left + 16,
-                          8,
-                          padding.right + 16,
-                          0,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // The home carries its own logo, tokens and
-                            // language (the design's side panel); other
-                            // pages get the bar.
-                            if (_route != AppRoute.home) ...[
-                              GameHud(route: _route),
-                              const SizedBox(height: 10),
-                            ] else
-                              const SizedBox(height: 6),
-                            Expanded(
-                              child: AnimatedSwitcher(
-                                duration: motionFor(
-                                  context,
-                                  const Duration(milliseconds: 220),
-                                ),
-                                switchInCurve: Curves.easeOut,
-                                switchOutCurve: Curves.easeIn,
-                                layoutBuilder: (current, previous) => Stack(
-                                  fit: StackFit.expand,
-                                  children: [...previous, ?current],
-                                ),
-                                child: KeyedSubtree(
-                                  key: ValueKey(_route),
-                                  child: _landscapePage(padding.bottom),
-                                ),
+              // The game frame: top bar, then a fixed screen (the
+              // lobby, the category shelf) or a scrolling panel. Side
+              // padding keeps clear of camera cutouts.
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The design's news strip, edge to edge, on home only:
+                  // elsewhere it would repeat what the page already says.
+                  Padding(
+                    padding: EdgeInsets.only(top: padding.top),
+                    child: _route == AppRoute.home ? const NewsTicker() : null,
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        padding.left + 16,
+                        8,
+                        padding.right + 16,
+                        0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // The home carries its own logo, tokens and
+                          // language (the design's side panel); other
+                          // pages get the bar.
+                          if (_route != AppRoute.home) ...[
+                            GameHud(route: _route),
+                            const SizedBox(height: 10),
+                          ] else
+                            const SizedBox(height: 6),
+                          Expanded(
+                            child: AnimatedSwitcher(
+                              duration: motionFor(
+                                context,
+                                const Duration(milliseconds: 220),
+                              ),
+                              switchInCurve: Curves.easeOut,
+                              switchOutCurve: Curves.easeIn,
+                              layoutBuilder: (current, previous) => Stack(
+                                fit: StackFit.expand,
+                                children: [...previous, ?current],
+                              ),
+                              child: KeyedSubtree(
+                                key: ValueKey(_route),
+                                child: _landscapePage(padding.bottom),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                )
-              else ...[
-                // Portrait fallback (tablets that ignore the lock). The scroll
-                // view starts below the status bar so the floating header
-                // never slides underneath it.
-                Positioned.fill(
-                  top: padding.top,
-                  child: _scrollArea(bottomSpace: 120 + padding.bottom),
-                ),
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 12 + padding.bottom,
-                  child: const BottomNav(),
-                ),
-              ],
+                  ),
+                ],
+              ),
               Positioned(
                 top: 0,
                 left: 0,

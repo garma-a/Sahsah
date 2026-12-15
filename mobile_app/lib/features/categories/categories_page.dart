@@ -7,73 +7,20 @@ import '../../core/ui/pressable.dart';
 import '../../core/ui/retro.dart';
 import '../../core/ui/surfaces.dart';
 import '../../data/catalog.dart';
-import '../../data/game_rules.dart';
 import 'category_widgets.dart';
 import '../../core/ui/motion.dart';
 
-/// Every category, grouped by section. Landscape: a game-style shelf with
-/// section tabs; portrait fallback: a grid per section.
+/// Every category, grouped by section: a game-style shelf with section
+/// tabs.
 class CategoriesPage extends StatelessWidget {
   const CategoriesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final lang = context.lang;
-    final catalog = context.catalog;
-    final size = MediaQuery.sizeOf(context);
-    if (catalog.status != CatalogStatus.ready) {
+    if (context.catalog.status != CatalogStatus.ready) {
       return const CatalogStatusView();
     }
-    if (size.width > size.height) return const _Shelf();
-    final playable = catalog.categories.where((c) => c.playable).length;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            lang.t('الفئات', 'El Fe2at'),
-            style: AppText.display(34, height: 1.1),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            lang.t(
-              '${categoryCount(lang, playable)} · اختاروا ${lang.toAr(boardCategories)} للوحة',
-              '${categoryCount(lang, playable)} · ekhtaro $boardCategories lel lo7a',
-            ),
-            style: AppText.sans(14, color: context.mutedText),
-          ),
-          for (final section in catalog.shelves) ...[
-            const SizedBox(height: 24),
-            Text(section.title(lang), style: AppText.display(22, height: 1.2)),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, box) {
-                // Posters about 120px wide: 3 on a phone held upright, 6–7 sideways.
-                final columns = (box.maxWidth / 125).floor().clamp(3, 8);
-                const gap = 10.0;
-                final width = (box.maxWidth - gap * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final (i, category) in section.categories.indexed)
-                      SizedBox(
-                        width: width,
-                        height: Poster.heightFor(width),
-                        child: CategoryPosterButton(
-                          category: category,
-                          tone: i,
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ],
-      ),
-    );
+    return const _Shelf();
   }
 }
 
