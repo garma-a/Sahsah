@@ -139,23 +139,27 @@ class _ScanScreenState extends State<ScanScreen> {
                       color: AppColors.ink.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(
-                      _wrong == null
-                          ? lang.t(
-                              'وجّه الكاميرا على الكود اللي على شاشة المضيف',
-                              'Wagge7 el camera 3al code elly 3ala shashet el host',
-                            )
-                          : lang.t(
-                              'ده مش كود غرفة صحصح. جرّب كود المضيف.',
-                              'Da mesh code oodet Sa7Sa7. Garrab code el host.',
-                            ),
-                      textAlign: TextAlign.center,
-                      style: AppText.sans(
-                        15,
-                        weight: FontWeight.w700,
-                        color: _wrong == null
-                            ? AppColors.ivory
-                            : AppColors.gold,
+                    // Read out when a wrong code changes it.
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _wrong == null
+                            ? lang.t(
+                                'وجّه الكاميرا على الكود اللي على شاشة المضيف',
+                                'Wagge7 el camera 3al code elly 3ala shashet el host',
+                              )
+                            : lang.t(
+                                'ده مش كود غرفة صحصح. جرّب كود المضيف.',
+                                'Da mesh code oodet Sa7Sa7. Garrab code el host.',
+                              ),
+                        textAlign: TextAlign.center,
+                        style: AppText.sans(
+                          15,
+                          weight: FontWeight.w700,
+                          color: _wrong == null
+                              ? AppColors.ivory
+                              : AppColors.gold,
+                        ),
                       ),
                     ),
                   ),

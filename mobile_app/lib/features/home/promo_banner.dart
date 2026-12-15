@@ -507,10 +507,13 @@ class _PromoCarouselState extends State<PromoCarousel> {
 
   bool? _auto;
 
-  /// (Re)starts the turn, so a swipe gets the full interval.
+  /// Swiped by hand: the player is reading, so the slides stop for good.
+  bool _stopped = false;
+
+  /// (Re)starts the turn, a full interval from now.
   void _schedule() {
     _timer?.cancel();
-    if (_auto != true) return;
+    if (_auto != true || _stopped) return;
     _timer = Timer.periodic(PromoCarousel.interval, (_) {
       if (!_pages.hasClients) return;
       _pages.animateToPage(
@@ -531,20 +534,29 @@ class _PromoCarouselState extends State<PromoCarousel> {
   @override
   Widget build(BuildContext context) {
     final promos = widget.promos;
-    return NotificationListener<ScrollStartNotification>(
-      onNotification: (n) {
-        if (n.dragDetails != null) _schedule();
-        return false;
-      },
-      child: PageView.builder(
-        controller: _pages,
-        itemCount: promos.length,
-        onPageChanged: (i) => setState(() => _page = i),
-        itemBuilder: (context, i) => PromoBanner(
-          promo: promos[i],
-          page: i,
-          count: promos.length,
-          onAction: () => widget.onAction(promos[i]),
+    // A finger on a slide holds it; a swipe stops the turn (WCAG 2.2.2).
+    return Listener(
+      onPointerDown: (_) => _timer?.cancel(),
+      onPointerUp: (_) => _schedule(),
+      onPointerCancel: (_) => _schedule(),
+      child: NotificationListener<ScrollStartNotification>(
+        onNotification: (n) {
+          if (n.dragDetails != null) {
+            _stopped = true;
+            _timer?.cancel();
+          }
+          return false;
+        },
+        child: PageView.builder(
+          controller: _pages,
+          itemCount: promos.length,
+          onPageChanged: (i) => setState(() => _page = i),
+          itemBuilder: (context, i) => PromoBanner(
+            promo: promos[i],
+            page: i,
+            count: promos.length,
+            onAction: () => widget.onAction(promos[i]),
+          ),
         ),
       ),
     );

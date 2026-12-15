@@ -681,20 +681,29 @@ Future<void> _showHowTo(BuildContext context) {
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
-        child: SingleChildScrollView(
+        // The title and "OK" stay put; only the steps scroll when big text
+        // needs it, so the way out is always in sight.
+        child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
-                style: AppText.display(26, height: 1.2, color: AppColors.ink),
+              Semantics(
+                header: true,
+                child: Text(
+                  lang.t('إزاي نلعب؟', 'Ezay nel3ab?'),
+                  style: AppText.display(26, height: 1.2, color: AppColors.ink),
+                ),
               ),
               const SizedBox(height: 10),
-              DefaultTextStyle.merge(
-                style: const TextStyle(color: AppColors.ink),
-                child: _Steps(steps: _howToSteps(lang)),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: DefaultTextStyle.merge(
+                    style: const TextStyle(color: AppColors.ink),
+                    child: _Steps(steps: _howToSteps(lang)),
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               GoldButton(

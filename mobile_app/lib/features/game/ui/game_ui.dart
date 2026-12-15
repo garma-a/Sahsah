@@ -254,9 +254,16 @@ Future<bool> confirmDialog(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: AppText.display(26, height: 1.2, color: AppColors.ink),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: AppText.display(
+                      26,
+                      height: 1.2,
+                      color: AppColors.ink,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(

@@ -162,13 +162,17 @@ class _BarTitle extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: AlignmentDirectional.centerStart,
-    child: Text(
-      title,
-      maxLines: 1,
-      style: AppText.display(22, height: 1.2, color: AppColors.ink),
+  Widget build(BuildContext context) => Semantics(
+    // Each page's name: what a screen reader jumps to first.
+    header: true,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        title,
+        maxLines: 1,
+        style: AppText.display(22, height: 1.2, color: AppColors.ink),
+      ),
     ),
   );
 }
