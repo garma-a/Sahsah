@@ -12,10 +12,11 @@ import 'support/fake_api.dart';
 Future<void> pumpApp(
   WidgetTester tester, {
   Lang lang = Lang.ar,
-  Size size = const Size(412, 892),
+  Size size = const Size(892, 412),
   SahsahApi? api,
 }) async {
-  // A phone-sized screen (portrait fallback unless a landscape size is given).
+  // A landscape phone, as the app always is (held upright, a tablet shows
+  // the same game in a band).
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -69,18 +70,14 @@ void main() {
     await pumpApp(tester);
 
     expect(
-      Directionality.of(tester.element(find.text('يلا نلعب؟'))),
+      Directionality.of(tester.element(find.text('الفئات'))),
       TextDirection.rtl,
     );
-    // The lobby's play title, and the play tab.
-    expect(find.text('العب'), findsNWidgets(2));
+    // Play, join, and the menu to the account, categories, tokens and more.
+    expect(find.bySemanticsLabel(RegExp(r'^العب\. ')), findsOneWidget);
     expect(find.text('معاك كود؟ ادخل'), findsOneWidget);
-    // The server's catalogue, by section.
-    expect(find.text('باقات تجريبية'), findsOneWidget);
-    expect(find.text('كلاسيكيات'), findsOneWidget);
-    expect(find.text('الكورة المصرية'), findsOneWidget);
-    for (final tab in ['الرئيسية', 'الفئات', 'العب', 'المتجر', 'المزيد']) {
-      expect(find.text(tab), findsWidgets, reason: tab);
+    for (final item in ['حسابي', 'الفئات', 'التوكنز', 'المزيد']) {
+      expect(find.text(item), findsOneWidget, reason: item);
     }
   });
 
@@ -91,10 +88,10 @@ void main() {
 
     await tapText(tester, 'Franco');
 
-    expect(find.text('Yalla nel3ab?'), findsOneWidget);
+    expect(find.text('7esaby'), findsOneWidget);
     expect(find.text('عربي'), findsOneWidget);
     expect(
-      Directionality.of(tester.element(find.text('Yalla nel3ab?'))),
+      Directionality.of(tester.element(find.text('7esaby'))),
       TextDirection.ltr,
     );
   });
@@ -102,16 +99,19 @@ void main() {
   testWidgets('tabs switch pages and home comes back', (tester) async {
     await pumpApp(tester);
 
+    final back = find.byKey(const ValueKey('hud-back'));
     await tapText(tester, 'المزيد');
-    expect(find.text('سجّل دخولك'), findsOneWidget);
-    expect(find.text('يلا نلعب؟'), findsNothing);
+    expect(find.text('عن صح صح'), findsWidgets);
+    expect(find.text('معاك كود؟ ادخل'), findsNothing);
+    await tester.tap(back);
+    await settle(tester);
 
     await tapText(tester, 'الفئات');
-    expect(find.text('٧ فئات · اختاروا ٦ للوحة'), findsOneWidget);
     expect(find.text('كلاسيكيات'), findsOneWidget);
-
-    await tapText(tester, 'الرئيسية');
-    expect(find.text('يلا نلعب؟'), findsOneWidget);
+    await tester.tap(back);
+    await settle(tester);
+    expect(find.text('معاك كود؟ ادخل'), findsOneWidget);
+    expect(back, findsNothing);
   });
 
   testWidgets('join sheet takes a six-digit code', (tester) async {
@@ -138,6 +138,7 @@ void main() {
   testWidgets('tapping a category opens its details', (tester) async {
     await pumpApp(tester);
 
+    await tapText(tester, 'الفئات');
     await tapText(tester, 'سينما الأبيض والأسود');
     expect(find.text('وصف سينما الأبيض والأسود'), findsOneWidget);
     expect(
@@ -149,6 +150,9 @@ void main() {
   testWidgets('a category with no packs yet says so', (tester) async {
     await pumpApp(tester);
 
+    await tapText(tester, 'الفئات');
+    // Its section's tab, so the shelf shows it.
+    await tapText(tester, 'كلاسيكيات');
     await tapText(tester, 'فوازير وألغاز');
     expect(find.text('لسه مفيش باقات جاهزة في الفئة دي.'), findsOneWidget);
     expect(find.text('قريبًا'), findsWidgets);
@@ -158,19 +162,14 @@ void main() {
     tester,
   ) async {
     var online = false;
-    tester.view.physicalSize = const Size(412, 892) * 3;
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      SahsahApp(
-        lang: LangController(Lang.ar),
-        api: fakeApi(
-          handler: (_) async =>
-              online ? null : throw http.ClientException('off'),
-        ),
+    await pumpApp(
+      tester,
+      api: fakeApi(
+        handler: (_) async => online ? null : throw http.ClientException('off'),
       ),
     );
-    await settle(tester);
+    // The categories page says why it has none.
+    await tapText(tester, 'الفئات');
     expect(
       find.text('مفيش اتصال بالسيرفر. اتأكد من النت وجرّب تاني.'),
       findsOneWidget,

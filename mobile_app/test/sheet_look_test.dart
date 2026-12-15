@@ -66,6 +66,9 @@ void main() {
 
   testWidgets('the category sheet', (tester) async {
     await pumpApp(tester);
+    await tapText(tester, 'الفئات');
+    // Its section's tab, so the shelf shows it.
+    await tapText(tester, 'كلاسيكيات');
     await tapText(tester, 'فوازير وألغاز');
     expectPaper(tester, 'category');
   });

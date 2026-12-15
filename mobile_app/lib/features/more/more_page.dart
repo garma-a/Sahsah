@@ -200,8 +200,8 @@ class MorePage extends StatelessWidget {
     ];
 
     return Padding(
-      // Landscape: the shell already pads the sides.
-      padding: EdgeInsets.fromLTRB(_side(context), 8, _side(context), 0),
+      // The shell already pads the sides.
+      padding: const EdgeInsets.only(top: 8),
       child: LayoutBuilder(
         builder: (context, box) {
           Widget column(List<Widget> children) => Column(
@@ -463,10 +463,7 @@ class _Quote extends StatelessWidget {
   }
 }
 
-double _side(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  return size.width > size.height ? 0 : 16;
-}
+
 
 /// Game sounds on or off. Turning them on plays one as a sample.
 class _SoundRow extends StatelessWidget {
