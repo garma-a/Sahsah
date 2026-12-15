@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'key_tap.dart';
 import 'play_button.dart';
 import 'motion.dart';
 
@@ -56,17 +57,20 @@ class _PressableState extends State<Pressable> {
             if (widget.haptic) HapticFeedback.selectionClick();
             onTap();
           };
-    final pressable = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
+    final pressable = KeyTap(
       onTap: tap,
-      child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: motionFor(context, const Duration(milliseconds: 120)),
-        curve: easeBrand,
-        child: widget.child,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _set(true),
+        onTapUp: (_) => _set(false),
+        onTapCancel: () => _set(false),
+        onTap: tap,
+        child: AnimatedScale(
+          scale: _down ? widget.scale : 1,
+          duration: motionFor(context, const Duration(milliseconds: 120)),
+          curve: easeBrand,
+          child: widget.child,
+        ),
       ),
     );
     final label = widget.semanticLabel;
