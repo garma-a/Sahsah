@@ -156,17 +156,7 @@ class _SetupScreenState extends State<SetupScreen> {
     if (mounted) setState(() => _problem = text);
   }
 
-  void _toast(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.ui,
-          content: Text(text, style: AppText.sans(14, weight: FontWeight.w600)),
-        ),
-      );
-  }
+  void _toast(String text) => showGameNote(context, text);
 
   Future<void> _start({bool endOther = false}) async {
     final lang = context.lang;

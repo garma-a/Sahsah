@@ -12,6 +12,7 @@ import '../../../core/ui/game_button.dart';
 import '../../../core/ui/pressable.dart';
 import '../game_controller.dart';
 import '../sign_in_sheet.dart';
+import 'fit_text.dart';
 
 /// Team colours from the website (`teamTone` in components/brand/tones.ts):
 /// cyan for the first team, yellow for the second. Red is the main button
@@ -27,9 +28,14 @@ class GameScaffold extends StatelessWidget {
     this.bottom,
     this.wide = false,
     this.backdrop,
+    this.noteAt = 0,
   });
 
   final Widget child;
+
+  /// Where a problem message sits, as for [showGameNote]'s `at`: at the top
+  /// unless the screen has a better place for it.
+  final double noteAt;
 
   /// The screen's sketched scene; a cream one also turns the default text
   /// navy.
@@ -44,7 +50,7 @@ class GameScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _ProblemNotes(child: _frame(context));
+    return _ProblemNotes(at: noteAt, child: _frame(context));
   }
 
   Widget _frame(BuildContext context) {
@@ -376,8 +382,9 @@ class _Label extends StatelessWidget {
 /// Shows what went wrong with a game command, once, as a message on the
 /// screen in front (a game played on the server can refuse or fail).
 class _ProblemNotes extends StatefulWidget {
-  const _ProblemNotes({required this.child});
+  const _ProblemNotes({required this.at, required this.child});
 
+  final double at;
   final Widget child;
 
   @override
@@ -422,139 +429,208 @@ class _ProblemNotesState extends State<_ProblemNotes> {
     // The sign-in ran out and couldn't be renewed: the note opens sign-in,
     // and the room comes back once it's done.
     final signIn = problem.code == 'SIGN_IN_AGAIN';
-    final lang = context.lang;
-    final text = Text(
-      problem.message(context.lang),
-      style: AppText.sans(
-        15,
-        weight: broke ? FontWeight.w700 : FontWeight.w600,
-        color: broke ? Colors.white : null,
+    Widget pill(String label, {IconData? icon}) => Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.sun,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.ink, width: 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: AppText.sans(
+              14,
+              weight: FontWeight.w800,
+              color: AppColors.ink,
+              height: 1,
+            ),
+          ),
+          if (icon != null) ...[
+            const SizedBox(width: 4),
+            Icon(icon, size: 16, color: AppColors.ink),
+          ],
+        ],
       ),
     );
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          width: broke || signIn ? 560 : 460,
-          duration: Duration(seconds: broke || signIn ? 8 : 4),
-          backgroundColor: broke ? AppColors.darkRed : AppColors.ui,
-          shape: broke
-              ? RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: AppColors.sun, width: 3),
-                )
-              : null,
-          content: broke
-              // The whole note is the way to the token shop: the room stays
-              // open behind it ("ارجع للغرفة" on home).
-              ? Semantics(
-                  button: true,
-                  child: GestureDetector(
-                    key: const ValueKey('low-balance-to-shop'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      Navigator.of(context).popUntil((r) => r.isFirst);
-                      shellRequest.value = AppRoute.shop;
-                    },
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppColors.sun,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.ink, width: 2),
-                          ),
-                          child: const Icon(
-                            LucideIcons600.coins,
-                            size: 18,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: text),
-                        const SizedBox(width: 12),
-                        // Says it can be pressed, and where it goes.
-                        Container(
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: AppColors.sun,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: AppColors.ink, width: 2),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                lang.t('التوكنز', 'El tokens'),
-                                style: AppText.sans(
-                                  14,
-                                  weight: FontWeight.w800,
-                                  color: AppColors.ink,
-                                  height: 1,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                lang.ar
-                                    ? LucideIcons600.chevronLeft
-                                    : LucideIcons600.chevronRight,
-                                size: 16,
-                                color: AppColors.ink,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : signIn
-              ? Semantics(
-                  button: true,
-                  child: GestureDetector(
-                    key: const ValueKey('sign-in-again'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      showSignInSheet(context, game.session);
-                    },
-                    child: Row(
-                      children: [
-                        Expanded(child: text),
-                        const SizedBox(width: 12),
-                        Container(
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.sun,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: AppColors.ink, width: 2),
-                          ),
-                          child: Text(
-                            lang.t('سجّل دخولك', 'Sagel dokhoolak'),
-                            style: AppText.sans(
-                              14,
-                              weight: FontWeight.w800,
-                              color: AppColors.ink,
-                              height: 1,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : text,
+    final lang = context.lang;
+    final text = problem.message(lang);
+    if (broke) {
+      showGameNote(
+        context,
+        text,
+        at: widget.at,
+        wide: true,
+        duration: const Duration(seconds: 8),
+        color: AppColors.darkRed,
+        textColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppColors.sun, width: 3),
         ),
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.sun,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.ink, width: 2),
+          ),
+          child: const Icon(
+            LucideIcons600.coins,
+            size: 18,
+            color: AppColors.ink,
+          ),
+        ),
+        // Says it can be pressed, and where it goes.
+        action: pill(
+          lang.t('التوكنز', 'El tokens'),
+          icon: lang.ar
+              ? LucideIcons600.chevronLeft
+              : LucideIcons600.chevronRight,
+        ),
+        // The whole note is the way to the token shop: the room stays
+        // open behind it ("ارجع للغرفة" on home).
+        tapKey: const ValueKey('low-balance-to-shop'),
+        onTap: () {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          shellRequest.value = AppRoute.shop;
+        },
       );
+    } else if (signIn) {
+      showGameNote(
+        context,
+        text,
+        at: widget.at,
+        wide: true,
+        duration: const Duration(seconds: 8),
+        action: pill(lang.t('سجّل دخولك', 'Sagel dokhoolak')),
+        tapKey: const ValueKey('sign-in-again'),
+        onTap: () => showSignInSheet(context, game.session),
+      );
+    } else {
+      showGameNote(context, text, at: widget.at);
+    }
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// A short message over a game screen, for a few seconds. It sits [at] a
+/// share of the screen's free height (0: just under the top edge), at a
+/// place the screen leaves free, so it never covers a score or a button.
+/// Its height is known before it shows: the words take one or two lines,
+/// and shrink rather than spill.
+///
+/// [action] and [leading] sit beside the words; with [onTap] the whole
+/// note is a button.
+void showGameNote(
+  BuildContext context,
+  String text, {
+  double at = 0,
+  bool wide = false,
+  Duration duration = const Duration(seconds: 4),
+  Color? color,
+  Color? textColor,
+  ShapeBorder? shape,
+  Widget? leading,
+  Widget? action,
+  Key? tapKey,
+  VoidCallback? onTap,
+}) {
+  // The space the snack bar is laid out in: on a tablet the app is
+  // scaled, so screen pixels differ.
+  final overlay = Overlay.of(context).context;
+  final root = overlay.findRenderObject();
+  final screen = root is RenderBox ? root.size : MediaQuery.sizeOf(context);
+  final media = MediaQuery.of(overlay);
+  // Clear of the round buttons screens keep in their corners.
+  final width = math.min(
+    wide ? 560.0 : 460.0,
+    screen.width - media.padding.horizontal - 2 * 84,
+  );
+  final style = AppText.sans(
+    15,
+    weight: textColor == null ? FontWeight.w600 : FontWeight.w700,
+    color: textColor,
+    height: 1.25,
+  );
+  final painter =
+      TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: media.textScaler,
+        maxLines: 2,
+      )..layout(
+        maxWidth: math.max(
+          60,
+          width - 32 - (leading == null ? 0 : 48) - (action == null ? 0 : 140),
+        ),
+      );
+  final words = painter.height;
+  painter.dispose();
+  final height = math.max(words, action == null ? 0.0 : 36.0) + 12;
+
+  // Measured from the bottom, as the snack bar is placed: above the
+  // keyboard and the system bar.
+  final floor = math.max(media.viewInsets.bottom, media.viewPadding.bottom);
+  final room = screen.height - floor - media.padding.top - height - 12;
+  final top = media.padding.top + 6 + math.max(0.0, room) * at;
+  final side = (screen.width - media.padding.horizontal - width) / 2;
+
+  Widget content = SizedBox(
+    height: height - 12,
+    child: Row(
+      children: [
+        if (leading != null) ...[leading, const SizedBox(width: 12)],
+        Expanded(
+          child: FitText(
+            text,
+            max: 15,
+            min: 12,
+            style: (size) => style.copyWith(fontSize: size),
+          ),
+        ),
+        if (action != null) ...[const SizedBox(width: 12), action],
+      ],
+    ),
+  );
+  final messenger = ScaffoldMessenger.of(context);
+  if (onTap != null) {
+    content = Semantics(
+      button: true,
+      child: GestureDetector(
+        key: tapKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          messenger.hideCurrentSnackBar();
+          onTap();
+        },
+        child: content,
+      ),
+    );
+  }
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(
+          side,
+          0,
+          side,
+          math.max(8, screen.height - floor - top - height),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        duration: duration,
+        backgroundColor: color ?? AppColors.ui,
+        shape: shape,
+        content: content,
+      ),
+    );
 }

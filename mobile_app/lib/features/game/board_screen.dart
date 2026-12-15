@@ -211,6 +211,9 @@ class _BoardScreenState extends State<BoardScreen> {
       },
       child: GameScaffold(
         backdrop: Backdrop.board,
+        // Over the middle of the posters' pictures, under their names and
+        // over their counts: clear of the turn, the buttons and the scores.
+        noteAt: 0.41,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, BoardScreen.footGap),
           child: Column(
