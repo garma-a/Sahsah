@@ -279,9 +279,11 @@ class _ShopPageState extends State<ShopPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: how),
+                    // The store card is as tall as its words; the balance
+                    // takes the rest.
+                    how,
                     const SizedBox(height: 12),
-                    free,
+                    Expanded(child: free),
                   ],
                 ),
               ),

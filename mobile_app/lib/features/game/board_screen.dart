@@ -529,23 +529,34 @@ class _Progress extends StatelessWidget {
             children: [
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  // Nothing played yet reads as a start, not "question zero".
-                  // A comma, not "·": next to "٣٦" a dot reads as the digit ٠.
-                  done == 0
-                      ? lang.t(
-                          'لسه ما بدأناش، ${lang.toAr(total)} سؤال',
-                          'Lessa ma bada2nash, $total so2al',
-                        )
-                      : lang.t(
-                          'سؤال ${lang.toAr(done)} من ${lang.toAr(total)}',
-                          'So2al $done men $total',
-                        ),
-                  maxLines: 1,
-                  style: AppText.sans(
-                    14,
-                    weight: FontWeight.w800,
+                // On the room code's cream pill: the picture behind is busy.
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
                     color: AppColors.brandCream,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    // Nothing played yet reads as a start, not "question zero".
+                    // A comma, not "·": next to "٣٦" a dot reads as the digit ٠.
+                    done == 0
+                        ? lang.t(
+                            'لسه ما بدأناش، ${lang.toAr(total)} سؤال',
+                            'Lessa ma bada2nash, $total so2al',
+                          )
+                        : lang.t(
+                            'سؤال ${lang.toAr(done)} من ${lang.toAr(total)}',
+                            'So2al $done men $total',
+                          ),
+                    maxLines: 1,
+                    style: AppText.sans(
+                      14,
+                      weight: FontWeight.w800,
+                      color: AppColors.ink,
+                    ),
                   ),
                 ),
               ),
@@ -1273,9 +1284,22 @@ class BoardGrid extends StatelessWidget {
   final String? pickLabel;
   final VoidCallback? onPickGo;
 
+  /// A poster is never taller than this times its width (a tablet would
+  /// stretch it into a strip); the row is then centred.
+  static const posterShape = 1.6;
+
+  /// Under each poster: the 6 gap and the 30-tall row of dots.
+  static const _dots = 36.0;
+
   @override
-  Widget build(BuildContext context) {
-    return Row(
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _row(box));
+
+  Widget _row(BoxConstraints box) {
+    final n = game.categoryIds.length;
+    final width = (box.maxWidth - 10 * (n - 1)) / n;
+    final tallest = width * posterShape + _dots;
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, id) in game.categoryIds.indexed) ...[
@@ -1297,6 +1321,10 @@ class BoardGrid extends StatelessWidget {
           ),
         ],
       ],
+    );
+    if (n == 0 || box.maxHeight <= tallest) return row;
+    return Center(
+      child: SizedBox(height: tallest, child: row),
     );
   }
 }

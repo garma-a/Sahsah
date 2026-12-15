@@ -245,10 +245,7 @@ class _SectionTab extends StatelessWidget {
                 style: AppText.sans(14, weight: FontWeight.w700, color: color),
               ),
               const SizedBox(width: 6),
-              Text(
-                lang.toAr(count),
-                style: AppText.num(13, color: color.withValues(alpha: 0.7)),
-              ),
+              Text(lang.toAr(count), style: AppText.num(13, color: color)),
             ],
           ),
         ),
