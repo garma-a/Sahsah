@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import InfoShell from "@/components/site/info-shell";
 import CheckoutStatus from "@/components/shop/checkout-status";
 
-export const metadata: Metadata = { title: "حالة طلب التوكنز | صحصح", referrer: "no-referrer" };
+export const metadata: Metadata = { title: "حالة طلب التوكنز", referrer: "no-referrer" };
 
 export default async function CheckoutPage({ searchParams }: PageProps<"/tokens/checkout">) {
   const { order } = await searchParams;

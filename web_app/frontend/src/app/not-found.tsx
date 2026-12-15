@@ -5,7 +5,7 @@ import Button from "@/components/ui/button";
 import StatusCard from "@/components/ui/status-card";
 
 export const metadata: Metadata = {
-  title: "الصفحة مش موجودة | صحصح",
+  title: { absolute: "الصفحة مش موجودة | صحصح" },
 };
 
 export default function NotFound() {
