@@ -297,14 +297,19 @@ class _AccountPageState extends State<AccountPage> {
             ],
           );
         }
+        // One column: the form comes first, and the "continue" card only
+        // when there is a game to go back to.
         final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            who,
-            const SizedBox(height: 12),
-            resume,
-            const SizedBox(height: 12),
+            // A guest sees the form first; a player sees who's signed in.
+            if (signedIn) ...[who, const SizedBox(height: 12)],
             signIn,
+            if (!signedIn) ...[const SizedBox(height: 12), who],
+            if (context.game.hasActiveGame) ...[
+              const SizedBox(height: 12),
+              resume,
+            ],
             const SizedBox(height: 8),
           ],
         );

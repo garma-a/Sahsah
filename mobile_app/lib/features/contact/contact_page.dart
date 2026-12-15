@@ -184,41 +184,45 @@ class _ContactPageState extends State<ContactPage> {
   Widget build(BuildContext context) {
     final lang = context.lang;
 
+    final tiles = [
+      for (final (tab, label, icon, color) in [
+        (
+          ContactTab.support,
+          lang.t('عندك مشكلة؟', '3andak moshkela?'),
+          LucideIcons600.lifeBuoy,
+          AppColors.press,
+        ),
+        (
+          ContactTab.experience,
+          lang.t('شاركنا تجربتك', 'Sharekna tagrobtak'),
+          LucideIcons600.messageSquareHeart,
+          AppColors.cyan,
+        ),
+        (
+          ContactTab.business,
+          lang.t('بيزنس ومؤثرين', 'Business w Influencers'),
+          LucideIcons600.briefcaseBusiness,
+          AppColors.sun,
+        ),
+      ])
+        _Topic(
+          label: label,
+          icon: icon,
+          color: color,
+          selected: _tab == tab,
+          onTap: () => setState(() {
+            _tab = tab;
+            _error = null;
+            _errorAt = null;
+          }),
+        ),
+    ];
     final topics = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, (tab, label, icon, color)) in [
-          (
-            ContactTab.support,
-            lang.t('عندك مشكلة؟', '3andak moshkela?'),
-            LucideIcons600.lifeBuoy,
-            AppColors.press,
-          ),
-          (
-            ContactTab.experience,
-            lang.t('شاركنا تجربتك', 'Sharekna tagrobtak'),
-            LucideIcons600.messageSquareHeart,
-            AppColors.cyan,
-          ),
-          (
-            ContactTab.business,
-            lang.t('بيزنس ومؤثرين', 'Business w Influencers'),
-            LucideIcons600.briefcaseBusiness,
-            AppColors.sun,
-          ),
-        ].indexed) ...[
+        for (final (i, tile) in tiles.indexed) ...[
           if (i > 0) const SizedBox(height: 8),
-          _Topic(
-            label: label,
-            icon: icon,
-            color: color,
-            selected: _tab == tab,
-            onTap: () => setState(() {
-              _tab = tab;
-              _error = null;
-              _errorAt = null;
-            }),
-          ),
+          tile,
         ],
       ],
     );
@@ -394,14 +398,15 @@ class _ContactPageState extends State<ContactPage> {
       if (handle != null) ...[const SizedBox(height: 8), handle],
     ];
 
+    // "Send" is the panel's footer: always on screen, under the fields.
     final form = DesignPanel(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      footer: send,
       child: AutofillGroup(
         child: LayoutBuilder(
           builder: (context, box) {
             // Two columns when there's room: who you are beside what
-            // happened, with "send" under the message, so the whole form
-            // fits on a landscape phone without scrolling.
+            // happened.
             if (box.maxWidth >= 380) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -421,7 +426,7 @@ class _ContactPageState extends State<ContactPage> {
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [message, const SizedBox(height: 10), send],
+                          children: [message],
                         ),
                       ),
                     ],
@@ -437,8 +442,6 @@ class _ContactPageState extends State<ContactPage> {
                 ...who,
                 const SizedBox(height: 8),
                 message,
-                const SizedBox(height: 10),
-                send,
               ],
             );
           },
@@ -471,7 +474,18 @@ class _ContactPageState extends State<ContactPage> {
         final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DesignPanel(padding: const EdgeInsets.all(12), child: topics),
+            // One row of topics, so the form shows on a small phone.
+            DesignPanel(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  for (final (i, tile) in tiles.indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: tile),
+                  ],
+                ],
+              ),
+            ),
             const SizedBox(height: 14),
             form,
             const SizedBox(height: 14),
