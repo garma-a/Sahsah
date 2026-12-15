@@ -22,6 +22,7 @@ class GameButton extends StatefulWidget {
     this.depth = 6,
     this.semanticLabel,
     this.tapHeight,
+    this.padding,
   });
 
   final Widget child;
@@ -49,6 +50,9 @@ class GameButton extends StatefulWidget {
   /// A taller tap area than the face (centred on it), for a slim button
   /// that still needs a 48 dp target.
   final double? tapHeight;
+
+  /// Inside the face. Without a [width] the words keep 16 each side.
+  final EdgeInsetsGeometry? padding;
 
   @override
   State<GameButton> createState() => _GameButtonState();
@@ -127,6 +131,11 @@ class _GameButtonState extends State<GameButton> {
                           width: widget.borderWidth,
                         ),
                       ),
+                      padding:
+                          widget.padding ??
+                          (widget.width == null
+                              ? const EdgeInsets.symmetric(horizontal: 16)
+                              : null),
                       // Text and icons default to what reads on the face.
                       child: DefaultTextStyle.merge(
                         style: TextStyle(color: AppColors.inkOn(widget.color)),
