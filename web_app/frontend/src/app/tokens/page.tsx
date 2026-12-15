@@ -6,7 +6,7 @@ import Button from "@/components/ui/button";
 import StatusCard from "@/components/ui/status-card";
 import { fetchShopPricing } from "@/lib/api/public";
 
-export const metadata: Metadata = { title: "اشتري توكنز | صحصح" };
+export const metadata: Metadata = { title: "اشتري توكنز" };
 
 export default async function TokensPage({ searchParams }: PageProps<"/tokens">) {
   // Rendered per request: prices live in the API and staff can change them at any time.

@@ -3,7 +3,7 @@ import JoinView from "@/components/join/join-view";
 import CodeEntry from "@/components/join/code-entry";
 import { toLatinDigits } from "@/lib/format";
 
-export const metadata: Metadata = { title: "ادخل اللعبة | صحصح" };
+export const metadata: Metadata = { title: "ادخل اللعبة" };
 
 export default async function JoinCodePage({ params }: PageProps<"/join/[code]">) {
   const { code } = await params;

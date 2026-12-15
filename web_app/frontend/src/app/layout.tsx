@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cairo, Rakkas } from "next/font/google";
 import SiteRuntime from "@/components/setup/site-runtime";
 import GameStoreProvider from "@/providers/game-store-provider";
+import { siteDescription, siteName, siteTitle, siteUrl } from "./site-metadata";
 import "./globals.css";
 
 const artwork = Rakkas({ subsets: ["arabic", "latin"], weight: "400", variable: "--font-rakkas", display: "swap" });
@@ -10,8 +11,17 @@ const body = Cairo({ subsets: ["arabic", "latin"], weight: ["400", "600", "700",
 const cfAnalyticsToken = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN?.trim();
 
 export const metadata: Metadata = {
-  title: "صحصح | لعبة الأسئلة",
-  description: "اختار ٦ فئات من ٦٠٠+ سؤال، وانقسموا فريقين، وصحصحوا.",
+  metadataBase: siteUrl,
+  title: { default: siteTitle, template: `%s | ${siteName}` },
+  description: siteDescription,
+  openGraph: {
+    type: "website",
+    siteName,
+    locale: "ar_EG",
+    title: siteTitle,
+    description: siteDescription,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

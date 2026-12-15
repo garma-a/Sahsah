@@ -3,6 +3,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,
+  async rewrites() {
+    return [
+      { source: "/favicon.ico", destination: "/icon1" },
+      { source: "/icon.png", destination: "/icon2" },
+      { source: "/apple-touch-icon.png", destination: "/apple-icon" },
+    ];
+  },
   async headers() {
     return [
       {

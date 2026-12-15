@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PackPreview, PackPreviewFrame } from "@/components/preview/pack-preview";
 
 export const metadata: Metadata = {
-  title: "معاينة الباقة | صحصح",
+  title: "معاينة الباقة",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

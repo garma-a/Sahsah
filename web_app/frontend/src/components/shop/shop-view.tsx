@@ -7,7 +7,7 @@ import ErrorBanner from "@/components/ui/error-banner";
 import Input from "@/components/ui/input";
 import { problemMessage } from "@/lib/api/problems";
 import type { ShopPricing } from "@/lib/api/types";
-import { formatDigits, formatPrice, formatScore } from "@/lib/format";
+import { formatDigits, formatPrice, tokensPhrase } from "@/lib/format";
 import { useSiteSettings } from "@/lib/use-site-settings";
 import { cn } from "@/lib/utils";
 import { useIdentity } from "@/providers/game-store-provider";
@@ -22,10 +22,6 @@ function gamesPhrase(quantity: number) {
   if (quantity === 1) return "لعبة واحدة";
   if (quantity === 2) return "لعبتين";
   return `${formatDigits(quantity)} ${gamesWord(quantity)}`;
-}
-
-function tokensPhrase(count: number) {
-  return count === 1 ? "توكن واحد" : `${formatScore(count)} ${count === 0 || count > 10 ? "توكن" : "توكنز"}`;
 }
 
 /** The design's "رصيدك دلوقتي" chip: only for a signed-in player whose balance the API reported. */

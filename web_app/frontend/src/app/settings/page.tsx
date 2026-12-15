@@ -3,7 +3,7 @@ import InfoShell from "@/components/site/info-shell";
 import AccountControls from "@/components/account/account-controls";
 import SoundControls from "./sound-controls";
 
-export const metadata: Metadata = { title: "الإعدادات | صحصح" };
+export const metadata: Metadata = { title: "الإعدادات" };
 
 export default function SettingsPage() {
   return (

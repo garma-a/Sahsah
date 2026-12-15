@@ -12,7 +12,7 @@ import ErrorBanner from "@/components/ui/error-banner";
 import { accountHistory } from "@/lib/api/endpoints";
 import { messageOf } from "@/lib/api/errors";
 import type { AccountGame, AccountHistory, AvatarKey, Category } from "@/lib/api/types";
-import { formatNumber, formatScore } from "@/lib/format";
+import { formatNumber, formatScore, tokensPhrase } from "@/lib/format";
 import { accountAuth, usePlayerIdentity } from "@/lib/player-identity";
 import { signInHref } from "@/lib/safe-link";
 import { useCategories } from "@/lib/use-categories";
@@ -105,7 +105,7 @@ function SignedIn({ player, balance, mode }: { player: Player; balance?: number;
     <div className="space-y-6">
       <h1 className="sr-only">حسابي</h1>
       <ul className="grid gap-4 sm:grid-cols-3">
-        <Stat tone="bg-yellow" label="رصيدك" value={typeof balance === "number" ? `${formatScore(balance)} توكنز` : "—"}>
+        <Stat tone="bg-yellow" label="رصيدك" value={typeof balance === "number" ? tokensPhrase(balance) : "—"}>
           <Button asChild variant="outline" size="sm" className="bg-cream"><Link href="/tokens">اشتري</Link></Button>
         </Stat>
         <Stat tone="bg-cyan" label="لعبت" value={ready ? games(ready.first.gamesPlayed ?? 0) : "…"} />

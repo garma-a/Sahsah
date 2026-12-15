@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import CharadesCardView from "@/components/game/charades-card-view";
 
-export const metadata: Metadata = { title: "مثّل من غير ولا كلمة | صحصح", robots: { index: false } };
+export const metadata: Metadata = { title: "مثّل من غير ولا كلمة", robots: { index: false } };
 
 /** /act/<game>/<board>/<question>?t=<token>: the page a charades code opens on the actor's phone. */
 export default async function ActPage({ params, searchParams }: PageProps<"/act/[gameId]/[board]/[question]">) {
