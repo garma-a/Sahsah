@@ -8,6 +8,7 @@ import '../../core/i18n/lang.dart';
 import '../../core/session/host_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/play_button.dart';
+import '../../core/ui/surfaces.dart';
 import 'ui/game_ui.dart' show showGameNote;
 import '../../data/shop.dart';
 import '../shared/form_widgets.dart';
@@ -33,12 +34,8 @@ Future<bool> showSignInSheet(
     showGameNote(context, const ApiError(0, 'NETWORK').message(context.lang));
     return false;
   }
-  final done = await showModalBottomSheet<bool>(
+  final done = await showPaperSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.55),
     builder: (_) => session.phoneMode
         ? _PhoneSheet(
             session: session,
@@ -509,8 +506,8 @@ class _FieldPair extends StatelessWidget {
   );
 }
 
-/// The sheets' shared frame: a title (or [tabs] in its place), a line
-/// under it, then [children].
+/// The sign-in sheets' top: a title (or [tabs] in its place), a line under
+/// it, then [children], on the app's paper sheet.
 class _SheetFrame extends StatelessWidget {
   const _SheetFrame({
     required this.title,
@@ -526,58 +523,33 @@ class _SheetFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final insets = MediaQuery.viewInsetsOf(context).bottom;
-    final safe = MediaQuery.paddingOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: insets),
-      child: Container(
-        // Paper and ink, like the account page's sign-in.
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(
-            top: BorderSide(color: AppColors.ink, width: 4),
-            left: BorderSide(color: AppColors.ink, width: 4),
-            right: BorderSide(color: AppColors.ink, width: 4),
-          ),
-        ),
-        padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + safe),
-        // Scrolls when the keyboard leaves little room (landscape).
-        child: SingleChildScrollView(
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(color: AppColors.ink),
-            child: AutofillGroup(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (title case final title?)
-                    Text(
-                      title,
-                      style: AppText.display(
-                        28,
-                        height: 1.2,
-                        color: AppColors.ink,
-                      ),
-                    )
-                  else
-                    ?tabs,
-                  SizedBox(height: title == null ? 10 : 4),
-                  Text(
-                    subtitle,
-                    style: AppText.sans(
-                      14,
-                      weight: FontWeight.w600,
-                      color: AppColors.inkMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  ...children,
-                ],
+    return AutofillGroup(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title case final title?)
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: AppText.display(28, height: 1.2, color: AppColors.ink),
               ),
+            )
+          else
+            ?tabs,
+          SizedBox(height: title == null ? 10 : 4),
+          Text(
+            subtitle,
+            style: AppText.sans(
+              14,
+              weight: FontWeight.w600,
+              color: AppColors.inkMuted,
             ),
           ),
-        ),
+          const SizedBox(height: 18),
+          ...children,
+        ],
       ),
     );
   }

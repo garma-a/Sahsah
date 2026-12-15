@@ -344,85 +344,71 @@ Future<void> showNoticeSheet(
   String? actionLabel,
   VoidCallback? onAction,
 }) {
-  return showModalBottomSheet<void>(
+  return showPaperSheet<void>(
     context: context,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.55),
     builder: (sheetContext) {
       final lang = sheetContext.lang;
-      return Container(
-        decoration: BoxDecoration(
-          color: AppColors.forest,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(
-            top: BorderSide(color: AppColors.gold.withValues(alpha: 0.4)),
-          ),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          22,
-          20,
-          22,
-          20 + MediaQuery.paddingOf(sheetContext).bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: AppColors.gold,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 24, color: AppColors.deep),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(title, style: AppText.display(26, height: 1.2)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                message,
-                style: AppText.sans(
-                  15,
-                  height: 1.6,
-                  color: AppColors.ivory.withValues(alpha: 0.75),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.gold,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.ink, width: 3),
                 ),
+                child: Icon(icon, size: 22, color: AppColors.ink),
               ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: GlassButton(
-                      label: lang.t('تمام', 'Tamam'),
-                      onTap: () => Navigator.of(sheetContext).pop(),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: AppText.display(
+                      26,
+                      height: 1.2,
+                      color: AppColors.ink,
                     ),
                   ),
-                  if (actionLabel != null && onAction != null) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: GoldButton(
-                        label: actionLabel,
-                        onTap: () {
-                          Navigator.of(sheetContext).pop();
-                          onAction();
-                        },
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            style: AppText.sans(15, height: 1.6, color: AppColors.inkMuted),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: GlassButton(
+                  label: lang.t('تمام', 'Tamam'),
+                  onTap: () => Navigator.of(sheetContext).pop(),
+                ),
+              ),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GoldButton(
+                    label: actionLabel,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      onAction();
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
       );
     },
   );

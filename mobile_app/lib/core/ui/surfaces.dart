@@ -191,3 +191,81 @@ class Paper extends StatelessWidget {
     );
   }
 }
+
+/// Opens [builder]'s content as a bottom sheet on [PaperBottomSheet]: the
+/// one look every sheet in the app shares.
+Future<T?> showPaperSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  constraints: const BoxConstraints(maxWidth: 560),
+  backgroundColor: Colors.transparent,
+  barrierColor: Colors.black.withValues(alpha: 0.55),
+  builder: (sheetContext) => PaperBottomSheet(child: builder(sheetContext)),
+);
+
+/// White paper with an ink outline and rounded top corners, a grab handle,
+/// ink text, and room for the keyboard and the home bar. Scrolls when the
+/// keyboard leaves little room (landscape).
+class PaperBottomSheet extends StatelessWidget {
+  const PaperBottomSheet({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
+          ),
+          border: Border(
+            top: BorderSide(color: AppColors.ink, width: 4),
+            left: BorderSide(color: AppColors.ink, width: 4),
+            right: BorderSide(color: AppColors.ink, width: 4),
+          ),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.xl,
+            AppSpace.sm,
+            AppSpace.xl,
+            AppSpace.xl + safe,
+          ),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: AppColors.ink),
+            child: IconTheme.merge(
+              data: const IconThemeData(color: AppColors.ink),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.ink.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    child,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
