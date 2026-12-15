@@ -813,9 +813,10 @@ class _TeamScoreState extends State<TeamScore>
             children: [
               // The card sizes the stack; the tag hangs over its edge.
               pill,
+              // On the name's side, clear of the score.
               PositionedDirectional(
-                top: -12,
-                end: 14,
+                top: -15,
+                start: 14,
                 // Pops in, tilted like the design's tag, each time the turn
                 // passes to this team (keyed by turn: a new turn replays it).
                 child: TweenAnimationBuilder<double>(
@@ -847,8 +848,11 @@ class _TeamScoreState extends State<TeamScore>
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: AppColors.ink, width: 3),
                       ),
+                      // A label on the card's edge: it stays its size, or
+                      // big text would push it over the score.
                       child: Text(
                         lang.t('دوركم', 'Dorkom'),
+                        textScaler: TextScaler.noScaling,
                         style: AppText.sans(
                           13,
                           weight: FontWeight.w800,
@@ -880,15 +884,19 @@ class _TeamScoreState extends State<TeamScore>
 
     return OverlayPortal(
       controller: _portal,
-      // "+400" rises from the top edge of the pill (the foot of the screen
-      // is clipped), holds, then fades.
+      // "+400" rises from the top edge of the pill over the score (the foot
+      // of the screen is clipped; the turn's tag is on the name's side),
+      // holds, then fades.
       overlayChildBuilder: (context) => Positioned(
         left: 0,
         top: 0,
         child: CompositedTransformFollower(
           link: _link,
           showWhenUnlinked: false,
-          targetAnchor: Alignment.topCenter,
+          targetAnchor: const AlignmentDirectional(
+            0.6,
+            -1,
+          ).resolve(Directionality.of(context)),
           followerAnchor: Alignment.bottomCenter,
           offset: const Offset(0, 8),
           child: IgnorePointer(
@@ -1013,28 +1021,47 @@ class TurnChip extends StatelessWidget {
                 border: Border.all(color: AppColors.ink, width: 3),
                 boxShadow: [inkDrop(4)],
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (team == 0) ...[arrow, const SizedBox(width: 4)],
-                  Flexible(
-                    child: Text(
-                      lang.t(
-                        'الدور على $name: اختاروا فئة',
-                        'Dor $name: ekhtaro fe2a',
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final style = AppText.sans(
+                    15,
+                    weight: FontWeight.w800,
+                    color: AppColors.ink,
+                    height: 1.1,
+                  );
+                  final full = lang.t(
+                    'الدور على $name: اختاروا فئة',
+                    'Dor $name: ekhtaro fe2a',
+                  );
+                  // The sentence when it fits; else the team's name with the
+                  // arrow, shrunk rather than cut. The whole sentence is
+                  // still read out.
+                  final painter = TextPainter(
+                    text: TextSpan(text: full, style: style),
+                    textDirection: Directionality.of(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                    maxLines: 1,
+                  )..layout();
+                  final fits = painter.width <= box.maxWidth - 22;
+                  painter.dispose();
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (team == 0) ...[arrow, const SizedBox(width: 4)],
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            fits ? full : name,
+                            maxLines: 1,
+                            style: style,
+                          ),
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.sans(
-                        15,
-                        weight: FontWeight.w800,
-                        color: AppColors.ink,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                  if (team == 1) ...[const SizedBox(width: 4), arrow],
-                ],
+                      if (team == 1) ...[const SizedBox(width: 4), arrow],
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -1046,115 +1073,124 @@ class TurnChip extends StatelessWidget {
 
 /// Host enters a new nonnegative total (Q55).
 Future<void> _editScore(BuildContext context, Game game, int team) async {
-  final lang = context.lang;
   final controller = context.game;
-  var value = game.scores[team];
-  final field = TextEditingController(text: '$value');
-  final color = teamColors[team];
-
   final saved = await showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
     backgroundColor: Colors.transparent,
-    builder: (sheetContext) {
-      return StatefulBuilder(
-        builder: (sheetContext, setSheet) {
-          void set(int v) {
-            value = v < 0 ? 0 : v;
-            field.text = '$value';
-            setSheet(() {});
-          }
+    builder: (_) => _ScoreSheet(game: game, team: team),
+  );
+  if (saved != null) controller.setScore(team, saved);
+}
 
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.forest,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
-                border: Border(
-                  top: BorderSide(color: color.withValues(alpha: 0.5)),
-                ),
+/// The new total, with −100 and +100 beside it. It owns its field, so the
+/// field lives as long as the sheet, closing animation included.
+class _ScoreSheet extends StatefulWidget {
+  const _ScoreSheet({required this.game, required this.team});
+
+  final Game game;
+  final int team;
+
+  @override
+  State<_ScoreSheet> createState() => _ScoreSheetState();
+}
+
+class _ScoreSheetState extends State<_ScoreSheet> {
+  late int value = widget.game.scores[widget.team];
+  late final field = TextEditingController(text: '$value');
+
+  @override
+  void dispose() {
+    field.dispose();
+    super.dispose();
+  }
+
+  void set(int v) => setState(() {
+    value = v < 0 ? 0 : v;
+    field.text = '$value';
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = context.lang;
+    final game = widget.game;
+    final team = widget.team;
+    final color = teamColors[team];
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.forest,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border(top: BorderSide(color: color.withValues(alpha: 0.5))),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          18,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
+        ),
+        // Scrolls when the keyboard leaves little room (landscape).
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                lang.t('تعديل نقط الفريق', 'Ta3deel no2at el fare2'),
+                style: AppText.display(26, height: 1.2),
               ),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                18,
-                20,
-                20 + MediaQuery.paddingOf(sheetContext).bottom,
+              Text(
+                game.teamNames[team],
+                style: AppText.sans(15, weight: FontWeight.w700, color: color),
               ),
-              // Scrolls when the keyboard leaves little room (landscape).
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(height: 18),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
                   children: [
-                    Text(
-                      lang.t('تعديل نقط الفريق', 'Ta3deel no2at el fare2'),
-                      style: AppText.display(26, height: 1.2),
-                    ),
-                    Text(
-                      game.teamNames[team],
-                      style: AppText.sans(
-                        15,
-                        weight: FontWeight.w700,
-                        color: color,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Row(
-                        children: [
-                          _Step(label: '−100', onTap: () => set(value - 100)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              key: const ValueKey('score-field'),
-                              controller: field,
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(6),
-                              ],
-                              onChanged: (t) => value = int.tryParse(t) ?? 0,
-                              style: AppText.num(34, color: AppColors.ivory),
-                              decoration: InputDecoration(
-                                filled: true,
-                                fillColor: Colors.white.withValues(alpha: 0.06),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  borderSide: BorderSide.none,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          _Step(label: '+100', onTap: () => set(value + 100)),
+                    _Step(label: '−100', onTap: () => set(value - 100)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('score-field'),
+                        controller: field,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(6),
                         ],
+                        onChanged: (t) => value = int.tryParse(t) ?? 0,
+                        style: AppText.num(34, color: AppColors.ivory),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: 0.06),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    GoldButton(
-                      label: lang.t('احفظ', 'E7faz'),
-                      icon: LucideIcons600.check,
-                      onTap: () => Navigator.of(sheetContext).pop(value),
-                    ),
+                    const SizedBox(width: 10),
+                    _Step(label: '+100', onTap: () => set(value + 100)),
                   ],
                 ),
               ),
-            ),
-          );
-        },
-      );
-    },
-  );
-  field.dispose();
-  if (saved != null) controller.setScore(team, saved);
+              const SizedBox(height: 18),
+              GoldButton(
+                label: lang.t('احفظ', 'E7faz'),
+                icon: LucideIcons600.check,
+                onTap: () => Navigator.of(context).pop(value),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Step extends StatelessWidget {

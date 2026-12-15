@@ -18,7 +18,7 @@ class PlayButton extends StatefulWidget {
     this.height,
     this.width,
     this.radius,
-    this.padding = EdgeInsets.zero,
+    this.padding,
     this.ringColor = AppColors.cyan,
     this.ringWidth = 4,
     this.depth = 5,
@@ -34,7 +34,9 @@ class PlayButton extends StatefulWidget {
 
   /// Corner radius; a full pill when null.
   final double? radius;
-  final EdgeInsetsGeometry padding;
+
+  /// Inside the face. A button that hugs its words keeps 16 each side.
+  final EdgeInsetsGeometry? padding;
   final Color ringColor;
   final double ringWidth;
 
@@ -74,7 +76,11 @@ class _PlayButtonState extends State<PlayButton> {
               )
             : null,
       ),
-      padding: widget.padding,
+      padding:
+          widget.padding ??
+          (widget.width == null
+              ? const EdgeInsets.symmetric(horizontal: 16)
+              : EdgeInsets.zero),
       child: IconTheme.merge(
         data: IconThemeData(color: ink),
         child: DefaultTextStyle.merge(

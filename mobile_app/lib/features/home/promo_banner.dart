@@ -83,6 +83,8 @@ class PromoBanner extends StatelessWidget {
           const SizedBox(height: 6),
           GameButton(
             height: 36,
+            // Its row sets its own inner space.
+            padding: EdgeInsets.zero,
             tapHeight: 48,
             radius: 999,
             depth: 4,

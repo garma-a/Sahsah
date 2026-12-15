@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/features/game/board_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'sound_test.dart' show FakeSound;
@@ -24,6 +25,11 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.tap(finder);
   await settle(tester);
 }
+
+/// The turn pill, by what it reads out: on a narrow board it shows only the
+/// team's name.
+Finder turnIs(String team) =>
+    find.bySemanticsLabel(RegExp('^الدور على $team،'));
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -103,14 +109,20 @@ void main() {
     expect(game.game!.teamNames, ['النسور', 'الجدعان']);
     expect(game.game!.categoryIds.first, 'cat-90s');
     // The first team's score card, and the turn banner on it.
-    expect(find.text('النسور'), findsOneWidget);
-    expect(find.text('الدور على النسور: اختاروا فئة'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TeamScore).first,
+        matching: find.text('النسور'),
+      ),
+      findsOneWidget,
+    );
+    expect(turnIs('النسور'), findsOneWidget);
     expect(game.game!.turn, 0);
     // The host can hand the pick to the other team and back.
     await tester.tap(find.byKey(const ValueKey('turn-chip')));
     await settle(tester);
     expect(game.game!.turn, 1);
-    expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
+    expect(turnIs('الجدعان'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('turn-chip')));
     await settle(tester);
     expect(game.game!.turn, 0);
@@ -122,7 +134,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('اختار دي'), findsOneWidget);
-    expect(find.text('الدور على النسور: اختاروا فئة'), findsOneWidget);
+    expect(turnIs('النسور'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('question-cat-90s-4')));
     await settle(tester);
     expect(game.game!.activeId, 'cat-90s-4');
@@ -185,7 +197,7 @@ void main() {
     expect(sounds.played, [Sfx.start, Sfx.open, Sfx.reveal, Sfx.correct]);
     expect(server.commands.last, 'resolve_question');
     expect(find.text('إظهار الإجابة'), findsNothing);
-    expect(find.text('الدور على الجدعان: اختاروا فئة'), findsOneWidget);
+    expect(turnIs('الجدعان'), findsOneWidget);
     // The other team starts with nothing picked: one tap on the same
     // category picks it (it used to still be picked, so the tap closed it).
     expect(find.text('اختار دي'), findsNothing);
