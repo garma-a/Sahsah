@@ -10,6 +10,7 @@ import '../../core/ui/brand_art.dart';
 import '../../core/ui/play_button.dart';
 import '../../core/ui/pressable.dart';
 import '../../core/ui/surfaces.dart';
+import '../shared/form_widgets.dart';
 import '../../core/ui/whole_name.dart';
 import '../../core/api/sahsah_api.dart';
 import '../../data/catalog.dart';
@@ -74,6 +75,10 @@ class _SetupScreenState extends State<SetupScreen> {
   /// Why the last try to open the room failed, shown until the next try.
   String? _problem;
 
+  /// Both teams have the same name: shown under the fields until one
+  /// changes.
+  String? _sameNames;
+
   /// The shelf's chosen section (-1: all) and the search words.
   int _shelf = -1;
   String _query = '';
@@ -88,6 +93,11 @@ class _SetupScreenState extends State<SetupScreen> {
       for (var i = 0; i < 2; i++)
         TextEditingController(text: names == null ? null : names[i]),
     ];
+    for (final c in _teams) {
+      c.addListener(() {
+        if (_sameNames != null) setState(() => _sameNames = null);
+      });
+    }
   }
 
   @override
@@ -185,13 +195,12 @@ class _SetupScreenState extends State<SetupScreen> {
             : _teams[i].text.trim(),
     ];
     if (names[0] == names[1]) {
-      _toast(
-        lang.t(
+      return setState(
+        () => _sameNames = lang.t(
           'الفريقين لازم يكون ليهم اسمين مختلفين.',
           'El fare2een lazem yekoon lehom esmein mokhtalfeen.',
         ),
       );
-      return;
     }
     // Hosting needs this phone signed in. Which sign-in depends on the
     // server: not asked yet (offline at start), ask now, and say so here
@@ -336,6 +345,7 @@ class _SetupScreenState extends State<SetupScreen> {
                           selected: _selected,
                           starting: _starting,
                           problem: _problem,
+                          sameNames: _sameNames,
                           onStart: _full && !_starting ? _start : null,
                           onEditCategories: widget.startOnTeams
                               ? null
@@ -752,23 +762,37 @@ class _PicksPanel extends StatelessWidget {
               PlayButton(
                 height: 48,
                 onPressed: onNext,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      lang.t('التالي', 'El taly'),
-                      style: AppText.sans(
-                        16,
-                        weight: FontWeight.w800,
-                        height: 1,
+                // While it's off it says what's missing, not just "next".
+                // Shrinks to fit big text on a narrow phone.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        n < boardCategories
+                            ? lang.t(
+                                'فاضل ${lang.toAr(boardCategories - n)}',
+                                'Fadel ${boardCategories - n}',
+                              )
+                            : lang.t('التالي', 'El taly'),
+                        style: AppText.sans(
+                          16,
+                          weight: FontWeight.w800,
+                          height: 1,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      lang.ar ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
-                      size: 18,
-                    ),
-                  ],
+                      if (n >= boardCategories) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          lang.ar
+                              ? LucideIcons.arrowLeft
+                              : LucideIcons.arrowRight,
+                          size: 18,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -962,11 +986,15 @@ class _TeamsStep extends StatelessWidget {
     required this.selected,
     required this.starting,
     required this.problem,
+    required this.sameNames,
     required this.onStart,
     required this.onEditCategories,
   });
 
   final List<TextEditingController> controllers;
+
+  /// The two names are the same: said under the fields.
+  final String? sameNames;
   final List<String> selected;
   final bool starting;
 
@@ -981,257 +1009,267 @@ class _TeamsStep extends StatelessWidget {
     final chosen = [for (final id in selected) ?context.catalog.byId(id)];
     // On a small phone the two buttons give way to the categories' names.
     final width = MediaQuery.sizeOf(context).width;
-    // Scrolls only when the keyboard takes the room.
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 112,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _TeamField(index: 0, controller: controllers[0]),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Center(child: _Versus()),
-                ),
-                Expanded(
-                  child: _TeamField(index: 1, controller: controllers[1]),
-                ),
-              ],
+    final top = [
+      SizedBox(
+        height: 112,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _TeamField(index: 0, controller: controllers[0])),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: Center(child: _Versus()),
             ),
+            Expanded(child: _TeamField(index: 1, controller: controllers[1])),
+          ],
+        ),
+      ),
+      FormError(sameNames),
+      const SizedBox(height: 14),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: problem == null ? AppColors.green : AppColors.red,
+            width: 3,
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: problem == null ? AppColors.green : AppColors.red,
-                width: 3,
-              ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              problem == null ? LucideIcons.info : LucideIcons.circleAlert,
+              size: 16,
+              color: AppColors.ink,
             ),
-            child: Row(
-              children: [
-                Icon(
-                  problem == null ? LucideIcons.info : LucideIcons.circleAlert,
-                  size: 16,
-                  color: AppColors.ink,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  // Read out when it appears, for those who can't see it.
-                  child: Semantics(
-                    liveRegion: problem != null,
-                    child: Text(
-                      problem ??
-                          lang.t(
-                            'اللعبة بتتحفظ على سيرفر صحصح، فتقدروا تكمّلوها لو التطبيق اتقفل، والشلة تدخل بالكود أو الـQR من موبايلاتهم.',
-                            'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
-                          ),
-                      style: AppText.sans(
-                        AppText.caption,
-                        weight: FontWeight.w700,
-                        color: AppColors.ink,
-                        height: 1.4,
+            const SizedBox(width: 8),
+            Expanded(
+              // Read out when it appears, for those who can't see it.
+              child: Semantics(
+                liveRegion: problem != null,
+                child: Text(
+                  problem ??
+                      lang.t(
+                        'اللعبة بتتحفظ على سيرفر صحصح، فتقدروا تكمّلوها لو التطبيق اتقفل، والشلة تدخل بالكود أو الـQR من موبايلاتهم.',
+                        'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
                       ),
-                    ),
+                  style: AppText.sans(
+                    AppText.caption,
+                    weight: FontWeight.w700,
+                    color: AppColors.ink,
+                    height: 1.4,
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 100,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _Panel(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
-                    child: Row(
+          ],
+        ),
+      ),
+    ];
+    final bottom = SizedBox(
+      height: 100,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _Panel(
+              padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+              child: Row(
+                children: [
+                  // A button needs a bounded width, and a row's
+                  // fixed child gets none of its own.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: math.min(170, width * 0.17),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // A button needs a bounded width, and a row's
-                        // fixed child gets none of its own.
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: math.min(170, width * 0.17),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  lang.t('فئات اللعبة', 'Fe2at el le3ba'),
-                                  style: AppText.display(
-                                    17,
-                                    height: 1.2,
-                                    color: AppColors.ink,
-                                  ),
-                                ),
-                              ),
-                              if (onEditCategories != null) ...[
-                                const SizedBox(height: 6),
-                                GameButton(
-                                  height: 32,
-                                  radius: 999,
-                                  depth: 3,
-                                  color: AppColors.sun,
-                                  semanticLabel: lang.t('غيّر', 'Ghayyar'),
-                                  onTap: onEditCategories,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            LucideIcons.pencil,
-                                            size: 14,
-                                            color: AppColors.ink,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            lang.t('غيّر', 'Ghayyar'),
-                                            style: AppText.sans(
-                                              13,
-                                              weight: FontWeight.w800,
-                                              color: AppColors.ink,
-                                              height: 1,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            lang.t('فئات اللعبة', 'Fe2at el le3ba'),
+                            style: AppText.display(
+                              17,
+                              height: 1.2,
+                              color: AppColors.ink,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, box) {
-                              // Three by two: just the names, in real text.
-                              // Small covers left each name a third of the
-                              // room, and long ones were cut off.
-                              const gap = 6.0;
-                              final h = (box.maxHeight - gap) / 2;
-                              Widget pick(int i) {
-                                final c = chosen[i];
-                                return Semantics(
-                                  label: c.name,
-                                  child: ExcludeSemantics(
-                                    child: WholeName(
-                                      name: c.name,
-                                      padding: EdgeInsets.zero,
+                        if (onEditCategories != null) ...[
+                          const SizedBox(height: 6),
+                          GameButton(
+                            height: 32,
+                            radius: 999,
+                            depth: 3,
+                            color: AppColors.sun,
+                            semanticLabel: lang.t('غيّر', 'Ghayyar'),
+                            onTap: onEditCategories,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      LucideIcons.pencil,
+                                      size: 14,
+                                      color: AppColors.ink,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      lang.t('غيّر', 'Ghayyar'),
                                       style: AppText.sans(
                                         13,
                                         weight: FontWeight.w800,
                                         color: AppColors.ink,
-                                        height: 1.15,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-
-                              return Column(
-                                children: [
-                                  for (var r = 0; r < 2; r++) ...[
-                                    if (r > 0) const SizedBox(height: gap),
-                                    SizedBox(
-                                      height: h,
-                                      child: Row(
-                                        children: [
-                                          for (var col = 0; col < 3; col++) ...[
-                                            if (col > 0)
-                                              const SizedBox(width: 6),
-                                            Expanded(
-                                              child: r * 3 + col < chosen.length
-                                                  ? pick(r * 3 + col)
-                                                  : const SizedBox(),
-                                            ),
-                                          ],
-                                        ],
+                                        height: 1,
                                       ),
                                     ),
                                   ],
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                SizedBox(
-                  width: math.min(236, width * 0.27),
-                  child: PlayButton(
-                    onPressed: onStart,
-                    radius: 22,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SizedBox(width: 12),
-                        if (starting)
-                          const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 3,
-                              color: Colors.white,
-                            ),
-                          )
-                        else
-                          Icon(
-                            lang.ar
-                                ? LucideIcons.arrowLeft
-                                : LucideIcons.arrowRight,
-                            size: 22,
-                          ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              starting
-                                  ? lang.t(
-                                      'بنجهّز الغرفة…',
-                                      'Bengahhez el oda…',
-                                    )
-                                  : lang.t('افتح الغرفة', 'Efta7 el oda'),
-                              style: AppText.sans(
-                                22,
-                                weight: FontWeight.w800,
-                                height: 1.1,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 14),
+                        ],
                       ],
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        // Three by two: just the names, in real text.
+                        // Small covers left each name a third of the
+                        // room, and long ones were cut off.
+                        const gap = 6.0;
+                        final h = (box.maxHeight - gap) / 2;
+                        Widget pick(int i) {
+                          final c = chosen[i];
+                          return Semantics(
+                            label: c.name,
+                            child: ExcludeSemantics(
+                              child: WholeName(
+                                name: c.name,
+                                padding: EdgeInsets.zero,
+                                style: AppText.sans(
+                                  13,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.ink,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        return Column(
+                          children: [
+                            for (var r = 0; r < 2; r++) ...[
+                              if (r > 0) const SizedBox(height: gap),
+                              SizedBox(
+                                height: h,
+                                child: Row(
+                                  children: [
+                                    for (var col = 0; col < 3; col++) ...[
+                                      if (col > 0) const SizedBox(width: 6),
+                                      Expanded(
+                                        child: r * 3 + col < chosen.length
+                                            ? pick(r * 3 + col)
+                                            : const SizedBox(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          SizedBox(
+            width: math.min(236, width * 0.27),
+            child: PlayButton(
+              onPressed: onStart,
+              radius: 22,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(width: 12),
+                  if (starting)
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 3,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    Icon(
+                      lang.ar ? LucideIcons.arrowLeft : LucideIcons.arrowRight,
+                      size: 22,
+                    ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        starting
+                            ? lang.t('بنجهّز الغرفة…', 'Bengahhez el oda…')
+                            : lang.t('افتح الغرفة', 'Efta7 el oda'),
+                        style: AppText.sans(
+                          22,
+                          weight: FontWeight.w800,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                ],
+              ),
             ),
           ),
         ],
       ),
+    );
+    // The categories and "open the room" stay in sight under the names and
+    // the note, which scroll when big text needs it; all of it scrolls
+    // while the keyboard is up, so the field being typed in has the room.
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [...top, const SizedBox(height: 14), bottom],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: top,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        bottom,
+      ],
     );
   }
 }

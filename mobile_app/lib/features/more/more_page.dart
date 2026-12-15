@@ -224,9 +224,10 @@ class MorePage extends StatelessWidget {
               ),
             ]);
           }
+          // Landscape: the top bar already names the screen.
+          final landscape = MediaQuery.sizeOf(context).aspectRatio > 1;
           return column([
-            title,
-            const SizedBox(height: 16),
+            if (!landscape) ...[title, const SizedBox(height: 16)],
             ...settings,
             ...about,
           ]);
@@ -257,7 +258,8 @@ class _GroupTitle extends StatelessWidget {
   }
 }
 
-/// Settings-style glass group with dividers between rows.
+/// Settings-style group: a white card with an ink outline, like the other
+/// pages' panels, with dividers between rows.
 class _Group extends StatelessWidget {
   const _Group({required this.children});
 
@@ -265,22 +267,28 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Glass(
-      radius: 20,
-      shadow: false,
-      child: Column(
-        children: [
-          for (final (i, child) in children.indexed) ...[
-            if (i > 0)
-              Divider(
-                height: 1,
-                indent: 64,
-                endIndent: 14,
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
-            child,
+    return Container(
+      decoration: paperDecoration(
+        radius: BorderRadius.circular(AppRadius.lg),
+        color: Colors.white,
+        drop: 4,
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: AppColors.ink),
+        child: Column(
+          children: [
+            for (final (i, child) in children.indexed) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  indent: 64,
+                  endIndent: 14,
+                  color: AppColors.ink.withValues(alpha: 0.12),
+                ),
+              child,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -298,9 +306,10 @@ class _RowIcon extends StatelessWidget {
       height: 36,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        color: AppColors.gold.withValues(alpha: 0.15),
+        color: AppColors.gold,
+        border: Border.all(color: AppColors.ink, width: 2),
       ),
-      child: Icon(icon, size: 19, color: AppColors.gold),
+      child: Icon(icon, size: 19, color: AppColors.ink),
     );
   }
 }
@@ -345,7 +354,7 @@ class _Row extends StatelessWidget {
                         subtitle!,
                         style: AppText.sans(
                           AppText.caption,
-                          color: AppColors.ivory.withValues(alpha: 0.72),
+                          color: AppColors.inkMuted,
                         ),
                       ),
                   ],
@@ -354,7 +363,7 @@ class _Row extends StatelessWidget {
               Icon(
                 rtl ? LucideIcons.chevronLeft : LucideIcons.chevronRight,
                 size: 20,
-                color: AppColors.ivory.withValues(alpha: 0.45),
+                color: AppColors.inkMuted,
               ),
             ],
           ),
@@ -380,7 +389,10 @@ class _LanguageSwitch extends StatelessWidget {
           onTap: () => lang.setLang(value),
           child: AnimatedContainer(
             duration: motionFor(context, const Duration(milliseconds: 160)),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            // A full 48 to tap, though the pill looks slim.
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: selected ? AppColors.gold : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
@@ -390,7 +402,7 @@ class _LanguageSwitch extends StatelessWidget {
               style: AppText.sans(
                 14,
                 weight: FontWeight.w700,
-                color: selected ? AppColors.forest : AppColors.ivory,
+                color: AppColors.ink,
               ),
             ),
           ),
@@ -402,7 +414,7 @@ class _LanguageSwitch extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        color: Colors.black.withValues(alpha: 0.25),
+        color: AppColors.ink.withValues(alpha: 0.08),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
