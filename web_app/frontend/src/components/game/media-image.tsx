@@ -33,20 +33,20 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
     <figure
       className={cn(
         "relative shadow-chip",
-        questionFrame ? "aspect-[4/3] w-[min(100%,calc(100cqh*4/3))] rounded-panel bg-navy ring-[3px] ring-navy" : "rounded-panel border-[3px] border-navy bg-white p-1.5",
+        questionFrame ? "aspect-[4/3] w-[min(100%,calc(100cqh*4/3))] rounded-panel bg-navy short:w-[min(100%-7rem,calc(100cqh*4/3))] ring-[3px] ring-navy" : "rounded-panel border-[3px] border-navy bg-white p-1.5",
         !questionFrame && className,
       )}
     >
       {broken ? (
-        <div className={cn("grid w-full content-center justify-items-center gap-2 p-2 text-center", questionFrame ? "absolute inset-0 overflow-auto rounded-[inherit] bg-cream" : "aspect-[4/3] rounded-lg bg-navy/10")}>
-          <ImageOff aria-hidden className="size-8 text-navy/60" />
-          <p className="text-sm font-semibold">الصورة مش راضية تظهر</p>
+        <div className={cn("grid w-full content-center justify-items-center gap-2 p-2 text-center short:gap-1 short:p-1", questionFrame ? "absolute inset-0 overflow-auto rounded-[inherit] bg-cream" : "aspect-[4/3] rounded-lg bg-navy/10")}>
+          <ImageOff aria-hidden className={cn("size-8 text-navy/60", questionFrame && "short:hidden")} />
+          <p className="text-sm leading-tight font-semibold">الصورة مش راضية تظهر</p>
           {onRetry && (
             <button type="button" onClick={() => {
               setBrokenUrl(null);
               setAttempt((value) => value + 1);
               onRetry();
-            }} className="inline-flex min-h-11 items-center rounded-pill border-[3px] border-navy bg-cream px-4 font-extrabold shadow-chip hover:bg-yellow">
+            }} className="inline-flex min-h-11 items-center rounded-pill border-[3px] border-navy bg-cream px-4 short:min-h-9 font-extrabold shadow-chip hover:bg-yellow">
               جرّب تاني
             </button>
           )}
@@ -66,18 +66,19 @@ export default function MediaImage({ url: latest, alt, failed, onRetry, classNam
         <div role="status" aria-label="بنحمّل الصورة" className={cn("motion-safe:animate-pulse", questionFrame ? "absolute inset-0 rounded-[inherit] bg-cream/15" : "aspect-[4/3] w-[min(24rem,60vw)] max-w-full rounded-lg bg-navy/10")} />
       )}
       {questionFrame && url && !broken && (
+        // On a short phone the picture is small, so the button sits beside it and never covers the question.
         <button
           ref={trigger}
           type="button"
           aria-haspopup="dialog"
-          className="absolute end-2 bottom-2 inline-flex min-h-10 items-center gap-1.5 rounded-pill border-2 border-cream bg-navy px-3 text-sm font-extrabold text-cream short:min-h-8 short:px-2"
+          className="absolute end-2 bottom-2 inline-flex min-h-10 items-center gap-1.5 rounded-pill border-2 border-cream bg-navy px-3 text-sm font-extrabold text-cream short:start-full short:end-auto short:bottom-0 short:ms-2 short:size-11 short:justify-center short:p-0"
           onClick={() => {
             dialog.current?.showModal();
             setExpanded(true);
           }}
         >
           <Maximize aria-hidden className="size-4" />
-          كبّر الصورة
+          <span className="short:sr-only">كبّر الصورة</span>
         </button>
       )}
     </figure>

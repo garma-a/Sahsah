@@ -275,10 +275,10 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
         <>
           {stage && invitation && <GameInvitation key={invitation.joinUrl} invitation={invitation} />}
           {stage && !invitation && renewal && <RenewInvitation {...renewal} />}
-          <Button asChild variant="outline" size="sm" className="px-2 max-sm:size-11 sm:px-3">
+          <Button asChild variant="outline" size="sm" className="px-2 max-sm:size-11 sm:px-3 short:size-11 short:px-0">
             <Link href="/">
-              <House aria-hidden className="size-5 sm:hidden" />
-              <span className="max-sm:sr-only">الرئيسية</span>
+              <House aria-hidden className="size-5 sm:hidden short:block" />
+              <span className="max-sm:sr-only short:sr-only">الرئيسية</span>
             </Link>
           </Button>
           <CloseRoomDialog onConfirm={closeThisRoom} compact={stage} />
@@ -390,7 +390,7 @@ function GameInvitation({ invitation }: { invitation: Invitation }) {
     <Button variant="outline" size="sm" onClick={copyLink} aria-label="انسخ رابط الانضمام"
       className="gap-1 whitespace-nowrap bg-yellow px-2 text-[.8125rem] text-navy">
       <Icon aria-hidden className="size-4" />
-      <span className="max-sm:sr-only">كود الغرفة</span>
+      <span className="max-[666px]:sr-only">كود الغرفة</span>
       <bdi dir="ltr" className="tabular text-base">{formatDigits(invitation.code)}</bdi>
       <span role="status" className="sr-only">{message}</span>
     </Button>
