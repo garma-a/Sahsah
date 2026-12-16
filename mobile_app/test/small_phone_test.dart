@@ -192,6 +192,15 @@ void main() {
           lessThanOrEqualTo(keyboard),
           reason: why,
         );
+        // Seen on the emulator: the button was half under the keyboard. It
+        // gives way to the message, and a changed digit brings it back.
+        final go = find.text(
+          lang == Lang.ar ? 'ادخل اللعبة' : 'Edkhol el le3ba',
+        );
+        expect(go, findsNothing, reason: why);
+        await tester.enterText(code, '99999');
+        await settle(tester);
+        expect(go, findsOneWidget, reason: why);
         await tester.enterText(code, '');
         tester.view.viewInsets = FakeViewPadding.zero;
         await settle(tester);

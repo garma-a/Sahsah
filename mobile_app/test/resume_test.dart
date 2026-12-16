@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
+import 'package:sahsah_mobile/features/game/lobby_screen.dart';
 import 'package:sahsah_mobile/features/game/question_screen.dart';
 import 'package:sahsah_mobile/features/game/results_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -92,6 +93,13 @@ void main() {
     await restart();
     expect(find.text('ارجع للغرفة'), findsOneWidget);
     expect(find.text(waiting), findsOneWidget);
+    // The account says the same, not "no game", and opens the room.
+    await tester.tap(find.byKey(const ValueKey('home-menu-account')));
+    await settle(tester);
+    expect(find.text('$waiting.'), findsOneWidget);
+    expect(find.text('مفيش لعبة شغالة. أول لعبة هتظهر هنا.'), findsNothing);
+    await tapText(tester, 'ارجع');
+    expect(find.byType(HostLobbyScreen), findsOneWidget);
 
     await before.startGame();
     await before.open('cat-places-0');
