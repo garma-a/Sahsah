@@ -2054,7 +2054,7 @@
               "source": "Pack5_Countdown_Math/Q1_easy_T2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "Pack5_Countdown_Math/Q1_easy_T2/numbers_image.png",
@@ -2069,7 +2069,7 @@
               "source": "Pack5_Countdown_Math/Q2_easy_T2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "Pack5_Countdown_Math/Q2_easy_T2/numbers_image.png",
@@ -2084,7 +2084,7 @@
               "source": "Pack5_Countdown_Math/Q3_medium_T2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "Pack5_Countdown_Math/Q3_medium_T2/numbers_image.png",
@@ -2099,7 +2099,7 @@
               "source": "Pack5_Countdown_Math/Q4_medium_T2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "Pack5_Countdown_Math/Q4_medium_T2/numbers_image.png",
@@ -2114,7 +2114,7 @@
               "source": "Pack5_Countdown_Math/Q5_hard_T2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "Pack5_Countdown_Math/Q5_hard_T2/numbers_image.png",
@@ -2129,7 +2129,7 @@
               "source": "Pack5_Countdown_Math/Q6_hard_T2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "Pack5_Countdown_Math/Q6_hard_T2/numbers_image.png",
@@ -2149,7 +2149,7 @@
               "source": "authored/pack5/p2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p2/q1.png",
@@ -2164,7 +2164,7 @@
               "source": "authored/pack5/p2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p2/q2.png",
@@ -2179,7 +2179,7 @@
               "source": "authored/pack5/p2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p2/q3.png",
@@ -2194,7 +2194,7 @@
               "source": "authored/pack5/p2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p2/q4.png",
@@ -2209,7 +2209,7 @@
               "source": "authored/pack5/p2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p2/q5.png",
@@ -2224,7 +2224,7 @@
               "source": "authored/pack5/p2",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p2/q6.png",
@@ -2244,7 +2244,7 @@
               "source": "authored/pack5/p3",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p3/q1.png",
@@ -2259,7 +2259,7 @@
               "source": "authored/pack5/p3",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p3/q2.png",
@@ -2274,7 +2274,7 @@
               "source": "authored/pack5/p3",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p3/q3.png",
@@ -2289,7 +2289,7 @@
               "source": "authored/pack5/p3",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p3/q4.png",
@@ -2304,7 +2304,7 @@
               "source": "authored/pack5/p3",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p3/q5.png",
@@ -2319,7 +2319,7 @@
               "source": "authored/pack5/p3",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p3/q6.png",
@@ -2339,7 +2339,7 @@
               "source": "authored/pack5/p4",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p4/q1.png",
@@ -2354,7 +2354,7 @@
               "source": "authored/pack5/p4",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p4/q2.png",
@@ -2369,7 +2369,7 @@
               "source": "authored/pack5/p4",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p4/q3.png",
@@ -2384,7 +2384,7 @@
               "source": "authored/pack5/p4",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p4/q4.png",
@@ -2399,7 +2399,7 @@
               "source": "authored/pack5/p4",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p4/q5.png",
@@ -2414,7 +2414,7 @@
               "source": "authored/pack5/p4",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p4/q6.png",
@@ -2434,7 +2434,7 @@
               "source": "authored/pack5/p5",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p5/q1.png",
@@ -2449,7 +2449,7 @@
               "source": "authored/pack5/p5",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p5/q2.png",
@@ -2464,7 +2464,7 @@
               "source": "authored/pack5/p5",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p5/q3.png",
@@ -2479,7 +2479,7 @@
               "source": "authored/pack5/p5",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p5/q4.png",
@@ -2494,7 +2494,7 @@
               "source": "authored/pack5/p5",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p5/q5.png",
@@ -2509,7 +2509,7 @@
               "source": "authored/pack5/p5",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p5/q6.png",
@@ -2529,7 +2529,7 @@
               "source": "authored/pack5/p6",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p6/q1.png",
@@ -2544,7 +2544,7 @@
               "source": "authored/pack5/p6",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p6/q2.png",
@@ -2559,7 +2559,7 @@
               "source": "authored/pack5/p6",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p6/q3.png",
@@ -2574,7 +2574,7 @@
               "source": "authored/pack5/p6",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p6/q4.png",
@@ -2589,7 +2589,7 @@
               "source": "authored/pack5/p6",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p6/q5.png",
@@ -2604,7 +2604,7 @@
               "source": "authored/pack5/p6",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p6/q6.png",
@@ -2624,7 +2624,7 @@
               "source": "authored/pack5/p7",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p7/q1.png",
@@ -2639,7 +2639,7 @@
               "source": "authored/pack5/p7",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p7/q2.png",
@@ -2654,7 +2654,7 @@
               "source": "authored/pack5/p7",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p7/q3.png",
@@ -2669,7 +2669,7 @@
               "source": "authored/pack5/p7",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p7/q4.png",
@@ -2684,7 +2684,7 @@
               "source": "authored/pack5/p7",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p7/q5.png",
@@ -2699,7 +2699,7 @@
               "source": "authored/pack5/p7",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p7/q6.png",
@@ -2719,7 +2719,7 @@
               "source": "authored/pack5/p8",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p8/q1.png",
@@ -2734,7 +2734,7 @@
               "source": "authored/pack5/p8",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p8/q2.png",
@@ -2749,7 +2749,7 @@
               "source": "authored/pack5/p8",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p8/q3.png",
@@ -2764,7 +2764,7 @@
               "source": "authored/pack5/p8",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 8 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p8/q4.png",
@@ -2779,7 +2779,7 @@
               "source": "authored/pack5/p8",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p8/q5.png",
@@ -2794,7 +2794,7 @@
               "source": "authored/pack5/p8",
               "format": "IMAGE_MEMORY",
               "config": {
-                "instructionAr": "ركّزوا في الأرقام! هتظهر 10 ثواني بس وبعدين تختفي"
+                "instructionAr": "ركّزوا في الأرقام! هتظهر شوية وبعدين تختفي"
               },
               "media": {
                 "prompt": "generated/packs/pack5/p8/q6.png",
