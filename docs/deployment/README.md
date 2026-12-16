@@ -93,6 +93,7 @@ Both Railway services run one replica in **EU West, Amsterdam** (`europe-west4-d
 - **Content:**
   - `pnpm content:seed`, run with `MIGRATION_DATABASE_URL` through the proxy, loads `content/packs.json` and checks that every file in `content/assets.json` is in R2. It is safe to rerun. Production holds 19 categories and 912 questions.
   - Uploading new media is `pnpm content:upload` with the import key.
+  - The seed never rewrites an existing question. Text corrections for a seeded database are one-off scripts in `web_app/backend/scripts/content/updates/`: each previews by default and saves only with `-v apply=1`.
 - **Backups:** dump through the proxy with `pg_dump -Fc -d sahsah`, and `pg_dumpall --roles-only` for the roles. Keep dumps outside the repository: the role dump contains password hashes.
 
 ## DNS on `sa7sa7.cc` (Cloudflare)
