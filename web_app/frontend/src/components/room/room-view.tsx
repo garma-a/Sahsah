@@ -315,9 +315,13 @@ function LiveRoom({ roomId, auth, role, membershipId, bound = true, categories, 
         <Button asChild><Link href="/join">ادخل بكود</Link></Button>
       </StatusCard>,
     );
+  // Only a pushed revocation proves the host removed this player: a seat refused on (re)connect may mean the room closed.
   if (status === "revoked" && !isHost)
     return shell(
-      <StatusCard title="المضيف شالك من الغرفة" text="تقدر تدخل بكود جديد لو عايز.">
+      <StatusCard
+        title={channel.fromFrame ? "المضيف شالك من الغرفة" : "مبقتش في الغرفة دي"}
+        text={channel.fromFrame ? "تقدر تدخل بكود جديد لو عايز." : "المضيف قفلها أو شالك منها. تقدر تدخل بكود جديد."}
+      >
         <Button asChild>
           <Link href="/join">ادخل بكود</Link>
         </Button>
