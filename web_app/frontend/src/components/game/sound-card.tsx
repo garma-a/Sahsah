@@ -3,7 +3,7 @@
 import { Music2, Pause, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Playback } from "@/lib/api/types";
-import { formatDigits } from "@/lib/format";
+import { secondsPhrase } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const BARS = [0.5, 0.9, 0.65, 1, 0.55, 0.8, 0.45];
@@ -23,7 +23,7 @@ function Equalizer({ playing, tint }: { playing: boolean; tint: string }) {
 }
 
 function seconds(ms: number): string {
-  return `${formatDigits(Math.max(1, Math.round(ms / 1000)))} ثانية`;
+  return secondsPhrase(Math.max(1, Math.round(ms / 1000)));
 }
 
 type FrameProps = { children?: React.ReactNode; durationMs: number; caption: string };

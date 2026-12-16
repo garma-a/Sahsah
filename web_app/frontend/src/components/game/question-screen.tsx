@@ -104,6 +104,8 @@ export default function QuestionScreen({
   }, [answering]);
 
   const hostActions = { controls, pending, onAct };
+  // Until a memory picture has been hidden once, showing or hiding it is the host's only next step.
+  const memoryFirst = answering && !controls.includes("reveal_answer");
 
   return (
     <section aria-labelledby="question-title" className="flex flex-1 flex-col gap-3 rounded-card border-4 border-cyan bg-navy p-2 shadow-chip sm:flex-row sm:p-3 lg:gap-4 lg:p-4 short:gap-2 short:rounded-panel short:border-[3px] short:p-1.5">
@@ -233,6 +235,7 @@ export default function QuestionScreen({
           <footer className={cn("col-span-2 flex flex-wrap items-end gap-2 pb-1 short:gap-1.5", centered ? "row-start-3" : "row-start-4")}>
             {stages && answering && <HintStages stageIndex={stages.stageIndex} suggestions={stages.stageSuggestions} />}
             {hostView && <HostBar placement="progress" {...hostActions} />}
+            {hostView && !memoryFirst && <HostBar placement="memory" {...hostActions} />}
             {hostView && <div className="ms-auto"><HostBar placement="return" {...hostActions} /></div>}
           </footer>
         )}
@@ -243,7 +246,7 @@ export default function QuestionScreen({
           {problem && <ErrorBanner>{problem}</ErrorBanner>}
           {hostView ? (
             answering ? (
-              <HostBar placement="reveal" {...hostActions} onAct={(name) => {
+              memoryFirst ? <HostBar placement="memory" primary {...hostActions} /> : <HostBar placement="reveal" primary {...hostActions} onAct={(name) => {
                 revealRequested.current = true;
                 onAct(name);
               }} />

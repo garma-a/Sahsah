@@ -44,7 +44,8 @@ export default function Cover({ src, name, tone = 4, credit, homeCaption, colorF
           />
         )}
       </div>
-      <div className={cn("border-t-[3px] px-[4%] py-[3%] text-center text-navy", frameTone)}>
+      {/* On Home the round info button sits over the corner of the caption. */}
+      <div className={cn("border-t-[3px] px-[4%] py-[3%] text-center text-navy", homeCaption && "@min-[180px]:px-7", frameTone)}>
         {credit && <p aria-hidden className="text-xs font-semibold @max-[160px]:hidden">{credit}</p>}
         <p className={cn(
           "text-balance [overflow-wrap:anywhere]",

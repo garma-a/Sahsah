@@ -152,6 +152,12 @@
     outline-offset: 2px;
     box-shadow: 0 0 0 6px var(--color-yellow);
   }
+  /* These only take focus from a script, to move a screen reader: nothing to press, so no ring. */
+  dialog:focus-visible,
+  :is(h1, h2, h3, main)[tabindex="-1"]:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
   ::selection {
     background: var(--color-yellow);
     color: var(--color-navy);

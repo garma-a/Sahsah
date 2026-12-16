@@ -263,7 +263,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
               : players.length === 0
               ? "لسه محدش دخل. استنى اللاعبين أو ابدأ."
               : waiting.length > 0
-                ? `لسه ${formatDigits(waiting.length)} من اللاعبين مش جاهزين`
+                ? waiting.length === 1 ? "لسه لاعب واحد مش جاهز" : waiting.length === 2 ? "لسه لاعبين اتنين مش جاهزين" : `لسه ${formatDigits(waiting.length)} لاعبين مش جاهزين`
                 : "كله جاهز. يلا نبدأ!"}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">

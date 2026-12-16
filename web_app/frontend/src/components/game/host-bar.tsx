@@ -21,7 +21,8 @@ export type QuestionAction = keyof typeof actions;
 
 const placements = {
   timer: ["pause_timer", "resume_timer", "reset_timer"],
-  progress: ["advance_hint", "show_memory", "hide_memory"],
+  progress: ["advance_hint"],
+  memory: ["show_memory", "hide_memory"],
   reveal: ["reveal_answer"],
   return: ["return_to_board"],
 } satisfies Record<string, QuestionAction[]>;
@@ -30,15 +31,16 @@ type HostBarProps = {
   placement: keyof typeof placements;
   controls: CommandName[];
   pending: string | null;
+  /** The host's main next step: full width and red. */
+  primary?: boolean;
   onAct: (name: QuestionAction) => void;
 };
 
 /** Only the commands listed by the current projection are available. */
-export default function HostBar({ placement, controls, pending, onAct }: HostBarProps) {
+export default function HostBar({ placement, controls, pending, primary = false, onAct }: HostBarProps) {
   const available = placements[placement].filter((name) => controls.includes(name));
   if (!available.length) return null;
   const iconOnly = placement === "timer";
-  const primary = placement === "reveal";
 
   return (
     <div
@@ -66,7 +68,7 @@ export default function HostBar({ placement, controls, pending, onAct }: HostBar
             )}
           >
             <Icon aria-hidden className="size-4 shrink-0" strokeWidth={2.5} />
-            {!iconOnly && (pending === name ? (primary ? "بنكشف…" : "ثانية…") : label)}
+            {!iconOnly && (pending === name ? (name === "reveal_answer" ? "بنكشف…" : "ثانية…") : label)}
           </Button>
         );
       })}
