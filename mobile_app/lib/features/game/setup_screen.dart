@@ -871,11 +871,12 @@ class _PickSlot extends StatelessWidget {
                                   horizontal: 4,
                                   vertical: 2,
                                 ),
-                                child: Text(
-                                  category.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
+                                // Never cut: "سينما الأبيض والأسود" read
+                                // "سينما الأبيض وا…" on a phone.
+                                child: WholeName(
+                                  name: category.name,
+                                  padding: EdgeInsets.zero,
+                                  centered: true,
                                   style: AppText.sans(
                                     AppText.caption,
                                     weight: FontWeight.w700,

@@ -146,6 +146,11 @@ class _QuestionScreenState extends State<QuestionScreen> {
   Future<void> _leave() async {
     final game = context.game;
     final id = widget.questionId;
+    // The clock waits while the host decides, and goes on if they play on.
+    TimerStatus status() => game.timerStatus(game.progressOf(id));
+    final paused =
+        status() == TimerStatus.running && game.can(id, 'pause_timer');
+    if (paused) game.toggleTimer(id);
     final choice = await showDialog<int>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
@@ -159,7 +164,11 @@ class _QuestionScreenState extends State<QuestionScreen> {
         },
       ),
     );
-    if (!mounted || choice == null) return;
+    if (!mounted) return;
+    if (choice == null) {
+      if (paused && status() == TimerStatus.paused) game.toggleTimer(id);
+      return;
+    }
     _award(choice == _LeaveDialog.nobody ? null : choice);
   }
 

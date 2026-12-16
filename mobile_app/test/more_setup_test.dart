@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'game_flow_test.dart' show settle, tapText;
 import 'home_test.dart' show openMoreFromHome, pumpApp;
 import 'sound_test.dart' show FakeSound;
+import 'tap_targets_test.dart' show loadAppFonts;
 import 'support/fake_server.dart';
 
 /// More is the same paper as the other pages, and setup says what's
@@ -119,5 +121,24 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('team-1')), 'الجدعان');
     await settle(tester);
     expect(error, findsNothing);
+  });
+
+  // Seen on the emulator: "سينما الأبيض وا…" in its slot.
+  testWidgets('setup: a picked category\'s name is never cut in its slot', (
+    tester,
+  ) async {
+    await loadAppFonts();
+    await openSetup(tester, const Size(892, 412));
+    for (final name in six) {
+      await tapText(tester, name);
+    }
+    for (final name in six) {
+      final cut = tester
+          .renderObjectList<RenderParagraph>(
+            find.text(name, findRichText: true),
+          )
+          .where((p) => p.didExceedMaxLines);
+      expect(cut, isEmpty, reason: name);
+    }
   });
 }

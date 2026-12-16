@@ -304,19 +304,24 @@ class _JoinSheetState extends State<JoinSheet> {
             ],
           ),
           if (_message != null) _Message(_message!),
-          SizedBox(height: tight ? 10 : 18),
-          PlayButton(
-            height: 56,
-            radius: 18,
-            onPressed: _complete && !_busy ? _check : null,
-            // No colour here: the button dims the label when disabled.
-            child: Text(
-              _busy
-                  ? lang.t('ثانية…', 'Sanya…')
-                  : lang.t('ادخل اللعبة', 'Edkhol el le3ba'),
-              style: AppText.sans(20, weight: FontWeight.w800, height: 1.1),
+          // Over the keyboard, what the server said takes the button's place
+          // (both don't fit; the button was half hidden). The sixth digit
+          // checks the code anyway, and any digit brings the button back.
+          if (!tight || _message == null) ...[
+            SizedBox(height: tight ? 10 : 18),
+            PlayButton(
+              height: 56,
+              radius: 18,
+              onPressed: _complete && !_busy ? _check : null,
+              // No colour here: the button dims the label when disabled.
+              child: Text(
+                _busy
+                    ? lang.t('ثانية…', 'Sanya…')
+                    : lang.t('ادخل اللعبة', 'Edkhol el le3ba'),
+                style: AppText.sans(20, weight: FontWeight.w800, height: 1.1),
+              ),
             ),
-          ),
+          ],
         ],
       );
     } else {

@@ -593,6 +593,9 @@ class _Resume extends StatelessWidget {
     final lang = context.lang;
     final controller = context.game;
     final game = controller.hasActiveGame ? controller.game : null;
+    // A room with no game yet (its lobby, or a seat in someone's): the same
+    // words as home, not "no game".
+    final room = game == null && controller.hasRoom;
 
     // Dark and loud only with a game to go back to; empty, it's paper.
     final empty = game == null;
@@ -622,10 +625,17 @@ class _Resume extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      lang.t(
-                        'مفيش لعبة شغالة. أول لعبة هتظهر هنا.',
-                        'Mafeesh le3ba shaghala. Awel le3ba hatezhar hena.',
-                      ),
+                      !room
+                          ? lang.t(
+                              'مفيش لعبة شغالة. أول لعبة هتظهر هنا.',
+                              'Mafeesh le3ba shaghala. Awel le3ba hatezhar hena.',
+                            )
+                          : controller.isGuest
+                          ? lang.t('إنت لاعب في غرفة.', 'Enta la3eb fe oda.')
+                          : lang.t(
+                              'الغرفة مستنية اللاعبين.',
+                              'El oda mestanya el la3eebeen.',
+                            ),
                       style: AppText.sans(
                         15,
                         weight: FontWeight.w600,
@@ -641,9 +651,13 @@ class _Resume extends StatelessWidget {
                       radius: 999,
                       depth: 4,
                       color: AppColors.press,
-                      onTap: () => openSetup(context),
+                      onTap: room
+                          ? () => openHeldRoom(context)
+                          : () => openSetup(context),
                       child: Text(
-                        lang.t('العب', 'El3ab'),
+                        room
+                            ? lang.t('ارجع', 'Erga3')
+                            : lang.t('العب', 'El3ab'),
                         style: AppText.sans(
                           17,
                           weight: FontWeight.w800,

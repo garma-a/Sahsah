@@ -147,11 +147,15 @@ void main() {
     await tester.tap(find.bySemanticsLabel('رجوع'));
     await settle(tester);
     expect(find.text('قبل ما ترجعوا… مين خد النقط؟'), findsOneWidget);
+    // The clock waits while they decide.
+    expect(server.commands.last, 'pause_timer');
     // A back press by mistake doesn't spoil the answer.
     expect(find.byKey(const ValueKey('leave-show-answer')), findsOneWidget);
     expect(find.textContaining('الإجابة: '), findsNothing);
     await tester.tap(find.byKey(const ValueKey('leave-stay')));
     await settle(tester);
+    // Playing on, it goes on.
+    expect(server.commands.last, 'resume_timer');
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.text('قبل ما ترجعوا… مين خد النقط؟'), findsOneWidget);
