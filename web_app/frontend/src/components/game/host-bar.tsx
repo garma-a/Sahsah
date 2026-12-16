@@ -62,7 +62,7 @@ export default function HostBar({ placement, controls, pending, primary = false,
             onClick={() => onAct(name)}
             className={cn(
               "shrink-0 motion-reduce:transition-none motion-reduce:active:translate-y-0",
-              iconOnly ? "shadow-none short:size-8" : "h-auto min-h-11 whitespace-normal px-4 py-1.5 leading-tight short:min-h-9 short:px-2.5 short:text-sm",
+              iconOnly ? "shadow-none short:size-9" : "h-auto min-h-11 whitespace-normal px-4 py-1.5 leading-tight short:min-h-9 short:px-2.5 short:text-sm",
               primary && "w-full rounded-xl text-lg short:text-base",
               placement === "return" && "rounded-xl text-lg short:text-sm",
             )}

@@ -217,6 +217,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
     }
   }
 
+  const substituted = selectionsByPosition.filter((selection) => selection.substitution).length;
   const code = invitation?.code ?? "";
   const joinHost = invitation ? new URL(invitation.joinUrl).host : "";
 
@@ -289,15 +290,23 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
       <div className="flex min-w-0 flex-col gap-4 short:gap-2.5">
         {/* The six categories chosen for this game. */}
         <section aria-label="فئات اللعبة" className="rounded-card border-4 border-cyan bg-navy p-4 text-cream ring-4 ring-navy short:rounded-panel short:p-2">
-          <h2 className="mb-2 font-poster text-3xl leading-normal short:mb-1 short:text-xl">فئات اللعبة</h2>
+          <div className="mb-2 flex items-center justify-between gap-2 short:mb-1">
+            <h2 className="font-poster text-3xl leading-normal short:text-xl">فئات اللعبة</h2>
+            {/* Short phones: one line here instead of the same note under every poster. */}
+            {substituted > 0 && (
+              <p aria-hidden className="hidden text-xs font-bold short:block">
+                اتغيرت الباقة في {substituted === 1 ? "فئة واحدة" : substituted === 2 ? "فئتين" : `${formatDigits(substituted)} فئات`}
+              </p>
+            )}
+          </div>
           <ol className="grid grid-cols-3 justify-items-center gap-3 short:grid-cols-6 short:gap-1.5">
             {selectionsByPosition.map((selection, i) => {
               const entry = categories.get(selection.categoryId);
               return (
-                <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:max-w-[5.25rem]">
+                <li key={selection.boardPosition} className="w-full min-w-0 max-w-[7.25rem] short:relative short:max-w-[4.5rem]">
                   <Cover colorFrame src={entry?.category.coverUrl} name={entry?.category.name ?? selection.categoryName ?? "فئة"} tone={entry?.index ?? i} sizes="(max-height: 560px) 84px, 116px" eager />
                   {selection.substitution && (
-                    <p className="mt-1 text-xs font-bold leading-snug">{selection.substitution === "fresh"
+                    <p className="mt-1 text-xs font-bold leading-snug short:sr-only">{selection.substitution === "fresh"
                       ? "اتغيرت الباقة لواحدة محدش شاف أسئلتها."
                       : "اتغيرت الباقة عشان الاختيار القديم اتغيّر."}</p>
                   )}
@@ -361,7 +370,7 @@ export default function HostLobby({ roomId, view, roomVersion, auth, categories,
                             </span>
                             <button type="button" disabled={busy || removing?.step === "busy"} onClick={() => remove(member.id)}
                               aria-label={removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : `شيل ${member.displayName} من الغرفة`}
-                              className={cn("flex min-h-7 min-w-0 cursor-pointer items-center justify-center rounded-pill border-2 px-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50",
+                              className={cn("flex min-h-7 short:min-h-9 short:min-w-12 min-w-0 cursor-pointer items-center justify-center rounded-pill border-2 px-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-50",
                                 removing?.id === member.id ? "w-full border-navy bg-yellow text-navy" : "border-navy/30 text-navy/70")}>
                               <span className="truncate">{removing?.id === member.id ? `متأكد؟ شيل ${member.displayName}` : "شيل"}</span>
                             </button>

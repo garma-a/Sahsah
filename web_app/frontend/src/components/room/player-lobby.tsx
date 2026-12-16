@@ -152,7 +152,7 @@ export default function PlayerLobby({ roomId, view, auth, membershipId, connecte
           disabled={busy !== null || me.teamNumber === null}
           onClick={toggleReady}
           aria-pressed={me.ready}
-          className="w-full whitespace-normal px-4 text-xl short:h-12 short:text-lg"
+          className={cn("w-full whitespace-normal px-4 text-xl short:h-12 short:text-lg", me.ready && "short:px-1 short:text-base")}
         >
           {me.ready ? "جاهز ✓ (اضغط عشان تلغي)" : "أنا جاهز"}
         </Button>

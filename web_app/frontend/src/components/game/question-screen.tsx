@@ -86,6 +86,7 @@ export default function QuestionScreen({
   // Only the host, and only after the reveal, has the forward (original) clip of a reversed question.
   const forwardClip = answer?.forwardAudio !== undefined && audio === answer.forwardAudio;
 
+  const scoring = hostView && !answering;
   const cardUrl = answering && question.format === "CHARADES" ? question.cardUrl : undefined;
   const { gameId, links: media } = mediaSource;
   const controls = view.controls ?? [];
@@ -104,6 +105,8 @@ export default function QuestionScreen({
   }, [answering]);
 
   const hostActions = { controls, pending, onAct };
+  // On short phones the note is a chip beside the points: under the narrow dial it wraps to five lines.
+  const timerNote = answering && clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined;
   // Until a memory picture has been hidden once, showing or hiding it is the host's only next step.
   const memoryFirst = answering && !controls.includes("reveal_answer");
 
@@ -124,6 +127,9 @@ export default function QuestionScreen({
               <span className="text-sm text-navy/75"> / <span className="sr-only">من </span>{formatNumber(view.basePoints)}</span>
             )}
           </p>
+          {timerNote && view.timer.state === "ready" && (
+            <p className="hidden rounded-pill border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight short:block">{timerNote}</p>
+          )}
           {composedLabel && <p className="max-w-full rounded-pill border-[3px] border-navy bg-white px-3 py-1 font-heading text-base leading-tight [overflow-wrap:anywhere] short:px-2 short:py-0.5 short:text-sm">{composedLabel}</p>}
         </div>
 
@@ -146,7 +152,7 @@ export default function QuestionScreen({
             <TimerDial
               timer={view.timer}
               clockOffsetMs={clockOffsetMs}
-              note={clockWaits(question) ? "الوقت بيبدأ لما الصورة تختفي" : undefined}
+              note={timerNote}
               soundQuestionKey={hostView && gameId ? `${gameId}:${view.boardPosition}:${view.questionPosition}` : undefined}
             />
             {hostView && <div className="self-start pt-1 short:pt-0"><HostBar placement="timer" {...hostActions} /></div>}
@@ -266,7 +272,8 @@ export default function QuestionScreen({
           )}
         </div>}
 
-        <dl aria-label="النتيجة الحالية" className="mt-auto grid gap-1.5 rounded-panel border-[3px] border-navy bg-red p-1.5 shadow-chip short:gap-1 short:p-1">
+        {/* Short phones: while the host scores, the team buttons carry the scores, so this and the tools give them their room. */}
+        <dl aria-label="النتيجة الحالية" className={cn("mt-auto grid gap-1.5 rounded-panel border-[3px] border-navy bg-red p-1.5 shadow-chip short:gap-1 short:p-1", scoring && "short:hidden")}>
           {view.teams.map((team) => (
             <div key={team.number} className="flex min-w-0 items-center justify-between gap-2 rounded-xl border-2 border-navy bg-cream p-1.5 short:gap-1 short:p-1">
               <dt className={cn("min-w-0 rounded-md border-2 border-navy px-2 py-0.5 font-heading leading-tight [overflow-wrap:anywhere] short:px-1 short:text-sm", teamTone(team.number).fill)}>{team.name}</dt>
@@ -277,7 +284,7 @@ export default function QuestionScreen({
             </div>
           ))}
         </dl>
-        {tools}
+        {tools && <div className={cn("contents", scoring && "short:hidden")}>{tools}</div>}
       </aside>
     </section>
   );

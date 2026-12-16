@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import Icon from "@/components/brand/icon";
 import Cover from "@/components/brand/cover";
 import { teamTone, toneAt } from "@/components/brand/tones";
@@ -64,7 +64,7 @@ export default function CategoryCard({ column, entry, toneIndex, selected, onSel
         if (event.key === "Escape" && selected) select(false);
       }}
     >
-      <div className="relative">
+      <div className="board-category-box">
         <button
           ref={selected ? null : toggle}
           type="button"
@@ -84,7 +84,7 @@ export default function CategoryCard({ column, entry, toneIndex, selected, onSel
           <span className="board-category-count" aria-hidden>{count}</span>
           {finished && <span className="board-category-stamp" aria-hidden>خلصت!</span>}
         </button>
-        {/* The poster keeps its natural height when the points replace it. */}
+        {/* The poster keeps its natural height when the points replace it. On short phones they fill the whole panel. */}
         {selected && <div className={cn("board-category-face board-category-points", frame)}>
           <button
             ref={toggle}
@@ -97,12 +97,12 @@ export default function CategoryCard({ column, entry, toneIndex, selected, onSel
             <span className="min-w-0 [overflow-wrap:anywhere]">{column.name}</span>
             <Icon name="back" className="size-[1em] shrink-0" />
           </button>
-          <ul className="grid min-h-0 flex-1 grid-cols-2 grid-rows-3 gap-[3cqmin]" aria-label="نقط الأسئلة">
+          <ul className="board-points-grid" aria-label="نقط الأسئلة">
             {tiles.map((tile) => (
               <li
                 key={tile.questionPosition}
-                className="min-h-0"
-                style={{ gridRow: Math.ceil(tile.questionPosition / 2), gridColumn: tile.questionPosition % 2 ? 1 : 2 }}
+                className="board-points-slot"
+                style={{ "--slot-row": Math.ceil(tile.questionPosition / 2), "--slot-column": tile.questionPosition % 2 ? 1 : 2 } as CSSProperties}
               >
                 <TileButton
                   tile={tile}

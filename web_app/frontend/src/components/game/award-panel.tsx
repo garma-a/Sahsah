@@ -59,7 +59,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
                 {selected && <Check aria-hidden className="size-4 shrink-0" strokeWidth={3} />}
                 <span className="min-w-0 [overflow-wrap:anywhere]">{team.name}</span>
               </span>
-              <span className="tabular text-sm leading-tight font-bold short:hidden">دلوقتي {formatScore(team.score)}</span>
+              <span className="tabular text-sm leading-tight font-bold short:text-xs">دلوقتي {formatScore(team.score)}</span>
             </button>
           );
         })}
@@ -69,7 +69,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
           disabled={busy}
           onClick={() => setChoice("none")}
           className={cn(
-            "col-span-2 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border-[3px] border-dashed border-navy bg-white px-2 font-extrabold short:min-h-8 short:text-sm",
+            "col-span-2 flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border-[3px] border-dashed border-navy bg-white px-2 font-extrabold short:min-h-9 short:text-sm",
             choice === "none" && "border-solid bg-yellow",
           )}
         >
@@ -79,7 +79,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
       </div>
 
       <div className="grid gap-2 short:gap-1">
-        <h3 id="award-points-title" className="font-heading text-lg leading-tight short:text-sm">الفايز خد كام نقطة؟</h3>
+        <h3 id="award-points-title" className="font-heading text-lg leading-tight short:sr-only">الفايز خد كام نقطة؟</h3>
         <div
           role="radiogroup"
           aria-labelledby="award-points-title"
@@ -94,7 +94,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
               disabled={busy || !winner}
               onClick={() => setPickedPoints(amount)}
               className={cn(
-                "tabular min-h-10 cursor-pointer rounded-xl border-[3px] border-navy px-1.5 py-0.5 text-lg leading-tight font-extrabold short:min-h-8 short:text-sm",
+                "tabular min-h-10 cursor-pointer rounded-xl border-[3px] border-navy px-1.5 py-0.5 text-lg leading-tight font-extrabold short:min-h-9 short:text-sm",
                 winner && points === amount ? "bg-navy text-yellow shadow-[0_3px_0_var(--color-red)]" : "bg-white enabled:hover:bg-yellow",
                 !winner && "opacity-60",
               )}
@@ -111,7 +111,7 @@ export default function AwardPanel({ teams, basePoints, suggestedPoints, stageSu
         aria-busy={busy || undefined}
         aria-describedby="award-summary"
         onClick={() => choice !== null && onResolve(winner ? (winner.number as TeamNumber) : null, winner ? points : undefined)}
-        className="h-auto min-h-11 w-full rounded-xl whitespace-normal py-1.5 text-lg leading-tight motion-reduce:transition-none motion-reduce:active:translate-y-0 short:min-h-9 short:text-sm"
+        className="h-auto min-h-11 w-full rounded-xl whitespace-normal py-1.5 text-lg leading-tight motion-reduce:transition-none motion-reduce:active:translate-y-0 short:text-base"
       >
         {busy ? "ثانية…" : "أكّد النتيجة"}
         <Check aria-hidden className="size-4 shrink-0" strokeWidth={3} />

@@ -85,7 +85,7 @@ export default function TimerDial({ timer, clockOffsetMs, note, soundQuestionKey
         ) : paused ? (
           <p className="rounded-pill border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight text-navy">الوقت واقف</p>
         ) : note && state === "ready" ? (
-          <p className="rounded-panel border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight">{note}</p>
+          <p className="rounded-panel border-[3px] border-navy bg-yellow px-2 py-0.5 font-heading text-sm leading-tight short:hidden">{note}</p>
         ) : null}
       </div>
       {/* Announced once when the state changes, never every second. */}
