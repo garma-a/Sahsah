@@ -122,7 +122,7 @@ function TeamCard({ team, won, ranked, roster }: { team: ResultTeam; won: boolea
           </li>
         ))}
       </ul>
-      <div className={cn("grid content-center justify-items-center gap-1.5 rounded-t-panel border-[3px] border-b-0 border-navy p-3 text-center text-navy short:gap-1 short:p-2", ranked ? won ? "min-h-48 bg-cyan short:min-h-28" : "min-h-36 bg-yellow short:min-h-20" : cn("min-h-36 short:min-h-20", tone.fill))}>
+      <div className={cn("grid content-center justify-items-center gap-1.5 rounded-t-panel border-[3px] border-b-0 border-navy p-3 text-center short:gap-1 short:p-2", tone.fill, won ? "min-h-48 short:min-h-28" : "min-h-36 short:min-h-20")}>
         <h2 className="max-w-full rounded-pill border-[3px] border-navy px-2.5 pt-[0.65em] pb-0.5 font-poster text-xl leading-normal [overflow-wrap:anywhere] short:text-base">{team.name}</h2>
         <p className="tabular flex flex-col items-center gap-1 font-sans font-extrabold short:gap-0.5">
           <span className="sr-only">{formatScore(team.score)} نقطة</span>
