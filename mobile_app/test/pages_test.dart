@@ -417,4 +417,38 @@ void main() {
     expect(find.text('الصفحة دي لسه مش جاهزة'), findsOneWidget);
     expect(asked.last, 'privacy:ar');
   });
+
+  testWidgets('page text shows headings and lists as the website does', (
+    tester,
+  ) async {
+    final api = fakeApi(
+      handler: (request) async {
+        if (!request.url.path.endsWith('/pages/privacy')) return null;
+        return ok({
+          'slug': 'privacy',
+          'title': 'سياسة الخصوصية',
+          'body':
+              'بنشرح إيه اللي بنجمعه.\n\n## البيانات اللي بنجمعها\n'
+              '- رقم موبايلك\n- اسمك\nوبس كده.',
+          'updatedAt': '2026-12-02T10:00:00.000Z',
+        });
+      },
+    );
+    await pumpApp(tester, size: landscape, api: api);
+    await openMoreFromHome(tester);
+    await tapText(tester, 'سياسة الخصوصية');
+    await settle(tester);
+
+    expect(find.text('بنشرح إيه اللي بنجمعه.'), findsOneWidget);
+    expect(find.text('البيانات اللي بنجمعها'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('البيانات اللي بنجمعها')),
+      matchesSemantics(label: 'البيانات اللي بنجمعها', isHeader: true),
+    );
+    expect(find.text('رقم موبايلك'), findsOneWidget);
+    expect(find.text('اسمك'), findsOneWidget);
+    expect(find.text('وبس كده.'), findsOneWidget);
+    expect(find.textContaining('## '), findsNothing);
+    expect(find.textContaining('- '), findsNothing);
+  });
 }

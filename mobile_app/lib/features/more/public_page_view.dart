@@ -117,17 +117,7 @@ class _Content extends StatelessWidget {
         const SizedBox(height: 4),
         Text(updated, style: AppText.sans(13, color: context.mutedText)),
         const SizedBox(height: 18),
-        if (body != null)
-          // Staff write plain text; a blank line starts a paragraph.
-          for (final para in body.split(RegExp(r'\n\s*\n')))
-            if (para.trim().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Text(
-                  para.trim(),
-                  style: AppText.sans(16, weight: FontWeight.w500, height: 1.6),
-                ),
-              ),
+        if (body != null) ..._richText(body),
         for (final (i, item) in page.items.indexed) ...[
           if (i > 0)
             Divider(
@@ -155,6 +145,64 @@ class _Content extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Staff write plain text, read as the website reads it
+/// (`web_app/frontend/src/lib/rich-text.ts`): a blank line starts a
+/// paragraph, "## " a heading and "- " a list item.
+List<Widget> _richText(String source) {
+  final style = AppText.sans(16, weight: FontWeight.w500, height: 1.6);
+  final out = <Widget>[];
+  final para = <String>[];
+  void flush() {
+    if (para.isEmpty) return;
+    out.add(
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Text(para.join('\n'), style: style),
+      ),
+    );
+    para.clear();
+  }
+
+  for (final raw in source.split('\n')) {
+    final line = raw.trim();
+    if (line.startsWith('## ')) {
+      flush();
+      out.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              line.substring(3).trim(),
+              style: AppText.display(22, height: 1.3),
+            ),
+          ),
+        ),
+      );
+    } else if (line.startsWith('- ')) {
+      flush();
+      out.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(child: Text('•  ', style: style)),
+              Expanded(child: Text(line.substring(2).trim(), style: style)),
+            ],
+          ),
+        ),
+      );
+    } else if (line.isEmpty) {
+      flush();
+    } else {
+      para.add(line);
+    }
+  }
+  flush();
+  return out;
 }
 
 /// Not published yet, or couldn't load: what happened and one way on.

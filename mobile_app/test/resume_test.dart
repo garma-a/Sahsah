@@ -40,9 +40,10 @@ void main() {
     expect(before.viewOf('cat-places-0'), isNotNull);
     before.dispose();
 
-    // Restarted: both tries of the start's fetch fail.
+    // Restarted: every try of the start's fetches fails (one before the
+    // sign-in renews, one after, each tried twice).
     server
-      ..drops = 2
+      ..drops = 4
       ..dropPath = '/v1/rooms/${server.room!.id}';
     final game = await server.game();
     await tester.pumpWidget(

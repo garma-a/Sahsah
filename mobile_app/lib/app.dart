@@ -58,7 +58,11 @@ class _SahsahAppState extends State<SahsahApp> {
     _lang.addListener(_loadCatalog);
     // The room this phone runs, as the server has it now.
     _game.refresh();
-    _game.session.loadMode().whenComplete(_game.session.renewIfDue);
+    // Again once the sign-in is renewed: a token that expired while the app
+    // was shut gives the first fetch nothing to ask with.
+    _game.session.loadMode().whenComplete(
+      () => _game.session.renewIfDue().whenComplete(_game.refresh),
+    );
     // Timers sleep with the app; a token due meanwhile is renewed on return.
     // Then the room is reloaded, which reopens live updates if the socket
     // gave up on the expired token while the app was away.
