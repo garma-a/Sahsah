@@ -4,6 +4,8 @@ Written 2026-12-14 against `main` at `74b9f9b`, for whoever owns `web_app/` and 
 
 How each item was found is stated. "Read" means found by reading the code, not reproduced: there was no local database. Live Railway values were not visible.
 
+Site text fixes found later (draft placeholders on privacy and terms, Franco slides) are in [2026-12-content-fixes.md](2026-12-content-fixes.md).
+
 ## At a glance
 
 | # | Item | Where | Priority |
