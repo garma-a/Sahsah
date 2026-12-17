@@ -255,7 +255,7 @@ void main() {
     expect(find.text('كمّلوا'), findsOneWidget);
     // Continuing is now the main button; starting over steps down.
     expect(find.text('العب'), findsNothing);
-    expect(find.text('لعبة جديدة'), findsOneWidget);
+    expect(find.text('جديدة'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('lobby-main')));
     await settle(tester);
     expect(find.byKey(const ValueKey('turn-chip')), findsOneWidget);

@@ -1010,21 +1010,35 @@ class _TeamsStep extends StatelessWidget {
     final chosen = [for (final id in selected) ?context.catalog.byId(id)];
     // On a small phone the two buttons give way to the categories' names.
     final width = MediaQuery.sizeOf(context).width;
-    final top = [
+    List<Widget> top({double cards = 112}) => [
       SizedBox(
-        height: 112,
+        height: cards,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _TeamField(index: 0, controller: controllers[0])),
+            Expanded(
+              child: _TeamField(
+                index: 0,
+                controller: controllers[0],
+                tight: cards < 112,
+              ),
+            ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12),
               child: Center(child: _Versus()),
             ),
-            Expanded(child: _TeamField(index: 1, controller: controllers[1])),
+            Expanded(
+              child: _TeamField(
+                index: 1,
+                controller: controllers[1],
+                tight: cards < 112,
+              ),
+            ),
           ],
         ),
       ),
+      // Their drop shadow, kept in the scroll's sight.
+      const SizedBox(height: 6),
       FormError(sameNames),
       const SizedBox(height: 14),
       Container(
@@ -1069,6 +1083,7 @@ class _TeamsStep extends StatelessWidget {
       ),
     ];
     final bottom = SizedBox(
+      key: const ValueKey('teams-bottom'),
       height: 100,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1253,24 +1268,33 @@ class _TeamsStep extends StatelessWidget {
       return SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [...top, const SizedBox(height: 14), bottom],
+          children: [...top(), const SizedBox(height: 14), bottom],
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: top,
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Seen on the smallest phones: the cards ran under the categories,
+        // their bottoms cut. They take what's left (never under 84), and
+        // the note scrolls below them.
+        final room = box.maxHeight - 14 - 100 - 6;
+        final cards = room.clamp(84.0, 112.0);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: top(cards: cards),
+                ),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        bottom,
-      ],
+            const SizedBox(height: 14),
+            bottom,
+          ],
+        );
+      },
     );
   }
 }
@@ -1300,10 +1324,17 @@ class _Versus extends StatelessWidget {
 /// A team's card in its colour: its name in the heading face and a white
 /// field to rename it.
 class _TeamField extends StatelessWidget {
-  const _TeamField({required this.index, required this.controller});
+  const _TeamField({
+    required this.index,
+    required this.controller,
+    this.tight = false,
+  });
 
   final int index;
   final TextEditingController controller;
+
+  /// Shorter than its usual 112: less padding round the same field.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) {
@@ -1313,7 +1344,10 @@ class _TeamField extends StatelessWidget {
         ? lang.t('الفريق الأول', 'El Fare2 El Awal')
         : lang.t('الفريق التاني', 'El Fare2 El Tany');
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+      key: ValueKey('team-card-$index'),
+      padding: tight
+          ? const EdgeInsets.fromLTRB(14, 4, 14, 6)
+          : const EdgeInsets.fromLTRB(14, 8, 14, 12),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(20),
