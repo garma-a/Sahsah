@@ -34,6 +34,11 @@ class _LeaveDialogState extends State<_LeaveDialog> {
     final game = context.game;
     final question = game.question(widget.questionId);
     final shown = game.progressOf(widget.questionId).revealed;
+    // A memory question can't be settled before its picture is hidden once.
+    final asked =
+        shown ||
+        (game.viewOf(widget.questionId)?.controls.contains('reveal_answer') ??
+            false);
     final teamNames = widget.teamNames;
     final points = widget.points;
 
@@ -89,24 +94,34 @@ class _LeaveDialogState extends State<_LeaveDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  lang.t(
-                    'قبل ما ترجعوا… مين خد النقط؟',
-                    'Abl ma terga3o… meen khad el no2at?',
-                  ),
+                  asked
+                      ? lang.t(
+                          'قبل ما ترجعوا… مين خد النقط؟',
+                          'Abl ma terga3o… meen khad el no2at?',
+                        )
+                      : lang.t(
+                          'السؤال لسه ما اتسألش',
+                          'El so2al lessa ma etsa2alsh',
+                        ),
                   textAlign: TextAlign.center,
                   style: AppText.display(24, height: 1.2),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  lang.t(
-                    'السؤال لازم يتحسم عشان ترجعوا للوحة.',
-                    'El so2al lazem yet7esem 3ashan terga3o lel lo7a.',
-                  ),
+                  asked
+                      ? lang.t(
+                          'السؤال لازم يتحسم عشان ترجعوا للوحة.',
+                          'El so2al lazem yet7esem 3ashan terga3o lel lo7a.',
+                        )
+                      : lang.t(
+                          'اعرضوا الصورة وخبّوها، وبعدين تقدروا تحسموه.',
+                          'E3rodo el soura w khabbooha, w ba3deen te2daro tet7asmoh.',
+                        ),
                   textAlign: TextAlign.center,
                   style: AppText.sans(13, color: AppColors.inkMuted),
                 ),
                 const SizedBox(height: 10),
-                if (!shown)
+                if (asked && !shown)
                   Center(
                     child: OutlinedButton.icon(
                       key: const ValueKey('leave-show-answer'),
@@ -138,7 +153,7 @@ class _LeaveDialogState extends State<_LeaveDialog> {
                       ),
                     ),
                   )
-                else
+                else if (shown)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -173,21 +188,23 @@ class _LeaveDialogState extends State<_LeaveDialog> {
                       textAlign: TextAlign.center,
                     ),
                   ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(child: team(0)),
-                    const SizedBox(width: 10),
-                    Expanded(child: team(1)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                GlassButton(
-                  height: 50,
-                  icon: LucideIcons.x,
-                  label: lang.t('ولا حد', 'Wala 7ad'),
-                  onTap: () => nav.pop(_LeaveDialog.nobody),
-                ),
+                if (asked) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(child: team(0)),
+                      const SizedBox(width: 10),
+                      Expanded(child: team(1)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  GlassButton(
+                    height: 50,
+                    icon: LucideIcons.x,
+                    label: lang.t('ولا حد', 'Wala 7ad'),
+                    onTap: () => nav.pop(_LeaveDialog.nobody),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 TextButton.icon(
                   key: const ValueKey('leave-stay'),
@@ -198,7 +215,12 @@ class _LeaveDialogState extends State<_LeaveDialog> {
                     color: AppColors.pressDeep,
                   ),
                   label: Text(
-                    lang.t('لأ، كمّلوا السؤال', 'La2, kammelo el so2al'),
+                    asked
+                        ? lang.t('لأ، كمّلوا السؤال', 'La2, kammelo el so2al')
+                        : lang.t(
+                            'تمام، كمّلوا السؤال',
+                            'Tamam, kammelo el so2al',
+                          ),
                     style: AppText.sans(
                       14,
                       weight: FontWeight.w700,
