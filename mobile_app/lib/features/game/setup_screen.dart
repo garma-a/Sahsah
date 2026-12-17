@@ -871,8 +871,7 @@ class _PickSlot extends StatelessWidget {
                                   horizontal: 4,
                                   vertical: 2,
                                 ),
-                                // Never cut: "سينما الأبيض والأسود" read
-                                // "سينما الأبيض وا…" on a phone.
+                                // Whole names, never "سينما الأبيض وا…".
                                 child: WholeName(
                                   name: category.name,
                                   padding: EdgeInsets.zero,
@@ -1274,9 +1273,7 @@ class _TeamsStep extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, box) {
-        // Seen on the smallest phones: the cards ran under the categories,
-        // their bottoms cut. They take what's left (never under 84), and
-        // the note scrolls below them.
+        // Short phones: the cards take what's left (84–112), not run under.
         final room = box.maxHeight - 14 - 100 - 6;
         final cards = room.clamp(84.0, 112.0);
         return Column(
