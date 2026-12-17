@@ -1358,12 +1358,15 @@ class _TeamField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              label,
-              style: AppText.display(20, height: 1.2, color: AppColors.ink),
+          // Flexible: on a short card with big text it shrinks, not spills.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                label,
+                style: AppText.display(20, height: 1.2, color: AppColors.ink),
+              ),
             ),
           ),
           Container(

@@ -150,7 +150,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
     TimerStatus status() => game.timerStatus(game.progressOf(id));
     final paused =
         status() == TimerStatus.running && game.can(id, 'pause_timer');
-    if (paused) game.toggleTimer(id);
+    // One command at a time: what the host picks waits for the pause.
+    final pausing = paused ? game.toggleTimer(id) : Future<void>.value();
     final choice = await showDialog<int>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.6),
@@ -158,12 +159,14 @@ class _QuestionScreenState extends State<QuestionScreen> {
         questionId: id,
         teamNames: game.game!.teamNames,
         points: game.availablePoints(id),
-        onReveal: () {
+        onReveal: () async {
           context.sound.play(Sfx.reveal);
+          await pausing;
           game.reveal(id);
         },
       ),
     );
+    await pausing;
     if (!mounted) return;
     if (choice == null) {
       if (paused && status() == TimerStatus.paused) game.toggleTimer(id);

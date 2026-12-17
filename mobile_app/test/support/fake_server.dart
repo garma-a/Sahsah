@@ -222,6 +222,9 @@ class FakeServer {
   /// lost on the way back.
   String? loseAnswerTo;
 
+  /// While set, every game command waits for it: a slow network.
+  Completer<void>? hold;
+
   /// The host's token balance runs out: starting is refused.
   bool broke = false;
 
@@ -338,6 +341,10 @@ class FakeServer {
   }
 
   Future<http.Response> _answer(http.Request request) async {
+    final wait = hold;
+    if (wait != null && request.url.path.endsWith('/commands')) {
+      await wait.future;
+    }
     final answer = await _handle(request);
     final lost = loseAnswerTo;
     if (lost != null && request.body.contains(lost)) {

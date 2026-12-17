@@ -5,6 +5,7 @@ import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
 import 'package:sahsah_mobile/core/i18n/lang.dart';
 import 'package:sahsah_mobile/features/game/question_screen.dart';
+import 'package:sahsah_mobile/features/game/ui/fit_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_flow_test.dart' show settle;
@@ -17,6 +18,22 @@ import 'tap_targets_test.dart' show loadAppFonts;
 /// The question has the whole screen until the host shows the answer; then
 /// the red "who won" bar comes in under it.
 void main() {
+  // Found in review: a quote mark, an emoji or an English name at the start
+  // turned an Arabic question left to right, even in Arabic mode.
+  test('any Arabic in it reads from the right; none, the screen decides', () {
+    for (final words in [
+      'سؤال عادي؟',
+      '“الحياة حلوة” مين قال الجملة دي؟',
+      'Netflix عرضت المسلسل ده سنة كام؟',
+      '🎬 الفيلم ده نزل سنة كام؟',
+    ]) {
+      expect(scriptDirection(words), TextDirection.rtl, reason: words);
+    }
+    for (final words in ['Who sang it?', '“Hello” – who said it?', '1990']) {
+      expect(scriptDirection(words), isNull, reason: words);
+    }
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   const phone = Size(892, 412);
