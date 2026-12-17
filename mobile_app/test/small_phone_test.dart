@@ -192,6 +192,12 @@ void main() {
           lessThanOrEqualTo(keyboard),
           reason: why,
         );
+        // It fits, so the keyboard stays to fix the code.
+        expect(
+          tester.widget<TextField>(code).focusNode!.hasFocus,
+          isTrue,
+          reason: why,
+        );
         // Seen on the emulator: the button was half under the keyboard. It
         // gives way to the message, and a changed digit brings it back.
         final go = find.text(
@@ -205,6 +211,36 @@ void main() {
         tester.view.viewInsets = FakeViewPadding.zero;
         await settle(tester);
       }
+    });
+
+    // Seen on the emulator at its smallest: over the keyboard only the
+    // boxes fit, and the message was hidden under it.
+    testWidgets('a wrong code is never said under the keyboard: ${lang.name}', (
+      tester,
+    ) async {
+      await pump(tester, FakeServer(), lang);
+      tester.widget<ShellNav>(find.byType(ShellNav).first).openJoin();
+      await settle(tester);
+      const size = Size(640, 296);
+      await resize(tester, size, 1);
+      tester.view.viewInsets = const FakeViewPadding(bottom: (296 - 82) * 2);
+      await settle(tester);
+      final code = find.byKey(const ValueKey('join-code'));
+      final problem = find.text(
+        lang == Lang.ar
+            ? 'الكود ده مش شغال. تأكد منه مع المضيف.'
+            : 'El code da mesh shaghal. Et2aked meno ma3 el host.',
+      );
+      await tester.enterText(code, '999999');
+      await settle(tester);
+      // No room for it: the keyboard goes.
+      expect(tester.widget<TextField>(code).focusNode!.hasFocus, isFalse);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await settle(tester);
+      expect(tester.getRect(problem).bottom, lessThanOrEqualTo(size.height));
+      final go = find.text(lang == Lang.ar ? 'ادخل اللعبة' : 'Edkhol el le3ba');
+      // On a phone this short it is a scroll below the message.
+      expect(go, findsOneWidget);
     });
   }
 }

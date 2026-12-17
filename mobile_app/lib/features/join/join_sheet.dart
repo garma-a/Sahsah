@@ -51,6 +51,7 @@ class _JoinSheetState extends State<JoinSheet> {
 
   /// Keeps the field, and so the keyboard, while the page makes room for it.
   final _boxes = GlobalKey();
+  final _said = GlobalKey();
   String? _message;
   bool _busy = false;
 
@@ -123,6 +124,7 @@ class _JoinSheetState extends State<JoinSheet> {
         setState(() => _busy = false);
         // Changed while it was being checked: the new code is the one to check.
         if (_code.text != code && _complete) unawaited(_check());
+        if (_message != null) _keepInSight();
       }
     }
   }
@@ -176,6 +178,21 @@ class _JoinSheetState extends State<JoinSheet> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Seen on the smallest phones: over the keyboard only the boxes fit, so
+  /// what the server said fell under it. Then the keyboard goes, and the
+  /// whole sheet (the message and its button) comes back.
+  void _keepInSight() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _said.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.attached) return;
+      final media = MediaQuery.of(context);
+      final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+      if (bottom > media.size.height - media.viewInsets.bottom) {
+        _focus.unfocus();
+      }
+    });
   }
 
   /// The camera reads the host's QR; its code fills the boxes and is
@@ -303,7 +320,7 @@ class _JoinSheetState extends State<JoinSheet> {
               ),
             ],
           ),
-          if (_message != null) _Message(_message!),
+          if (_message != null) _Message(_message!, key: _said),
           // Over the keyboard, what the server said takes the button's place
           // (both don't fit; the button was half hidden). The sixth digit
           // checks the code anyway, and any digit brings the button back.
@@ -475,7 +492,7 @@ class _JoinSheetState extends State<JoinSheet> {
 
 /// What the server said about the code, or what's missing.
 class _Message extends StatelessWidget {
-  const _Message(this.text);
+  const _Message(this.text, {super.key});
 
   final String text;
 
