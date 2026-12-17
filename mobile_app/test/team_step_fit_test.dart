@@ -20,6 +20,7 @@ void main() {
   for (final (size, text) in [
     // The emulator's smallest screen, where the cards' bottoms were cut.
     (const Size(640, 296), 1.0),
+    (const Size(640, 296), 1.5),
     (const Size(640, 360), 1.0),
     (const Size(640, 360), 1.5),
     (const Size(740, 360), 1.5),

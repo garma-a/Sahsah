@@ -593,9 +593,9 @@ class _Resume extends StatelessWidget {
     final lang = context.lang;
     final controller = context.game;
     final game = controller.hasActiveGame ? controller.game : null;
-    // A room with no game yet (its lobby, or a seat in someone's): the same
-    // words as home, not "no game".
+    // A room with no game running: the same words as home, not "no game".
     final room = game == null && controller.hasRoom;
+    final over = controller.isHost && (controller.game?.finished ?? false);
 
     // Dark and loud only with a game to go back to; empty, it's paper.
     final empty = game == null;
@@ -630,6 +630,8 @@ class _Resume extends StatelessWidget {
                               'مفيش لعبة شغالة. أول لعبة هتظهر هنا.',
                               'Mafeesh le3ba shaghala. Awel le3ba hatezhar hena.',
                             )
+                          : over
+                          ? lang.t('اللعبة خلصت.', 'El le3ba khelset.')
                           : controller.isGuest
                           ? lang.t('إنت لاعب في غرفة.', 'Enta la3eb fe oda.')
                           : lang.t(
@@ -655,9 +657,11 @@ class _Resume extends StatelessWidget {
                           ? () => openHeldRoom(context)
                           : () => openSetup(context),
                       child: Text(
-                        room
-                            ? lang.t('ارجع', 'Erga3')
-                            : lang.t('العب', 'El3ab'),
+                        !room
+                            ? lang.t('العب', 'El3ab')
+                            : over
+                            ? lang.t('النتيجة', 'El nateega')
+                            : lang.t('ارجع', 'Erga3'),
                         style: AppText.sans(
                           17,
                           weight: FontWeight.w800,

@@ -1,17 +1,13 @@
 import 'package:flutter/widgets.dart';
 
-/// The direction [text] reads in, from its first letter: right to left for
-/// Arabic, left to right for Latin, null with no letter. The server's
-/// words are Arabic even when the app is in Franco.
+/// Right to left if [text] has any Arabic (a leading quote or English name
+/// too), else null: the screen decides. The server's words are Arabic.
 TextDirection? scriptDirection(String text) {
   for (final c in text.runes) {
     if (c >= 0x0590 && c <= 0x08FF ||
         c >= 0xFB1D && c <= 0xFDFF ||
         c >= 0xFE70 && c <= 0xFEFF) {
       return TextDirection.rtl;
-    }
-    if (c >= 0x41 && c <= 0x5A || c >= 0x61 && c <= 0x7A || c >= 0xC0) {
-      return TextDirection.ltr;
     }
   }
   return null;

@@ -923,16 +923,16 @@ class GameController extends ChangeNotifier {
     await _question('return_to_board', view);
   }
 
-  void toggleTimer(String id) {
+  Future<void> toggleTimer(String id) async {
     final view = viewOf(id);
     if (view == null) return;
     switch (timerStatus(progressOf(id))) {
       case TimerStatus.running:
-        _question('pause_timer', view);
+        await _question('pause_timer', view);
       case TimerStatus.paused:
-        _question('resume_timer', view);
+        await _question('resume_timer', view);
       case TimerStatus.elapsed:
-        _question('reset_timer', view);
+        await _question('reset_timer', view);
       case TimerStatus.ready:
         break; // The server starts the clock (memory: on the first hide).
     }

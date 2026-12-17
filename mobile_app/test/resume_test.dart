@@ -139,7 +139,12 @@ void main() {
     await restart();
     expect(find.text(waiting), findsNothing);
     expect(find.text('النسور ٢٠٠  –  الجدعان صفر'), findsOneWidget);
-    await tapText(tester, 'شوفوا النتيجة');
+    // The account says the game is over too, not that the room waits.
+    await tester.tap(find.byKey(const ValueKey('home-menu-account')));
+    await settle(tester);
+    expect(find.text('$waiting.'), findsNothing);
+    expect(find.text('اللعبة خلصت.'), findsOneWidget);
+    await tapText(tester, 'النتيجة');
     await settle(tester);
     expect(find.byType(ResultsScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
