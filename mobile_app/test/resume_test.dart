@@ -65,6 +65,36 @@ void main() {
     expect(find.text('مقدرناش نفتح السؤال'), findsNothing);
   });
 
+  // Seen on the emulator's smallest screen: the account stacks in one
+  // column, and there the waiting room had no card at all.
+  testWidgets('the account on a small phone shows the waiting room too', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(640 * 2, 296 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    final game = await server.game();
+    await game.openRoom(categoryIds: board, teams: ['النسور', 'الجدعان']);
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.ar),
+        game: game,
+        sound: SoundController(backend: FakeSound()),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('home-menu-account')));
+    await settle(tester);
+    final waiting = find.text('الغرفة مستنية اللاعبين.');
+    expect(waiting, findsOneWidget);
+    await tester.ensureVisible(waiting);
+    await settle(tester);
+    await tapText(tester, 'ارجع');
+    expect(find.byType(HostLobbyScreen), findsOneWidget);
+  });
+
   // Seen on the emulator: after a restart, home said a finished game's room
   // was waiting for its players.
   testWidgets('home says where the held room stands after a restart', (
