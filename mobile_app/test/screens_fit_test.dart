@@ -130,6 +130,41 @@ void main() {
     });
   }
 
+  // Seen on the emulator's smallest screen: "لعبة جديدة" shrank to a
+  // fraction of "بكود" beside it.
+  for (final lang in Lang.values) {
+    testWidgets('on the shortest phone "new" is nearly as big as "by code": '
+        '${lang.name}', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, const Size(640, 296), 1);
+      await press(tester, RegExp(r'^العب. '));
+      await pickBoard(tester);
+      await press(tester, 'التالي');
+      await press(tester, 'افتح الغرفة');
+      await press(tester, 'ابدأ اللعبة');
+      await press(tester, 'خروج');
+      await press(tester, 'اخرج');
+      if (lang == Lang.en) await press(tester, 'Switch to Franco');
+
+      double drawn(String key) => tester
+          .getRect(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey(key)),
+                  // The word, after the icon (a glyph too).
+                  matching: find.byType(RichText),
+                )
+                .last,
+          )
+          .height;
+      expect(
+        drawn('lobby-new'),
+        greaterThanOrEqualTo(drawn('home-code') * 0.75),
+      );
+      semantics.dispose();
+    });
+  }
+
   for (final (name, size, text) in [
     ('phone', const Size(892, 412), 1.0),
     ('small phone at 150%', const Size(740, 360), 1.5),

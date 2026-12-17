@@ -18,6 +18,8 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final (size, text) in [
+    // The emulator's smallest screen, where the cards' bottoms were cut.
+    (const Size(640, 296), 1.0),
     (const Size(640, 360), 1.0),
     (const Size(640, 360), 1.5),
     (const Size(740, 360), 1.5),
@@ -86,6 +88,25 @@ void main() {
               paragraph.getMinIntrinsicWidth(double.infinity).floorToDouble(),
             ),
             reason: 'a word is broken: $said',
+          );
+        }
+        // Both name cards are whole above the categories, their drop shadow
+        // too: not cut, with a scroll to find their bottom.
+        final under = tester.getRect(
+          find.byKey(const ValueKey('teams-bottom')),
+        );
+        for (var t = 0; t < 2; t++) {
+          final card = tester.getRect(find.byKey(ValueKey('team-card-$t')));
+          expect(card.top, greaterThanOrEqualTo(0), reason: 'team $t');
+          expect(
+            card.bottom + 6,
+            lessThanOrEqualTo(under.top),
+            reason: 'team $t',
+          );
+          expect(
+            tester.getSize(find.byKey(ValueKey('team-$t'))).height,
+            greaterThanOrEqualTo(24),
+            reason: 'team $t',
           );
         }
         for (final name in fakeBoardNames) {

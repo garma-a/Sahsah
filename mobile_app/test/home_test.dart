@@ -186,7 +186,7 @@ void main() {
     await pumpApp(tester, size: const Size(892, 412));
     // No game yet: no "new game" button; the design's facts strip says
     // what a game is, and the round wallet says play is free.
-    expect(find.text('لعبة جديدة'), findsNothing);
+    expect(find.text('جديدة'), findsNothing);
     expect(find.text('فريقين'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^اللعب مجاني')), findsOneWidget);
 
