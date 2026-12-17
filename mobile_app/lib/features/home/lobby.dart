@@ -591,8 +591,7 @@ class _PlayColumn extends StatelessWidget {
                       child: _StripButton(
                         key: const ValueKey('lobby-new'),
                         icon: LucideIcons600.plus,
-                        // One word, like "بكود" beside it: two shrank to a scrap on
-                        // the smallest phones.
+                        // One word, like "بكود": two shrank to a scrap.
                         label: lang.t('جديدة', 'Gdeeda'),
                         onTap: () => nav.go(AppRoute.play),
                       ),

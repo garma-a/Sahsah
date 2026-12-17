@@ -311,8 +311,7 @@ class _AccountPageState extends State<AccountPage> {
             ],
           );
         }
-        // One column: the form comes first, and the "continue" card only
-        // when there is a game or a room to go back to.
+        // One column: the form first, "continue" only with a game or room.
         final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

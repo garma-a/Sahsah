@@ -180,9 +180,7 @@ class _JoinSheetState extends State<JoinSheet> {
     }
   }
 
-  /// Seen on the smallest phones: over the keyboard only the boxes fit, so
-  /// what the server said fell under it. Then the keyboard goes, and the
-  /// whole sheet (the message and its button) comes back.
+  /// A message hidden under the keyboard closes the keyboard, to be read.
   void _keepInSight() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final box = _said.currentContext?.findRenderObject() as RenderBox?;
@@ -321,9 +319,7 @@ class _JoinSheetState extends State<JoinSheet> {
             ],
           ),
           if (_message != null) _Message(_message!, key: _said),
-          // Over the keyboard, what the server said takes the button's place
-          // (both don't fit; the button was half hidden). The sixth digit
-          // checks the code anyway, and any digit brings the button back.
+          // Over the keyboard both don't fit: the message takes the button's place.
           if (!tight || _message == null) ...[
             SizedBox(height: tight ? 10 : 18),
             PlayButton(

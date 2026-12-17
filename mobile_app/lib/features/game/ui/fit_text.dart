@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// Right to left if [text] has any Arabic (a leading quote or English name
-/// too), else null: the screen decides. The server's words are Arabic.
+/// Right to left if [text] has any Arabic at all, else null (the screen's).
 TextDirection? scriptDirection(String text) {
   for (final c in text.runes) {
     if (c >= 0x0590 && c <= 0x08FF ||
