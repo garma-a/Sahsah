@@ -682,13 +682,15 @@ class _QuestionView extends StatelessWidget {
 
     // With no picture the question has the whole card, so it can be bigger.
     final textOnly = q.kind == QuestionKind.standard && q.image == null;
+    final words = memoryWaiting && q.prompt.isEmpty
+        ? lang.t(
+            'ركّزوا في الصورة… السؤال جاي بعد ما تختفي',
+            'Rakkezo fel soora… el so2al gay ba3d ma tekhtefy',
+          )
+        : q.prompt;
     final prompt = FitText(
-      memoryWaiting && q.prompt.isEmpty
-          ? lang.t(
-              'ركّزوا في الصورة… السؤال جاي بعد ما تختفي',
-              'Rakkezo fel soora… el so2al gay ba3d ma tekhtefy',
-            )
-          : q.prompt,
+      words,
+      textDirection: scriptDirection(words),
       max: textOnly ? 58 : 38,
       min: 16,
       // Acting centres it under its icon.
@@ -1555,6 +1557,7 @@ class _AnswerView extends StatelessWidget {
                     label: short ? label : null,
                     child: FitText(
                       q.answer,
+                      textDirection: scriptDirection(q.answer),
                       max: 40,
                       min: 18,
                       textAlign: TextAlign.center,

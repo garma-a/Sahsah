@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sahsah_mobile/app.dart';
 import 'package:sahsah_mobile/core/audio/sound.dart';
@@ -111,6 +112,47 @@ void main() {
     await settle(tester);
     expect(tester.getRect(bar), first);
     semantics.dispose();
+  });
+
+  testWidgets('in Franco an Arabic question still reads from the right', (
+    tester,
+  ) async {
+    tester.view.physicalSize = phone * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final server = FakeServer();
+    final game = await server.game();
+    await tester.pumpWidget(
+      SahsahApp(
+        api: server.api,
+        lang: LangController(Lang.en),
+        game: game,
+        sound: SoundController(backend: FakeSound()),
+      ),
+    );
+    await settle(tester);
+    await game.openRoom(categoryIds: board, teams: ['Matthew', 'El Ged3an']);
+    await game.startGame();
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    const id = 'cat-football-1';
+    TextDirection direction(Pattern words) => tester
+        .renderObject<RenderParagraph>(find.textContaining(words))
+        .textDirection;
+
+    playQuestionOn(navigator, game, id);
+    await settle(tester);
+    await settle(tester);
+    // The screen runs left to right, but the server's words are Arabic.
+    expect(Directionality.of(tester.element(card)), TextDirection.ltr);
+    expect(direction(RegExp(r'^سؤال \d+ في ')), TextDirection.rtl);
+    game.reveal(id);
+    await settle(tester);
+    await settle(tester);
+    expect(direction(RegExp(r'^إجابة \d+ في ')), TextDirection.rtl);
+    // Franco words around it keep the screen's direction.
+    expect(direction('Erga3 lel so2al'), TextDirection.ltr);
   });
 
   for (final (name, lang, text) in [

@@ -1,5 +1,22 @@
 import 'package:flutter/widgets.dart';
 
+/// The direction [text] reads in, from its first letter: right to left for
+/// Arabic, left to right for Latin, null with no letter. The server's
+/// words are Arabic even when the app is in Franco.
+TextDirection? scriptDirection(String text) {
+  for (final c in text.runes) {
+    if (c >= 0x0590 && c <= 0x08FF ||
+        c >= 0xFB1D && c <= 0xFDFF ||
+        c >= 0xFE70 && c <= 0xFEFF) {
+      return TextDirection.rtl;
+    }
+    if (c >= 0x41 && c <= 0x5A || c >= 0x61 && c <= 0x7A || c >= 0xC0) {
+      return TextDirection.ltr;
+    }
+  }
+  return null;
+}
+
 /// Multi-line text at the largest size (between [min] and [max]) that fits
 /// its box, like the prototype's `FitText`.
 ///
@@ -15,6 +32,7 @@ class FitText extends StatelessWidget {
     this.max = 40,
     this.min = 14,
     this.textAlign = TextAlign.start,
+    this.textDirection,
   });
 
   final String text;
@@ -22,6 +40,9 @@ class FitText extends StatelessWidget {
   final double max;
   final double min;
   final TextAlign textAlign;
+
+  /// The screen's direction when null.
+  final TextDirection? textDirection;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +62,7 @@ class FitText extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final direction = Directionality.of(context);
+        final direction = textDirection ?? Directionality.of(context);
         bool fits(double size) {
           final painter = TextPainter(
             text: TextSpan(text: text, style: drawn(size)),
@@ -67,6 +88,7 @@ class FitText extends StatelessWidget {
         final paragraph = Text(
           text,
           textAlign: textAlign,
+          textDirection: direction,
           style: style(size),
           textHeightBehavior: heightBehavior,
         );
