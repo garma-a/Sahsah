@@ -1390,6 +1390,14 @@ class _CategoryColumn extends StatelessWidget {
                 name: name,
                 tone: slot,
                 nameOnTop: true,
+                // The count at the foot: its line, border and padding, its
+                // 6 off the bottom, and a gap.
+                footInset:
+                    MediaQuery.textScalerOf(context).scale(AppText.caption) *
+                        1.2 +
+                    6 +
+                    6 +
+                    4,
               ),
             ),
           ),
