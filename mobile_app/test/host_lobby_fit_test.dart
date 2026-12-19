@@ -23,6 +23,9 @@ void main() {
     (const Size(640, 360), 1.3),
     (const Size(740, 360), 1.5),
     (const Size(892, 412), 1.0),
+    // The emulator's smallest screen with big text.
+    (const Size(640, 296), 1.5),
+    (const Size(640, 296), 2.0),
   ]) {
     for (final lang in Lang.values) {
       testWidgets('the host room is whole: ${size.width.toInt()} wide, '
@@ -105,10 +108,10 @@ void main() {
         }
         for (final said in ['المضيف', 'عبد الرحمن']) {
           final name = find.text(said).first;
-          final card = find.ancestor(
-            of: name,
-            matching: find.byType(SingleChildScrollView),
-          );
+          // The nearest: the team's own list.
+          final card = find
+              .ancestor(of: name, matching: find.byType(SingleChildScrollView))
+              .first;
           expect(
             tester.getRect(name).bottom,
             lessThanOrEqualTo(tester.getRect(card).bottom),
@@ -121,10 +124,9 @@ void main() {
               matching: find.byType(ConstrainedBox),
             )
             .first;
-        final card = find.ancestor(
-          of: pill,
-          matching: find.byType(SingleChildScrollView),
-        );
+        final card = find
+            .ancestor(of: pill, matching: find.byType(SingleChildScrollView))
+            .first;
         expect(
           tester.getRect(pill).bottom,
           lessThanOrEqualTo(tester.getRect(card).bottom),
@@ -184,7 +186,9 @@ void main() {
         final pill = find.byKey(ValueKey('member-${player.id}'));
         final rect = tester.getRect(pill);
         final list = tester.getRect(
-          find.ancestor(of: pill, matching: find.byType(SingleChildScrollView)),
+          find
+              .ancestor(of: pill, matching: find.byType(SingleChildScrollView))
+              .first,
         );
         expect(rect.top, greaterThanOrEqualTo(list.top - 0.5));
         expect(rect.bottom, lessThanOrEqualTo(list.bottom + 0.5));

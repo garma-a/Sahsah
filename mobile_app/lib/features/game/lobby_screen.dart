@@ -229,95 +229,141 @@ class _HostLobbyScreenState extends State<HostLobbyScreen> {
         style: const TextStyle(color: AppColors.brandCream),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                lang.t('أو ادخلوا بالكود', 'Aw dakhalo el code'),
-                textAlign: TextAlign.center,
-                style: AppText.sans(
-                  15,
-                  weight: FontWeight.w800,
-                  color: AppColors.brandCream,
-                ),
-              ),
-              const SizedBox(height: 6),
-              // The six digits, readable from across the room.
-              Semantics(
-                label: invitation == null
-                    ? lang.t('بنجهّز الكود', 'Bengahhez el code')
-                    : lang.t(
-                        'كود الغرفة ${invitation.code.split('').join(' ')}',
-                        'Code el oda ${invitation.code.split('').join(' ')}',
-                      ),
-                excludeSemantics: true,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.sun,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+          // The code first: never taller than the panel (shrunk a little if
+          // big text needs it); the posters get what's left.
+          child: LayoutBuilder(
+            builder: (context, box) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(
-                      invitation == null
-                          ? '••••••'
-                          : lang.toAr(invitation.code),
-                      key: const ValueKey('join-code-digits'),
-                      textDirection: TextDirection.ltr,
-                      style: AppText.num(
-                        44,
-                        color: AppColors.ink,
-                        height: 1.15,
-                      ).copyWith(letterSpacing: 6),
+                    child: SizedBox(
+                      width: box.maxWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            lang.t('أو ادخلوا بالكود', 'Aw dakhalo el code'),
+                            textAlign: TextAlign.center,
+                            style: AppText.sans(
+                              15,
+                              weight: FontWeight.w800,
+                              color: AppColors.brandCream,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          // The six digits, readable from across the room.
+                          Semantics(
+                            label: invitation == null
+                                ? lang.t('بنجهّز الكود', 'Bengahhez el code')
+                                : lang.t(
+                                    'كود الغرفة ${invitation.code.split('').join(' ')}',
+                                    'Code el oda ${invitation.code.split('').join(' ')}',
+                                  ),
+                            excludeSemantics: true,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.sun,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  invitation == null
+                                      ? '••••••'
+                                      : lang.toAr(invitation.code),
+                                  key: const ValueKey('join-code-digits'),
+                                  textDirection: TextDirection.ltr,
+                                  style: AppText.num(
+                                    44,
+                                    color: AppColors.ink,
+                                    height: 1.15,
+                                  ).copyWith(letterSpacing: 6),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (invitation != null) ...[
+                            const SizedBox(height: 6),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _shortLink(invitation.joinUrl),
+                                maxLines: 1,
+                                textDirection: TextDirection.ltr,
+                                style: AppText.sans(
+                                  13,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.brandCream,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Center(child: _CopyLink(url: invitation.joinUrl)),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              if (invitation != null) ...[
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _shortLink(invitation.joinUrl),
-                    maxLines: 1,
-                    textDirection: TextDirection.ltr,
-                    style: AppText.sans(
-                      13,
-                      weight: FontWeight.w800,
-                      color: AppColors.brandCream,
-                    ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: _GamePosters(ids: lobby.categoryIds),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Center(child: _CopyLink(url: invitation.joinUrl)),
               ],
-              const SizedBox(height: 10),
-              Expanded(child: _GamePosters(ids: lobby.categoryIds)),
-            ],
+            ),
           ),
         ),
       ),
     );
 
+    Widget roster(int t) => TeamRoster(
+      name: lobby.teamNames[t],
+      color: teamColors[t],
+      members: lobby.membersOnTeam(t + 1),
+      connected: game.connected,
+      onRemove: game.busy ? null : (m) => _remove(m),
+    );
     final teams = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var t = 0; t < 2; t++) ...[
-          if (t > 0) const SizedBox(height: 10),
-          Expanded(
-            child: TeamRoster(
-              name: lobby.teamNames[t],
-              color: teamColors[t],
-              members: lobby.membersOnTeam(t + 1),
-              connected: game.connected,
-              onRemove: game.busy ? null : (m) => _remove(m),
-            ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // A card holds its name and one whole player; shorter (a
+              // short phone with big text), the two scroll at that height.
+              const least = 96.0;
+              if ((box.maxHeight - 10) / 2 >= least) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: roster(0)),
+                    const SizedBox(height: 10),
+                    Expanded(child: roster(1)),
+                  ],
+                );
+              }
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: least, child: roster(0)),
+                    const SizedBox(height: 10),
+                    SizedBox(height: least, child: roster(1)),
+                  ],
+                ),
+              );
+            },
           ),
-        ],
+        ),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -508,6 +554,8 @@ class _GamePosters extends StatelessWidget {
         final byHeight = ((box.maxHeight - gap * (rows - 1)) / rows) * 0.8;
         final byWidth = (box.maxWidth - gap * 2) / 3;
         final w = math.min(byHeight, byWidth);
+        // Too small to make out (a short phone with big text): none.
+        if (w < 16) return const SizedBox.shrink();
         return Center(
           child: Wrap(
             spacing: gap,
