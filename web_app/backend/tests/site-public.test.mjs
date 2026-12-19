@@ -246,20 +246,26 @@ test("promo posters are public, ordered and cached only until the next window bo
   let now = Date.now();
   t.mock.method(Date, "now", () => now);
   const starts = now + 10_000, ends = now + 20_000;
-  const poster = async ({ title, position, isActive = true, start = null, end = null, imageId = image, link = null }) => {
+  const poster = async ({ title, position, isActive = true, start = null, end = null, imageId = image, link = null,
+    titleFranco = null, bodyFranco = null, tagFranco = null, linkLabelFranco = null }) => {
     const id = randomUUID();
-    await owner.query(`INSERT INTO promo_posters (id, image_asset_id, title, body, tag, position, is_active, starts_at, ends_at, link_label, link_url)
-      VALUES ($1,$2,$3,'تفاصيل العرض','جديد',$4,$5,$6,$7,$8,$9)`,
-    [id, imageId, title, position, isActive, start && new Date(start), end && new Date(end), link && "العب", link]);
+    await owner.query(`INSERT INTO promo_posters (id, image_asset_id, title, body, tag, position, is_active, starts_at, ends_at, link_label, link_url,
+      title_franco, body_franco, tag_franco, link_label_franco)
+      VALUES ($1,$2,$3,'تفاصيل العرض','جديد',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [id, imageId, title, position, isActive, start && new Date(start), end && new Date(end), link && "العب", link,
+      titleFranco, bodyFranco, tagFranco, linkLabelFranco]);
     return id;
   };
   await poster({ title: "inactive", position: 0, isActive: false });
   assert.deepEqual((await call("GET", "/promo-posters")).body, { items: [] });
   now += 31_000;
   const nextStart = starts + 31_000, nextEnd = ends + 31_000;
-  const first = await poster({ title: "first", position: 2, end: nextEnd, link: "/#shelves" });
-  const later = await poster({ title: "later", position: 9 });
-  const tie = await poster({ title: "tie", position: 9 });
+  const first = await poster({
+    title: "العرض الأول", position: 2, end: nextEnd, link: "/#shelves",
+    titleFranco: "El 3ard el awal", bodyFranco: "Tafasil el 3ard", tagFranco: "Gedid", linkLabelFranco: "El3ab",
+  });
+  const later = await poster({ title: "عرض تاني", position: 9, link: "/faq" });
+  const tie = await poster({ title: "عرض جديد", titleFranco: "3ard gedid", position: 9 });
   const scheduled = await poster({ title: "scheduled", position: 1, start: nextStart });
   await poster({ title: "ended", position: 0, end: now - 1000 });
   await poster({ title: "private image", position: 0, imageId: privateImage });
@@ -270,15 +276,47 @@ test("promo posters are public, ordered and cached only until the next window bo
   assert.deepEqual(list.body.items.map((item) => item.id), [first, ...ids]);
   assert.deepEqual(list.body.items[0], {
     id: first, imageUrl: `https://media.example.test/promo-posters/${image}.png`,
-    title: "first", body: "تفاصيل العرض", tag: "جديد", linkLabel: "العب", linkUrl: "/#shelves",
+    title: "العرض الأول", body: "تفاصيل العرض", tag: "جديد", linkLabel: "العب", linkUrl: "/#shelves",
     endsAt: new Date(nextEnd).toISOString(),
   });
   assert.match(list.headers.get("cache-control"), /public, max-age=10, must-revalidate/);
-  assert.equal((await call("GET", "/promo-posters?extra=1")).status, 400);
+  const francoPath = "/promo-posters?language=franco";
+  const arPath = "/promo-posters?language=ar";
+  const franco = await call("GET", francoPath);
+  assert.equal(franco.status, 200, JSON.stringify(franco.body));
+  assert.deepEqual(franco.body.items.map(({ id }) => id), [first, ...ids]);
+  assert.deepEqual(franco.body.items[0], {
+    ...list.body.items[0], title: "El 3ard el awal", body: "Tafasil el 3ard", tag: "Gedid", linkLabel: "El3ab",
+  });
+  assert.deepEqual(franco.body.items.find(({ id }) => id === later), list.body.items.find(({ id }) => id === later));
+  assert.deepEqual(franco.body.items.find(({ id }) => id === tie), {
+    ...list.body.items.find(({ id }) => id === tie), title: "3ard gedid",
+  });
+  assert.equal(franco.body.items.find(({ id }) => id === tie).linkLabel, undefined);
+  assert.equal(franco.headers.get("cache-control"), list.headers.get("cache-control"));
+
+  // Both languages reuse their own cached values after a write, until the next window boundary.
+  await owner.query("UPDATE promo_posters SET title=$1, title_franco=$2 WHERE id=$3", ["عرض محدّث", "3ard mota7adas", first]);
+  assert.deepEqual((await call("GET", arPath)).body, list.body);
+  assert.deepEqual((await call("GET", francoPath)).body, franco.body);
+  for (const [query, code] of [
+    ["language=franco&extra=1", "INVALID_INPUT"],
+    ["language=de", "INVALID_LANGUAGE"],
+    ["language=ar&language=franco", "INVALID_LANGUAGE"],
+  ]) {
+    const refused = await call("GET", `/promo-posters?${query}`);
+    assert.deepEqual([refused.status, refused.body.code], [400, code]);
+  }
   now = nextStart;
-  assert.deepEqual((await call("GET", "/promo-posters")).body.items.map((item) => item.id), [scheduled, first, ...ids]);
+  for (const [path, title] of [[arPath, "عرض محدّث"], [francoPath, "3ard mota7adas"]]) {
+    const result = (await call("GET", path)).body.items;
+    assert.deepEqual(result.map(({ id }) => id), [scheduled, first, ...ids]);
+    assert.equal(result[1].title, title);
+  }
   now = nextEnd;
-  assert.deepEqual((await call("GET", "/promo-posters")).body.items.map((item) => item.id), [scheduled, ...ids]);
+  for (const path of [arPath, francoPath]) {
+    assert.deepEqual((await call("GET", path)).body.items.map(({ id }) => id), [scheduled, ...ids]);
+  }
 
   // The public list is bounded: the first ten by position, then id.
   now += 31_000;

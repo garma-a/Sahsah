@@ -12,6 +12,8 @@ import { cleanLink, instant, LIMITS, text } from "./validation.js";
 const PAGE_SIZE = 25;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_POSITION = 2147483647;
+const POSTER_BODY_LIMIT = 240;
+const POSTER_TAG_LIMIT = 40;
 type Actor = { actorId: string; requestKey: string };
 
 function posterId(value: unknown) {
@@ -21,8 +23,9 @@ function posterId(value: unknown) {
 
 function fieldsOf(raw: Record<string, unknown>) {
   const linkLabel = text(raw.linkLabel, "link_label", LIMITS.label, false);
+  const linkLabelFranco = text(raw.linkLabelFranco, "link_label_franco", LIMITS.label, false);
   const linkUrl = text(raw.linkUrl, "link_url", LIMITS.link, false);
-  if (!!linkLabel !== !!linkUrl) throw new StaffError("link_incomplete");
+  if (!!linkLabel !== !!linkUrl || (linkLabelFranco && !linkUrl)) throw new StaffError("link_incomplete");
 
   const startsAt = instant(raw.startsAt, "starts_at", false);
   const endsAt = instant(raw.endsAt, "ends_at", false);
@@ -37,9 +40,13 @@ function fieldsOf(raw: Record<string, unknown>) {
 
   return {
     title: text(raw.title, "title", LIMITS.title, true)!,
-    body: text(raw.body, "poster_body", 240, true)!,
-    tag: text(raw.tag, "poster_tag", 40, false),
+    titleFranco: text(raw.titleFranco, "title_franco", LIMITS.title, false),
+    body: text(raw.body, "poster_body", POSTER_BODY_LIMIT, true)!,
+    bodyFranco: text(raw.bodyFranco, "poster_body_franco", POSTER_BODY_LIMIT, false),
+    tag: text(raw.tag, "poster_tag", POSTER_TAG_LIMIT, false),
+    tagFranco: text(raw.tagFranco, "poster_tag_franco", POSTER_TAG_LIMIT, false),
     linkLabel,
+    linkLabelFranco,
     linkUrl: linkUrl ? cleanLink(linkUrl) : null,
     startsAt,
     endsAt,

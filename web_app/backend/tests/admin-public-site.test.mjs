@@ -246,7 +246,12 @@ test("Editors can manage promo posters with public uploads and one audit row per
     const response = await fetch(url, { method: "POST", headers, body });
     return { status: response.status, body: await response.json() };
   };
-  const fields = { op: "promo_poster.create", title: "خمّن المكان", body: "شوف الفئة الجديدة", tag: "فئة جديدة!", position: 20, linkLabel: "العب", linkUrl: "/#shelves" };
+  const franco = { titleFranco: "5ammen el makan", bodyFranco: "Shoof el fe2a el gedida", tagFranco: "Fe2a gedida!", linkLabelFranco: "El3ab" };
+  const francoFields = (row) => Object.fromEntries(Object.keys(franco).map((key) => [key, row[key]]));
+  const fields = {
+    op: "promo_poster.create", title: "خمّن المكان", body: "شوف الفئة الجديدة", tag: "فئة جديدة!",
+    position: 20, linkLabel: "العب", linkUrl: "/#shelves", ...franco,
+  };
   const wide = png(1200, 600);
   assert.deepEqual((await read()).rows, []);
   assert.equal((await write(fields)).body.error, "file_required");
@@ -257,10 +262,22 @@ test("Editors can manage promo posters with public uploads and one audit row per
   assert.equal((await write({ ...fields, linkUrl: "//example.test" }, wide)).body.error, "invalid_link");
   assert.equal((await write({ ...fields, linkUrl: "https:example.test" }, wide)).body.error, "invalid_link");
   assert.equal((await write({ ...fields, linkUrl: "" }, wide)).body.error, "link_incomplete");
+  const missingFrancoLink = await write({ ...fields, linkLabel: "", linkUrl: "" }, wide);
+  assert.deepEqual([missingFrancoLink.status, missingFrancoLink.body.error], [400, "link_incomplete"]);
+  for (const [field, max, error] of [
+    ["titleFranco", 120, "title_franco_too_long"],
+    ["bodyFranco", 240, "poster_body_franco_too_long"],
+    ["tagFranco", 40, "poster_tag_franco_too_long"],
+    ["linkLabelFranco", 60, "link_label_franco_too_long"],
+  ]) {
+    const refused = await write({ ...fields, [field]: "x".repeat(max + 1) });
+    assert.deepEqual([refused.status, refused.body.error], [400, error]);
+  }
   assert.equal((await write({ ...fields, startsAt: iso(5), endsAt: iso(-5) }, wide)).body.error, "window_invalid");
 
   const createKey = randomUUID();
-  const [first, retry] = await Promise.all([write(fields, wide, createKey), write(fields, wide, createKey)]);
+  const createFields = { ...fields, titleFranco: `  ${franco.titleFranco}  ` };
+  const [first, retry] = await Promise.all([write(createFields, wide, createKey), write(createFields, wide, createKey)]);
   assert.equal(first.status, 200, JSON.stringify(first));
   assert.equal(retry.status, 200, JSON.stringify(retry));
   const id = first.body.id ?? retry.body.id;
@@ -269,14 +286,25 @@ test("Editors can manage promo posters with public uploads and one audit row per
   assert.equal((await write({ ...fields, title: "عرض تاني", position: 10 }, png(1080, 1350))).status, 200);
   let { rows } = await read();
   assert.deepEqual(rows.map((row) => [row.title, row.position, row.isActive]), [["عرض تاني", 10, false], ["خمّن المكان", 20, false]]);
+  assert.deepEqual(francoFields(rows[1]), franco);
   const originalImage = rows[1].imageUrl;
   assert.match(originalImage, /\/public\/promo-posters\/.*\.png$/);
   assert.deepEqual((await owner.query("SELECT width_px, height_px, access_scope, content_type FROM media_assets WHERE id=$1", [rows[1].imageAssetId])).rows[0],
     { width_px: 1200, height_px: 600, access_scope: "public", content_type: "image/png" });
 
-  assert.equal((await write({ ...fields, op: "promo_poster.update", id, title: "عنوان جديد", position: 5 })).status, 200);
+  const updatedFranco = { titleFranco: "3onwan gedid", bodyFranco: "", tagFranco: "Gaded", linkLabelFranco: "Yalla nel3ab" };
+  const updateKey = randomUUID();
+  assert.equal((await write({ ...fields, ...updatedFranco, op: "promo_poster.update", id, title: "عنوان جديد", position: 5 }, undefined, updateKey)).status, 200);
   rows = (await read()).rows;
   assert.deepEqual([rows[0].title, rows[0].position, rows[0].imageUrl], ["عنوان جديد", 5, originalImage]);
+  const clearedFranco = { ...updatedFranco, bodyFranco: null };
+  assert.deepEqual(francoFields(rows[0]), clearedFranco);
+  const { rows: auditDetails } = await owner.query(
+    "SELECT request_key, details FROM staff_audit_events WHERE request_key IN ($1, $2)",
+    [createKey, updateKey],
+  );
+  assert.deepEqual(Object.fromEntries(auditDetails.map(({ request_key, details }) => [request_key, francoFields(details)])),
+    { [createKey]: franco, [updateKey]: clearedFranco });
   assert.equal((await write({ ...fields, op: "promo_poster.update", id, position: 5 }, png(1080, 1350, 220))).status, 200);
   assert.notEqual((await read()).rows[0].imageUrl, originalImage);
   const toggle = (action, key) => write({ op: `promo_poster.${action}`, id }, undefined, key);

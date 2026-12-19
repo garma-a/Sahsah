@@ -2747,6 +2747,11 @@
         "security": [
           {}
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Language"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success.",

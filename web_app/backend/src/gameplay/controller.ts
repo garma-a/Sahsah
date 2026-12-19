@@ -65,8 +65,8 @@ export class GameplayController {
   @Get("promo-posters")
   @SerializeOptions({ schema: schemas.PromoPosterList })
   async promoPosters(@Query() query: Record<string, unknown>, @Res({ passthrough: true }) res: Response) {
-    requireState(Object.keys(query).length === 0, "INVALID_INPUT", 400);
-    const { until, value } = await this.site.promoPosters();
+    requireState(Object.keys(query).every((key) => key === "language"), "INVALID_INPUT", 400);
+    const { until, value } = await this.site.promoPosters(query);
     const maxAge = Math.max(0, Math.floor((until - Date.now()) / 1000));
     res.setHeader("Cache-Control", `public, max-age=${maxAge}, must-revalidate`);
     return value;

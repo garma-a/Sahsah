@@ -278,9 +278,13 @@ const PosterForm = ({ row, uploadsEnabled, busy, onSave, onCancel }) => {
   const [file, setFile] = useState(null);
   const [form, setForm] = useState(() => ({
     title: row?.title ?? "",
+    titleFranco: row?.titleFranco ?? "",
     body: row?.body ?? "",
+    bodyFranco: row?.bodyFranco ?? "",
     tag: row?.tag ?? "",
+    tagFranco: row?.tagFranco ?? "",
     linkLabel: row?.linkLabel ?? "",
+    linkLabelFranco: row?.linkLabelFranco ?? "",
     linkUrl: row?.linkUrl ?? "",
     position: row?.position ?? 0,
     startsAt: local(row?.startsAt),
@@ -298,11 +302,15 @@ const PosterForm = ({ row, uploadsEnabled, busy, onSave, onCancel }) => {
       </Field>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 }}>
         <Field label="Title (Arabic)" required><input aria-label="Poster title" style={{ ...input, ...rtl }} value={form.title} required maxLength={120} onChange={set("title")} /></Field>
-        <Field label="Tag (optional)" hint="For example, فئة جديدة!"><input aria-label="Poster tag" style={{ ...input, ...rtl }} value={form.tag} maxLength={40} onChange={set("tag")} /></Field>
+        <Field label="Title (Franco, optional)"><input aria-label="Title (Franco, optional)" dir="auto" style={input} value={form.titleFranco} maxLength={120} onChange={set("titleFranco")} /></Field>
         <Field label="Body (Arabic)" required><textarea aria-label="Poster body" style={{ ...input, ...rtl }} value={form.body} required maxLength={240} onChange={set("body")} /></Field>
-        <Field label="Position" required hint="Lower numbers show first."><input aria-label="Position" type="number" min="0" max="2147483647" step="1" style={input} value={form.position} required onChange={set("position")} /></Field>
+        <Field label="Body (Franco, optional)"><textarea aria-label="Body (Franco, optional)" dir="auto" style={input} value={form.bodyFranco} maxLength={240} onChange={set("bodyFranco")} /></Field>
+        <Field label="Tag (optional)" hint="For example, فئة جديدة!"><input aria-label="Poster tag" style={{ ...input, ...rtl }} value={form.tag} maxLength={40} onChange={set("tag")} /></Field>
+        <Field label="Tag (Franco, optional)"><input aria-label="Tag (Franco, optional)" dir="auto" style={input} value={form.tagFranco} maxLength={40} onChange={set("tagFranco")} /></Field>
         <Field label="CTA label (optional)"><input aria-label="CTA label" style={{ ...input, ...rtl }} value={form.linkLabel} maxLength={60} onChange={set("linkLabel")} /></Field>
+        <Field label="CTA label (Franco, optional)"><input aria-label="CTA label (Franco, optional)" dir="auto" style={input} value={form.linkLabelFranco} maxLength={60} onChange={set("linkLabelFranco")} /></Field>
         <Field label="CTA address (optional)" hint="An https address or a path like /faq."><input aria-label="CTA address" style={input} value={form.linkUrl} maxLength={500} onChange={set("linkUrl")} /></Field>
+        <Field label="Position" required hint="Lower numbers show first."><input aria-label="Position" type="number" min="0" max="2147483647" step="1" style={input} value={form.position} required onChange={set("position")} /></Field>
         <Field label="Starts (optional)" hint="Leave empty to show as soon as the poster is active."><input aria-label="Starts" type="datetime-local" style={input} value={form.startsAt} onChange={set("startsAt")} /></Field>
         <Field label="Ends (optional)" hint="Leave empty to keep showing it while active."><input aria-label="Ends" type="datetime-local" style={input} value={form.endsAt} onChange={set("endsAt")} /></Field>
       </div>
@@ -352,7 +360,11 @@ const PromoPosters = ({ setNotice }) => {
                 <tbody>{data.rows.map((row) => (
                   <React.Fragment key={row.id}>
                     <tr>
-                      <td style={td}>{row.imageUrl && <img src={row.imageUrl} alt="" loading="lazy" style={{ width: 64, height: 80, objectFit: "contain", verticalAlign: "middle", marginRight: 8 }} />}<b dir="rtl">{row.title}</b></td>
+                      <td style={td}>
+                        {row.imageUrl && <img src={row.imageUrl} alt="" loading="lazy" style={{ width: 64, height: 80, objectFit: "contain", verticalAlign: "middle", marginRight: 8 }} />}
+                        <b dir="rtl">{row.title}</b>
+                        {row.titleFranco && <div><bdi>{row.titleFranco}</bdi></div>}
+                      </td>
                       <td style={td}>{row.position}</td>
                       <td style={td}>{row.startsAt || row.endsAt ? `${when(row.startsAt) || "Any start"} – ${when(row.endsAt) || "No end"}` : "Any time"}</td>
                       <td style={td}><Badge kind={row.isActive ? "green" : "red"}>{row.isActive ? "Active" : "Inactive"}</Badge></td>

@@ -263,7 +263,7 @@ export function listAnnouncements(signal?: AbortSignal): Promise<AnnouncementLis
 }
 
 export function listPromoPosters(signal?: AbortSignal): Promise<PromoPosterList> {
-  return request("/promo-posters", { signal });
+  return request("/promo-posters", { query: { language: LANGUAGE }, signal });
 }
 
 export async function getSiteSettings(signal?: AbortSignal): Promise<SiteSettings> {
