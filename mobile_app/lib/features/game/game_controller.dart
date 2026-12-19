@@ -941,17 +941,18 @@ class GameController extends ChangeNotifier {
   /// A fresh full clock; hints and reveal are kept.
   void resetTimer(String id) => _on(id, 'reset_timer');
 
-  /// The actor has the card: a fresh minute starts now.
-  void startActing(String id) {
-    _actorReady.add(id);
-    notifyListeners();
+  /// The actor has the card: a fresh minute starts now. The rules stay up
+  /// until the server has started it, so a failed try isn't the old clock.
+  Future<void> startActing(String id) async {
     final view = viewOf(id);
     if (view == null) return;
-    if (view.controls.contains('reset_timer')) {
-      _question('reset_timer', view);
-    } else if (view.controls.contains('resume_timer')) {
-      _question('resume_timer', view);
-    }
+    final started = view.controls.contains('reset_timer')
+        ? await _question('reset_timer', view)
+        : !view.controls.contains('resume_timer') ||
+              await _question('resume_timer', view);
+    if (!started) return;
+    _actorReady.add(id);
+    notifyListeners();
   }
 
   /// Timeout never reveals by itself; the host decides.

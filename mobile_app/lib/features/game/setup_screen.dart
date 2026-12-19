@@ -1040,44 +1040,48 @@ class _TeamsStep extends StatelessWidget {
       const SizedBox(height: 6),
       FormError(sameNames),
       const SizedBox(height: 14),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: problem == null ? AppColors.green : AppColors.red,
-            width: 3,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              problem == null ? LucideIcons.info : LucideIcons.circleAlert,
-              size: 16,
-              color: AppColors.ink,
+      _InSightOnProblem(
+        problem: problem,
+        child: Container(
+          key: const ValueKey('teams-note'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: problem == null ? AppColors.green : AppColors.red,
+              width: 3,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              // Read out when it appears, for those who can't see it.
-              child: Semantics(
-                liveRegion: problem != null,
-                child: Text(
-                  problem ??
-                      lang.t(
-                        'اللعبة بتتحفظ على سيرفر صحصح، فتقدروا تكمّلوها لو التطبيق اتقفل، والشلة تدخل بالكود أو الـQR من موبايلاتهم.',
-                        'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
-                      ),
-                  style: AppText.sans(
-                    AppText.caption,
-                    weight: FontWeight.w700,
-                    color: AppColors.ink,
-                    height: 1.4,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                problem == null ? LucideIcons.info : LucideIcons.circleAlert,
+                size: 16,
+                color: AppColors.ink,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                // Read out when it appears, for those who can't see it.
+                child: Semantics(
+                  liveRegion: problem != null,
+                  child: Text(
+                    problem ??
+                        lang.t(
+                          'اللعبة بتتحفظ على سيرفر صحصح، فتقدروا تكمّلوها لو التطبيق اتقفل، والشلة تدخل بالكود أو الـQR من موبايلاتهم.',
+                          'El le3ba btet7efez 3ala server Sa7Sa7, fa te2daro tkammelooha law el app et2afal, w el shella tedkhol bel code aw el QR men mobilathom.',
+                        ),
+                    style: AppText.sans(
+                      AppText.caption,
+                      weight: FontWeight.w700,
+                      color: AppColors.ink,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ];
@@ -1261,21 +1265,16 @@ class _TeamsStep extends StatelessWidget {
       ),
     );
     // The categories and "open the room" stay in sight under the names and
-    // the note, which scroll when big text needs it; all of it scrolls
-    // while the keyboard is up, so the field being typed in has the room.
-    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
-      return SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [...top(), const SizedBox(height: 14), bottom],
-        ),
-      );
-    }
+    // the note, which scroll when big text needs it.
     return LayoutBuilder(
       builder: (context, box) {
         // Short phones: the cards take what's left (84–112), not run under.
         final room = box.maxHeight - 14 - 100 - 6;
-        final cards = room.clamp(84.0, 112.0);
+        // Too short for even that, as with the keyboard up (the scaffold hides
+        // its inset from here): the names alone, so the typed one shows. The
+        // tree keeps its shape, or the field would lose the keyboard.
+        final short = room < 84;
+        final cards = short ? 112.0 : room.clamp(84.0, 112.0);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1287,13 +1286,51 @@ class _TeamsStep extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            bottom,
+            if (!short) ...[const SizedBox(height: 14), bottom],
           ],
         );
       },
     );
   }
+}
+
+/// Scrolls [child] into sight when [problem] turns up, so the reason the
+/// room didn't open isn't left out of sight under the names.
+class _InSightOnProblem extends StatefulWidget {
+  const _InSightOnProblem({required this.problem, required this.child});
+
+  final String? problem;
+  final Widget child;
+
+  @override
+  State<_InSightOnProblem> createState() => _InSightOnProblemState();
+}
+
+class _InSightOnProblemState extends State<_InSightOnProblem> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.problem != null) _show();
+  }
+
+  @override
+  void didUpdateWidget(_InSightOnProblem old) {
+    super.didUpdateWidget(old);
+    if (widget.problem != null && widget.problem != old.problem) _show();
+  }
+
+  void _show() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        duration: motionFor(context, const Duration(milliseconds: 220)),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// The light-bulb "against" between the teams.

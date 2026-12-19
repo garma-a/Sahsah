@@ -12,6 +12,7 @@ import 'game_flow_test.dart' show settle;
 import 'screen_reader_test.dart' show press;
 import 'sound_test.dart' show FakeSound;
 import 'support/fake_server.dart';
+import 'tap_targets_test.dart' show loadAppFonts;
 
 /// The board keeps its words readable: nothing sits on a category's name,
 /// the turn or the host's buttons, and a team's name is never cut.
@@ -141,6 +142,68 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await settle(tester);
       semantics.dispose();
+    });
+  }
+
+  // Seen on the emulator's small screen at 200%: a two-line title ran under
+  // its "فاضل" pill.
+  for (final text in [1.0, 1.5, 2.0]) {
+    testWidgets('a category title ends above its count: text x$text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(640, 296) * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(loadAppFonts);
+      final server = FakeServer();
+      final game = await server.game();
+      await game.openRoom(
+        categoryIds: [
+          'cat-90s',
+          'cat-football',
+          'cat-emoji',
+          'cat-places',
+          'cat-cinema',
+          'cat-songs',
+        ],
+        teams: ['النسور', 'الجدعان'],
+      );
+      // Straight to the board: the room screen is checked elsewhere.
+      await game.startGame();
+      await tester.pumpWidget(
+        SahsahApp(
+          api: server.api,
+          lang: LangController(Lang.ar),
+          game: game,
+          sound: SoundController(backend: FakeSound()),
+        ),
+      );
+      await settle(tester);
+      await press(tester, RegExp('^كمّلوا'));
+
+      final counts = [
+        for (final e in find.text('فاضل ٦/٦').evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      expect(counts, hasLength(6));
+      for (final name in fakeBoardNames) {
+        final title = tester.getRect(
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (w) => w is CategoryCover && w.name == name,
+            ),
+            matching: find.text(name),
+          ),
+        );
+        final count = counts.firstWhere(
+          (c) => c.left < title.right && title.left < c.right,
+        );
+        expect(title.bottom, lessThanOrEqualTo(count.top), reason: name);
+      }
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
     });
   }
 }

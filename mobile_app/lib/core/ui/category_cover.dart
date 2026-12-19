@@ -73,7 +73,8 @@ class CategoryCover extends StatelessWidget {
   /// False when the name is shown elsewhere (the pack screen's side panel).
   final bool showName;
 
-  /// Extra room under the title, for a row drawn over the cover's foot.
+  /// Extra room under the title, for a row drawn over the cover's foot; a
+  /// top slab ends above it too, shrinking its name if it must.
   final double footInset;
 
   /// The name on its top slab at any width, for a cover with buttons drawn
@@ -165,6 +166,9 @@ class CategoryCover extends StatelessWidget {
                   left: 0,
                   right: 0,
                   child: Container(
+                    constraints: BoxConstraints(
+                      maxHeight: math.max(0, box.maxHeight - footInset),
+                    ),
                     color: AppColors.ink,
                     padding: EdgeInsets.symmetric(
                       horizontal: width * 0.04,

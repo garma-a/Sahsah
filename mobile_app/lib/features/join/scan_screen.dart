@@ -90,98 +90,106 @@ class _ScanScreenState extends State<ScanScreen> {
             width: side,
             height: side,
           );
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              MobileScanner(
-                controller: _controller,
-                onDetect: _onDetect,
-                scanWindow: window,
-                errorBuilder: (context, error) => _CameraProblem(error: error),
-              ),
-              IgnorePointer(
-                child: CustomPaint(painter: _WindowPainter(window)),
-              ),
-              Positioned(
-                top: 12,
-                left: 16,
-                right: 16,
-                child: Row(
-                  children: [
-                    RoundIconButton(
-                      icon: lang.ar
-                          ? LucideIcons.arrowRight
-                          : LucideIcons.arrowLeft,
-                      label: lang.t('رجوع', 'Rogoo3'),
-                      onTap: () => Navigator.of(context).pop(),
-                    ),
-                    const SizedBox(width: 12),
-                    // On the hint's dark pill, so a bright room can't wash
-                    // it out.
-                    Flexible(
+          // No camera: no square or "point it" hint, which would dim and
+          // contradict the reason why.
+          return ValueListenableBuilder<MobileScannerState>(
+            valueListenable: _controller,
+            builder: (context, camera, _) => Stack(
+              fit: StackFit.expand,
+              children: [
+                MobileScanner(
+                  controller: _controller,
+                  onDetect: _onDetect,
+                  scanWindow: window,
+                  errorBuilder: (context, error) =>
+                      _CameraProblem(error: error),
+                ),
+                if (camera.error == null)
+                  IgnorePointer(
+                    child: CustomPaint(painter: _WindowPainter(window)),
+                  ),
+                Positioned(
+                  top: 12,
+                  left: 16,
+                  right: 16,
+                  child: Row(
+                    children: [
+                      RoundIconButton(
+                        icon: lang.ar
+                            ? LucideIcons.arrowRight
+                            : LucideIcons.arrowLeft,
+                        label: lang.t('رجوع', 'Rogoo3'),
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      const SizedBox(width: 12),
+                      // On the hint's dark pill, so a bright room can't wash
+                      // it out.
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.ink.withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            lang.t('امسح كود الغرفة', 'Emsa7 code el oda'),
+                            style: AppText.display(
+                              26,
+                              height: 1.2,
+                              color: AppColors.ivory,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (camera.error == null)
+                  Positioned(
+                    left: 24,
+                    right: 24,
+                    bottom: 18,
+                    child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: 6,
+                          vertical: 8,
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.ink.withValues(alpha: 0.8),
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: Text(
-                          lang.t('امسح كود الغرفة', 'Emsa7 code el oda'),
-                          style: AppText.display(
-                            26,
-                            height: 1.2,
-                            color: AppColors.ivory,
+                        // Read out when a wrong code changes it.
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _wrong == null
+                                ? lang.t(
+                                    'وجّه الكاميرا على الكود اللي على شاشة المضيف',
+                                    'Wagge7 el camera 3al code elly 3ala shashet el host',
+                                  )
+                                : lang.t(
+                                    'ده مش كود غرفة صحصح. جرّب كود المضيف.',
+                                    'Da mesh code oodet Sa7Sa7. Garrab code el host.',
+                                  ),
+                            textAlign: TextAlign.center,
+                            style: AppText.sans(
+                              15,
+                              weight: FontWeight.w700,
+                              color: _wrong == null
+                                  ? AppColors.ivory
+                                  : AppColors.gold,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: 24,
-                right: 24,
-                bottom: 18,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.ink.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    // Read out when a wrong code changes it.
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _wrong == null
-                            ? lang.t(
-                                'وجّه الكاميرا على الكود اللي على شاشة المضيف',
-                                'Wagge7 el camera 3al code elly 3ala shashet el host',
-                              )
-                            : lang.t(
-                                'ده مش كود غرفة صحصح. جرّب كود المضيف.',
-                                'Da mesh code oodet Sa7Sa7. Garrab code el host.',
-                              ),
-                        textAlign: TextAlign.center,
-                        style: AppText.sans(
-                          15,
-                          weight: FontWeight.w700,
-                          color: _wrong == null
-                              ? AppColors.ivory
-                              : AppColors.gold,
-                        ),
-                      ),
-                    ),
                   ),
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
