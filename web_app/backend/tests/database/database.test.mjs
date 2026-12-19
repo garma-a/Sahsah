@@ -213,10 +213,10 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
       (SELECT count(*)::int FROM pg_indexes WHERE schemaname='public') AS indexes,
       (SELECT count(*)::int FROM pg_index i JOIN pg_class c ON c.oid=i.indrelid
         WHERE c.relnamespace='public'::regnamespace AND indpred IS NOT NULL) AS partial_indexes`);
-    assert.deepEqual(counts, { tables: 53, enums: 37, foreign_keys: 120, checks: 356, indexes: 224, partial_indexes: 38 });
+    assert.deepEqual(counts, { tables: 53, enums: 37, foreign_keys: 120, checks: 357, indexes: 224, partial_indexes: 38 });
     const tables = Object.values(schema).filter((entry) => is(entry, PgTable)).map(getTableConfig).filter((table) => !table.schema || table.schema === "public");
     assert.equal(tables.length, counts.tables);
-    assert.equal(tables.flatMap((table) => table.columns).length, 651);
+    assert.equal(tables.flatMap((table) => table.columns).length, 655);
     const { rows: [contactPhone] } = await owner.query("SELECT is_nullable, data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='contact_submissions' AND column_name='phone'");
     assert.deepEqual(contactPhone, { is_nullable: "YES", data_type: "text" });
     assert.equal(tables.flatMap((table) => table.foreignKeys).length, counts.foreign_keys);
@@ -345,6 +345,43 @@ test("PostgreSQL 18 migrations, runtime permissions and transactions", { timeout
     await assert.rejects(insertOrder(-1, null, true), { code: "23514", constraint: "token_orders_list_total" });
     await assert.rejects(target.query("UPDATE token_orders SET uses_bundle_price=true WHERE id=$1", [unitOrder]),
       /accepted order price source is immutable/);
+  });
+
+  await t.test("promo poster Franco constraints enforce trimmed bounds and roll back without losing Arabic text", async () => {
+    const target = await pg.database("sahsah_poster_franco");
+    t.after(() => target.end());
+    const staff = randomUUID(), image = randomUUID(), poster = randomUUID();
+    await target.query("INSERT INTO staff_accounts(id,role,normalized_email,password_hash) VALUES($1,'editor','poster@example.invalid','fixture')", [staff]);
+    await target.query(`INSERT INTO media_assets(id,media_kind,storage_provider,storage_namespace,storage_key,uploaded_by_staff_id)
+      VALUES($1,'image','local','test','poster.png',$2)`, [image, staff]);
+    await target.query("INSERT INTO promo_posters(id,image_asset_id,title,body) VALUES($1,$2,'عنوان','نص')", [poster, image]);
+
+    const constraint = { code: "23514", constraint: "promo_posters_franco_bounds" };
+    await assert.rejects(target.query("UPDATE promo_posters SET link_label_franco='El3ab' WHERE id=$1", [poster]), constraint);
+    await target.query("UPDATE promo_posters SET link_label='العب', link_url='/faq' WHERE id=$1", [poster]);
+    for (const [column, max] of [["title_franco", 120], ["body_franco", 240], ["tag_franco", 40], ["link_label_franco", 60]]) {
+      const set = (value) => target.query(`UPDATE promo_posters SET ${column}=$2 WHERE id=$1`, [poster, value]);
+      await assert.rejects(set("   "), constraint);
+      await assert.rejects(set("x".repeat(max + 1)), constraint);
+      await set(`  ${"x".repeat(max)}  `);
+    }
+
+    const rollback = await readFile(path.join(migrationsFolder, "rollback/0026_promo_poster_franco.sql"), "utf8");
+    await target.query(rollback);
+    assert.deepEqual((await migrationStatus(target)).filter(({ applied }) => !applied).map(({ name }) => name), ["0026_promo_poster_franco"]);
+    await assert.rejects(target.query(rollback), /0026 must be the last applied migration/);
+    await target.query("ROLLBACK");
+    await assert.rejects(target.query("SELECT title_franco FROM promo_posters"), { code: "42703" });
+
+    const relationFile = async () => (await target.query("SELECT pg_relation_filenode('promo_posters') AS filenode")).rows[0].filenode;
+    const before = await relationFile();
+    await applyMigrations(target);
+    assert.equal(await relationFile(), before, "adding Franco fields does not rewrite the table");
+    assert.deepEqual((await target.query(`SELECT title, body, link_label, link_url, title_franco, body_franco, tag_franco, link_label_franco
+      FROM promo_posters WHERE id=$1`, [poster])).rows, [{
+      title: "عنوان", body: "نص", link_label: "العب", link_url: "/faq",
+      title_franco: null, body_franco: null, tag_franco: null, link_label_franco: null,
+    }]);
   });
 
   await t.test("the runtime role cannot own, alter, truncate or bypass the financial guards", async () => {

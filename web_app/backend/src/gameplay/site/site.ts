@@ -28,14 +28,13 @@ const epochMs = (column: SQLWrapper) => sql<number | null>`(extract(epoch from $
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : undefined);
 
 /**
- * Public site content: live announcements, published pages, site settings and the contact form.
- * Reads are cheap indexed queries; announcements and settings are also kept in process briefly
- * (two languages and one entry, so the cache is bounded by construction).
+ * Public site content: live announcements, promo posters, published pages, site settings and the contact form.
+ * Reads are cheap indexed queries; announcements, posters and settings are also kept in process briefly.
  */
 @Injectable()
 export class SiteService {
   private announcementCache = new Map<string, { until: number; value: Contract<"AnnouncementList"> }>();
-  private posterCache?: { until: number; value: Contract<"PromoPosterList"> };
+  private posterCache = new Map<Contract<"Language">, { until: number; value: Contract<"PromoPosterList"> }>();
   private settingsCache?: { until: number; value: Contract<"SiteSettings"> };
   private contactRates = new GameplayRates();
   private policy = httpRatePolicy(process.env);
@@ -73,9 +72,10 @@ export class SiteService {
   }
 
   @scoped("site.promoPosters")
-  async promoPosters(): Promise<{ until: number; value: Contract<"PromoPosterList"> }> {
+  async promoPosters(query: Record<string, unknown>): Promise<{ until: number; value: Contract<"PromoPosterList"> }> {
+    const lang = language(query.language), cached = this.posterCache.get(lang);
     const now = Date.now();
-    if (this.posterCache && this.posterCache.until > now) return this.posterCache;
+    if (cached && cached.until > now) return cached;
     const base = this.runtime.options.publicMediaBaseUrl;
     if (!base) return { until: now + PROMO_POSTER_TTL_MS, value: { items: [] } };
 
@@ -84,7 +84,8 @@ export class SiteService {
     const active = sql`${p.isActive}`;
     const [rows, [next]] = await Promise.all([
       this.database.db.select({
-        id: p.id, title: p.title, body: p.body, tag: p.tag, linkLabel: p.linkLabel,
+        id: p.id, title: p.title, titleFranco: p.titleFranco, body: p.body, bodyFranco: p.bodyFranco,
+        tag: p.tag, tagFranco: p.tagFranco, linkLabel: p.linkLabel, linkLabelFranco: p.linkLabelFranco,
         linkUrl: p.linkUrl, key: m.storageKey, endMs: epochMs(p.endsAt),
       }).from(p)
         .innerJoin(m, and(eq(m.id, p.imageAssetId), eq(m.accessScope, "public"), eq(m.mediaKind, "image"), eq(m.state, "ready"), isNull(m.archivedAt)))
@@ -100,17 +101,25 @@ export class SiteService {
     // Keep both the in-process and HTTP caches inside the publication window.
     let until = now + PROMO_POSTER_TTL_MS;
     if (next?.startMs != null) until = Math.min(until, next.startMs);
-    const items = rows.map(({ id, title, body, tag, linkLabel, linkUrl, key, endMs }) => {
+    const items = rows.map((row) => {
+      const { id, linkUrl, key, endMs } = row;
       if (endMs != null) until = Math.min(until, endMs);
+      const tag = local(row.tag ?? "", row.tagFranco, lang);
+      const linkLabel = local(row.linkLabel ?? "", row.linkLabelFranco, lang);
       return {
-        id, title, body, imageUrl: `${base}/${key}`,
+        id,
+        title: local(row.title, row.titleFranco, lang),
+        body: local(row.body, row.bodyFranco, lang),
+        imageUrl: `${base}/${key}`,
         ...(tag ? { tag } : {}),
         ...(linkLabel && linkUrl ? { linkLabel, linkUrl } : {}),
         ...(endMs != null ? { endsAt: new Date(endMs).toISOString() } : {}),
       };
     });
-    this.posterCache = { until, value: { items } };
-    return this.posterCache;
+    const result = { until, value: { items } };
+    // language() limits the cache to one entry each for Arabic and Franco.
+    this.posterCache.set(lang, result);
+    return result;
   }
 
   @scoped("site.page")

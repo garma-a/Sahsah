@@ -183,9 +183,13 @@ export const promoPosters = t.pgTable("promo_posters", {
   id: t.uuid("id").primaryKey(),
   imageAssetId: t.uuid("image_asset_id").notNull().references(() => mediaAssets.id),
   tag: t.text("tag"),
+  tagFranco: t.text("tag_franco"),
   title: t.text("title").notNull(),
+  titleFranco: t.text("title_franco"),
   body: t.text("body").notNull(),
+  bodyFranco: t.text("body_franco"),
   linkLabel: t.text("link_label"),
+  linkLabelFranco: t.text("link_label_franco"),
   linkUrl: t.text("link_url"),
   startsAt: t.timestamp("starts_at", { withTimezone: true, mode: "string" }),
   endsAt: t.timestamp("ends_at", { withTimezone: true, mode: "string" }),
@@ -196,6 +200,12 @@ export const promoPosters = t.pgTable("promo_posters", {
   t.index("promo_posters_active_order").on(table.position, table.id).where(sql`is_active`),
   t.index("promo_posters_active_start").on(table.startsAt).where(sql`is_active AND starts_at IS NOT NULL`),
   t.check("promo_posters_text_bounds", sql`length(btrim(title)) BETWEEN 1 AND 120 AND length(btrim(body)) BETWEEN 1 AND 240 AND (tag IS NULL OR length(btrim(tag)) BETWEEN 1 AND 40)`),
+  t.check("promo_posters_franco_bounds", sql`
+    (title_franco IS NULL OR length(btrim(title_franco)) BETWEEN 1 AND 120)
+    AND (body_franco IS NULL OR length(btrim(body_franco)) BETWEEN 1 AND 240)
+    AND (tag_franco IS NULL OR length(btrim(tag_franco)) BETWEEN 1 AND 40)
+    AND (link_label_franco IS NULL OR (link_url IS NOT NULL AND length(btrim(link_label_franco)) BETWEEN 1 AND 60))
+  `),
   t.check("promo_posters_link_pair", sql`(link_label IS NULL) = (link_url IS NULL)`),
   t.check("promo_posters_link_shape", sql`link_url IS NULL OR (length(link_url) <= 500 AND link_url ~ '^(https://[^[:space:]]+|/([^/[:space:]][^[:space:]]*)?)$' AND strpos(link_url, chr(92)) = 0 AND length(btrim(link_label)) BETWEEN 1 AND 60)`),
   t.check("promo_posters_window", sql`(starts_at IS NULL OR isfinite(starts_at)) AND (ends_at IS NULL OR isfinite(ends_at)) AND (starts_at IS NULL OR ends_at IS NULL OR ends_at > starts_at)`),
